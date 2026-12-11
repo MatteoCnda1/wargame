@@ -1,6 +1,6 @@
 shader_type spatial;
 // RiverMeshBuilder stores UV.x across the river and UV.y downstream, both in meters.
-render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx, fog_disabled;
+render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 shallow_color : source_color = vec3(0.28, 0.39, 0.34);
 uniform vec3 deep_color : source_color = vec3(0.035, 0.12, 0.14);
@@ -44,7 +44,12 @@ void fragment() {
 	float scene_depth = view_depth(SCREEN_UV, INV_PROJECTION_MATRIX);
 	float ray_thickness = max(surface_depth - scene_depth, 0.0);
 	float ray_scale = length(VERTEX) / max(-VERTEX.z, 0.001);
-	float water_thickness = ray_thickness * ray_scale;
+	// Path length of the light inside the water: the vertical depth under the
+	// surface point, followed along the refracted ray (water index 1.33). The
+	// unrefracted view ray would count up to 3 times the depth at grazing angles.
+	float n_dot_v = clamp(abs(dot(normalize(VIEW), normalize(NORMAL))), 0.05, 1.0);
+	float cos_refracted = sqrt(1.0 - (1.0 - n_dot_v * n_dot_v) / 1.77);
+	float water_thickness = ray_thickness * ray_scale * n_dot_v / cos_refracted;
 	float shallow = 1.0 - smoothstep(shallow_depth_start, depth_fade, water_thickness);
 
 	// Each layer moves at a fixed speed; depth blends the slow and fast currents.
@@ -77,7 +82,8 @@ void fragment() {
 	float ford_band = smoothstep(ford_foam_depth.x, ford_foam_depth.x + ford_foam_softness, water_thickness)
 		* (1.0 - smoothstep(ford_foam_depth.y - ford_foam_softness, ford_foam_depth.y, water_thickness));
 	float ford_streaks = ford_band * (1.0 - smoothstep(ford_streak_threshold.x, ford_streak_threshold.y, breakup)) * ford_foam_strength;
-	float foam = clamp(max(shoreline * foam_strength, ford_streaks) * foam_noise, 0.0, 1.0);
+	// The streaks live where the breakup noise is low, so foam_noise must not fade them.
+	float foam = clamp(max(shoreline * foam_strength * foam_noise, ford_streaks), 0.0, 1.0);
 
 	ALBEDO = mix(water_albedo, foam_color, foam);
 	EMISSION = scene_color * bed_transmission;
