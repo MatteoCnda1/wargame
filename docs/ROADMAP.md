@@ -92,7 +92,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - [~] **Atmosphère** : ciel procédural avec cumulus et cirrus, disque solaire, étalonnage par LUT 3D (fait par Gemini, en relecture). Reste : un vent commun à l'herbe et aux arbres (paramètres globaux de shader).
 - [~] **Rivière** : courant selon la profondeur, écume des berges, réfraction adoucie (fait par Codex, en relecture). Restent les roseaux.
 - [~] **Végétation basse** : fougères, buissons, souches (Codex, en cours). Restent les fleurs et plusieurs espèces d'herbe.
-- [~] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget (Codex, en cours).
+- [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget. **Reporté.** Une première version (branche `t3/octahedral-tree-impostors`, non fusionnée) a été jugée « à refaire » par la relecture : arbres à l'envers, trop sombres, trop étroits, en double avec le LOD2, cuisson non reproductible. Mesure : sur `battle_01` (≈ 1 700 arbres), elle ne fait gagner aucun temps GPU. À reprendre quand les forêts seront plus denses ou quand le bench le justifiera, avec les 16 remarques de la relecture (`docs/REVIEWS.md`, 11/12/2026). À vérifier avant : le fondu entre LOD des arbres actuels marche-t-il vraiment ? Nos shaders écrivent `ALPHA`, ce qui peut écraser le tramage de Godot.
 
 **Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :
 - [ ] **Arbres de meilleure qualité** : Blender avec MTree (gratuit) et des feuilles scannées, ou des arbres scannés sous licence libre. Les règles de répartition actuelles restent.
