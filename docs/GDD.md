@@ -182,6 +182,14 @@ Le choix technique est détaillé dans [TECH.md §2.6](TECH.md#26-terrain-destru
 
 Lumière réaliste (soleil, ciel, brume) dès la phase 1. Le cycle jour/nuit et la météo (pluie, brouillard) viendront plus tard.
 
+**Grottes.** Une entrée de grotte se devine plus qu'elle ne s'affiche : une ouverture sombre au pied d'une paroi rocheuse, à moitié cachée par la roche et la végétation, avec de la brume à l'intérieur. Chaque entrée a un style, réglé dans une Resource, pour que chaque carte puisse varier :
+- **faille naturelle** : fente dans la paroi, rochers en surplomb, fougères et racines qui pendent ;
+- **passage boisé** : vieux cadre de poutres de travers, comme une ancienne mine ;
+- **porte encastrée** (prévu) : porte en planches dans une ouverture de rocher, à moitié cachée (repaire, cache) ;
+- **falaise et cascade** (prévu) : ouverture au pied d'une grande falaise de roche anguleuse, à côté d'une chute d'eau.
+
+Les images d'inspiration envoyées par l'utilisateur servent pour l'ambiance seulement. On ne reproduit aucun jeu existant, et ces images restent hors du dépôt.
+
 ## 9. Direction artistique
 
 - **Réaliste historique**, Bas Moyen Âge (XIVe–XVe siècle) par défaut (§14).
