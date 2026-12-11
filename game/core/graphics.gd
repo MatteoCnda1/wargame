@@ -13,6 +13,12 @@ const PRESETS: Dictionary[String, String] = {
 }
 const DEFAULT_PRESET := "high"
 
+## SDFGI indirect light multiplier. The coarse cascades (up to 12.8 m cells) turn
+## thin trunks and branches into solid columns, which over-darkens forest floors
+## even with the foliage left out of the voxelization (see foliage.gdshader).
+## Measured on battle_01: forest floor +1.2 luminance, open ground +0.6, caves 0.
+const SDFGI_ENERGY := 1.25
+
 var preset: GraphicsPreset
 
 
@@ -84,6 +90,7 @@ func _configure_environment(env: Environment) -> void:
 		env.sdfgi_cascades = 6
 		env.sdfgi_min_cell_size = 0.4
 		env.sdfgi_use_occlusion = true
+		env.sdfgi_energy = SDFGI_ENERGY
 	env.volumetric_fog_enabled = preset.volumetric_fog
 	if preset.volumetric_fog:
 		env.volumetric_fog_density = preset.volumetric_fog_density
