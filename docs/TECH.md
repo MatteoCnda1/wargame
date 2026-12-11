@@ -148,6 +148,13 @@ Le préréglage bas tient largement les 30 fps sur la 2050 (7,5 ms pour la carte
 - Le matériau des grottes ajoute donc une lumière d'appoint (émission) qui monte avec la profondeur, codée dans la couleur des sommets. Elle est la même dans les deux préréglages.
 - Limite : cette lumière n'éclaire que les parois. Les unités dans une grotte recevront encore la lumière du ciel. À régler en phase 3, avec des sondes de réflexion « intérieures » le long des tunnels (ambiance de couleur fixe) ou un assombrissement des unités selon leur profondeur.
 
+**Lumière des forêts** : en haut, l'intérieur des forêts était presque noir (luminance moyenne de la vue 6 de `battle_01_vegetation_tour` : 14 contre 31 en bas).
+- Cause : le SDFGI voxélise la scène sans tenir compte de la transparence. Les couronnes (cartes de feuilles à seuil alpha) deviennent un toit plein, et le sol ne reçoit plus aucune lumière ambiante du ciel. Mesure sans soleil : 1,6 avec les arbres, 56 sans, 18 avec les arbres et sans SDFGI.
+- Piste écartée : sortir les instances du SDFGI par `gi_mode`. `Terrain3DMeshAsset` n'en a pas, le `gi_mode` de `Terrain3D` ne touche pas l'instancier (essayé avant et après création des instances), et l'instancier ne rend ses RID ni ses nœuds. Régler le SDFGI (occlusion, taille de cellule, rebond, biais) ne change presque rien.
+- Solution : `foliage.gdshader` envoie ses sommets très loin pendant la passe de voxélisation du SDFGI, reconnue à sa cible 128×128, sa caméra orthographique et sa vue alignée sur un axe du monde. Les autres passes (ombres, vue) sont intactes, les troncs restent dans le SDFGI. Si une mise à jour de Godot change cette passe, le feuillage redevient un toit plein : refaire la mesure ci-dessus.
+- `Graphics.SDFGI_ENERGY` (1,25) compense le reste : les cascades larges transforment les troncs et branches en colonnes pleines. Effet mesuré : sol de forêt +1,2, terrain dégagé +0,6, grottes inchangées.
+- Résultat sur la vue 6 : 14 → 27 (bas : 31, haut sans SDFGI : 29). Coût mesuré au bench : nul (24,6 ms de moyenne GPU avant et après).
+
 ## 4. Structure du projet
 
 ```

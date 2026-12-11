@@ -31,6 +31,17 @@ void vertex() {
 	VERTEX += local_dir * sway * wind_sway * h * h;
 	float flutter_weight = leaf_flutter_height > 0.0 ? clamp(VERTEX.y / leaf_flutter_height, 0.0, 1.0) : 1.0;
 	VERTEX += NORMAL * sin(TIME * 4.3 + dot(VERTEX, vec3(3.1, 2.3, 1.7)) + phase) * leaf_flutter * flutter_weight;
+
+	// Leave the foliage out of the SDFGI voxelization. SDFGI renders the scene
+	// into a 128x128 target with an orthographic camera aligned on a world axis
+	// and sees no transparency, so alpha-scissored crowns become a solid roof and
+	// the forest floor gets no ambient light. Sending the vertices far outside the
+	// voxelized volume in that pass only (trunks stay in it) leaves the sky visible
+	// through the crowns. Every other pass is unaffected.
+	vec3 view_axis = abs(INV_VIEW_MATRIX[2].xyz);
+	if (VIEWPORT_SIZE == vec2(128.0) && PROJECTION_MATRIX[3][3] == 1.0 && max(view_axis.x, max(view_axis.y, view_axis.z)) > 0.9999) {
+		VERTEX = vec3(1.0e6);
+	}
 }
 
 void fragment() {
