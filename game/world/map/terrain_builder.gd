@@ -1,0 +1,496 @@
+class_name TerrainBuilder
+extends RefCounted
+## Turns a MapLayout into Terrain3D height, control and color images (1 px = 1 m).
+## Pure CPU work: it runs headless in tools/build_map.gd.
+
+## Terrain3D texture ids, in the order of tools/pack_terrain_textures.gd.
+enum Tex { GRASS, ROCK, DIRT, MUD, RIVERBED, FOREST_FLOOR, WORN_GRASS }
+
+## Terrain kept above a tunnel ceiling, near the openings and further inside.
+const MOUTH_COVER := 1.2
+const MIN_COVER := 2.0
+const MOUTH_ZONE := 8.0
+## Depth from each opening where the terrain is always cut out.
+const MOUTH_HOLE_DEPTH := 1.5
+## Water deeper than this is not walkable.
+const MAX_WADE_DEPTH := 0.9
+
+var layout: MapLayout
+var n: int
+var origin: Vector2
+var heights := PackedFloat32Array()
+var holes := PackedByteArray()
+var river_field: PathField
+var ridge_fields: Array[PathField] = []
+var road_fields: Array[PathField] = []
+var caves: Array[CavePath] = []
+## Distance along the river of each ford.
+var ford_along := PackedFloat32Array()
+var warnings := PackedStringArray()
+
+var _macro := FastNoiseLite.new()
+var _detail := FastNoiseLite.new()
+var _warp := FastNoiseLite.new()
+var _rock := FastNoiseLite.new()
+
+
+func _init(map_layout: MapLayout) -> void:
+	layout = map_layout
+	n = layout.size
+	origin = Vector2(-layout.half_size(), -layout.half_size())
+
+
+func build() -> void:
+	_setup_noise()
+	_build_fields()
+	_base_heights()
+	_add_ridges()
+	_carve_river()
+	_flatten_roads()
+	_shape_caves()
+
+
+#region Queries
+
+func index_of(world: Vector2) -> int:
+	var ix := int(roundf(world.x - origin.x))
+	var iz := int(roundf(world.y - origin.y))
+	if ix < 0 or iz < 0 or ix >= n or iz >= n:
+		return -1
+	return iz * n + ix
+
+
+## Bilinear height at a world position (x, z).
+func height_at(world: Vector2) -> float:
+	var fx := clampf(world.x - origin.x, 0.0, n - 1.001)
+	var fz := clampf(world.y - origin.y, 0.0, n - 1.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var tz := fz - iz
+	var i := iz * n + ix
+	var top := lerpf(heights[i], heights[i + 1], tx)
+	var bottom := lerpf(heights[i + n], heights[i + n + 1], tx)
+	return lerpf(top, bottom, tz)
+
+
+## Slope in degrees at a pixel, from central differences.
+func slope_at(i: int) -> float:
+	var ix := i % n
+	var iz := i / n
+	var gx := (heights[iz * n + mini(ix + 1, n - 1)] - heights[iz * n + maxi(ix - 1, 0)]) * 0.5
+	var gz := (heights[mini(iz + 1, n - 1) * n + ix] - heights[maxi(iz - 1, 0) * n + ix]) * 0.5
+	return rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+
+
+## Soft mask (0..1) of a zone with a noisy outline.
+func zone_mask(zone: MapZone, p: Vector2) -> float:
+	var d := p.distance_to(zone.center)
+	if d > zone.radius * (1.0 + zone.irregularity):
+		return 0.0
+	var r := zone.radius * (1.0 + zone.irregularity * _warp.get_noise_2d(p.x + zone.center.y * 3.1, p.y - zone.center.x * 2.3))
+	return 1.0 - smoothstep(r - zone.falloff, r, d)
+
+
+func forest_mask(p: Vector2) -> float:
+	var m := 0.0
+	for zone in layout.forests:
+		m = maxf(m, zone_mask(zone, p))
+	return m
+
+
+## Water depth at a pixel (0 when dry or outside the river).
+func water_depth(i: int) -> float:
+	if layout.river == null:
+		return 0.0
+	return maxf(layout.river.water_level - heights[i], 0.0) if river_field.distance[i] < layout.river.width else 0.0
+
+
+## 1 on the road surface, fading to 0 on its shoulders.
+func road_mask(i: int) -> float:
+	var m := 0.0
+	for r in layout.roads.size():
+		var d := road_fields[r].distance[i]
+		if d != INF:
+			var half_w := layout.roads[r].width * 0.5
+			m = maxf(m, 1.0 - smoothstep(half_w - 0.5, half_w + 1.5, d))
+	return m
+
+## Band along the road edges where the grass is trampled.
+func _road_shoulder(i: int) -> float:
+	var m := 0.0
+	for r in layout.roads.size():
+		var d := road_fields[r].distance[i]
+		if d != INF:
+			var half_w := layout.roads[r].width * 0.5
+			m = maxf(m, 1.0 - smoothstep(half_w + 1.0, half_w + 4.5, d))
+	return m
+
+#endregion
+
+
+#region Heights
+
+func _setup_noise() -> void:
+	var noises: Array[FastNoiseLite] = [_macro, _detail, _warp, _rock]
+	for k in noises.size():
+		noises[k].seed = layout.seed * 131 + k
+		noises[k].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noises[k].fractal_type = FastNoiseLite.FRACTAL_FBM
+	_macro.frequency = layout.macro_frequency
+	_macro.fractal_octaves = 4
+	_detail.frequency = layout.detail_frequency
+	_detail.fractal_octaves = 3
+	_warp.frequency = 0.008
+	_warp.fractal_octaves = 2
+	_rock.frequency = 0.035
+	_rock.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_rock.fractal_octaves = 4
+
+
+func _build_fields() -> void:
+	holes.resize(n * n)
+	holes.fill(0)
+	for ridge in layout.ridges:
+		ridge_fields.append(PathField.new(ridge.points, n, origin, maxf(ridge.left_width, ridge.right_width) * 1.2, 4.0))
+	if layout.river != null:
+		var river := layout.river
+		river_field = PathField.new(river.points, n, origin, river.width * 0.5 + river.valley_width * 1.4 + 4.0, 3.0)
+		for ford in river.fords:
+			ford_along.append(river_field.project(ford.position))
+	for road in layout.roads:
+		road_fields.append(PathField.new(road.points, n, origin, road.width * 0.5 + 6.0, 2.0))
+
+
+func _base_heights() -> void:
+	heights.resize(n * n)
+	var half := layout.half_size()
+	var bw := layout.border_width
+	for iz in n:
+		var wz := origin.y + iz
+		for ix in n:
+			var wx := origin.x + ix
+			var p := Vector2(wx, wz)
+			var flat := 0.0
+			for zone in layout.plains:
+				flat = maxf(flat, zone_mask(zone, p))
+			var h := layout.base_height
+			h += _macro.get_noise_2d(wx, wz) * layout.macro_amplitude * lerpf(1.0, layout.plain_flatness, flat)
+			h += _detail.get_noise_2d(wx, wz) * layout.detail_amplitude * lerpf(1.0, 0.6, flat)
+			for hill in layout.hills:
+				h += _hill_height(hill, p)
+			var edge := minf(minf(wx + half, half - wx), minf(wz + half, half - wz))
+			if edge < bw * 1.4:
+				var e := edge + _warp.get_noise_2d(wx * 0.7, wz * 0.7) * bw * 0.5
+				var t := 1.0 - clampf(e / bw, 0.0, 1.0)
+				h += layout.border_height * t * t * (3.0 - 2.0 * t) * clampf(0.85 + 1.6 * _warp.get_noise_2d(wz * 0.5 - 300.0, wx * 0.5), 0.35, 1.6)
+			heights[iz * n + ix] = h
+
+
+func _hill_height(hill: MapHill, p: Vector2) -> float:
+	var d := p.distance_to(hill.center)
+	if d >= hill.radius * (1.0 + hill.irregularity):
+		return 0.0
+	var r := hill.radius * (1.0 + hill.irregularity * _warp.get_noise_2d(p.x + hill.center.y * 1.7, p.y + hill.center.x * 1.3))
+	var u := 1.0 - d / r
+	if u <= 0.0:
+		return 0.0
+	return hill.height * smoothstep(0.0, 1.0 - hill.plateau, u)
+
+
+func _add_ridges() -> void:
+	const CLIFF_U := 0.86
+	for r in layout.ridges.size():
+		var ridge := layout.ridges[r]
+		var f := ridge_fields[r]
+		for i in n * n:
+			if f.distance[i] == INF:
+				continue
+			var wx := origin.x + i % n
+			var wz := origin.y + i / n
+			var lat := f.lateral[i]
+			var e := minf(f.along[i], f.length - f.along[i])
+			var taper := smoothstep(0.0, ridge.end_taper, e)
+			if taper <= 0.0:
+				continue
+			var w := (ridge.right_width if lat >= 0.0 else ridge.left_width)
+			w *= (1.0 + 0.15 * _warp.get_noise_2d(wx * 1.3, wz * 1.3)) * lerpf(0.5, 1.0, taper)
+			var u := absf(lat) / w
+			if u >= 1.0:
+				continue
+			var shape: float
+			if lat >= 0.0 and ridge.right_cliff > 0.0:
+				if u < CLIFF_U:
+					shape = lerpf(ridge.right_cliff, 1.0, 1.0 - smoothstep(0.0, CLIFF_U, u))
+				else:
+					shape = ridge.right_cliff * (1.0 - smoothstep(CLIFF_U, 1.0, u))
+			else:
+				shape = smoothstep(0.0, 1.0, 1.0 - u)
+			var rugged := _rock.get_noise_2d(wx, wz) * ridge.rock_noise * clampf(shape * (1.0 - shape) * 4.0, 0.0, 1.0)
+			var crest := ridge.height * (1.0 + ridge.height_variation * _warp.get_noise_1d(f.along[i] * 0.6 + r * 977.0) * 1.2)
+			heights[i] += (crest * shape + rugged) * taper
+
+
+func _carve_river() -> void:
+	var river := layout.river
+	if river == null:
+		return
+	var f := river_field
+	var water := river.water_level
+	var floor_h := water + river.bank_height
+	for i in n * n:
+		var d := f.distance[i]
+		if d == INF:
+			continue
+		var wx := origin.x + i % n
+		var wz := origin.y + i / n
+		var half_w := river.width * 0.5 * (1.0 + 0.12 * _warp.get_noise_2d(wx * 3.0, wz * 3.0))
+		var valley := river.valley_width * (1.0 + 0.35 * _warp.get_noise_2d(wx * 2.0, wz * 2.0))
+		var v := 1.0 - smoothstep(half_w + 3.0, half_w + 3.0 + valley, d)
+		var h := lerpf(heights[i], floor_h, v)
+		if d < half_w + 3.0:
+			var bed := water - _river_depth(f.along[i])
+			var profile: float
+			if d <= half_w:
+				profile = lerpf(bed, water - 0.15, smoothstep(half_w * 0.3, half_w, d))
+			else:
+				profile = lerpf(water - 0.15, floor_h, smoothstep(half_w, half_w + 3.0, d))
+			h = minf(h, profile)
+		heights[i] = h
+
+
+func _river_depth(along: float) -> float:
+	var depth := layout.river.depth
+	for k in ford_along.size():
+		var ford := layout.river.fords[k]
+		var t := 1.0 - smoothstep(ford.length * 0.5, ford.length * 0.5 + 10.0, absf(along - ford_along[k]))
+		depth = lerpf(depth, ford.depth, t)
+	return depth
+
+
+func _flatten_roads() -> void:
+	for r in layout.roads.size():
+		var road := layout.roads[r]
+		var f := road_fields[r]
+		var count := f.curve.size()
+		var raw := PackedFloat32Array()
+		raw.resize(count)
+		for k in count:
+			raw[k] = height_at(f.curve[k])
+		# The curve is sampled every 2 m: the smoothing window is in meters.
+		var half_window := maxi(int(road.smoothing * 0.25), 1)
+		var profile := PackedFloat32Array()
+		profile.resize(count)
+		for k in count:
+			var sum := 0.0
+			var c := 0
+			for j in range(maxi(k - half_window, 0), mini(k + half_window, count - 1) + 1):
+				sum += raw[j]
+				c += 1
+			profile[k] = sum / c
+		var half_w := road.width * 0.5
+		for i in n * n:
+			var d := f.distance[i]
+			if d == INF:
+				continue
+			var w := (1.0 - smoothstep(half_w, half_w + 5.0, d)) * (1.0 - _river_channel_mask(i))
+			if w <= 0.0:
+				continue
+			heights[i] = lerpf(heights[i], _interp(profile, f.cumulative, f.along[i]), w * 0.9)
+
+
+func _river_channel_mask(i: int) -> float:
+	if layout.river == null:
+		return 0.0
+	var half_w := layout.river.width * 0.5
+	return 1.0 - smoothstep(half_w + 3.0, half_w + 10.0, river_field.distance[i])
+
+
+static func _interp(values: PackedFloat32Array, cumulative: PackedFloat32Array, at: float) -> float:
+	var last := cumulative.size() - 1
+	if at <= 0.0:
+		return values[0]
+	if at >= cumulative[last]:
+		return values[last]
+	var lo := 0
+	var hi := last - 1
+	while lo < hi:
+		var mid := (lo + hi + 1) >> 1
+		if cumulative[mid] <= at:
+			lo = mid
+		else:
+			hi = mid - 1
+	var t := (at - cumulative[lo]) / maxf(cumulative[lo + 1] - cumulative[lo], 0.0001)
+	return lerpf(values[lo], values[lo + 1], t)
+
+#endregion
+
+
+#region Caves
+
+func _shape_caves() -> void:
+	for cave in layout.caves:
+		var max_w := 0.0
+		for w in cave.widths:
+			max_w = maxf(max_w, w)
+		var ground := height_at(Vector2(cave.points[0].x, cave.points[0].z))
+		var path := CavePath.new(cave, ground, n, origin, max_w * 0.5 + 8.0)
+		caves.append(path)
+		for end in (2 if cave.open_end else 1):
+			_dig_approach(path, end, cave.approach_length)
+		_cover_tunnel(path)
+		_punch_holes(path)
+
+
+## Digs a ramp-shaped trench in front of an opening so it sits in a steep face.
+func _dig_approach(path: CavePath, end: int, approach: float) -> void:
+	var mouth := path.mouth(end)
+	var out := path.outward(end)
+	var side_dir := Vector2(-out.y, out.x)
+	var half_w := (path.widths[0] if end == 0 else path.widths[path.widths.size() - 1]) * 0.5
+	var center := Vector2(mouth.x, mouth.z)
+	var ext := approach + half_w + 6.0
+	for iz in range(maxi(int(center.y - origin.y - ext), 0), mini(int(center.y - origin.y + ext), n - 1) + 1):
+		for ix in range(maxi(int(center.x - origin.x - ext), 0), mini(int(center.x - origin.x + ext), n - 1) + 1):
+			var rel := Vector2(origin.x + ix, origin.y + iz) - center
+			var a := rel.dot(out)
+			if a < -0.5 or a > approach:
+				continue
+			var w := (1.0 - smoothstep(half_w + 0.5, half_w + 3.5, absf(rel.dot(side_dir)))) \
+				* (1.0 - smoothstep(approach * 0.6, approach, a))
+			if w <= 0.0:
+				continue
+			var i := iz * n + ix
+			var target := mouth.y + maxf(a, 0.0) * 0.12
+			heights[i] = minf(heights[i], lerpf(heights[i], target, w))
+
+
+## Raises the terrain where it would be too thin above the tunnel.
+func _cover_tunnel(path: CavePath) -> void:
+	var f := path.field
+	var thin := 0
+	for i in n * n:
+		if f.distance[i] == INF:
+			continue
+		var along := f.along[i]
+		if along < 0.0 or along > path.length:
+			continue
+		var s := path.at(along)
+		var m := 1.0 - smoothstep(s.y * 0.5 + 1.0, s.y * 0.5 + 6.0, absf(f.lateral[i]))
+		if m <= 0.0:
+			continue
+		var from_mouth := path.from_mouth(along)
+		var required := s.x + s.z + lerpf(MOUTH_COVER, MIN_COVER, smoothstep(0.0, MOUTH_ZONE, from_mouth))
+		if heights[i] < required:
+			if from_mouth > MOUTH_ZONE and m >= 1.0:
+				thin += 1
+			heights[i] = lerpf(heights[i], required, m)
+	if thin > 0:
+		warnings.append("cave: terrain raised over %d m² where the tunnel was too shallow" % thin)
+
+
+func _punch_holes(path: CavePath) -> void:
+	var f := path.field
+	for i in n * n:
+		if f.distance[i] == INF:
+			continue
+		var along := f.along[i]
+		if along < 0.0 or along > path.length:
+			continue
+		var s := path.at(along)
+		if absf(f.lateral[i]) > s.y * 0.5 - 0.3:
+			continue
+		if path.from_mouth(along) <= MOUTH_HOLE_DEPTH or heights[i] < s.x + s.z + 0.5:
+			holes[i] = 1
+
+#endregion
+
+
+#region Images
+
+func make_height_image() -> Image:
+	return Image.create_from_data(n, n, false, Image.FORMAT_RF, heights.to_byte_array())
+
+
+## Control map: two textures per pixel with a blend, plus hole and navigation bits.
+func make_control_image() -> Image:
+	var bytes := PackedByteArray()
+	bytes.resize(n * n * 4)
+	var tex_count := Tex.size()
+	var weights := PackedFloat32Array()
+	weights.resize(tex_count)
+	var half := layout.half_size()
+	var river_half := layout.river.width * 0.5 if layout.river != null else 0.0
+	for i in n * n:
+		var wx := origin.x + i % n
+		var wz := origin.y + i / n
+		var p := Vector2(wx, wz)
+		var jitter := _detail.get_noise_2d(wx * 4.0, wz * 4.0)
+		weights.fill(0.0)
+		weights[Tex.ROCK] = smoothstep(layout.rock_slope_start, layout.rock_slope_full, slope_at(i) + jitter * 6.0)
+		weights[Tex.DIRT] = road_mask(i)
+		weights[Tex.FOREST_FLOOR] = forest_mask(p)
+		# Worn grass: road shoulders and scattered patches in the open.
+		var patches := smoothstep(0.15, 0.6, _warp.get_noise_2d(wx * 1.6 - 900.0, wz * 1.6) + jitter * 0.15)
+		weights[Tex.WORN_GRASS] = maxf(_road_shoulder(i), patches * 0.4) * (1.0 - weights[Tex.FOREST_FLOOR])
+		if layout.river != null and river_field.distance[i] != INF:
+			var d := river_field.distance[i]
+			weights[Tex.RIVERBED] = 1.0 - smoothstep(river_half - 1.5, river_half + 0.5, d)
+			weights[Tex.MUD] = (1.0 - smoothstep(river_half + 1.0, river_half + 5.0 + jitter * 3.0, d)) * (1.0 - weights[Tex.RIVERBED])
+		var other := 0.0
+		for k in range(1, tex_count):
+			other = maxf(other, weights[k])
+		weights[Tex.GRASS] = clampf(1.0 - other, 0.0, 1.0)
+
+		var first := 0
+		var second := 0
+		for k in range(1, tex_count):
+			if weights[k] > weights[first]:
+				first = k
+		var best := -1.0
+		for k in tex_count:
+			if k != first and weights[k] > best:
+				best = weights[k]
+				second = k
+		var total := weights[first] + weights[second]
+		var blend := 0
+		if total > 0.0 and weights[second] > 0.01:
+			blend = int(roundf(255.0 * weights[second] / total))
+		else:
+			second = first
+
+		var edge := minf(minf(wx + half, half - wx), minf(wz + half, half - wz))
+		var nav := edge > layout.nav_margin and holes[i] == 0 and water_depth(i) < MAX_WADE_DEPTH
+		var value := (first << 27) | (second << 22) | (blend << 14)
+		if holes[i] != 0:
+			value |= 1 << 2
+		if nav:
+			value |= 1 << 1
+		bytes.encode_u32(i * 4, value)
+	return Image.create_from_data(n, n, false, Image.FORMAT_RF, bytes)
+
+
+## Color map: RGB tints the albedo (dry patches, wet banks), A is the roughness
+## modifier (0.5 neutral, lower is wetter).
+func make_color_image() -> Image:
+	var bytes := PackedByteArray()
+	bytes.resize(n * n * 4)
+	for i in n * n:
+		var wx := origin.x + i % n
+		var wz := origin.y + i / n
+		var dry := clampf(_warp.get_noise_2d(wx * 1.5 + 500.0, wz * 1.5) * 1.4 + 0.2, 0.0, 1.0)
+		var tint := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.95, 0.82), dry * 0.35)
+		var rough := 0.5
+		# Shade under the canopy.
+		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest_mask(Vector2(wx, wz)) * 0.8)
+		if layout.river != null and river_field.distance[i] != INF:
+			var wet := 1.0 - smoothstep(layout.river.width * 0.5, layout.river.width * 0.5 + 6.0, river_field.distance[i])
+			tint = tint.lerp(Color(0.72, 0.72, 0.7), wet * 0.6)
+			rough = lerpf(0.5, 0.3, wet)
+		bytes[i * 4] = int(clampf(tint.r, 0.0, 1.0) * 255.0)
+		bytes[i * 4 + 1] = int(clampf(tint.g, 0.0, 1.0) * 255.0)
+		bytes[i * 4 + 2] = int(clampf(tint.b, 0.0, 1.0) * 255.0)
+		bytes[i * 4 + 3] = int(rough * 255.0)
+	return Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, bytes)
+
+#endregion

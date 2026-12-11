@@ -1,0 +1,40 @@
+class_name MapLayout
+extends Resource
+## Data describing a hand-designed map. TerrainBuilder turns it into heights and textures.
+
+@export var map_name := ""
+## Side of the square map in meters (1 px = 1 m). Must be a multiple of region_size.
+@export var size := 1024
+@export var region_size := 256
+@export var seed := 1
+
+@export_group("Base terrain")
+@export var base_height := 20.0
+@export var macro_amplitude := 8.0
+@export var macro_frequency := 0.004
+@export var detail_amplitude := 0.6
+@export var detail_frequency := 0.04
+## Hills rising along the map edges to close the play area.
+@export var border_width := 70.0
+@export var border_height := 30.0
+
+@export_group("Features")
+@export var plains: Array[MapZone] = []
+## Noise multiplier inside plains (0 = flat).
+@export_range(0.0, 1.0) var plain_flatness := 0.25
+@export var hills: Array[MapHill] = []
+@export var ridges: Array[MapRidge] = []
+@export var river: MapRiver
+@export var roads: Array[MapPath] = []
+@export var forests: Array[MapZone] = []
+@export var caves: Array[MapCave] = []
+
+@export_group("Texturing")
+@export var rock_slope_start := 30.0
+@export var rock_slope_full := 42.0
+## Distance from the map edge where navigation stops.
+@export var nav_margin := 40.0
+
+
+func half_size() -> float:
+	return size * 0.5

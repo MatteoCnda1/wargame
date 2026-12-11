@@ -1,0 +1,36 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/world/water/river_water.gdshader" id="1_shader"]
+
+[sub_resource type="FastNoiseLite" id="Noise_a"]
+noise_type = 1
+frequency = 0.02
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="Normal_a"]
+width = 512
+height = 512
+seamless = true
+as_normal_map = true
+bump_strength = 3.0
+noise = SubResource("Noise_a")
+
+[sub_resource type="FastNoiseLite" id="Noise_b"]
+noise_type = 1
+seed = 7
+frequency = 0.035
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="Normal_b"]
+width = 512
+height = 512
+seamless = true
+as_normal_map = true
+bump_strength = 2.0
+noise = SubResource("Noise_b")
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/normal_a = SubResource("Normal_a")
+shader_parameter/normal_b = SubResource("Normal_b")

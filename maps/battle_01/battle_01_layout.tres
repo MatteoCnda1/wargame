@@ -1,0 +1,179 @@
+[gd_resource type="Resource" script_class="MapLayout" format=3]
+
+[ext_resource type="Script" path="res://game/world/map/map_layout.gd" id="1_layout"]
+[ext_resource type="Script" path="res://game/world/map/map_zone.gd" id="2_zone"]
+[ext_resource type="Script" path="res://game/world/map/map_hill.gd" id="3_hill"]
+[ext_resource type="Script" path="res://game/world/map/map_ridge.gd" id="4_ridge"]
+[ext_resource type="Script" path="res://game/world/map/map_river.gd" id="5_river"]
+[ext_resource type="Script" path="res://game/world/map/map_ford.gd" id="6_ford"]
+[ext_resource type="Script" path="res://game/world/map/map_path.gd" id="7_path"]
+[ext_resource type="Script" path="res://game/world/map/map_cave.gd" id="8_cave"]
+
+[sub_resource type="Resource" id="plain_center"]
+script = ExtResource("2_zone")
+center = Vector2(-20, 80)
+radius = 280.0
+falloff = 120.0
+irregularity = 0.25
+
+[sub_resource type="Resource" id="plain_east"]
+script = ExtResource("2_zone")
+center = Vector2(390, 130)
+radius = 90.0
+falloff = 50.0
+irregularity = 0.3
+
+[sub_resource type="Resource" id="hill_southwest"]
+script = ExtResource("3_hill")
+center = Vector2(-270, 250)
+radius = 120.0
+height = 26.0
+plateau = 0.35
+irregularity = 0.25
+
+[sub_resource type="Resource" id="hill_mound"]
+script = ExtResource("3_hill")
+center = Vector2(130, 200)
+radius = 55.0
+height = 7.0
+plateau = 0.2
+irregularity = 0.3
+
+[sub_resource type="Resource" id="hill_northeast"]
+script = ExtResource("3_hill")
+center = Vector2(430, -210)
+radius = 75.0
+height = 14.0
+plateau = 0.1
+irregularity = 0.3
+
+[sub_resource type="Resource" id="hill_west"]
+script = ExtResource("3_hill")
+center = Vector2(-400, -60)
+radius = 90.0
+height = 12.0
+plateau = 0.0
+irregularity = 0.35
+
+[sub_resource type="Resource" id="ridge_north"]
+script = ExtResource("4_ridge")
+points = PackedVector2Array(-470, -290, -300, -330, -120, -300, 60, -330, 210, -390)
+height = 48.0
+right_width = 55.0
+left_width = 120.0
+right_cliff = 0.28
+rock_noise = 3.0
+height_variation = 0.3
+end_taper = 90.0
+
+[sub_resource type="Resource" id="ford_road"]
+script = ExtResource("6_ford")
+position = Vector2(290, 40)
+length = 26.0
+depth = 0.4
+
+[sub_resource type="Resource" id="river_east"]
+script = ExtResource("5_river")
+points = PackedVector2Array(440, -560, 360, -380, 330, -230, 360, -90, 280, 60, 300, 220, 240, 380, 200, 560)
+width = 16.0
+depth = 1.8
+water_level = 15.5
+bank_height = 1.0
+valley_width = 45.0
+fords = Array[ExtResource("6_ford")]([SubResource("ford_road")])
+
+[sub_resource type="Resource" id="road_main"]
+script = ExtResource("7_path")
+points = PackedVector2Array(-560, 30, -380, 60, -200, 40, -40, 70, 120, 40, 290, 40, 420, 10, 560, -10)
+width = 5.0
+smoothing = 40.0
+
+[sub_resource type="Resource" id="forest_west"]
+script = ExtResource("2_zone")
+center = Vector2(-410, -40)
+radius = 140.0
+falloff = 50.0
+irregularity = 0.35
+
+[sub_resource type="Resource" id="forest_southwest"]
+script = ExtResource("2_zone")
+center = Vector2(-380, 170)
+radius = 90.0
+falloff = 40.0
+irregularity = 0.35
+
+[sub_resource type="Resource" id="forest_ridge_north"]
+script = ExtResource("2_zone")
+center = Vector2(-200, -420)
+radius = 100.0
+falloff = 40.0
+irregularity = 0.35
+
+[sub_resource type="Resource" id="copse_ridge_foot"]
+script = ExtResource("2_zone")
+center = Vector2(40, -210)
+radius = 45.0
+falloff = 20.0
+irregularity = 0.4
+
+[sub_resource type="Resource" id="copse_south"]
+script = ExtResource("2_zone")
+center = Vector2(-130, 300)
+radius = 40.0
+falloff = 20.0
+irregularity = 0.4
+
+[sub_resource type="Resource" id="forest_east_south"]
+script = ExtResource("2_zone")
+center = Vector2(420, 270)
+radius = 80.0
+falloff = 35.0
+irregularity = 0.35
+
+[sub_resource type="Resource" id="forest_east_north"]
+script = ExtResource("2_zone")
+center = Vector2(440, -110)
+radius = 60.0
+falloff = 30.0
+irregularity = 0.35
+
+[sub_resource type="Resource" id="cave_ridge"]
+script = ExtResource("8_cave")
+points = PackedVector3Array(-120, 0, -247, -118, 0.5, -265, -110, 1, -285, -100, 1.5, -305, -95, 2, -320, -80, 2.5, -340, -64, 3, -360, -52, 2, -378)
+widths = PackedFloat32Array(6, 5, 7, 22, 20, 6, 5, 6)
+heights = PackedFloat32Array(4.5, 4, 5, 11, 10, 4.5, 4, 4.5)
+open_end = true
+approach_length = 25.0
+
+[sub_resource type="Resource" id="grotto_west"]
+script = ExtResource("8_cave")
+points = PackedVector3Array(-300, 0, -277, -303, 0.4, -292, -310, 0.8, -305, -316, 1, -314)
+widths = PackedFloat32Array(5, 4.5, 9, 7)
+heights = PackedFloat32Array(4, 3.8, 6, 5)
+open_end = false
+approach_length = 20.0
+
+[resource]
+script = ExtResource("1_layout")
+map_name = "battle_01"
+size = 1024
+region_size = 256
+seed = 1
+base_height = 20.0
+macro_amplitude = 8.0
+macro_frequency = 0.004
+detail_amplitude = 0.6
+detail_frequency = 0.04
+border_width = 70.0
+border_height = 30.0
+plains = Array[ExtResource("2_zone")]([SubResource("plain_center"), SubResource("plain_east")])
+plain_flatness = 0.25
+hills = Array[ExtResource("3_hill")]([SubResource("hill_southwest"), SubResource("hill_mound"), SubResource("hill_northeast"), SubResource("hill_west")])
+ridges = Array[ExtResource("4_ridge")]([SubResource("ridge_north")])
+river = SubResource("river_east")
+roads = Array[ExtResource("7_path")]([SubResource("road_main")])
+forests = Array[ExtResource("2_zone")]([SubResource("forest_west"), SubResource("forest_southwest"), SubResource("forest_ridge_north"), SubResource("copse_ridge_foot"), SubResource("copse_south"), SubResource("forest_east_south"), SubResource("forest_east_north")])
+caves = Array[ExtResource("8_cave")]([SubResource("cave_ridge"), SubResource("grotto_west")])
+rock_slope_start = 34.0
+rock_slope_full = 46.0
+nav_margin = 40.0

@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/world/environment/day_environment.tscn" id="1_p77bi"]
+[ext_resource type="Terrain3DMaterial" path="res://maps/battle_01/terrain_material.tres" id="2_8q537"]
+[ext_resource type="Terrain3DAssets" path="res://maps/battle_01/terrain_assets.tres" id="3_aqasp"]
+[ext_resource type="Material" path="res://game/world/water/river_water.tres" id="4_rl5jp"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/river.res" id="5_bbuhp"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_0.res" id="6_0g5uv"]
+[ext_resource type="Material" path="res://game/world/map/materials/cave_floor.tres" id="7_3u02w"]
+[ext_resource type="Material" path="res://game/world/map/materials/cave_rock.tres" id="8_gorkr"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape.res" id="9_gf0pf"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_1.res" id="10_pm8g2"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape.res" id="11_dj6ud"]
+
+[node name="Battle01" type="Node3D" unique_id=563862075]
+
+[node name="DayEnvironment" type="Node3D" parent="." unique_id=1138517238 instance=ExtResource("1_p77bi")]
+
+[node name="Terrain3D" type="Terrain3D" parent="." unique_id=635333322]
+data_directory = "res://maps/battle_01/terrain"
+material = ExtResource("2_8q537")
+assets = ExtResource("3_aqasp")
+collision_mode = 3
+displacement_sharpness = 0.5
+
+[node name="River" type="MeshInstance3D" parent="." unique_id=284412920]
+material_override = ExtResource("4_rl5jp")
+cast_shadow = 0
+mesh = ExtResource("5_bbuhp")
+
+[node name="Caves" type="Node3D" parent="." unique_id=2142467468]
+
+[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=916500269]
+mesh = ExtResource("6_0g5uv")
+surface_material_override/0 = ExtResource("7_3u02w")
+surface_material_override/1 = ExtResource("8_gorkr")
+
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=1153739128]
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=469270322]
+shape = ExtResource("9_gf0pf")
+
+[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=1292578832]
+mesh = ExtResource("10_pm8g2")
+surface_material_override/0 = ExtResource("7_3u02w")
+surface_material_override/1 = ExtResource("8_gorkr")
+
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=1373492861]
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=423580242]
+shape = ExtResource("11_dj6ud")

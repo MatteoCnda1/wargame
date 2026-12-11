@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless test runner.
 ##   godot --headless --path . --script res://tests/run_tests.gd
-## Runs every test_* method of every res://tests/unit/test_*.gd suite (TestSuite subclasses).
+## Runs every test_* method of every res://tests/unit/test_*.gd suite (TestSuite subclasses),
+## with optional before_all() / after_all() hooks around each suite.
 ## Exit code is 1 if any check failed or any test did not finish.
 
 const SUITES_DIR := "res://tests/unit"
@@ -21,6 +22,8 @@ func _initialize() -> void:
 			push_error("FAIL %s does not extend TestSuite" % file)
 			continue
 		suite.tree = self
+		if suite.has_method("before_all"):
+			await suite.call("before_all")
 		for method: Dictionary in script.get_script_method_list():
 			var method_name: String = method.get("name", "")
 			if not method_name.begins_with("test_"):
@@ -29,6 +32,8 @@ func _initialize() -> void:
 			if finished != true:
 				suite.failed += 1
 				push_error("FAIL %s::%s did not finish (runtime error?)" % [file, method_name])
+		if suite.has_method("after_all"):
+			await suite.call("after_all")
 		print("%s: %d passed, %d failed" % [file, suite.passed, suite.failed])
 		total_passed += suite.passed
 		total_failed += suite.failed

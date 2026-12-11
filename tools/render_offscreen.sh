@@ -5,8 +5,9 @@
 # Usage:
 #   tools/render_offscreen.sh capture <res://scene.tscn> <out_dir> [frames=60] [fps=30]
 #       Writes <out_dir>/frameNNNNNNNN.png (Godot Movie Maker, fixed timestep).
-#   tools/render_offscreen.sh run <res://scene.tscn> [frames=300]
+#   tools/render_offscreen.sh run <res://scene.tscn> [frames=300] [extra godot args...]
 #       Smoke run in real time; check the log for SCRIPT ERROR / ERROR lines.
+#       Extra args are passed to Godot, e.g. `-- --out /tmp/shots` for user args.
 #
 # FPS on the virtual display is capped by the copy to Xvnc (~20 FPS on the RTX 2050):
 # never use it as a performance measurement. Performance is measured in-engine
@@ -75,8 +76,9 @@ case "$MODE" in
 		;;
 	run)
 		FRAMES="${3:-300}"
+		shift $(( $# < 3 ? $# : 3 ))
 		# Xvnc emulates V-Sync at ~1 Hz: without --disable-vsync each frame takes a second.
-		godot --path "$PROJECT_DIR" --resolution "$RESOLUTION" --disable-vsync --quit-after "$FRAMES" "$SCENE"
+		godot --path "$PROJECT_DIR" --resolution "$RESOLUTION" --disable-vsync --quit-after "$FRAMES" "$SCENE" "$@"
 		;;
 	*)
 		echo "Unknown mode: $MODE (capture|run)" >&2
