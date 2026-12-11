@@ -19,3 +19,7 @@ volumetric_fog = false
 glow = true
 grass_spacing = 0.45
 grass_grid = 3
+sky_cloud_steps = 1
+sky_cloud_octaves = 3
+sky_radiance_size = 0
+color_grading = true

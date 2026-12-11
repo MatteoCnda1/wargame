@@ -20,3 +20,7 @@ volumetric_fog_density = 0.0015
 glow = true
 grass_spacing = 0.35
 grass_grid = 5
+sky_cloud_steps = 3
+sky_cloud_octaves = 5
+sky_radiance_size = 2
+color_grading = true

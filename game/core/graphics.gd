@@ -89,6 +89,19 @@ func _configure_environment(env: Environment) -> void:
 		env.volumetric_fog_density = preset.volumetric_fog_density
 		env.volumetric_fog_length = 200.0
 		env.volumetric_fog_anisotropy = 0.3
+	if env.sky != null:
+		env.sky.radiance_size = preset.sky_radiance_size
+		env.sky.process_mode = preset.sky_process_mode
+		if env.sky.sky_material is ShaderMaterial:
+			var sky_mat := env.sky.sky_material as ShaderMaterial
+			sky_mat.set_shader_parameter(&"cloud_steps", preset.sky_cloud_steps)
+			sky_mat.set_shader_parameter(&"cloud_octaves", preset.sky_cloud_octaves)
+	if env.adjustment_color_correction != null and not env.has_meta(&"_base_lut"):
+		env.set_meta(&"_base_lut", env.adjustment_color_correction)
+	if preset.color_grading and env.has_meta(&"_base_lut"):
+		env.adjustment_color_correction = env.get_meta(&"_base_lut") as Texture
+	elif not preset.color_grading:
+		env.adjustment_color_correction = null
 
 
 func _configure_viewport(viewport: Viewport) -> void:
