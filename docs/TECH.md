@@ -204,6 +204,63 @@ Unit (CharacterBody3D)
 Controller → Command → Unit (tick physique) → signaux → Visual / VFX / Audio / UI / Faveur
 ```
 
+### 5.1 Contrat de la phase 2 : simulation et présentation
+
+Ce contrat fixe ce qui passe entre la simulation (`Unit` et ses composants) et la présentation (`UnitVisual`, caméras, sons). Les deux côtés se construisent en parallèle et se branchent à la fin de la phase.
+
+**Commande par tick** : `UnitCommand` (`game/core/commands/`), un objet de données produit par le contrôleur à chaque tick physique, puis appliqué par l'unité. C'est la forme qu'on enverra sur le réseau. Il contient :
+- `tick`, `unit_id` ;
+- `move: Vector2` : direction voulue dans le repère du regard, longueur au plus 1 ;
+- `look_yaw`, `look_pitch` : en radians, dans le repère du monde ;
+- `run`, `sprint`, `crouch` : touches maintenues ;
+- `jump`, `attack_pressed`, `attack_released`, `block`, `dodge` : appuis du tick, sauf `block` qui est maintenu ;
+- `dodge_direction: Vector2`.
+
+Les ordres d'escouade (phase 3) seront d'autres commandes, à part.
+
+**Contrôleurs** : `UnitController.produce(unit, tick) -> UnitCommand`.
+- `PlayerController` lit les actions de l'InputMap (touches physiques, §11 du GDD).
+- `DummyController` ne fait rien, ou bloque.
+- L'IA de la phase 3 sera un autre contrôleur.
+- Changer de contrôleur ne change rien d'autre à l'unité.
+
+**État lu par la présentation** : propriétés publiques de `Unit`, en lecture seule pour la présentation.
+- Identité et mouvement : `unit_id`, `player_id`, `army_id`, `velocity`, `is_on_floor()`, `is_crouching`, `look_yaw`, `look_pitch`.
+- Combat : `combat_state` (enum `CombatState` : `IDLE`, `WINDUP`, `ACTIVE`, `RECOVERY`, `BLOCKING`, `BLOCK_IMPACT`, `DODGING`, `STAGGERED`, `DEAD`), `attack_kind` (`LIGHT` ou `HEAVY`), `combo_index` (0, 1 ou 2), `state_progress` (0 à 1 dans l'état courant), `dodge_direction`.
+- Ressources : `health`, `stamina`.
+
+**Signaux de `Unit`** :
+- `combat_state_changed(state)` ;
+- `attack_started(kind, combo_index)` ;
+- `hit_landed(info)` et `hit_received(info)`, où `info` est un `HitInfo` : attaquant, cible, zone, type de dégât, dégâts, point, direction, bloqué ou non ;
+- `blocked(info)` ;
+- `jumped`, `landed(fall_speed)`, `footstep(foot)` ;
+- `health_changed(value, max)`, `stamina_changed(value, max)`, `exhausted` ;
+- `died(info)`.
+
+**Ce que la présentation fournit** (`UnitVisual`, `game/units/visual/`) :
+- `get_socket(name) -> Node3D`, avec au moins `weapon_r` (main droite), `shield_l` (avant-bras gauche) et `head` (yeux, pour la caméra à la 1re personne) ;
+- `weapon_trace_points() -> Array[Node3D]` : garde et pointe de la lame, suivis par les traces d'arme ;
+- `hitbox_bones() -> Dictionary` : nom d'os → zone (`HEAD`, `TORSO`, `ARMS`, `LEGS`) ;
+- `start_ragdoll(impulse: Vector3)`.
+
+L'`AnimationTree` tourne en mode physique (`callback_mode_process = PHYSICS`), pour que la lame soit au même endroit à chaque tick, quelle que soit l'image affichée.
+
+**Couches de collision** :
+- 3 = `units` : capsules des unités ;
+- 4 = `hitboxes` : zones de dégâts.
+
+Les traces d'arme ne visent que la couche 4.
+
+**Données** (`game/data/`) :
+- `UnitStats` : vitesses, saut, PV, endurance, régénération, coûts.
+- `WeaponData` : dégâts par type, multiplicateurs léger/lourd, durées de préparation, d'action et de récupération, fenêtre d'enchaînement, coûts en endurance, portée.
+- `ShieldData` : réduction au blocage, coût en endurance par impact.
+- `ArmorData` : résistance par type de dégât et par zone, pénalités de vitesse et d'endurance.
+- `DamageRules` : multiplicateurs de zone.
+
+**Dégâts** = base de l'arme (type) × multiplicateur d'attaque × multiplicateur de zone × (1 − résistance de l'armure pour ce type et cette zone). Le calcul est une fonction pure `DamageModel.compute(...)`, testée en headless. Le blocage réduit puis coûte de l'endurance ; à zéro d'endurance, le blocage casse et l'unité est étourdie (`STAGGERED`).
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.
