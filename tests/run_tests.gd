@@ -1,0 +1,36 @@
+extends SceneTree
+## Headless test runner.
+##   godot --headless --path . --script res://tests/run_tests.gd
+## Runs every test_* method of every res://tests/unit/test_*.gd suite (TestSuite subclasses).
+## Exit code is 1 if any check failed or any test did not finish.
+
+const SUITES_DIR := "res://tests/unit"
+
+
+func _initialize() -> void:
+	await process_frame
+	var total_passed := 0
+	var total_failed := 0
+	for file: String in DirAccess.get_files_at(SUITES_DIR):
+		if not (file.begins_with("test_") and file.ends_with(".gd")):
+			continue
+		var script := load(SUITES_DIR.path_join(file)) as GDScript
+		var suite := script.new() as TestSuite
+		if suite == null:
+			total_failed += 1
+			push_error("FAIL %s does not extend TestSuite" % file)
+			continue
+		suite.tree = self
+		for method: Dictionary in script.get_script_method_list():
+			var method_name: String = method.get("name", "")
+			if not method_name.begins_with("test_"):
+				continue
+			var finished: Variant = await suite.call(method_name)
+			if finished != true:
+				suite.failed += 1
+				push_error("FAIL %s::%s did not finish (runtime error?)" % [file, method_name])
+		print("%s: %d passed, %d failed" % [file, suite.passed, suite.failed])
+		total_passed += suite.passed
+		total_failed += suite.failed
+	print("TOTAL: %d passed, %d failed" % [total_passed, total_failed])
+	quit(1 if total_failed > 0 else 0)

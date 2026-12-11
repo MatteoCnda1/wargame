@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://co8lblo7nki4r"
+path="res://.godot/imported/Homing_Laser01.efkefc-cf15c3157e3fe3794e39ed35afa36343.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer_samples/Homing_Laser01.efkefc"
+dest_files=["res://.godot/imported/Homing_Laser01.efkefc-cf15c3157e3fe3794e39ed35afa36343.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

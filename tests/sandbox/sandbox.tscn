@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/sandbox/sandbox.gd" id="1_sandbox"]
+[ext_resource type="Script" path="res://game/camera/debug_free_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://game/ui/debug_overlay.gd" id="3_overlay"]
+[ext_resource type="EffekseerEffect" path="res://assets/vfx/effekseer_samples/Simple_Turbulence_Fireworks.efkefc" id="4_fireworks"]
+[ext_resource type="EffekseerEffect" path="res://assets/vfx/effekseer_samples/Simple_Ring_Shape1.efkefc" id="5_ring"]
+[ext_resource type="EffekseerEffect" path="res://assets/vfx/effekseer_samples/Laser01.efkefc" id="6_laser"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
+sky_horizon_color = Color(0.66, 0.67, 0.69, 1)
+ground_horizon_color = Color(0.66, 0.67, 0.69, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("SkyMaterial_main")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 4
+ssao_enabled = true
+glow_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.32, 0.36, 0.25, 1)
+roughness = 0.95
+
+[sub_resource type="PlaneMesh" id="Mesh_ground"]
+size = Vector2(200, 200)
+
+[sub_resource type="WorldBoundaryShape3D" id="Shape_ground"]
+
+[sub_resource type="StandardMaterial3D" id="Material_reference"]
+albedo_color = Color(0.75, 0.72, 0.65, 1)
+
+[sub_resource type="CapsuleMesh" id="Mesh_human"]
+radius = 0.3
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="Material_crate"]
+albedo_color = Color(0.45, 0.3, 0.18, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="Mesh_crate"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="Shape_crate"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[node name="Sandbox" type="Node3D"]
+script = ExtResource("1_sandbox")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, -35, 0)
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Mesh_ground")
+surface_material_override/0 = SubResource("Material_ground")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("Shape_ground")
+
+[node name="HumanScaleReference" type="MeshInstance3D" parent="."]
+position = Vector3(-1.5, 0.9, 0)
+mesh = SubResource("Mesh_human")
+surface_material_override/0 = SubResource("Material_reference")
+
+[node name="Crates" type="Node3D" parent="."]
+
+[node name="Crate1" type="RigidBody3D" parent="Crates"]
+position = Vector3(1.5, 2, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crates/Crate1"]
+mesh = SubResource("Mesh_crate")
+surface_material_override/0 = SubResource("Material_crate")
+
+[node name="Shape" type="CollisionShape3D" parent="Crates/Crate1"]
+shape = SubResource("Shape_crate")
+
+[node name="Crate2" type="RigidBody3D" parent="Crates"]
+position = Vector3(1.7, 4, 0.2)
+rotation_degrees = Vector3(20, 35, 10)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crates/Crate2"]
+mesh = SubResource("Mesh_crate")
+surface_material_override/0 = SubResource("Material_crate")
+
+[node name="Shape" type="CollisionShape3D" parent="Crates/Crate2"]
+shape = SubResource("Shape_crate")
+
+[node name="Crate3" type="RigidBody3D" parent="Crates"]
+position = Vector3(1.4, 6, -0.2)
+rotation_degrees = Vector3(-15, 60, 25)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crates/Crate3"]
+mesh = SubResource("Mesh_crate")
+surface_material_override/0 = SubResource("Material_crate")
+
+[node name="Shape" type="CollisionShape3D" parent="Crates/Crate3"]
+shape = SubResource("Shape_crate")
+
+[node name="Effects" type="Node3D" parent="."]
+
+[node name="Fireworks" type="EffekseerEmitter3D" parent="Effects"]
+position = Vector3(-5, 0, -6)
+effect = ExtResource("4_fireworks")
+
+[node name="Ring" type="EffekseerEmitter3D" parent="Effects"]
+position = Vector3(0, 0.2, -6)
+effect = ExtResource("5_ring")
+
+[node name="Laser" type="EffekseerEmitter3D" parent="Effects"]
+position = Vector3(5, 1, -6)
+effect = ExtResource("6_laser")
+
+[node name="DebugCamera" type="Camera3D" parent="."]
+position = Vector3(0, 2.5, 7)
+rotation_degrees = Vector3(-8, 0, 0)
+script = ExtResource("2_camera")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("3_overlay")

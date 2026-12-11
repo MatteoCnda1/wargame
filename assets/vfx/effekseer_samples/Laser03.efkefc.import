@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dxxaojy2e4erb"
+path="res://.godot/imported/Laser03.efkefc-d0c929d22baa8ff90a94d59bf01d9240.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer_samples/Laser03.efkefc"
+dest_files=["res://.godot/imported/Laser03.efkefc-d0c929d22baa8ff90a94d59bf01d9240.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

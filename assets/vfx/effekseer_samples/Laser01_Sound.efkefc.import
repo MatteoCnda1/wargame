@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dqc07kf58jg1p"
+path="res://.godot/imported/Laser01_Sound.efkefc-04479b4df2274b4518b3a4e50bda130c.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer_samples/Laser01_Sound.efkefc"
+dest_files=["res://.godot/imported/Laser01_Sound.efkefc-04479b4df2274b4518b3a4e50bda130c.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

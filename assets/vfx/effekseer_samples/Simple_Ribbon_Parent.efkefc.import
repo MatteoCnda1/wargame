@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://bg8ci57iwrt2t"
+path="res://.godot/imported/Simple_Ribbon_Parent.efkefc-54f574ee9f49a8d6f4a49098d9a6ba28.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer_samples/Simple_Ribbon_Parent.efkefc"
+dest_files=["res://.godot/imported/Simple_Ribbon_Parent.efkefc-54f574ee9f49a8d6f4a49098d9a6ba28.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://begpokfb38jxq"
+path="res://.godot/imported/Simple_Sprite_FixedYAxis.efkefc-75a19f4fd79e108c4f63a892ead20ab8.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer_samples/Simple_Sprite_FixedYAxis.efkefc"
+dest_files=["res://.godot/imported/Simple_Sprite_FixedYAxis.efkefc-75a19f4fd79e108c4f63a892ead20ab8.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

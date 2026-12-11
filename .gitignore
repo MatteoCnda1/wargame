@@ -1,0 +1,16 @@
+# Godot
+.godot/
+*.tmp
+
+# Builds and exports
+/build/
+/export/
+
+# Profiling / captures
+/captures/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
