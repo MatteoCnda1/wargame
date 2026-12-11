@@ -15,16 +15,20 @@ uniform float wind_sway = 0.12;
 uniform float wind_speed = 1.1;
 uniform vec2 wind_direction = vec2(1.0, 0.35);
 uniform float leaf_flutter = 0.025;
+// Zero keeps legacy tree flutter unchanged; small plants can opt into a height ramp.
+uniform float leaf_flutter_height = 0.0;
+uniform float wind_reference_height = 10.0;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float phase = dot(origin.xz, vec2(0.13, 0.17));
-	float h = max(VERTEX.y, 0.0) * 0.1;
+	float h = max(VERTEX.y, 0.0) * 0.1 * (10.0 / wind_reference_height);
 	float sway = sin(TIME * wind_speed + phase) * 0.6 + sin(TIME * wind_speed * 2.3 + phase * 1.7) * 0.3;
 	vec3 world_dir = normalize(vec3(wind_direction.x, 0.0, wind_direction.y));
 	vec3 local_dir = normalize(inverse(mat3(MODEL_MATRIX)) * world_dir);
 	VERTEX += local_dir * sway * wind_sway * h * h;
-	VERTEX += NORMAL * sin(TIME * 4.3 + dot(VERTEX, vec3(3.1, 2.3, 1.7)) + phase) * leaf_flutter;
+	float flutter_weight = leaf_flutter_height > 0.0 ? clamp(VERTEX.y / leaf_flutter_height, 0.0, 1.0) : 1.0;
+	VERTEX += NORMAL * sin(TIME * 4.3 + dot(VERTEX, vec3(3.1, 2.3, 1.7)) + phase) * leaf_flutter * flutter_weight;
 }
 
 void fragment() {

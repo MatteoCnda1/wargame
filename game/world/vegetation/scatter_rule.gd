@@ -60,3 +60,9 @@ extends Resource
 @export var collision := true
 ## Collision cylinder radius relative to the trunk radius at breast height.
 @export var collision_radius_scale := 1.0
+## Minimum collider height in meters, even when the mesh is shorter.
+@export var collision_min_height := 1.0
+## Keep placements inside the playable map margin.
+@export var playable_only := false
+## Favor the transition between open ground and forest over deep forest.
+@export var forest_edge_only := false

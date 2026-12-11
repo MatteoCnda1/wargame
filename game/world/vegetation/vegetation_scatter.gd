@@ -111,13 +111,17 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 			_occupy(p, rule.spacing)
 			if rule.collision and meta[variant].x > 0.0:
 				batch.collider_ids[-1] = colliders.size()
-				colliders.add(Vector3(p.x, y, p.y), meta[variant].x * scale * rule.collision_radius_scale, meta[variant].y * scale)
+				colliders.add(Vector3(p.x, y, p.y), meta[variant].x * scale * rule.collision_radius_scale, meta[variant].y * scale, rule.collision_min_height)
 
 
 ## Instances per hectare wanted at `p`, 0 where the rule cannot place anything.
 func _density(rule: ScatterRule, p: Vector2) -> float:
 	var i := builder.index_of(p)
 	if i < 0 or builder.holes[i] != 0:
+		return 0.0
+	var half := builder.layout.half_size()
+	var edge := half - maxf(absf(p.x), absf(p.y))
+	if rule.playable_only and edge < builder.layout.nav_margin:
 		return 0.0
 	var h := builder.heights[i]
 	var altitude := smoothstep(rule.altitude_min - rule.altitude_fade, rule.altitude_min, h) \
@@ -128,15 +132,16 @@ func _density(rule: ScatterRule, p: Vector2) -> float:
 	if _blocked(rule, i):
 		return 0.0
 	var forest := builder.forest_mask(p)
+	var forest_weight := forest
+	if rule.forest_edge_only:
+		forest_weight = 4.0 * forest * (1.0 - forest)
 	var cluster := 1.0
 	if rule.clustering > 0.0:
 		var noise := _cluster.get_noise_2dv(p) * 0.5 + 0.5
 		# Keeps the mean density about the same while gathering instances.
 		cluster = lerpf(1.0, 2.5 * smoothstep(0.45, 0.75, noise), rule.clustering)
-	var density := rule.forest_density * forest + rule.open_density * (1.0 - forest) * cluster
+	var density := rule.forest_density * forest_weight + rule.open_density * (1.0 - forest) * cluster
 	if rule.border_density > 0.0:
-		var half := builder.layout.half_size()
-		var edge := half - maxf(absf(p.x), absf(p.y))
 		var margin := builder.layout.nav_margin
 		density = maxf(density, rule.border_density * (1.0 - smoothstep(margin * 0.5, margin, edge)) * cluster)
 	return density * altitude

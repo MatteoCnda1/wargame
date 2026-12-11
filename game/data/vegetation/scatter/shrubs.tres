@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/shrubs/shrub_02_0.tscn" id="2_shrub"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/shrubs/shrub_02_1.tscn" id="3_shrub"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/shrubs/shrub_02_2.tscn" id="4_shrub"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/shrubs/shrub_02_3.tscn" id="5_shrub"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "shrubs"
+scenes = Array[PackedScene]([ExtResource("2_shrub"), ExtResource("3_shrub"), ExtResource("4_shrub"), ExtResource("5_shrub")])
+scale_min = 0.8
+scale_max = 1.0
+forest_density = 38.0
+open_density = 2.0
+clustering = 1.0
+spacing = 10.0
+slope_max = 32.0
+road_clearance = 4.0
+water_clearance = 5.0
+cave_clearance = 14.0
+sink = 0.04
+lod_ranges = PackedFloat32Array(28, 55, 90)
+last_shadow_lod = 0
+shadow_impostor = 0
+fade_margin = 8.0
+collision = false
+forest_edge_only = true

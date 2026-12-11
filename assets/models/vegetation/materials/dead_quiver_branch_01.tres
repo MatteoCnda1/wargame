@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/dead_quiver_branch_01_albedo.res" id="1_2a6f4"]
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/dead_quiver_branch_01_orm.res" id="2_5nn1p"]
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/dead_quiver_branch_01_normal.res" id="3_h7dqy"]
+
+[resource]
+albedo_texture = ExtResource("1_2a6f4")
+metallic = 1.0
+metallic_texture = ExtResource("2_5nn1p")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_5nn1p")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_h7dqy")
+ao_enabled = true
+ao_texture = ExtResource("2_5nn1p")

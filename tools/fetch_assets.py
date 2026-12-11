@@ -5,6 +5,8 @@ Usage: python3 -I tools/fetch_assets.py <raw_dir>
 
 Every source listed here must also have a line in assets/LICENSES.md once a
 derived file is committed. Downloads are skipped when the file already exists.
+For low vegetation, follow with tools/prepare_vegetation_assets.py and
+godot --headless --path . --script res://tools/extract_low_vegetation.gd.
 """
 import concurrent.futures as cf
 import json
@@ -37,8 +39,10 @@ POLYHAVEN_MODELS = [
     "rock_07",
     "rock_09",
     "fern_02",
-    "shrub_03",
+    "shrub_02",
     "tree_stump_01",
+    "dry_branches_medium_01",
+    "dead_quiver_branch_01",
 ]
 
 # ambientCG leaf atlases (CC0), 1K PNG.

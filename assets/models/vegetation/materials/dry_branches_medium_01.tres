@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/dry_branches_medium_01_albedo.res" id="1_1ppny"]
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/dry_branches_medium_01_orm.res" id="2_xhn7q"]
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/dry_branches_medium_01_normal.res" id="3_u7imd"]
+
+[resource]
+albedo_texture = ExtResource("1_1ppny")
+metallic = 1.0
+metallic_texture = ExtResource("2_xhn7q")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_xhn7q")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_u7imd")
+ao_enabled = true
+ao_texture = ExtResource("2_xhn7q")
