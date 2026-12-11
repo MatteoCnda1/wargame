@@ -71,37 +71,59 @@ func test_cave_entrance_is_open() -> bool:
 	return true
 
 
+## Rules of the low vegetation: small objects that must sit on the ground, with
+## the pivot baked into the mesh (see tools/extract_low_vegetation.gd).
+const LOW_VEGETATION_RULES: Array[String] = ["ferns", "shrubs", "dead_branches", "stumps"]
+## Rules whose instances lie on the ground and are checked against the terrain.
+const GROUND_LEVEL_RULES: Array[String] = ["dead_branches", "stumps"]
+
+
+## The rule that scatters each scene, by scene file.
+func _rule_by_scene() -> Dictionary[String, ScatterRule]:
+	var result: Dictionary[String, ScatterRule] = {}
+	for rule: ScatterRule in _layout.vegetation:
+		for scene: PackedScene in rule.scenes:
+			result[scene.resource_path] = rule
+	return result
+
+
+## Every instance stored in the regions, as (rule, world position). Terrain3D keeps
+## the transforms relative to their region, so the region origin is added.
+func _placed_instances() -> Array[Dictionary]:
+	var rules := _rule_by_scene()
+	var result: Array[Dictionary] = []
+	for region: Terrain3DRegion in _terrain.data.get_regions_active():
+		var origin := Vector3(region.location.x, 0.0, region.location.y) * float(_terrain.region_size) * _terrain.vertex_spacing
+		for mesh_id: int in region.instances:
+			var mesh_asset := _terrain.assets.get_mesh_asset(mesh_id) as Terrain3DMeshAsset
+			if mesh_asset == null or mesh_asset.scene_file == null:
+				continue
+			var rule: ScatterRule = rules.get(mesh_asset.scene_file.resource_path)
+			var cells: Dictionary = region.instances[mesh_id]
+			for cell: Vector2i in cells:
+				for transform: Transform3D in cells[cell][0]:
+					result.append({"rule": rule, "position": transform.origin + origin})
+	return result
+
+
 func test_vegetation_instanced() -> bool:
-	var assets := _terrain.assets
-	check(assets.get_mesh_count() >= 8, "one mesh asset per tree variant (%d)" % assets.get_mesh_count())
+	check(_terrain.assets.get_mesh_count() >= 8, "one mesh asset per variant (%d)" % _terrain.assets.get_mesh_count())
 	# Terrain3DMeshAsset.get_instance_count() is only maintained in the editor:
 	# count the instances stored in the regions.
-	var total := 0
-	var collision_names: Array[String] = []
-	for rule: ScatterRule in _layout.vegetation:
-		if not rule.collision:
-			continue
-		for scene: PackedScene in rule.scenes:
-			collision_names.append(scene.resource_path.get_file().get_basename())
+	var instances := _placed_instances()
 	var expected_colliders := 0
-	for region: Terrain3DRegion in _terrain.data.get_regions_active():
-		for mesh_id: int in region.instances:
-			var cells: Dictionary = region.instances[mesh_id]
-			var mesh_asset := assets.get_mesh_asset(mesh_id) as Terrain3DMeshAsset
-			for cell: Vector2i in cells:
-				var count := (cells[cell][0] as Array).size()
-				total += count
-				if mesh_asset != null and String(mesh_asset.name) in collision_names:
-					expected_colliders += count
-	check(total > 800, "vegetation scattered over the map (%d)" % total)
+	var unknown := 0
+	for instance in instances:
+		var rule: ScatterRule = instance.rule
+		if rule == null:
+			unknown += 1
+		elif rule.collision:
+			expected_colliders += 1
+	check_eq(unknown, 0, "every instance comes from a rule of the layout")
+	check(instances.size() > 800, "vegetation scattered over the map (%d)" % instances.size())
 	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
 	check_eq(colliders.size(), expected_colliders,
-		"colliders match exactly the collision-enabled vegetation (%d / %d)" % [colliders.size(), expected_colliders])
-	for rule: ScatterRule in _layout.vegetation:
-		if rule.rule_name in ["ferns", "shrubs", "dead_branches"]:
-			check(not rule.collision, "%s does not block soldiers" % rule.rule_name)
-		elif rule.rule_name == "stumps":
-			check(rule.collision, "stumps block soldiers")
+		"one collider per instance of a rule with collision (%d / %d)" % [colliders.size(), expected_colliders])
 	# Tree bases are set into the ground, never floating. The reference is the
 	# terrain collision (a ray on layer "world"), not Terrain3D's get_height(),
 	# which reads the pixel without interpolation.
@@ -125,28 +147,53 @@ func test_vegetation_instanced() -> bool:
 	check_eq(invalid, 0, "every trunk is finite and stands on the terrain collision")
 	check(floating < 0.05, "no tree floats (worst %.2f m above ground)" % floating)
 	check(buried < 1.5, "trees and rocks not sunk too deep (worst %.2f m)" % buried)
-	var low_vegetation := 0
-	var low_vegetation_ground_error := 0.0
-	for region: Terrain3DRegion in _terrain.data.get_regions_active():
-		var region_origin := Vector2(region.get("location")) * float(region.region_size)
-		for mesh_id: int in region.instances:
-			var mesh_asset := _terrain.assets.get_mesh_asset(mesh_id) as Terrain3DMeshAsset
-			if mesh_asset == null or not (String(mesh_asset.name).begins_with("tree_stump_01_") or String(mesh_asset.name).begins_with("dry_branches_medium_01_") or String(mesh_asset.name).begins_with("dead_quiver_branch_01_")):
-				continue
-			for cell: Vector2i in region.instances[mesh_id]:
-				var transforms: Array = region.instances[mesh_id][cell][0]
-				for transform: Transform3D in transforms:
-					var base := transform.origin
-					var x := region_origin.x + base.x
-					var z := region_origin.y + base.z
-					var hit := _raycast(Vector3(x, base.y + 30.0, z), Vector3(x, base.y - 30.0, z), 1)
-					if hit.is_empty():
-						continue
-					var error := absf(base.y - (hit.position as Vector3).y)
-					low_vegetation_ground_error = maxf(low_vegetation_ground_error, error)
-					low_vegetation += 1
-	check_eq(low_vegetation, 72, "every stump and branch instance can be checked against terrain")
-	check(low_vegetation_ground_error < 0.5, "stumps and branches sit at ground level (worst %.2f m)" % low_vegetation_ground_error)
+	return true
+
+
+## Stumps and dead branches lie on the ground: checks the placed instances (so the
+## world position computed from the region data too) against the terrain collision.
+func test_ground_level_vegetation() -> bool:
+	var checked := 0
+	var missed := 0
+	var worst := 0.0
+	var worst_sink := 0.0
+	for instance in _placed_instances():
+		var rule: ScatterRule = instance.rule
+		if rule == null or not (rule.rule_name in GROUND_LEVEL_RULES):
+			continue
+		var position: Vector3 = instance.position
+		var hit := _raycast(position + Vector3.UP * 30.0, position + Vector3.DOWN * 30.0, 1)
+		if hit.is_empty():
+			missed += 1
+			continue
+		checked += 1
+		var error := position.y - (hit.position as Vector3).y
+		worst = maxf(worst, error)
+		worst_sink = maxf(worst_sink, -error - rule.sink)
+	check(checked > 0, "stumps and dead branches placed (%d)" % checked)
+	check_eq(missed, 0, "no stump or branch without terrain under it")
+	check(worst < 0.1, "stumps and branches do not float (worst %.2f m above ground)" % worst)
+	check(worst_sink < 0.3, "stumps and branches are not buried (worst %.2f m below their sink)" % worst_sink)
+	return true
+
+
+## Terrain3D draws a LOD mesh at the instance origin and ignores the transform of
+## its node: low vegetation must carry its pivot and rotation in the vertices.
+func test_low_vegetation_pivot_baked() -> bool:
+	for rule: ScatterRule in _layout.vegetation:
+		if not (rule.rule_name in LOW_VEGETATION_RULES):
+			continue
+		for scene: PackedScene in rule.scenes:
+			var root := scene.instantiate()
+			var label := scene.resource_path.get_file().get_basename()
+			for child in root.get_children():
+				check((child as Node3D).transform.is_equal_approx(Transform3D.IDENTITY), "%s: %s keeps the identity transform" % [label, child.name])
+			var box := (root.get_child(0) as MeshInstance3D).mesh.get_aabb()
+			check(absf(box.position.y) < 0.01, "%s: lowest point on the ground (%.3f m)" % [label, box.position.y])
+			check(absf(box.get_center().x) < 0.1 and absf(box.get_center().z) < 0.1, "%s: centered above its origin" % label)
+			if rule.rule_name == "dead_branches":
+				check(box.size.y <= maxf(box.size.x, box.size.z), "%s lies on the ground (%.2f m high, %.2f m long)" % [label, box.size.y, maxf(box.size.x, box.size.z)])
+			root.free()
 	return true
 
 
@@ -156,13 +203,40 @@ func test_tree_trunks_block() -> bool:
 	var tried := 0
 	for k in range(0, colliders.size(), 97):
 		var t := colliders.trunks[k]
-		# Rocks can be lower than a trunk at chest height.
-		var at := Vector3(t.x, t.y + minf(1.2, colliders.heights[k] * 0.5), t.z)
+		# Aimed at the middle of the collider as built (rocks and stumps are low).
+		var height := TreeColliders.collider_height(colliders.heights[k], colliders.minimum_heights[k])
+		var at := Vector3(t.x, t.y + height * 0.5, t.z)
 		var hit := _raycast(at + Vector3(4, 0, 0), at, 2)
 		tried += 1
 		if not hit.is_empty() and hit.collider is TreeColliders:
 			hits += 1
 	check(tried > 5 and hits == tried, "a ray toward a trunk stops on it (%d / %d)" % [hits, tried])
+	return true
+
+
+## A stump collider is as tall as the stump, not as a tree: a ray just above it
+## passes, one at mid-height stops.
+func test_stump_colliders_match_their_height() -> bool:
+	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
+	var stumps := 0
+	var blocked_low := 0
+	var passed_over := 0
+	for k in colliders.size():
+		if colliders.minimum_heights[k] >= 1.0:
+			continue
+		var t := colliders.trunks[k]
+		var height := TreeColliders.collider_height(colliders.heights[k], colliders.minimum_heights[k])
+		stumps += 1
+		var low := Vector3(t.x, t.y + height * 0.5, t.z)
+		var low_hit := _raycast(low + Vector3(4, 0, 0), low, 2)
+		if not low_hit.is_empty() and low_hit.collider is TreeColliders:
+			blocked_low += 1
+		var high := Vector3(t.x, t.y + height + 0.25, t.z)
+		if _raycast(high + Vector3(4, 0, 0), high, 2).is_empty():
+			passed_over += 1
+	check(stumps > 0, "stump colliders exist (%d)" % stumps)
+	check_eq(blocked_low, stumps, "a ray at mid-height stops on every stump")
+	check_eq(passed_over, stumps, "a ray 0.25 m above every stump passes over it")
 	return true
 
 

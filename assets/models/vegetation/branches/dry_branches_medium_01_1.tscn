@@ -4,15 +4,15 @@
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dry_branches_medium_01_1_lod1.res" id="2_ooodm"]
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dry_branches_medium_01_1_lod2.res" id="3_qujyv"]
 
-[node name="DryBranchesMedium011" type="Node3D" unique_id=1688409222]
+[node name="DryBranchesMedium011" type="Node3D" unique_id=776312306]
 
-[node name="DryBranchesMedium011LOD0" type="MeshInstance3D" parent="." unique_id=25449811]
+[node name="DryBranchesMedium011LOD0" type="MeshInstance3D" parent="." unique_id=2034613045]
 mesh = ExtResource("1_j556l")
 
-[node name="DryBranchesMedium011LOD1" type="MeshInstance3D" parent="." unique_id=1582044151]
+[node name="DryBranchesMedium011LOD1" type="MeshInstance3D" parent="." unique_id=200020838]
 cast_shadow = 0
 mesh = ExtResource("2_ooodm")
 
-[node name="DryBranchesMedium011LOD2" type="MeshInstance3D" parent="." unique_id=1719797259]
+[node name="DryBranchesMedium011LOD2" type="MeshInstance3D" parent="." unique_id=858293343]
 cast_shadow = 0
 mesh = ExtResource("3_qujyv")

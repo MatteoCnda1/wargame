@@ -4,15 +4,15 @@
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/shrubs/shrub_02_1_lod1.res" id="2_2s6mg"]
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/shrubs/shrub_02_1_lod2.res" id="3_1duty"]
 
-[node name="Shrub021" type="Node3D" unique_id=1136239508]
+[node name="Shrub021" type="Node3D" unique_id=228097682]
 
-[node name="Shrub021LOD0" type="MeshInstance3D" parent="." unique_id=1330567339]
+[node name="Shrub021LOD0" type="MeshInstance3D" parent="." unique_id=1199378124]
 mesh = ExtResource("1_pg801")
 
-[node name="Shrub021LOD1" type="MeshInstance3D" parent="." unique_id=1810991717]
+[node name="Shrub021LOD1" type="MeshInstance3D" parent="." unique_id=1726965091]
 cast_shadow = 0
 mesh = ExtResource("2_2s6mg")
 
-[node name="Shrub021LOD2" type="MeshInstance3D" parent="." unique_id=1251357878]
+[node name="Shrub021LOD2" type="MeshInstance3D" parent="." unique_id=279320416]
 cast_shadow = 0
 mesh = ExtResource("3_1duty")

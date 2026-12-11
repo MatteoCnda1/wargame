@@ -107,6 +107,18 @@ Le skill [dream-loop](https://github.com/achimala/dream-loop) (MIT) est install�
 - **Contraintes** : headless uniquement, et la performance est vérifiée au bench à chaque passe. Une passe qui fait perdre le budget de la RTX 2050 en réglages bas est refusée.
 - **Prérequis** : Forge accessible à distance sur le PC maison (Wake-on-LAN), à mettre en place avant la première boucle.
 
+### 3.6 Végétation basse (fougères, buissons, souches, branches mortes)
+
+Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_branches_medium_01`, `dead_quiver_branch_01`), préparés par script. Les sources brutes restent dans `scratchpad/raw_assets` (ignoré par Git, avec un `.gdignore` pour que Godot ne l'importe pas). Ordre des commandes, depuis le dossier du projet :
+
+1. `python3 -I tools/fetch_assets.py scratchpad/raw_assets` : télécharge les sources.
+2. `python3 -I tools/prepare_vegetation_assets.py` : copie les textures sous `<asset>_albedo|normal|orm.jpg` et écrit leurs réglages d'import (compression VRAM).
+3. `godot --headless --path . --import`
+4. `godot --headless --path . --script res://tools/extract_low_vegetation.gd` : une scène par variante, trois LODs, un matériau par asset dans `assets/models/vegetation/materials/`.
+5. `godot --headless --path . --import`, puis reconstruction de la carte avec `tools/build_map.gd`.
+
+**Piège Terrain3D** : l'instancier ignore la transformation des nœuds `<Nom>LODn` et dessine le maillage à l'origine de l'instance. Le pivot (au sol, centré) et la rotation propre à chaque asset sont donc appliqués aux sommets, et tous les nœuds restent à l'identité (le test `test_low_vegetation_pivot_baked` le vérifie).
+
 ## 4. Squelette et animations
 
 - **Un seul squelette humanoïde**, celui de MPFB2. Le **retargeting de Godot** (profil humanoïde à l'import) permet de mélanger des animations venues de sources différentes.

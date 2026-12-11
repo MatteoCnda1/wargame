@@ -8,6 +8,9 @@ const CHUNK := 64.0
 ## Cylinders are shared between trunks with the same rounded size.
 const RADIUS_STEP := 0.05
 const HEIGHT_STEP := 0.5
+## Finer step for colliders allowed below 1 m (stumps), where 0.5 m would be a
+## large error.
+const LOW_HEIGHT_STEP := 0.1
 
 @export var data: TreeColliderSet
 ## Layer 2 is "vegetation" (see project settings).
@@ -45,12 +48,19 @@ func _enter_tree() -> void:
 		PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
 		for k in chunks[key]:
 			var t := data.trunks[k]
-			var height := maxf(snappedf(data.heights[k], HEIGHT_STEP), data.minimum_heights[k])
+			var height := collider_height(data.heights[k], data.minimum_heights[k])
 			var shape := _shape(maxf(snappedf(t.w, RADIUS_STEP), RADIUS_STEP), height)
 			var center := Vector3(t.x, t.y + height * 0.5, t.z)
 			PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, center))
 		PhysicsServer3D.body_set_space(body, space)
 		_bodies.append(body)
+
+
+## Height of the cylinder for a trunk of `height` meters whose rule asks for at
+## least `minimum` meters.
+static func collider_height(height: float, minimum: float) -> float:
+	var step := HEIGHT_STEP if minimum >= 1.0 else LOW_HEIGHT_STEP
+	return maxf(snappedf(height, step), minimum)
 
 
 func _exit_tree() -> void:

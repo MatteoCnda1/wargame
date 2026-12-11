@@ -6,7 +6,7 @@ uid="uid://b6op0irsrjy0"
 path.s3tc="res://.godot/imported/dead_quiver_branch_01_albedo.jpg-5d87074cded4dc0ff7ef4c734982db51.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
-"vram_texture": false
+"vram_texture": true
 }
 
 [deps]
@@ -16,13 +16,13 @@ dest_files=["res://.godot/imported/dead_quiver_branch_01_albedo.jpg-5d87074cded4
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

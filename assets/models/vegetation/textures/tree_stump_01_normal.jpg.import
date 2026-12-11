@@ -6,7 +6,7 @@ uid="uid://cnfsy81ton4tq"
 path.s3tc="res://.godot/imported/tree_stump_01_normal.jpg-4e83c9bdc0de883626aa3408d5e718ec.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
-"vram_texture": false
+"vram_texture": true
 }
 
 [deps]
@@ -16,7 +16,7 @@ dest_files=["res://.godot/imported/tree_stump_01_normal.jpg-4e83c9bdc0de883626aa
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -4,15 +4,15 @@
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dead_quiver_branch_01_0_lod1.res" id="2_qnf3j"]
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dead_quiver_branch_01_0_lod2.res" id="3_o7c7x"]
 
-[node name="DeadQuiverBranch010" type="Node3D" unique_id=1053287997]
+[node name="DeadQuiverBranch010" type="Node3D" unique_id=611200514]
 
-[node name="DeadQuiverBranch010LOD0" type="MeshInstance3D" parent="." unique_id=388378162]
+[node name="DeadQuiverBranch010LOD0" type="MeshInstance3D" parent="." unique_id=1048265420]
 mesh = ExtResource("1_w4xs2")
 
-[node name="DeadQuiverBranch010LOD1" type="MeshInstance3D" parent="." unique_id=970076346]
+[node name="DeadQuiverBranch010LOD1" type="MeshInstance3D" parent="." unique_id=2040928177]
 cast_shadow = 0
 mesh = ExtResource("2_qnf3j")
 
-[node name="DeadQuiverBranch010LOD2" type="MeshInstance3D" parent="." unique_id=831814798]
+[node name="DeadQuiverBranch010LOD2" type="MeshInstance3D" parent="." unique_id=33228988]
 cast_shadow = 0
 mesh = ExtResource("3_o7c7x")

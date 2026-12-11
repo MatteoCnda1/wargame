@@ -26,9 +26,14 @@ var builder: TerrainBuilder
 var batches: Array[Batch] = []
 var colliders := TreeColliderSet.new()
 var warnings := PackedStringArray()
+## Per rule name: instances the density asked for (before the spacing checks) and
+## instances placed. Comparing the two shows how much the spacing removes.
+var expected: Dictionary[String, float] = {}
+var placed: Dictionary[String, int] = {}
 
 var _rng := RandomNumberGenerator.new()
 var _cluster := FastNoiseLite.new()
+var _tuft := FastNoiseLite.new()
 ## Occupancy grid: per cell, (x, z, spacing) of the instances placed in it.
 var _occupied: Dictionary[Vector2i, PackedVector3Array] = {}
 var _max_spacing := 0.0
@@ -39,6 +44,9 @@ func _init(terrain_builder: TerrainBuilder) -> void:
 	_cluster.seed = builder.layout.seed + 4242
 	_cluster.frequency = 0.012
 	_cluster.fractal_octaves = 3
+	_tuft.seed = builder.layout.seed + 5353
+	_tuft.frequency = 0.1
+	_tuft.fractal_octaves = 2
 
 
 func scatter(rules: Array[ScatterRule]) -> void:
@@ -96,7 +104,10 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 				saturated = true
 				warnings.append("%s: %.0f per hectare asked, at most %.0f with a spacing of %.1f m" % [
 					rule.rule_name, density, HECTARE / cell_area, step])
-			if density <= 0.0 or roll >= chance:
+			if density <= 0.0:
+				continue
+			expected[rule.rule_name] = expected.get(rule.rule_name, 0.0) + minf(chance, 1.0)
+			if roll >= chance:
 				continue
 			if not _is_free(p, rule.spacing):
 				continue
@@ -109,6 +120,7 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 			batch.footprints.append(footprint)
 			batch.collider_ids.append(-1)
 			_occupy(p, rule.spacing)
+			placed[rule.rule_name] = placed.get(rule.rule_name, 0) + 1
 			if rule.collision and meta[variant].x > 0.0:
 				batch.collider_ids[-1] = colliders.size()
 				colliders.add(Vector3(p.x, y, p.y), meta[variant].x * scale * rule.collision_radius_scale, meta[variant].y * scale, rule.collision_min_height)
@@ -140,7 +152,11 @@ func _density(rule: ScatterRule, p: Vector2) -> float:
 		var noise := _cluster.get_noise_2dv(p) * 0.5 + 0.5
 		# Keeps the mean density about the same while gathering instances.
 		cluster = lerpf(1.0, 2.5 * smoothstep(0.45, 0.75, noise), rule.clustering)
-	var density := rule.forest_density * forest_weight + rule.open_density * (1.0 - forest) * cluster
+	var forest_cluster := 1.0
+	if rule.forest_clustering > 0.0:
+		var tuft_noise := _tuft.get_noise_2dv(p) * 0.5 + 0.5
+		forest_cluster = lerpf(1.0, 2.5 * smoothstep(0.45, 0.75, tuft_noise), rule.forest_clustering)
+	var density := rule.forest_density * forest_weight * forest_cluster + rule.open_density * (1.0 - forest) * cluster
 	if rule.border_density > 0.0:
 		var margin := builder.layout.nav_margin
 		density = maxf(density, rule.border_density * (1.0 - smoothstep(margin * 0.5, margin, edge)) * cluster)

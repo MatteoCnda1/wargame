@@ -6,7 +6,7 @@ uid="uid://bwwg6yipuwbop"
 path.s3tc="res://.godot/imported/dead_quiver_branch_01_normal.jpg-95969624ca72b3191e371494180624b0.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
-"vram_texture": false
+"vram_texture": true
 }
 
 [deps]
@@ -16,7 +16,7 @@ dest_files=["res://.godot/imported/dead_quiver_branch_01_normal.jpg-95969624ca72
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -6,7 +6,7 @@ uid="uid://clhnkcmgalij3"
 path.s3tc="res://.godot/imported/dry_branches_medium_01_orm.jpg-b7a09c4fa66bf7a7e82b401cfbc22a99.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
-"vram_texture": false
+"vram_texture": true
 }
 
 [deps]
@@ -16,13 +16,13 @@ dest_files=["res://.godot/imported/dry_branches_medium_01_orm.jpg-b7a09c4fa66bf7
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

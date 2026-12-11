@@ -1,20 +1,13 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://game/world/vegetation/foliage.gdshader" id="1_fubof"]
-[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/fern_02_albedo.res" id="2_122r1"]
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/fern_02_albedo.jpg" id="2_122r1"]
 
 [resource]
 render_priority = 0
 shader = ExtResource("1_fubof")
 shader_parameter/albedo_texture = ExtResource("2_122r1")
-shader_parameter/albedo_tint = null
-shader_parameter/alpha_cut = null
-shader_parameter/mip_alpha_boost = null
-shader_parameter/transmission = null
-shader_parameter/roughness = null
-shader_parameter/wind_sway = 0.035
-shader_parameter/wind_speed = null
-shader_parameter/wind_direction = null
+shader_parameter/wind_sway = 0.03
 shader_parameter/leaf_flutter = 0.0
-shader_parameter/leaf_flutter_height = 0.45
-shader_parameter/wind_reference_height = null
+shader_parameter/leaf_flutter_height = 0.0
+shader_parameter/wind_reference_height = 0.4

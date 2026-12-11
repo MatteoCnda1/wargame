@@ -22,6 +22,9 @@ extends Resource
 @export var border_density := 0.0
 ## 0: open instances spread evenly. 1: they gather in copses (noise driven).
 @export_range(0.0, 1.0) var clustering := 0.5
+## Same idea inside forest zones, with tufts about 10 m across (ferns, undergrowth).
+## 0 keeps the forest density even, as for trees.
+@export_range(0.0, 1.0) var forest_clustering := 0.0
 ## Minimum distance to any other scattered instance, in meters.
 @export var spacing := 4.0
 

@@ -3,10 +3,13 @@
 
 Usage: python3 -I tools/fetch_assets.py <raw_dir>
 
+Use scratchpad/raw_assets for <raw_dir>: it sits in the project folder but is
+ignored by Git, and gets an empty .gdignore so that Godot does not import it.
+
 Every source listed here must also have a line in assets/LICENSES.md once a
 derived file is committed. Downloads are skipped when the file already exists.
-For low vegetation, follow with tools/prepare_vegetation_assets.py and
-godot --headless --path . --script res://tools/extract_low_vegetation.gd.
+Low vegetation continues with tools/prepare_vegetation_assets.py, then
+tools/extract_low_vegetation.gd (command order in its header).
 """
 import concurrent.futures as cf
 import json
@@ -74,6 +77,8 @@ def main() -> int:
         print(__doc__)
         return 2
     raw = os.path.abspath(sys.argv[1])
+    os.makedirs(raw, exist_ok=True)
+    open(os.path.join(raw, ".gdignore"), "a").close()
     jobs: list[tuple[str, str]] = []
     for asset, res in POLYHAVEN_TEXTURES.items():
         files = polyhaven_files(asset)

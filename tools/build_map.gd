@@ -82,6 +82,9 @@ func _initialize() -> void:
 		(Time.get_ticks_msec() - t0) / 1000.0, scatter.instance_count(), scatter.colliders.size()])
 	for batch in scatter.batches:
 		print("  %s: %d" % [batch.scene.resource_path.get_file().get_basename(), batch.transforms.size()])
+	for rule: ScatterRule in layout.vegetation:
+		print("  rule %s: %d placed of %.0f asked by the density" % [
+			rule.rule_name, scatter.placed.get(rule.rule_name, 0), scatter.expected.get(rule.rule_name, 0.0)])
 	for w in scatter.warnings:
 		print("WARNING: ", w)
 
