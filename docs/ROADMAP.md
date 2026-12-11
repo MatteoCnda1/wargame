@@ -89,9 +89,10 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
   - variation macro et carte de couleur tirée des masques d'érosion ;
   - terre humide près de l'eau.
 - [x] **Falaises et rochers** : environ 320 rochers scannés CC0 (Poly Haven) sur les pentes de 20 à 55°, avec collision et découpe du navmesh (règle `slope_rocks`).
-- [~] **Atmosphère** : ciel procédural avec cumulus et cirrus, disque solaire, étalonnage par LUT 3D (fait par Gemini, en relecture). Reste : un vent commun à l'herbe et aux arbres (paramètres globaux de shader).
-- [~] **Rivière** : courant selon la profondeur, écume des berges, réfraction adoucie (fait par Codex, en relecture). Restent les roseaux.
-- [~] **Végétation basse** : fougères, buissons, souches (Codex, en cours). Restent les fleurs et plusieurs espèces d'herbe.
+- [~] **Atmosphère** : ciel procédural avec cumulus et cirrus sur un dôme courbé, disque solaire, étalonnage par LUT 3D (Gemini, relu par Codex). Restent : un vent commun à l'herbe et aux arbres (paramètres globaux de shader), et le sous-bois presque noir en préréglage haut, à cause de SDFGI (en cours).
+- [~] **Rivière** : courant en deux couches selon la profondeur, lit visible au gué, fin liseré d'écume, reflets du ciel (Codex, relu et contre-relu par Fable). Restent les roseaux.
+- [~] **Végétation basse** : environ 11 500 fougères en touffes, souches et branches mortes en forêt (Codex puis Sonnet, relu par Fable). Restent : un vrai buisson (`shrub_02` se lit comme des brindilles, retiré de la carte), des souches plus lisibles, les fleurs et plusieurs espèces d'herbe, et des plaques d'herbe usée moins visibles.
+- [ ] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (en cours).
 - [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget. **Reporté.** Une première version (branche `t3/octahedral-tree-impostors`, non fusionnée) a été jugée « à refaire » par la relecture : arbres à l'envers, trop sombres, trop étroits, en double avec le LOD2, cuisson non reproductible. Mesure : sur `battle_01` (≈ 1 700 arbres), elle ne fait gagner aucun temps GPU. À reprendre quand les forêts seront plus denses ou quand le bench le justifiera, avec les 16 remarques de la relecture (`docs/REVIEWS.md`, 11/12/2026). À vérifier avant : le fondu entre LOD des arbres actuels marche-t-il vraiment ? Nos shaders écrivent `ALPHA`, ce qui peut écraser le tramage de Godot.
 
 **Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :
