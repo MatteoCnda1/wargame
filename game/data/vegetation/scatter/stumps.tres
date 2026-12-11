@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/stumps/tree_stump_01_0.tscn" id="2_stump"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "stumps"
+scenes = Array[PackedScene]([ExtResource("2_stump")])
+scale_min = 0.75
+scale_max = 1.2
+forest_density = 6.0
+clustering = 0.5
+spacing = 3.0
+slope_max = 25.0
+road_clearance = 4.0
+water_clearance = 5.0
+cave_clearance = 14.0
+sink = 0.02
+footprint_scale = 0.4
+lod_ranges = PackedFloat32Array(25, 50, 80)
+last_shadow_lod = 0
+shadow_impostor = 0
+fade_margin = 5.0
+collision = true
+collision_radius_scale = 1.0
+collision_min_height = 0.3
+playable_only = true

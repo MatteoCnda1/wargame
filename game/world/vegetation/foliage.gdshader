@@ -10,21 +10,27 @@ uniform float alpha_cut : hint_range(0.0, 1.0) = 0.45;
 uniform float mip_alpha_boost : hint_range(0.0, 1.0) = 0.25;
 uniform vec3 transmission : source_color = vec3(0.32, 0.4, 0.12);
 uniform float roughness : hint_range(0.0, 1.0) = 0.78;
-// Sway of the whole crown, in meters at 10 m above the tree base.
+// Sway of the whole plant, in meters at `wind_reference_height` above its base.
 uniform float wind_sway = 0.12;
 uniform float wind_speed = 1.1;
 uniform vec2 wind_direction = vec2(1.0, 0.35);
 uniform float leaf_flutter = 0.025;
+// Defaults (10 m, 0) give the original tree behavior. Low plants set the height
+// at which `wind_sway` applies (their own height) and a height ramp for the leaf
+// flutter, so that thin stems near the ground do not swell and shrink.
+uniform float wind_reference_height = 10.0;
+uniform float leaf_flutter_height = 0.0;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float phase = dot(origin.xz, vec2(0.13, 0.17));
-	float h = max(VERTEX.y, 0.0) * 0.1;
+	float h = max(VERTEX.y, 0.0) * 0.1 * (10.0 / wind_reference_height);
 	float sway = sin(TIME * wind_speed + phase) * 0.6 + sin(TIME * wind_speed * 2.3 + phase * 1.7) * 0.3;
 	vec3 world_dir = normalize(vec3(wind_direction.x, 0.0, wind_direction.y));
 	vec3 local_dir = normalize(inverse(mat3(MODEL_MATRIX)) * world_dir);
 	VERTEX += local_dir * sway * wind_sway * h * h;
-	VERTEX += NORMAL * sin(TIME * 4.3 + dot(VERTEX, vec3(3.1, 2.3, 1.7)) + phase) * leaf_flutter;
+	float flutter_weight = leaf_flutter_height > 0.0 ? clamp(VERTEX.y / leaf_flutter_height, 0.0, 1.0) : 1.0;
+	VERTEX += NORMAL * sin(TIME * 4.3 + dot(VERTEX, vec3(3.1, 2.3, 1.7)) + phase) * leaf_flutter * flutter_weight;
 }
 
 void fragment() {
