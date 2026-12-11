@@ -172,10 +172,7 @@ func _on_step_started(label: String) -> void:
 
 
 func _on_finished() -> void:
-	if _shots_dir != "":
-		get_tree().quit()
-	else:
-		get_tree().quit()
+	get_tree().quit()
 
 
 func _physics_process(delta: float) -> void:
