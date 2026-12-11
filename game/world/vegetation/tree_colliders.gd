@@ -27,6 +27,13 @@ func _enter_tree() -> void:
 		return
 	# Group the trunks per chunk first: each body gets all its shapes before it
 	# enters the space, so the broad phase sees its final bounds at once.
+	# Collision data saved before the per-rule minimum height existed has no
+	# minimum_heights: fall back to the old 1 m floor rather than stop at the
+	# first trunk.
+	if data.minimum_heights.size() != data.size():
+		push_warning("TreeColliders: no per-rule minimum heights in %s, using 1 m; rebuild the map" % data.resource_path)
+		data.minimum_heights.resize(data.size())
+		data.minimum_heights.fill(1.0)
 	var chunks: Dictionary[Vector2i, PackedInt32Array] = {}
 	for k in data.size():
 		var t := data.trunks[k]

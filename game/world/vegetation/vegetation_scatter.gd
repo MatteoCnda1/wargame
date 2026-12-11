@@ -111,7 +111,9 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 				continue
 			if not _is_free(p, rule.spacing):
 				continue
-			var footprint := meta[variant].x * scale * rule.footprint_scale + 0.3
+			var footprint := 0.0
+			if rule.footprint_scale > 0.0:
+				footprint = meta[variant].x * scale * rule.footprint_scale + 0.3
 			var y := _footprint_floor(builder.height_at, p, footprint) - rule.sink
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
 			var batch := variant_batches[variant]

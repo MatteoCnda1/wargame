@@ -337,11 +337,11 @@
 [ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_7.res" id="335_hwwpo"]
 [ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_7.res" id="336_ha2gc"]
 
-[node name="Battle01" type="Node3D" unique_id=1289339856]
+[node name="Battle01" type="Node3D" unique_id=120170952]
 
-[node name="DayEnvironment" type="Node3D" parent="." unique_id=1744083647 instance=ExtResource("1_1ylrr")]
+[node name="DayEnvironment" type="Node3D" parent="." unique_id=2082295046 instance=ExtResource("1_1ylrr")]
 
-[node name="Terrain3D" type="Terrain3D" parent="." unique_id=1089664305]
+[node name="Terrain3D" type="Terrain3D" parent="." unique_id=951519225]
 data_directory = "res://maps/battle_01/terrain"
 material = ExtResource("2_bf6vu")
 assets = ExtResource("3_pknm8")
@@ -350,332 +350,332 @@ displacement_sharpness = 0.5
 top_level = true
 metadata/_edit_lock_ = true
 
-[node name="River" type="MeshInstance3D" parent="." unique_id=1287401823]
+[node name="River" type="MeshInstance3D" parent="." unique_id=1395100120]
 material_override = ExtResource("4_imap6")
 cast_shadow = 0
 mesh = ExtResource("5_whqg7")
 
-[node name="Caves" type="Node3D" parent="." unique_id=299618866]
+[node name="Caves" type="Node3D" parent="." unique_id=1678836086]
 
-[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=573838656]
+[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=2037040652]
 mesh = ExtResource("6_y1vsm")
 surface_material_override/0 = ExtResource("7_c64vg")
 surface_material_override/1 = ExtResource("8_l6d8o")
 
-[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=1075788788]
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=549426638]
 
-[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=74162103]
+[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1053319295]
 shape = ExtResource("9_f8csm")
 
-[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=674062016]
+[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1878213786]
 shape = ExtResource("10_5pba6")
 
-[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1153547249]
+[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=289743627]
 shape = ExtResource("11_rnr4n")
 
-[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=822291224]
+[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1007610910]
 shape = ExtResource("12_ed00e")
 
-[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1140698286]
+[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=809986637]
 shape = ExtResource("13_5dh04")
 
-[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1547606339]
+[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=689345091]
 shape = ExtResource("14_ki2og")
 
-[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1852756392]
+[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=164761557]
 shape = ExtResource("15_cc2lk")
 
-[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1738705750]
+[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=201877000]
 shape = ExtResource("16_f60oo")
 
-[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1309216193]
+[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=426728724]
 shape = ExtResource("17_cdn52")
 
-[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=99941048]
+[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=426312373]
 shape = ExtResource("18_22nmh")
 
-[node name="Shape10" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=656772320]
+[node name="Shape10" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=474631496]
 shape = ExtResource("19_ct87m")
 
-[node name="Shape11" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1345937411]
+[node name="Shape11" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=325176756]
 shape = ExtResource("20_6ejdc")
 
-[node name="Shape12" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1796425530]
+[node name="Shape12" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1591101112]
 shape = ExtResource("21_jqd7q")
 
-[node name="Shape13" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1133413829]
+[node name="Shape13" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=323366210]
 shape = ExtResource("22_nfxiw")
 
-[node name="Shape14" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1563315234]
+[node name="Shape14" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1513705378]
 shape = ExtResource("23_4dfkb")
 
-[node name="Shape15" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=561165866]
+[node name="Shape15" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=452009261]
 shape = ExtResource("24_ya751")
 
-[node name="Shape16" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1934598869]
+[node name="Shape16" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2105537479]
 shape = ExtResource("25_a45og")
 
-[node name="Shape17" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=454545632]
+[node name="Shape17" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=719518474]
 shape = ExtResource("26_cy4yi")
 
-[node name="Shape18" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1627008979]
+[node name="Shape18" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1300407898]
 shape = ExtResource("27_3tsrr")
 
-[node name="Shape19" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1797228807]
+[node name="Shape19" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=807740542]
 shape = ExtResource("28_8vvgd")
 
-[node name="Shape20" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1281883778]
+[node name="Shape20" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1374801631]
 shape = ExtResource("29_13dwl")
 
-[node name="Shape21" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1793366769]
+[node name="Shape21" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1066187374]
 shape = ExtResource("30_7ds02")
 
-[node name="Shape22" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=931931174]
+[node name="Shape22" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2023147784]
 shape = ExtResource("31_5riig")
 
-[node name="Shape23" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=687741042]
+[node name="Shape23" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=161648904]
 shape = ExtResource("32_gl253")
 
-[node name="Shape24" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=957589405]
+[node name="Shape24" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1855403003]
 shape = ExtResource("33_ejyxm")
 
-[node name="Shape25" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1993443402]
+[node name="Shape25" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=824322447]
 shape = ExtResource("34_gs8cq")
 
-[node name="Shape26" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=996142948]
+[node name="Shape26" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1251974238]
 shape = ExtResource("35_2x86p")
 
-[node name="Shape27" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1679337228]
+[node name="Shape27" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=602442919]
 shape = ExtResource("36_krjw0")
 
-[node name="Shape28" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1137949711]
+[node name="Shape28" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2048621546]
 shape = ExtResource("37_2t68h")
 
-[node name="Shape29" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1831098060]
+[node name="Shape29" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=100809284]
 shape = ExtResource("38_esv0l")
 
-[node name="Dressing" type="Node3D" parent="Caves/Cave0" unique_id=1422101194]
+[node name="Dressing" type="Node3D" parent="Caves/Cave0" unique_id=798125428]
 
-[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=542802178]
+[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=128509726]
 transform = Transform3D(2.1533077, 0, 0.515394, 0, 2.2141285, 0, -0.515394, 0, 2.1533077, -126.04076, 26.116123, -246.94753)
 mesh = ExtResource("39_63enn")
 
-[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=151620348]
+[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1934793558]
 transform = Transform3D(0.9725306, 0, 0.23277506, 0, 1, 0, -0.23277509, 0, 0.9725306, -126.04076, 26.116123, -246.94753)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock0Collision" unique_id=1121202571]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock0Collision" unique_id=1459197816]
 shape = ExtResource("40_1puc0")
 
-[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1059300259]
+[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=831484773]
 transform = Transform3D(0.75115913, 0, 1.4523876, 0, 1.635136, 0, -1.4523876, 0, 0.75115913, -127.07948, 26.480623, -248.53499)
 mesh = ExtResource("41_y72pg")
 
-[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=24805243]
+[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1289559477]
 transform = Transform3D(0.45938632, 0, 0.8882366, 0, 1, 0, -0.8882366, 0, 0.45938632, -127.07948, 26.480623, -248.53499)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock1Collision" unique_id=1324899093]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock1Collision" unique_id=216901994]
 shape = ExtResource("42_i8d0l")
 
-[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=963270002]
+[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=833776602]
 transform = Transform3D(-1.293064, 0, -1.2731525, 0, 1.8146436, 0, 1.2731525, 0, -1.293064, -127.53003, 25.456419, -245.99347)
 mesh = ExtResource("43_dgdc6")
 
-[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=899781429]
+[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1550996428]
 transform = Transform3D(-0.71257186, 0, -0.7015992, 0, 1, 0, 0.7015992, 0, -0.71257186, -127.53003, 25.456419, -245.99347)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock2Collision" unique_id=316718897]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock2Collision" unique_id=971193103]
 shape = ExtResource("44_qa2j4")
 
-[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=524094087]
+[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1394128121]
 transform = Transform3D(-1.0788314, 0, -2.043156, 0, 2.31049, 0, 2.043156, 0, -1.0788314, -112.142876, 23.804508, -246.11632)
 mesh = ExtResource("45_qaks6")
 
-[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1037282257]
+[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1569346135]
 transform = Transform3D(-0.46692756, 0, -0.8842955, 0, 1, 0, 0.8842955, 0, -0.46692756, -112.142876, 23.804508, -246.11632)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock3Collision" unique_id=1320274843]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock3Collision" unique_id=384412338]
 shape = ExtResource("46_u0tkh")
 
-[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1111903422]
+[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1800984868]
 transform = Transform3D(0.6781378, 0, 1.7373496, 0, 1.8650079, 0, -1.7373496, 0, 0.6781378, -112.379234, 24.020878, -247.3065)
 mesh = ExtResource("45_qaks6")
 
-[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1932676839]
+[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=2019670922]
 transform = Transform3D(0.36361122, 0, 0.93155074, 0, 1, 0, -0.9315508, 0, 0.36361122, -112.379234, 24.020878, -247.3065)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock4Collision" unique_id=1374458661]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock4Collision" unique_id=1038052114]
 shape = ExtResource("47_77igw")
 
-[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1490535350]
+[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=711910118]
 transform = Transform3D(-1.313444, 0, -1.0159475, 0, 1.6605072, 0, 1.0159475, 0, -1.313444, -113.359764, 23.206553, -244.90279)
 mesh = ExtResource("43_dgdc6")
 
-[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1982532313]
+[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1790948594]
 transform = Transform3D(-0.7909896, 0, -0.6118296, 0, 1, 0, 0.6118296, 0, -0.7909896, -113.359764, 23.206553, -244.90279)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock5Collision" unique_id=1071205761]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock5Collision" unique_id=415775745]
 shape = ExtResource("48_g1p1v")
 
-[node name="Rock6" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1732066731]
+[node name="Rock6" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=797269220]
 transform = Transform3D(0.750795, 0, 1.8244797, 0, 1.9729215, 0, -1.8244797, 0, 0.750795, -45.99562, 30.239601, -374.55536)
 mesh = ExtResource("41_y72pg")
 
-[node name="Rock6Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=123692517]
+[node name="Rock6Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1902358697]
 transform = Transform3D(0.38054988, 0, 0.92476034, 0, 1, 0, -0.9247604, 0, 0.38054988, -45.99562, 30.239601, -374.55536)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock6Collision" unique_id=1774456527]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock6Collision" unique_id=1040818529]
 shape = ExtResource("49_jusec")
 
-[node name="Rock7" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=122150147]
+[node name="Rock7" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=2087317955]
 transform = Transform3D(1.9509265, 0, 0.23300882, 0, 1.964792, 0, -0.23300882, 0, 1.9509265, -46.636723, 32.133766, -373.50043)
 mesh = ExtResource("50_l6xlj")
 
-[node name="Rock7Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=2006871857]
+[node name="Rock7Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1906240962]
 transform = Transform3D(0.99294305, 0, 0.118592106, 0, 1, 0, -0.118592106, 0, 0.99294305, -46.636723, 32.133766, -373.50043)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock7Collision" unique_id=1020205589]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock7Collision" unique_id=2031836324]
 shape = ExtResource("51_cmt3o")
 
-[node name="Rock8" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1155808457]
+[node name="Rock8" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=644729113]
 transform = Transform3D(0.9837152, 0, 1.1885372, 0, 1.5428274, 0, -1.1885372, 0, 0.9837152, -45.277637, 30.187159, -375.71576)
 mesh = ExtResource("52_0plqk")
 
-[node name="Rock8Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=170988422]
+[node name="Rock8Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=890611678]
 transform = Transform3D(0.6376055, 0, 0.7703631, 0, 1, 0, -0.7703631, 0, 0.6376055, -45.277637, 30.187159, -375.71576)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock8Collision" unique_id=881589646]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock8Collision" unique_id=428127936]
 shape = ExtResource("53_dprb7")
 
-[node name="Rock9" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1048828525]
+[node name="Rock9" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=659570010]
 transform = Transform3D(-1.2687573, 0, 1.6387051, 0, 2.0724623, 0, -1.6387051, 0, -1.2687573, -56.99665, 27.387438, -382.08752)
 mesh = ExtResource("39_63enn")
 
-[node name="Rock9Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=919673820]
+[node name="Rock9Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1816902149]
 transform = Transform3D(-0.61219805, 0, 0.7907044, 0, 1, 0, -0.7907044, 0, -0.61219805, -56.99665, 27.387438, -382.08752)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock9Collision" unique_id=648366399]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock9Collision" unique_id=1141622091]
 shape = ExtResource("54_p7tuh")
 
-[node name="Rock10" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1973487488]
+[node name="Rock10" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=345910655]
 transform = Transform3D(1.4438488, 0, -1.298415, 0, 1.9417983, 0, 1.298415, 0, 1.4438488, -58.10144, 28.231277, -380.75134)
 mesh = ExtResource("41_y72pg")
 
-[node name="Rock10Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=840042558]
+[node name="Rock10Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=407151439]
 transform = Transform3D(0.7435627, 0, -0.66866624, 0, 1, 0, 0.66866624, 0, 0.7435627, -58.10144, 28.231277, -380.75134)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock10Collision" unique_id=1931414176]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock10Collision" unique_id=689273910]
 shape = ExtResource("55_p5lf8")
 
-[node name="Rock11" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=452282304]
+[node name="Rock11" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1041113508]
 transform = Transform3D(1.1778467, 0, 1.0655189, 0, 1.5882863, 0, -1.0655189, 0, 1.1778467, -56.5671, 26.275614, -383.05695)
 mesh = ExtResource("56_ptiry")
 
-[node name="Rock11Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=865080218]
+[node name="Rock11Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=503063297]
 transform = Transform3D(0.7415834, 0, 0.67086077, 0, 1, 0, -0.67086077, 0, 0.7415834, -56.5671, 26.275614, -383.05695)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock11Collision" unique_id=1890146855]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock11Collision" unique_id=1706222839]
 shape = ExtResource("57_adflq")
 
-[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=702251627]
+[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=1496055501]
 mesh = ExtResource("58_wdje5")
 surface_material_override/0 = ExtResource("7_c64vg")
 surface_material_override/1 = ExtResource("8_l6d8o")
 
-[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=1729969792]
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=305941954]
 
-[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1266433875]
+[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=38409629]
 shape = ExtResource("59_ft1wa")
 
-[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1486127056]
+[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=159974161]
 shape = ExtResource("60_xy8ot")
 
-[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1027786966]
+[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1395559703]
 shape = ExtResource("61_o4uvq")
 
-[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1748438180]
+[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=515248861]
 shape = ExtResource("62_ua3ma")
 
-[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=673515044]
+[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1749898692]
 shape = ExtResource("63_7moom")
 
-[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=167654964]
+[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=767708177]
 shape = ExtResource("64_1vucr")
 
-[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1835860235]
+[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=2097911693]
 shape = ExtResource("65_odvwb")
 
-[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=223159376]
+[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=861881853]
 shape = ExtResource("66_ntn4m")
 
-[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1950990997]
+[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1519704815]
 shape = ExtResource("67_m8paj")
 
-[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=365236366]
+[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1355832626]
 shape = ExtResource("68_2avj1")
 
-[node name="Dressing" type="Node3D" parent="Caves/Cave1" unique_id=1630711803]
+[node name="Dressing" type="Node3D" parent="Caves/Cave1" unique_id=1629561618]
 
-[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=993069554]
+[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1837511792]
 transform = Transform3D(-0.56781375, 0, 1.9906386, 0, 2.0700374, 0, -1.9906386, 0, -0.56781375, -305.5135, 24.714655, -275.9841)
 mesh = ExtResource("39_63enn")
 
-[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=156124868]
+[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1096959945]
 transform = Transform3D(-0.2743012, 0, 0.9616438, 0, 1, 0, -0.9616438, 0, -0.2743012, -305.5135, 24.714655, -275.9841)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock0Collision" unique_id=438425997]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock0Collision" unique_id=1399774423]
 shape = ExtResource("69_6f4s1")
 
-[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=133073741]
+[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=775592578]
 transform = Transform3D(-0.88346493, 0, -1.6764432, 0, 1.894986, 0, 1.6764432, 0, -0.88346493, -307.36295, 24.998974, -276.80988)
 mesh = ExtResource("41_y72pg")
 
-[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=394710338]
+[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=2091548548]
 transform = Transform3D(-0.46621186, 0, -0.8846731, 0, 1, 0, 0.8846731, 0, -0.46621186, -307.36295, 24.998974, -276.80988)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock1Collision" unique_id=1294072025]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock1Collision" unique_id=565493763]
 shape = ExtResource("70_kyg8w")
 
-[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=2071106543]
+[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1204010702]
 transform = Transform3D(-0.90295905, 0, -1.2826117, 0, 1.5685751, 0, 1.2826117, 0, -0.90295905, -306.32956, 24.095455, -274.14008)
 mesh = ExtResource("71_3ptxk")
 
-[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=2043940374]
+[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=728784359]
 transform = Transform3D(-0.57565564, 0, -0.8176922, 0, 1, 0, 0.8176923, 0, -0.57565564, -306.32956, 24.095455, -274.14008)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock2Collision" unique_id=2126027356]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock2Collision" unique_id=10960225]
 shape = ExtResource("72_xv8yl")
 
-[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1131823712]
+[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=117297259]
 transform = Transform3D(-1.9416435, 0, -0.6926846, 0, 2.0615022, 0, 0.6926846, 0, -1.9416435, -294.71936, 25.378227, -277.18945)
 mesh = ExtResource("50_l6xlj")
 
-[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=289967241]
+[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=418914613]
 transform = Transform3D(-0.94185853, 0, -0.33600962, 0, 1, 0, 0.33600962, 0, -0.94185853, -294.71936, 25.378227, -277.18945)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock3Collision" unique_id=207353815]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock3Collision" unique_id=1703464234]
 shape = ExtResource("73_iecm6")
 
-[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=375014448]
+[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1395503424]
 transform = Transform3D(1.3449217, 0, 1.1779824, 0, 1.7878639, 0, -1.1779824, 0, 1.3449217, -294.2482, 26.069616, -279.15833)
 mesh = ExtResource("50_l6xlj")
 
-[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=131009808]
+[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=2126103686]
 transform = Transform3D(0.7522507, 0, 0.6588771, 0, 1, 0, -0.6588771, 0, 0.7522507, -294.2482, 26.069616, -279.15833)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock4Collision" unique_id=342110403]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock4Collision" unique_id=1399277130]
 shape = ExtResource("74_m2ctn")
 
-[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1690331580]
+[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=115583529]
 transform = Transform3D(-0.34782422, 0, 1.5908357, 0, 1.6284164, 0, -1.5908357, 0, -0.34782422, -293.43204, 25.340189, -276.38315)
 mesh = ExtResource("52_0plqk")
 
-[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=126162081]
+[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=38053667]
 transform = Transform3D(-0.21359661, 0, 0.976922, 0, 1, 0, -0.976922, 0, -0.21359661, -293.43204, 25.340189, -276.38315)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock5Collision" unique_id=587907870]
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock5Collision" unique_id=621336464]
 shape = ExtResource("75_pn0wn")
 
-[node name="Grass" type="Node3D" parent="." unique_id=1911937229 node_paths=PackedStringArray("terrain")]
+[node name="Grass" type="Node3D" parent="." unique_id=1310868562 node_paths=PackedStringArray("terrain")]
 script = ExtResource("76_qe2ym")
 terrain = NodePath("../Terrain3D")
 process_material = ExtResource("77_75kg0")
@@ -684,776 +684,776 @@ texture_density = PackedFloat32Array(1, 0, 0, 0.05, 0, 0.2, 0.55, 0.05, 0.6, 0)
 texture_colors = PackedColorArray(0.1070231, 0.13843161, 0.025186857, 1, 0.08021981, 0.056128494, 0.0343398, 1, 0.072271846, 0.02415763, 0.008568125, 1, 0.06662594, 0.051269453, 0.033104762, 1, 0.17788841, 0.13843161, 0.093058966, 1, 0.2663556, 0.22696589, 0.099898726, 1, 0.29613826, 0.2746773, 0.08865559, 1, 0.2746773, 0.20155624, 0.13563332, 1, 0.072271846, 0.070360094, 0.009134057, 1, 0.14412846, 0.09758735, 0.029556833, 1)
 seed = 1
 
-[node name="TreeCollision" type="Node3D" parent="." unique_id=1663733498]
+[node name="TreeCollision" type="Node3D" parent="." unique_id=1226331924]
 script = ExtResource("79_o3j6s")
 data = ExtResource("80_kdb1k")
 
-[node name="Navigation" type="Node3D" parent="." unique_id=370886855]
+[node name="Navigation" type="Node3D" parent="." unique_id=2065641065]
 
-[node name="Chunk_-8_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1205837210]
+[node name="Chunk_-8_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1776984987]
 navigation_mesh = ExtResource("81_7k5ck")
 
-[node name="Chunk_-7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1361311717]
+[node name="Chunk_-7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=441014457]
 navigation_mesh = ExtResource("82_xqxg8")
 
-[node name="Chunk_-6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=892082511]
+[node name="Chunk_-6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=443059802]
 navigation_mesh = ExtResource("83_bx6re")
 
-[node name="Chunk_-5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1804510324]
+[node name="Chunk_-5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1877514220]
 navigation_mesh = ExtResource("84_gkf3k")
 
-[node name="Chunk_-4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1494670128]
+[node name="Chunk_-4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=668471272]
 navigation_mesh = ExtResource("85_otxay")
 
-[node name="Chunk_-3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=731772260]
+[node name="Chunk_-3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1611996284]
 navigation_mesh = ExtResource("86_jrjv3")
 
-[node name="Chunk_-2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=2114454100]
+[node name="Chunk_-2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=362947354]
 navigation_mesh = ExtResource("87_0pva6")
 
-[node name="Chunk_-1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=602880370]
+[node name="Chunk_-1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=470945996]
 navigation_mesh = ExtResource("88_w1ome")
 
-[node name="Chunk_0_-8" type="NavigationRegion3D" parent="Navigation" unique_id=588654950]
+[node name="Chunk_0_-8" type="NavigationRegion3D" parent="Navigation" unique_id=905065242]
 navigation_mesh = ExtResource("89_uc3jr")
 
-[node name="Chunk_1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=886637532]
+[node name="Chunk_1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1018464156]
 navigation_mesh = ExtResource("90_byhaj")
 
-[node name="Chunk_2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1440390559]
+[node name="Chunk_2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1041373164]
 navigation_mesh = ExtResource("91_06n5x")
 
-[node name="Chunk_3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=31313977]
+[node name="Chunk_3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1723088140]
 navigation_mesh = ExtResource("92_1m8ua")
 
-[node name="Chunk_4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=728780833]
+[node name="Chunk_4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=2146635548]
 navigation_mesh = ExtResource("93_xc2kg")
 
-[node name="Chunk_5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1613210129]
+[node name="Chunk_5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=269179557]
 navigation_mesh = ExtResource("94_reshy")
 
-[node name="Chunk_6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=461943499]
+[node name="Chunk_6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1098648106]
 navigation_mesh = ExtResource("95_8tvcu")
 
-[node name="Chunk_7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=981463166]
+[node name="Chunk_7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=978807627]
 navigation_mesh = ExtResource("96_y40ot")
 
-[node name="Chunk_-8_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1599804043]
+[node name="Chunk_-8_-7" type="NavigationRegion3D" parent="Navigation" unique_id=37303148]
 navigation_mesh = ExtResource("97_xs5fc")
 
-[node name="Chunk_-7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=727601515]
+[node name="Chunk_-7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=2101141080]
 navigation_mesh = ExtResource("98_fa83q")
 
-[node name="Chunk_-6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=448245286]
+[node name="Chunk_-6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1559839198]
 navigation_mesh = ExtResource("99_gmmvy")
 
-[node name="Chunk_-5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=82171392]
+[node name="Chunk_-5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=259483429]
 navigation_mesh = ExtResource("100_wkk00")
 
-[node name="Chunk_-4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1420848144]
+[node name="Chunk_-4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=987544359]
 navigation_mesh = ExtResource("101_q4mn6")
 
-[node name="Chunk_-3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1963123069]
+[node name="Chunk_-3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=152794124]
 navigation_mesh = ExtResource("102_8nm8y")
 
-[node name="Chunk_-2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1373886414]
+[node name="Chunk_-2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1847837458]
 navigation_mesh = ExtResource("103_3dpr5")
 
-[node name="Chunk_-1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1574706001]
+[node name="Chunk_-1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1098512727]
 navigation_mesh = ExtResource("104_35ska")
 
-[node name="Chunk_0_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1989072633]
+[node name="Chunk_0_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1535661944]
 navigation_mesh = ExtResource("105_bgvf6")
 
-[node name="Chunk_1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1380229219]
+[node name="Chunk_1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=180222983]
 navigation_mesh = ExtResource("106_sdnb4")
 
-[node name="Chunk_2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=59669406]
+[node name="Chunk_2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=2022957090]
 navigation_mesh = ExtResource("107_8qss3")
 
-[node name="Chunk_3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1177473302]
+[node name="Chunk_3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1839333166]
 navigation_mesh = ExtResource("108_7mtbf")
 
-[node name="Chunk_4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1925166141]
+[node name="Chunk_4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=486096463]
 navigation_mesh = ExtResource("109_7ik3l")
 
-[node name="Chunk_5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1063101394]
+[node name="Chunk_5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1595728423]
 navigation_mesh = ExtResource("110_fnb3f")
 
-[node name="Chunk_6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=359803894]
+[node name="Chunk_6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=90849825]
 navigation_mesh = ExtResource("111_prdyo")
 
-[node name="Chunk_7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1359139441]
+[node name="Chunk_7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=152792133]
 navigation_mesh = ExtResource("112_r43b4")
 
-[node name="Chunk_-8_-6" type="NavigationRegion3D" parent="Navigation" unique_id=511960324]
+[node name="Chunk_-8_-6" type="NavigationRegion3D" parent="Navigation" unique_id=693737443]
 navigation_mesh = ExtResource("113_0ya6r")
 
-[node name="Chunk_-7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=879496168]
+[node name="Chunk_-7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=760469835]
 navigation_mesh = ExtResource("114_sp0t8")
 
-[node name="Chunk_-6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=738022416]
+[node name="Chunk_-6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=628911628]
 navigation_mesh = ExtResource("115_lhjcv")
 
-[node name="Chunk_-5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=2054618813]
+[node name="Chunk_-5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1367471145]
 navigation_mesh = ExtResource("116_8tdnx")
 
-[node name="Chunk_-4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1221320070]
+[node name="Chunk_-4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=918168578]
 navigation_mesh = ExtResource("117_unufi")
 
-[node name="Chunk_-3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1046795464]
+[node name="Chunk_-3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1385095043]
 navigation_mesh = ExtResource("118_tmyuu")
 
-[node name="Chunk_-2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1945890067]
+[node name="Chunk_-2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1522877727]
 navigation_mesh = ExtResource("119_5x03w")
 
-[node name="Chunk_-1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=559747662]
+[node name="Chunk_-1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=96454843]
 navigation_mesh = ExtResource("120_e1cdr")
 
-[node name="Chunk_0_-6" type="NavigationRegion3D" parent="Navigation" unique_id=719844531]
+[node name="Chunk_0_-6" type="NavigationRegion3D" parent="Navigation" unique_id=2016954628]
 navigation_mesh = ExtResource("121_50w8x")
 
-[node name="Chunk_1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1441335664]
+[node name="Chunk_1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=417930558]
 navigation_mesh = ExtResource("122_fy78d")
 
-[node name="Chunk_2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1169778848]
+[node name="Chunk_2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=25538357]
 navigation_mesh = ExtResource("123_a5xxw")
 
-[node name="Chunk_3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=521978081]
+[node name="Chunk_3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=530276015]
 navigation_mesh = ExtResource("124_10fcy")
 
-[node name="Chunk_4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1704106066]
+[node name="Chunk_4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1456302049]
 navigation_mesh = ExtResource("125_m2euc")
 
-[node name="Chunk_5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=51464334]
+[node name="Chunk_5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1114223638]
 navigation_mesh = ExtResource("126_uvubx")
 
-[node name="Chunk_6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1149331090]
+[node name="Chunk_6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=298738010]
 navigation_mesh = ExtResource("127_g5f17")
 
-[node name="Chunk_7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=198942586]
+[node name="Chunk_7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=946302094]
 navigation_mesh = ExtResource("128_kmyop")
 
-[node name="Chunk_-8_-5" type="NavigationRegion3D" parent="Navigation" unique_id=313741791]
+[node name="Chunk_-8_-5" type="NavigationRegion3D" parent="Navigation" unique_id=843365480]
 navigation_mesh = ExtResource("129_od1bt")
 
-[node name="Chunk_-7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1982978290]
+[node name="Chunk_-7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1434470506]
 navigation_mesh = ExtResource("130_6olde")
 
-[node name="Chunk_-6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=421783440]
+[node name="Chunk_-6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=384485919]
 navigation_mesh = ExtResource("131_os07x")
 
-[node name="Chunk_-5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1403068659]
+[node name="Chunk_-5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1619451719]
 navigation_mesh = ExtResource("132_ixt88")
 
-[node name="Chunk_-4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1291382634]
+[node name="Chunk_-4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=579427445]
 navigation_mesh = ExtResource("133_l0dbw")
 
-[node name="Chunk_-3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1786673675]
+[node name="Chunk_-3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=25892311]
 navigation_mesh = ExtResource("134_7ofyw")
 
-[node name="Chunk_-2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=479861008]
+[node name="Chunk_-2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=89803413]
 navigation_mesh = ExtResource("135_3nqsw")
 
-[node name="Chunk_-1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=12314161]
+[node name="Chunk_-1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=99528140]
 navigation_mesh = ExtResource("136_d46cr")
 
-[node name="Chunk_0_-5" type="NavigationRegion3D" parent="Navigation" unique_id=309443468]
+[node name="Chunk_0_-5" type="NavigationRegion3D" parent="Navigation" unique_id=704817258]
 navigation_mesh = ExtResource("137_6fo16")
 
-[node name="Chunk_1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=274645712]
+[node name="Chunk_1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1221903951]
 navigation_mesh = ExtResource("138_1mwa0")
 
-[node name="Chunk_2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1137904482]
+[node name="Chunk_2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1966958734]
 navigation_mesh = ExtResource("139_noxru")
 
-[node name="Chunk_3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1502593718]
+[node name="Chunk_3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=407077388]
 navigation_mesh = ExtResource("140_tquag")
 
-[node name="Chunk_4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1927483347]
+[node name="Chunk_4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1237401414]
 navigation_mesh = ExtResource("141_u2gln")
 
-[node name="Chunk_5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=626910403]
+[node name="Chunk_5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=2099776347]
 navigation_mesh = ExtResource("142_4i1ip")
 
-[node name="Chunk_6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1749519773]
+[node name="Chunk_6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=569900855]
 navigation_mesh = ExtResource("143_17kmw")
 
-[node name="Chunk_7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=860505417]
+[node name="Chunk_7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1780750059]
 navigation_mesh = ExtResource("144_4vc12")
 
-[node name="Chunk_-8_-4" type="NavigationRegion3D" parent="Navigation" unique_id=549718217]
+[node name="Chunk_-8_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1488287247]
 navigation_mesh = ExtResource("145_qimsi")
 
-[node name="Chunk_-7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1195901607]
+[node name="Chunk_-7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=650194307]
 navigation_mesh = ExtResource("146_jfsek")
 
-[node name="Chunk_-6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1019645131]
+[node name="Chunk_-6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=34116960]
 navigation_mesh = ExtResource("147_u0six")
 
-[node name="Chunk_-5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=468881549]
+[node name="Chunk_-5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1859047836]
 navigation_mesh = ExtResource("148_k4uin")
 
-[node name="Chunk_-4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=87201669]
+[node name="Chunk_-4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1090728219]
 navigation_mesh = ExtResource("149_hexqy")
 
-[node name="Chunk_-3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1702293802]
+[node name="Chunk_-3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1123196764]
 navigation_mesh = ExtResource("150_fc3ab")
 
-[node name="Chunk_-2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1152601521]
+[node name="Chunk_-2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=368093611]
 navigation_mesh = ExtResource("151_tq7ls")
 
-[node name="Chunk_-1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=801284006]
+[node name="Chunk_-1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=190892491]
 navigation_mesh = ExtResource("152_12mop")
 
-[node name="Chunk_0_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1162878469]
+[node name="Chunk_0_-4" type="NavigationRegion3D" parent="Navigation" unique_id=247296799]
 navigation_mesh = ExtResource("153_11jus")
 
-[node name="Chunk_1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=697129257]
+[node name="Chunk_1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=2068268268]
 navigation_mesh = ExtResource("154_031x7")
 
-[node name="Chunk_2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=2102992452]
+[node name="Chunk_2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=417706876]
 navigation_mesh = ExtResource("155_hvqyc")
 
-[node name="Chunk_3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=686226018]
+[node name="Chunk_3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=635407197]
 navigation_mesh = ExtResource("156_3wjd1")
 
-[node name="Chunk_4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=65192341]
+[node name="Chunk_4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=635804555]
 navigation_mesh = ExtResource("157_gjw8g")
 
-[node name="Chunk_5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=308640046]
+[node name="Chunk_5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=818353695]
 navigation_mesh = ExtResource("158_u6ux0")
 
-[node name="Chunk_6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=136236168]
+[node name="Chunk_6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1754335693]
 navigation_mesh = ExtResource("159_q76vr")
 
-[node name="Chunk_7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=726995574]
+[node name="Chunk_7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1115941996]
 navigation_mesh = ExtResource("160_d3yuq")
 
-[node name="Chunk_-8_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1036055608]
+[node name="Chunk_-8_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1805819723]
 navigation_mesh = ExtResource("161_c3qem")
 
-[node name="Chunk_-7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1486625502]
+[node name="Chunk_-7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1381079079]
 navigation_mesh = ExtResource("162_xfxfo")
 
-[node name="Chunk_-6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=300588307]
+[node name="Chunk_-6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=104865562]
 navigation_mesh = ExtResource("163_m06u3")
 
-[node name="Chunk_-5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=759053622]
+[node name="Chunk_-5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=2134196279]
 navigation_mesh = ExtResource("164_s7qg7")
 
-[node name="Chunk_-4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1986364732]
+[node name="Chunk_-4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=559470783]
 navigation_mesh = ExtResource("165_pf1fx")
 
-[node name="Chunk_-3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1705370915]
+[node name="Chunk_-3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1269706967]
 navigation_mesh = ExtResource("166_0l5an")
 
-[node name="Chunk_-2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=2059314257]
+[node name="Chunk_-2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1308515806]
 navigation_mesh = ExtResource("167_1p8hu")
 
-[node name="Chunk_-1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=600898152]
+[node name="Chunk_-1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=726702103]
 navigation_mesh = ExtResource("168_1o6bv")
 
-[node name="Chunk_0_-3" type="NavigationRegion3D" parent="Navigation" unique_id=784584580]
+[node name="Chunk_0_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1255752267]
 navigation_mesh = ExtResource("169_uulvj")
 
-[node name="Chunk_1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=518653212]
+[node name="Chunk_1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1910614832]
 navigation_mesh = ExtResource("170_sbk7i")
 
-[node name="Chunk_2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=84837528]
+[node name="Chunk_2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=716658976]
 navigation_mesh = ExtResource("171_g5qkd")
 
-[node name="Chunk_3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1115394098]
+[node name="Chunk_3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1291904000]
 navigation_mesh = ExtResource("172_tjwdr")
 
-[node name="Chunk_4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1794627097]
+[node name="Chunk_4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1064440628]
 navigation_mesh = ExtResource("173_2d6yv")
 
-[node name="Chunk_5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1496482486]
+[node name="Chunk_5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1600249466]
 navigation_mesh = ExtResource("174_qnfo8")
 
-[node name="Chunk_6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1209662439]
+[node name="Chunk_6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1802953049]
 navigation_mesh = ExtResource("175_00wbu")
 
-[node name="Chunk_7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=472981789]
+[node name="Chunk_7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=928420196]
 navigation_mesh = ExtResource("176_dequl")
 
-[node name="Chunk_-8_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1870339332]
+[node name="Chunk_-8_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1519339041]
 navigation_mesh = ExtResource("177_2hgvb")
 
-[node name="Chunk_-7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1381717361]
+[node name="Chunk_-7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1806269975]
 navigation_mesh = ExtResource("178_gpqiu")
 
-[node name="Chunk_-6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=2072981295]
+[node name="Chunk_-6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1328633544]
 navigation_mesh = ExtResource("179_rfoh1")
 
-[node name="Chunk_-5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=524085031]
+[node name="Chunk_-5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1732689932]
 navigation_mesh = ExtResource("180_uowwh")
 
-[node name="Chunk_-4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=765122523]
+[node name="Chunk_-4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=157108541]
 navigation_mesh = ExtResource("181_6j1ge")
 
-[node name="Chunk_-3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1025356714]
+[node name="Chunk_-3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1746002002]
 navigation_mesh = ExtResource("182_v743w")
 
-[node name="Chunk_-2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=2034610213]
+[node name="Chunk_-2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1857652688]
 navigation_mesh = ExtResource("183_ftcts")
 
-[node name="Chunk_-1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1254972823]
+[node name="Chunk_-1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=250806423]
 navigation_mesh = ExtResource("184_1mno7")
 
-[node name="Chunk_0_-2" type="NavigationRegion3D" parent="Navigation" unique_id=977508466]
+[node name="Chunk_0_-2" type="NavigationRegion3D" parent="Navigation" unique_id=688797417]
 navigation_mesh = ExtResource("185_vnj1t")
 
-[node name="Chunk_1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=304984946]
+[node name="Chunk_1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=748670636]
 navigation_mesh = ExtResource("186_ir1o6")
 
-[node name="Chunk_2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1524555348]
+[node name="Chunk_2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1950788251]
 navigation_mesh = ExtResource("187_dxs6l")
 
-[node name="Chunk_3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=957195758]
+[node name="Chunk_3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=451966528]
 navigation_mesh = ExtResource("188_cj4pa")
 
-[node name="Chunk_4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=883635025]
+[node name="Chunk_4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=540762069]
 navigation_mesh = ExtResource("189_n8pge")
 
-[node name="Chunk_5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=2103653241]
+[node name="Chunk_5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=2064689480]
 navigation_mesh = ExtResource("190_2sfxm")
 
-[node name="Chunk_6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=2069875083]
+[node name="Chunk_6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1717543974]
 navigation_mesh = ExtResource("191_3ijvx")
 
-[node name="Chunk_7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1863912282]
+[node name="Chunk_7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1503563244]
 navigation_mesh = ExtResource("192_h5y4f")
 
-[node name="Chunk_-8_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1959045958]
+[node name="Chunk_-8_-1" type="NavigationRegion3D" parent="Navigation" unique_id=67751863]
 navigation_mesh = ExtResource("193_eogh1")
 
-[node name="Chunk_-7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=226617924]
+[node name="Chunk_-7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1699142041]
 navigation_mesh = ExtResource("194_awo6n")
 
-[node name="Chunk_-6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1321468011]
+[node name="Chunk_-6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=295588174]
 navigation_mesh = ExtResource("195_wq7is")
 
-[node name="Chunk_-5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1194928372]
+[node name="Chunk_-5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1101331176]
 navigation_mesh = ExtResource("196_ngc7d")
 
-[node name="Chunk_-4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1495430873]
+[node name="Chunk_-4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2130258045]
 navigation_mesh = ExtResource("197_0koe2")
 
-[node name="Chunk_-3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1567746605]
+[node name="Chunk_-3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=806862639]
 navigation_mesh = ExtResource("198_o6hjg")
 
-[node name="Chunk_-2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=818832092]
+[node name="Chunk_-2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1423462913]
 navigation_mesh = ExtResource("199_urb4e")
 
-[node name="Chunk_-1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2099089]
+[node name="Chunk_-1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1844889934]
 navigation_mesh = ExtResource("200_k01xg")
 
-[node name="Chunk_0_-1" type="NavigationRegion3D" parent="Navigation" unique_id=445233634]
+[node name="Chunk_0_-1" type="NavigationRegion3D" parent="Navigation" unique_id=536802914]
 navigation_mesh = ExtResource("201_m3aiv")
 
-[node name="Chunk_1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1108225038]
+[node name="Chunk_1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2111260278]
 navigation_mesh = ExtResource("202_w2pfd")
 
-[node name="Chunk_2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2057704227]
+[node name="Chunk_2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=331221323]
 navigation_mesh = ExtResource("203_yslo0")
 
-[node name="Chunk_3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1723541744]
+[node name="Chunk_3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=474176605]
 navigation_mesh = ExtResource("204_clcim")
 
-[node name="Chunk_4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1084250976]
+[node name="Chunk_4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=106274988]
 navigation_mesh = ExtResource("205_b40wr")
 
-[node name="Chunk_5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1083895427]
+[node name="Chunk_5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1809730212]
 navigation_mesh = ExtResource("206_3up7x")
 
-[node name="Chunk_6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1824287695]
+[node name="Chunk_6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=489978710]
 navigation_mesh = ExtResource("207_rcd7l")
 
-[node name="Chunk_7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1792827967]
+[node name="Chunk_7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=455282569]
 navigation_mesh = ExtResource("208_aidwi")
 
-[node name="Chunk_-8_0" type="NavigationRegion3D" parent="Navigation" unique_id=1377374113]
+[node name="Chunk_-8_0" type="NavigationRegion3D" parent="Navigation" unique_id=238322581]
 navigation_mesh = ExtResource("209_norki")
 
-[node name="Chunk_-7_0" type="NavigationRegion3D" parent="Navigation" unique_id=326895119]
+[node name="Chunk_-7_0" type="NavigationRegion3D" parent="Navigation" unique_id=1162228858]
 navigation_mesh = ExtResource("210_4plus")
 
-[node name="Chunk_-6_0" type="NavigationRegion3D" parent="Navigation" unique_id=293036529]
+[node name="Chunk_-6_0" type="NavigationRegion3D" parent="Navigation" unique_id=1918718689]
 navigation_mesh = ExtResource("211_exwub")
 
-[node name="Chunk_-5_0" type="NavigationRegion3D" parent="Navigation" unique_id=1102646904]
+[node name="Chunk_-5_0" type="NavigationRegion3D" parent="Navigation" unique_id=404614718]
 navigation_mesh = ExtResource("212_nc0j5")
 
-[node name="Chunk_-4_0" type="NavigationRegion3D" parent="Navigation" unique_id=1625418371]
+[node name="Chunk_-4_0" type="NavigationRegion3D" parent="Navigation" unique_id=734093909]
 navigation_mesh = ExtResource("213_akgcv")
 
-[node name="Chunk_-3_0" type="NavigationRegion3D" parent="Navigation" unique_id=1715024104]
+[node name="Chunk_-3_0" type="NavigationRegion3D" parent="Navigation" unique_id=1265650731]
 navigation_mesh = ExtResource("214_qlan1")
 
-[node name="Chunk_-2_0" type="NavigationRegion3D" parent="Navigation" unique_id=2055913265]
+[node name="Chunk_-2_0" type="NavigationRegion3D" parent="Navigation" unique_id=1420443463]
 navigation_mesh = ExtResource("215_idod7")
 
-[node name="Chunk_-1_0" type="NavigationRegion3D" parent="Navigation" unique_id=1418324726]
+[node name="Chunk_-1_0" type="NavigationRegion3D" parent="Navigation" unique_id=558263434]
 navigation_mesh = ExtResource("216_0rxyy")
 
-[node name="Chunk_0_0" type="NavigationRegion3D" parent="Navigation" unique_id=1324469496]
+[node name="Chunk_0_0" type="NavigationRegion3D" parent="Navigation" unique_id=2121072990]
 navigation_mesh = ExtResource("217_emd7n")
 
-[node name="Chunk_1_0" type="NavigationRegion3D" parent="Navigation" unique_id=381431367]
+[node name="Chunk_1_0" type="NavigationRegion3D" parent="Navigation" unique_id=1504000211]
 navigation_mesh = ExtResource("218_j6gab")
 
-[node name="Chunk_2_0" type="NavigationRegion3D" parent="Navigation" unique_id=574375522]
+[node name="Chunk_2_0" type="NavigationRegion3D" parent="Navigation" unique_id=1297165316]
 navigation_mesh = ExtResource("219_63vys")
 
-[node name="Chunk_3_0" type="NavigationRegion3D" parent="Navigation" unique_id=92609570]
+[node name="Chunk_3_0" type="NavigationRegion3D" parent="Navigation" unique_id=1291456811]
 navigation_mesh = ExtResource("220_8koa1")
 
-[node name="Chunk_4_0" type="NavigationRegion3D" parent="Navigation" unique_id=1937005924]
+[node name="Chunk_4_0" type="NavigationRegion3D" parent="Navigation" unique_id=1647277784]
 navigation_mesh = ExtResource("221_0cjf6")
 
-[node name="Chunk_5_0" type="NavigationRegion3D" parent="Navigation" unique_id=1431453046]
+[node name="Chunk_5_0" type="NavigationRegion3D" parent="Navigation" unique_id=1789758723]
 navigation_mesh = ExtResource("222_hg8sj")
 
-[node name="Chunk_6_0" type="NavigationRegion3D" parent="Navigation" unique_id=2075403978]
+[node name="Chunk_6_0" type="NavigationRegion3D" parent="Navigation" unique_id=439384599]
 navigation_mesh = ExtResource("223_hmodc")
 
-[node name="Chunk_7_0" type="NavigationRegion3D" parent="Navigation" unique_id=2067509291]
+[node name="Chunk_7_0" type="NavigationRegion3D" parent="Navigation" unique_id=789787256]
 navigation_mesh = ExtResource("224_8tlv7")
 
-[node name="Chunk_-8_1" type="NavigationRegion3D" parent="Navigation" unique_id=411976253]
+[node name="Chunk_-8_1" type="NavigationRegion3D" parent="Navigation" unique_id=1635754383]
 navigation_mesh = ExtResource("225_0iefa")
 
-[node name="Chunk_-7_1" type="NavigationRegion3D" parent="Navigation" unique_id=455919501]
+[node name="Chunk_-7_1" type="NavigationRegion3D" parent="Navigation" unique_id=601128135]
 navigation_mesh = ExtResource("226_il4db")
 
-[node name="Chunk_-6_1" type="NavigationRegion3D" parent="Navigation" unique_id=1309371090]
+[node name="Chunk_-6_1" type="NavigationRegion3D" parent="Navigation" unique_id=1238911612]
 navigation_mesh = ExtResource("227_opb4g")
 
-[node name="Chunk_-5_1" type="NavigationRegion3D" parent="Navigation" unique_id=1858511364]
+[node name="Chunk_-5_1" type="NavigationRegion3D" parent="Navigation" unique_id=285059325]
 navigation_mesh = ExtResource("228_ak7ln")
 
-[node name="Chunk_-4_1" type="NavigationRegion3D" parent="Navigation" unique_id=1384447725]
+[node name="Chunk_-4_1" type="NavigationRegion3D" parent="Navigation" unique_id=762411357]
 navigation_mesh = ExtResource("229_naol0")
 
-[node name="Chunk_-3_1" type="NavigationRegion3D" parent="Navigation" unique_id=1069637028]
+[node name="Chunk_-3_1" type="NavigationRegion3D" parent="Navigation" unique_id=2139612711]
 navigation_mesh = ExtResource("230_22jn3")
 
-[node name="Chunk_-2_1" type="NavigationRegion3D" parent="Navigation" unique_id=2145338075]
+[node name="Chunk_-2_1" type="NavigationRegion3D" parent="Navigation" unique_id=1251740269]
 navigation_mesh = ExtResource("231_xtibj")
 
-[node name="Chunk_-1_1" type="NavigationRegion3D" parent="Navigation" unique_id=1214675567]
+[node name="Chunk_-1_1" type="NavigationRegion3D" parent="Navigation" unique_id=1643870647]
 navigation_mesh = ExtResource("232_2ml4n")
 
-[node name="Chunk_0_1" type="NavigationRegion3D" parent="Navigation" unique_id=1644447691]
+[node name="Chunk_0_1" type="NavigationRegion3D" parent="Navigation" unique_id=917133570]
 navigation_mesh = ExtResource("233_xht16")
 
-[node name="Chunk_1_1" type="NavigationRegion3D" parent="Navigation" unique_id=1102552868]
+[node name="Chunk_1_1" type="NavigationRegion3D" parent="Navigation" unique_id=53977591]
 navigation_mesh = ExtResource("234_hwuxd")
 
-[node name="Chunk_2_1" type="NavigationRegion3D" parent="Navigation" unique_id=67624890]
+[node name="Chunk_2_1" type="NavigationRegion3D" parent="Navigation" unique_id=391169650]
 navigation_mesh = ExtResource("235_dn7mi")
 
-[node name="Chunk_3_1" type="NavigationRegion3D" parent="Navigation" unique_id=1801567829]
+[node name="Chunk_3_1" type="NavigationRegion3D" parent="Navigation" unique_id=2125070509]
 navigation_mesh = ExtResource("236_nc54b")
 
-[node name="Chunk_4_1" type="NavigationRegion3D" parent="Navigation" unique_id=2009785541]
+[node name="Chunk_4_1" type="NavigationRegion3D" parent="Navigation" unique_id=966291061]
 navigation_mesh = ExtResource("237_cciei")
 
-[node name="Chunk_5_1" type="NavigationRegion3D" parent="Navigation" unique_id=1610912636]
+[node name="Chunk_5_1" type="NavigationRegion3D" parent="Navigation" unique_id=808880076]
 navigation_mesh = ExtResource("238_g7lrt")
 
-[node name="Chunk_6_1" type="NavigationRegion3D" parent="Navigation" unique_id=1479497354]
+[node name="Chunk_6_1" type="NavigationRegion3D" parent="Navigation" unique_id=410861631]
 navigation_mesh = ExtResource("239_l2bqc")
 
-[node name="Chunk_7_1" type="NavigationRegion3D" parent="Navigation" unique_id=661235016]
+[node name="Chunk_7_1" type="NavigationRegion3D" parent="Navigation" unique_id=1489189719]
 navigation_mesh = ExtResource("240_042kc")
 
-[node name="Chunk_-8_2" type="NavigationRegion3D" parent="Navigation" unique_id=735661528]
+[node name="Chunk_-8_2" type="NavigationRegion3D" parent="Navigation" unique_id=1113297023]
 navigation_mesh = ExtResource("241_6q0xs")
 
-[node name="Chunk_-7_2" type="NavigationRegion3D" parent="Navigation" unique_id=274094061]
+[node name="Chunk_-7_2" type="NavigationRegion3D" parent="Navigation" unique_id=523468587]
 navigation_mesh = ExtResource("242_c36vg")
 
-[node name="Chunk_-6_2" type="NavigationRegion3D" parent="Navigation" unique_id=1325186889]
+[node name="Chunk_-6_2" type="NavigationRegion3D" parent="Navigation" unique_id=1940422188]
 navigation_mesh = ExtResource("243_oq2l4")
 
-[node name="Chunk_-5_2" type="NavigationRegion3D" parent="Navigation" unique_id=111531312]
+[node name="Chunk_-5_2" type="NavigationRegion3D" parent="Navigation" unique_id=958796887]
 navigation_mesh = ExtResource("244_wssfy")
 
-[node name="Chunk_-4_2" type="NavigationRegion3D" parent="Navigation" unique_id=991226248]
+[node name="Chunk_-4_2" type="NavigationRegion3D" parent="Navigation" unique_id=510113275]
 navigation_mesh = ExtResource("245_aedy4")
 
-[node name="Chunk_-3_2" type="NavigationRegion3D" parent="Navigation" unique_id=1628777832]
+[node name="Chunk_-3_2" type="NavigationRegion3D" parent="Navigation" unique_id=1370561162]
 navigation_mesh = ExtResource("246_3lslx")
 
-[node name="Chunk_-2_2" type="NavigationRegion3D" parent="Navigation" unique_id=1056123477]
+[node name="Chunk_-2_2" type="NavigationRegion3D" parent="Navigation" unique_id=1644578349]
 navigation_mesh = ExtResource("247_ovl1j")
 
-[node name="Chunk_-1_2" type="NavigationRegion3D" parent="Navigation" unique_id=620718640]
+[node name="Chunk_-1_2" type="NavigationRegion3D" parent="Navigation" unique_id=1407813494]
 navigation_mesh = ExtResource("248_ujwwe")
 
-[node name="Chunk_0_2" type="NavigationRegion3D" parent="Navigation" unique_id=981559203]
+[node name="Chunk_0_2" type="NavigationRegion3D" parent="Navigation" unique_id=910780366]
 navigation_mesh = ExtResource("249_r6dq3")
 
-[node name="Chunk_1_2" type="NavigationRegion3D" parent="Navigation" unique_id=545013641]
+[node name="Chunk_1_2" type="NavigationRegion3D" parent="Navigation" unique_id=1274002026]
 navigation_mesh = ExtResource("250_odkht")
 
-[node name="Chunk_2_2" type="NavigationRegion3D" parent="Navigation" unique_id=1510280929]
+[node name="Chunk_2_2" type="NavigationRegion3D" parent="Navigation" unique_id=424819063]
 navigation_mesh = ExtResource("251_5hyho")
 
-[node name="Chunk_3_2" type="NavigationRegion3D" parent="Navigation" unique_id=189627231]
+[node name="Chunk_3_2" type="NavigationRegion3D" parent="Navigation" unique_id=437106435]
 navigation_mesh = ExtResource("252_mdsa7")
 
-[node name="Chunk_4_2" type="NavigationRegion3D" parent="Navigation" unique_id=1874409781]
+[node name="Chunk_4_2" type="NavigationRegion3D" parent="Navigation" unique_id=2069753734]
 navigation_mesh = ExtResource("253_kk280")
 
-[node name="Chunk_5_2" type="NavigationRegion3D" parent="Navigation" unique_id=950158369]
+[node name="Chunk_5_2" type="NavigationRegion3D" parent="Navigation" unique_id=137716355]
 navigation_mesh = ExtResource("254_d3jqi")
 
-[node name="Chunk_6_2" type="NavigationRegion3D" parent="Navigation" unique_id=167720301]
+[node name="Chunk_6_2" type="NavigationRegion3D" parent="Navigation" unique_id=1446529245]
 navigation_mesh = ExtResource("255_pnpy5")
 
-[node name="Chunk_7_2" type="NavigationRegion3D" parent="Navigation" unique_id=1329298644]
+[node name="Chunk_7_2" type="NavigationRegion3D" parent="Navigation" unique_id=871209800]
 navigation_mesh = ExtResource("256_lu8e1")
 
-[node name="Chunk_-8_3" type="NavigationRegion3D" parent="Navigation" unique_id=470139111]
+[node name="Chunk_-8_3" type="NavigationRegion3D" parent="Navigation" unique_id=462633708]
 navigation_mesh = ExtResource("257_h5ewu")
 
-[node name="Chunk_-7_3" type="NavigationRegion3D" parent="Navigation" unique_id=1651029415]
+[node name="Chunk_-7_3" type="NavigationRegion3D" parent="Navigation" unique_id=2015894230]
 navigation_mesh = ExtResource("258_ftomn")
 
-[node name="Chunk_-6_3" type="NavigationRegion3D" parent="Navigation" unique_id=157195806]
+[node name="Chunk_-6_3" type="NavigationRegion3D" parent="Navigation" unique_id=134809874]
 navigation_mesh = ExtResource("259_c4e7m")
 
-[node name="Chunk_-5_3" type="NavigationRegion3D" parent="Navigation" unique_id=1115723710]
+[node name="Chunk_-5_3" type="NavigationRegion3D" parent="Navigation" unique_id=1718557616]
 navigation_mesh = ExtResource("260_2d3iu")
 
-[node name="Chunk_-4_3" type="NavigationRegion3D" parent="Navigation" unique_id=849909047]
+[node name="Chunk_-4_3" type="NavigationRegion3D" parent="Navigation" unique_id=353704732]
 navigation_mesh = ExtResource("261_hxkcj")
 
-[node name="Chunk_-3_3" type="NavigationRegion3D" parent="Navigation" unique_id=514441173]
+[node name="Chunk_-3_3" type="NavigationRegion3D" parent="Navigation" unique_id=2026466403]
 navigation_mesh = ExtResource("262_87lhh")
 
-[node name="Chunk_-2_3" type="NavigationRegion3D" parent="Navigation" unique_id=349774143]
+[node name="Chunk_-2_3" type="NavigationRegion3D" parent="Navigation" unique_id=2140798324]
 navigation_mesh = ExtResource("263_4wuuq")
 
-[node name="Chunk_-1_3" type="NavigationRegion3D" parent="Navigation" unique_id=1436854898]
+[node name="Chunk_-1_3" type="NavigationRegion3D" parent="Navigation" unique_id=67660940]
 navigation_mesh = ExtResource("264_rvkxa")
 
-[node name="Chunk_0_3" type="NavigationRegion3D" parent="Navigation" unique_id=1918159320]
+[node name="Chunk_0_3" type="NavigationRegion3D" parent="Navigation" unique_id=391466726]
 navigation_mesh = ExtResource("265_rp0mx")
 
-[node name="Chunk_1_3" type="NavigationRegion3D" parent="Navigation" unique_id=249654851]
+[node name="Chunk_1_3" type="NavigationRegion3D" parent="Navigation" unique_id=1586950197]
 navigation_mesh = ExtResource("266_shbj3")
 
-[node name="Chunk_2_3" type="NavigationRegion3D" parent="Navigation" unique_id=369130143]
+[node name="Chunk_2_3" type="NavigationRegion3D" parent="Navigation" unique_id=1622345745]
 navigation_mesh = ExtResource("267_0mmwd")
 
-[node name="Chunk_3_3" type="NavigationRegion3D" parent="Navigation" unique_id=1347511161]
+[node name="Chunk_3_3" type="NavigationRegion3D" parent="Navigation" unique_id=2082295806]
 navigation_mesh = ExtResource("268_1fo48")
 
-[node name="Chunk_4_3" type="NavigationRegion3D" parent="Navigation" unique_id=457556318]
+[node name="Chunk_4_3" type="NavigationRegion3D" parent="Navigation" unique_id=1997046535]
 navigation_mesh = ExtResource("269_rjn3o")
 
-[node name="Chunk_5_3" type="NavigationRegion3D" parent="Navigation" unique_id=957551633]
+[node name="Chunk_5_3" type="NavigationRegion3D" parent="Navigation" unique_id=1463917796]
 navigation_mesh = ExtResource("270_qpthm")
 
-[node name="Chunk_6_3" type="NavigationRegion3D" parent="Navigation" unique_id=790520116]
+[node name="Chunk_6_3" type="NavigationRegion3D" parent="Navigation" unique_id=1748735]
 navigation_mesh = ExtResource("271_ljvmm")
 
-[node name="Chunk_7_3" type="NavigationRegion3D" parent="Navigation" unique_id=1534144820]
+[node name="Chunk_7_3" type="NavigationRegion3D" parent="Navigation" unique_id=1933702237]
 navigation_mesh = ExtResource("272_yo5gp")
 
-[node name="Chunk_-8_4" type="NavigationRegion3D" parent="Navigation" unique_id=1450797962]
+[node name="Chunk_-8_4" type="NavigationRegion3D" parent="Navigation" unique_id=1866581185]
 navigation_mesh = ExtResource("273_rys6y")
 
-[node name="Chunk_-7_4" type="NavigationRegion3D" parent="Navigation" unique_id=1522737606]
+[node name="Chunk_-7_4" type="NavigationRegion3D" parent="Navigation" unique_id=714036218]
 navigation_mesh = ExtResource("274_1ygwc")
 
-[node name="Chunk_-6_4" type="NavigationRegion3D" parent="Navigation" unique_id=793651825]
+[node name="Chunk_-6_4" type="NavigationRegion3D" parent="Navigation" unique_id=927006182]
 navigation_mesh = ExtResource("275_1keni")
 
-[node name="Chunk_-5_4" type="NavigationRegion3D" parent="Navigation" unique_id=994756377]
+[node name="Chunk_-5_4" type="NavigationRegion3D" parent="Navigation" unique_id=107591986]
 navigation_mesh = ExtResource("276_d5si0")
 
-[node name="Chunk_-4_4" type="NavigationRegion3D" parent="Navigation" unique_id=69804096]
+[node name="Chunk_-4_4" type="NavigationRegion3D" parent="Navigation" unique_id=634901443]
 navigation_mesh = ExtResource("277_pcetj")
 
-[node name="Chunk_-3_4" type="NavigationRegion3D" parent="Navigation" unique_id=831798339]
+[node name="Chunk_-3_4" type="NavigationRegion3D" parent="Navigation" unique_id=972241937]
 navigation_mesh = ExtResource("278_8fj26")
 
-[node name="Chunk_-2_4" type="NavigationRegion3D" parent="Navigation" unique_id=714387707]
+[node name="Chunk_-2_4" type="NavigationRegion3D" parent="Navigation" unique_id=1068157849]
 navigation_mesh = ExtResource("279_5bm7j")
 
-[node name="Chunk_-1_4" type="NavigationRegion3D" parent="Navigation" unique_id=470296481]
+[node name="Chunk_-1_4" type="NavigationRegion3D" parent="Navigation" unique_id=702212644]
 navigation_mesh = ExtResource("280_60djb")
 
-[node name="Chunk_0_4" type="NavigationRegion3D" parent="Navigation" unique_id=538851763]
+[node name="Chunk_0_4" type="NavigationRegion3D" parent="Navigation" unique_id=1582491364]
 navigation_mesh = ExtResource("281_p833f")
 
-[node name="Chunk_1_4" type="NavigationRegion3D" parent="Navigation" unique_id=131848760]
+[node name="Chunk_1_4" type="NavigationRegion3D" parent="Navigation" unique_id=962133153]
 navigation_mesh = ExtResource("282_s0iin")
 
-[node name="Chunk_2_4" type="NavigationRegion3D" parent="Navigation" unique_id=2144481095]
+[node name="Chunk_2_4" type="NavigationRegion3D" parent="Navigation" unique_id=168460922]
 navigation_mesh = ExtResource("283_7yj48")
 
-[node name="Chunk_3_4" type="NavigationRegion3D" parent="Navigation" unique_id=894921490]
+[node name="Chunk_3_4" type="NavigationRegion3D" parent="Navigation" unique_id=1858113794]
 navigation_mesh = ExtResource("284_8khjf")
 
-[node name="Chunk_4_4" type="NavigationRegion3D" parent="Navigation" unique_id=874935930]
+[node name="Chunk_4_4" type="NavigationRegion3D" parent="Navigation" unique_id=142765513]
 navigation_mesh = ExtResource("285_nc1yu")
 
-[node name="Chunk_5_4" type="NavigationRegion3D" parent="Navigation" unique_id=661204128]
+[node name="Chunk_5_4" type="NavigationRegion3D" parent="Navigation" unique_id=925461914]
 navigation_mesh = ExtResource("286_pnd1b")
 
-[node name="Chunk_6_4" type="NavigationRegion3D" parent="Navigation" unique_id=1847163890]
+[node name="Chunk_6_4" type="NavigationRegion3D" parent="Navigation" unique_id=314099039]
 navigation_mesh = ExtResource("287_hrf38")
 
-[node name="Chunk_7_4" type="NavigationRegion3D" parent="Navigation" unique_id=1369853302]
+[node name="Chunk_7_4" type="NavigationRegion3D" parent="Navigation" unique_id=1908235651]
 navigation_mesh = ExtResource("288_rxbyg")
 
-[node name="Chunk_-8_5" type="NavigationRegion3D" parent="Navigation" unique_id=945925587]
+[node name="Chunk_-8_5" type="NavigationRegion3D" parent="Navigation" unique_id=1241052784]
 navigation_mesh = ExtResource("289_2ykfr")
 
-[node name="Chunk_-7_5" type="NavigationRegion3D" parent="Navigation" unique_id=1645055511]
+[node name="Chunk_-7_5" type="NavigationRegion3D" parent="Navigation" unique_id=1309574994]
 navigation_mesh = ExtResource("290_6hmi5")
 
-[node name="Chunk_-6_5" type="NavigationRegion3D" parent="Navigation" unique_id=347000504]
+[node name="Chunk_-6_5" type="NavigationRegion3D" parent="Navigation" unique_id=2116872466]
 navigation_mesh = ExtResource("291_bngsb")
 
-[node name="Chunk_-5_5" type="NavigationRegion3D" parent="Navigation" unique_id=613039980]
+[node name="Chunk_-5_5" type="NavigationRegion3D" parent="Navigation" unique_id=419443589]
 navigation_mesh = ExtResource("292_pirw1")
 
-[node name="Chunk_-4_5" type="NavigationRegion3D" parent="Navigation" unique_id=326380740]
+[node name="Chunk_-4_5" type="NavigationRegion3D" parent="Navigation" unique_id=1059751921]
 navigation_mesh = ExtResource("293_3eekl")
 
-[node name="Chunk_-3_5" type="NavigationRegion3D" parent="Navigation" unique_id=1578228485]
+[node name="Chunk_-3_5" type="NavigationRegion3D" parent="Navigation" unique_id=1396692566]
 navigation_mesh = ExtResource("294_dvmdh")
 
-[node name="Chunk_-2_5" type="NavigationRegion3D" parent="Navigation" unique_id=1203908573]
+[node name="Chunk_-2_5" type="NavigationRegion3D" parent="Navigation" unique_id=2022999053]
 navigation_mesh = ExtResource("295_poa40")
 
-[node name="Chunk_-1_5" type="NavigationRegion3D" parent="Navigation" unique_id=241337651]
+[node name="Chunk_-1_5" type="NavigationRegion3D" parent="Navigation" unique_id=1268075905]
 navigation_mesh = ExtResource("296_8lcjb")
 
-[node name="Chunk_0_5" type="NavigationRegion3D" parent="Navigation" unique_id=1144126995]
+[node name="Chunk_0_5" type="NavigationRegion3D" parent="Navigation" unique_id=194606382]
 navigation_mesh = ExtResource("297_hy54e")
 
-[node name="Chunk_1_5" type="NavigationRegion3D" parent="Navigation" unique_id=422103881]
+[node name="Chunk_1_5" type="NavigationRegion3D" parent="Navigation" unique_id=1196382881]
 navigation_mesh = ExtResource("298_ob2es")
 
-[node name="Chunk_2_5" type="NavigationRegion3D" parent="Navigation" unique_id=1442756451]
+[node name="Chunk_2_5" type="NavigationRegion3D" parent="Navigation" unique_id=1021888139]
 navigation_mesh = ExtResource("299_ayfb2")
 
-[node name="Chunk_3_5" type="NavigationRegion3D" parent="Navigation" unique_id=92228439]
+[node name="Chunk_3_5" type="NavigationRegion3D" parent="Navigation" unique_id=2146169598]
 navigation_mesh = ExtResource("300_yyk7w")
 
-[node name="Chunk_4_5" type="NavigationRegion3D" parent="Navigation" unique_id=482790797]
+[node name="Chunk_4_5" type="NavigationRegion3D" parent="Navigation" unique_id=540087440]
 navigation_mesh = ExtResource("301_ttv25")
 
-[node name="Chunk_5_5" type="NavigationRegion3D" parent="Navigation" unique_id=149658375]
+[node name="Chunk_5_5" type="NavigationRegion3D" parent="Navigation" unique_id=583684202]
 navigation_mesh = ExtResource("302_gyqk6")
 
-[node name="Chunk_6_5" type="NavigationRegion3D" parent="Navigation" unique_id=345884411]
+[node name="Chunk_6_5" type="NavigationRegion3D" parent="Navigation" unique_id=1798985642]
 navigation_mesh = ExtResource("303_ast1p")
 
-[node name="Chunk_7_5" type="NavigationRegion3D" parent="Navigation" unique_id=1829066237]
+[node name="Chunk_7_5" type="NavigationRegion3D" parent="Navigation" unique_id=833777901]
 navigation_mesh = ExtResource("304_afrtq")
 
-[node name="Chunk_-8_6" type="NavigationRegion3D" parent="Navigation" unique_id=1690253639]
+[node name="Chunk_-8_6" type="NavigationRegion3D" parent="Navigation" unique_id=490996400]
 navigation_mesh = ExtResource("305_pfckl")
 
-[node name="Chunk_-7_6" type="NavigationRegion3D" parent="Navigation" unique_id=147638233]
+[node name="Chunk_-7_6" type="NavigationRegion3D" parent="Navigation" unique_id=1191545007]
 navigation_mesh = ExtResource("306_0hpdf")
 
-[node name="Chunk_-6_6" type="NavigationRegion3D" parent="Navigation" unique_id=232022950]
+[node name="Chunk_-6_6" type="NavigationRegion3D" parent="Navigation" unique_id=1367483158]
 navigation_mesh = ExtResource("307_bq311")
 
-[node name="Chunk_-5_6" type="NavigationRegion3D" parent="Navigation" unique_id=17634336]
+[node name="Chunk_-5_6" type="NavigationRegion3D" parent="Navigation" unique_id=456194777]
 navigation_mesh = ExtResource("308_j11ln")
 
-[node name="Chunk_-4_6" type="NavigationRegion3D" parent="Navigation" unique_id=1195401343]
+[node name="Chunk_-4_6" type="NavigationRegion3D" parent="Navigation" unique_id=1489917626]
 navigation_mesh = ExtResource("309_3h4p5")
 
-[node name="Chunk_-3_6" type="NavigationRegion3D" parent="Navigation" unique_id=292832030]
+[node name="Chunk_-3_6" type="NavigationRegion3D" parent="Navigation" unique_id=328028222]
 navigation_mesh = ExtResource("310_l8e3d")
 
-[node name="Chunk_-2_6" type="NavigationRegion3D" parent="Navigation" unique_id=2044678205]
+[node name="Chunk_-2_6" type="NavigationRegion3D" parent="Navigation" unique_id=387476508]
 navigation_mesh = ExtResource("311_8rqf4")
 
-[node name="Chunk_-1_6" type="NavigationRegion3D" parent="Navigation" unique_id=506620965]
+[node name="Chunk_-1_6" type="NavigationRegion3D" parent="Navigation" unique_id=1773598097]
 navigation_mesh = ExtResource("312_iv3um")
 
-[node name="Chunk_0_6" type="NavigationRegion3D" parent="Navigation" unique_id=460158352]
+[node name="Chunk_0_6" type="NavigationRegion3D" parent="Navigation" unique_id=358853310]
 navigation_mesh = ExtResource("313_q12ic")
 
-[node name="Chunk_1_6" type="NavigationRegion3D" parent="Navigation" unique_id=496229289]
+[node name="Chunk_1_6" type="NavigationRegion3D" parent="Navigation" unique_id=396794502]
 navigation_mesh = ExtResource("314_x6ptb")
 
-[node name="Chunk_2_6" type="NavigationRegion3D" parent="Navigation" unique_id=885106324]
+[node name="Chunk_2_6" type="NavigationRegion3D" parent="Navigation" unique_id=1163598590]
 navigation_mesh = ExtResource("315_2hxw5")
 
-[node name="Chunk_3_6" type="NavigationRegion3D" parent="Navigation" unique_id=1694234748]
+[node name="Chunk_3_6" type="NavigationRegion3D" parent="Navigation" unique_id=1991869177]
 navigation_mesh = ExtResource("316_og0xu")
 
-[node name="Chunk_4_6" type="NavigationRegion3D" parent="Navigation" unique_id=72852975]
+[node name="Chunk_4_6" type="NavigationRegion3D" parent="Navigation" unique_id=494487314]
 navigation_mesh = ExtResource("317_2ik3y")
 
-[node name="Chunk_5_6" type="NavigationRegion3D" parent="Navigation" unique_id=1308649965]
+[node name="Chunk_5_6" type="NavigationRegion3D" parent="Navigation" unique_id=1046682419]
 navigation_mesh = ExtResource("318_elt3d")
 
-[node name="Chunk_6_6" type="NavigationRegion3D" parent="Navigation" unique_id=1607779149]
+[node name="Chunk_6_6" type="NavigationRegion3D" parent="Navigation" unique_id=1533211932]
 navigation_mesh = ExtResource("319_uw8c4")
 
-[node name="Chunk_7_6" type="NavigationRegion3D" parent="Navigation" unique_id=185399436]
+[node name="Chunk_7_6" type="NavigationRegion3D" parent="Navigation" unique_id=63180273]
 navigation_mesh = ExtResource("320_nt2l2")
 
-[node name="Chunk_-8_7" type="NavigationRegion3D" parent="Navigation" unique_id=1055334574]
+[node name="Chunk_-8_7" type="NavigationRegion3D" parent="Navigation" unique_id=309615389]
 navigation_mesh = ExtResource("321_l1g1j")
 
-[node name="Chunk_-7_7" type="NavigationRegion3D" parent="Navigation" unique_id=1904991928]
+[node name="Chunk_-7_7" type="NavigationRegion3D" parent="Navigation" unique_id=1264708993]
 navigation_mesh = ExtResource("322_g22kp")
 
-[node name="Chunk_-6_7" type="NavigationRegion3D" parent="Navigation" unique_id=292640453]
+[node name="Chunk_-6_7" type="NavigationRegion3D" parent="Navigation" unique_id=1630603279]
 navigation_mesh = ExtResource("323_87vd1")
 
-[node name="Chunk_-5_7" type="NavigationRegion3D" parent="Navigation" unique_id=168663367]
+[node name="Chunk_-5_7" type="NavigationRegion3D" parent="Navigation" unique_id=121638196]
 navigation_mesh = ExtResource("324_gelg8")
 
-[node name="Chunk_-4_7" type="NavigationRegion3D" parent="Navigation" unique_id=1164242209]
+[node name="Chunk_-4_7" type="NavigationRegion3D" parent="Navigation" unique_id=309715219]
 navigation_mesh = ExtResource("325_ist0n")
 
-[node name="Chunk_-3_7" type="NavigationRegion3D" parent="Navigation" unique_id=942030078]
+[node name="Chunk_-3_7" type="NavigationRegion3D" parent="Navigation" unique_id=1744346408]
 navigation_mesh = ExtResource("326_g3fko")
 
-[node name="Chunk_-2_7" type="NavigationRegion3D" parent="Navigation" unique_id=781443826]
+[node name="Chunk_-2_7" type="NavigationRegion3D" parent="Navigation" unique_id=1468565011]
 navigation_mesh = ExtResource("327_tnlbi")
 
-[node name="Chunk_-1_7" type="NavigationRegion3D" parent="Navigation" unique_id=260810458]
+[node name="Chunk_-1_7" type="NavigationRegion3D" parent="Navigation" unique_id=1957915219]
 navigation_mesh = ExtResource("328_h6i7o")
 
-[node name="Chunk_0_7" type="NavigationRegion3D" parent="Navigation" unique_id=682858262]
+[node name="Chunk_0_7" type="NavigationRegion3D" parent="Navigation" unique_id=1276489444]
 navigation_mesh = ExtResource("329_sv4fb")
 
-[node name="Chunk_1_7" type="NavigationRegion3D" parent="Navigation" unique_id=1456936728]
+[node name="Chunk_1_7" type="NavigationRegion3D" parent="Navigation" unique_id=815134323]
 navigation_mesh = ExtResource("330_4mld0")
 
-[node name="Chunk_2_7" type="NavigationRegion3D" parent="Navigation" unique_id=600542030]
+[node name="Chunk_2_7" type="NavigationRegion3D" parent="Navigation" unique_id=2132811518]
 navigation_mesh = ExtResource("331_ikhj6")
 
-[node name="Chunk_3_7" type="NavigationRegion3D" parent="Navigation" unique_id=1916705398]
+[node name="Chunk_3_7" type="NavigationRegion3D" parent="Navigation" unique_id=1240244664]
 navigation_mesh = ExtResource("332_bsk2n")
 
-[node name="Chunk_4_7" type="NavigationRegion3D" parent="Navigation" unique_id=626167363]
+[node name="Chunk_4_7" type="NavigationRegion3D" parent="Navigation" unique_id=1505553581]
 navigation_mesh = ExtResource("333_uovd6")
 
-[node name="Chunk_5_7" type="NavigationRegion3D" parent="Navigation" unique_id=1034769124]
+[node name="Chunk_5_7" type="NavigationRegion3D" parent="Navigation" unique_id=652561262]
 navigation_mesh = ExtResource("334_m12u5")
 
-[node name="Chunk_6_7" type="NavigationRegion3D" parent="Navigation" unique_id=594953717]
+[node name="Chunk_6_7" type="NavigationRegion3D" parent="Navigation" unique_id=1043625334]
 navigation_mesh = ExtResource("335_hwwpo")
 
-[node name="Chunk_7_7" type="NavigationRegion3D" parent="Navigation" unique_id=1936230116]
+[node name="Chunk_7_7" type="NavigationRegion3D" parent="Navigation" unique_id=535394311]
 navigation_mesh = ExtResource("336_ha2gc")

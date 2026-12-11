@@ -46,7 +46,8 @@ extends Resource
 @export var sink := 0.15
 ## Share of the collision radius searched for the lowest ground under the
 ## base: 1 for trunks, which must not float on the downhill side; less for
-## rocks, which may sink into a slope.
+## rocks, which may sink into a slope. 0 for things lying flat on the ground
+## (dead branches): they rest at the height under their origin.
 @export_range(0.0, 1.0) var footprint_scale := 1.0
 
 @export_group("Rendering")

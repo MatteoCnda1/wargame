@@ -157,6 +157,7 @@ func test_ground_level_vegetation() -> bool:
 	var missed := 0
 	var worst := 0.0
 	var worst_sink := 0.0
+	var worst_flat_sink := 0.0
 	for instance in _placed_instances():
 		var rule: ScatterRule = instance.rule
 		if rule == null or not (rule.rule_name in GROUND_LEVEL_RULES):
@@ -170,10 +171,14 @@ func test_ground_level_vegetation() -> bool:
 		var error := position.y - (hit.position as Vector3).y
 		worst = maxf(worst, error)
 		worst_sink = maxf(worst_sink, -error - rule.sink)
+		if rule.footprint_scale <= 0.0:
+			worst_flat_sink = maxf(worst_flat_sink, -error - rule.sink)
 	check(checked > 0, "stumps and dead branches placed (%d)" % checked)
 	check_eq(missed, 0, "no stump or branch without terrain under it")
 	check(worst < 0.1, "stumps and branches do not float (worst %.2f m above ground)" % worst)
 	check(worst_sink < 0.3, "stumps and branches are not buried (worst %.2f m below their sink)" % worst_sink)
+	# Branches are 15 cm high: a few centimeters more and they disappear.
+	check(worst_flat_sink < 0.03, "flat-lying branches rest on the ground (worst %.2f m below their sink)" % worst_flat_sink)
 	return true
 
 
