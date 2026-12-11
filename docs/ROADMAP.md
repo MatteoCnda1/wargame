@@ -108,6 +108,8 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 ## Phase 2 — Le joueur (formes simples)
 
+> **En cours depuis le 12/12/2026**, branche `phase-2-joueur`, en parallèle de la fin des grottes (phase 1b). Deux chantiers tournent en même temps : la simulation (unité, commandes, combat, caméras, en greybox) et le mannequin animé (squelette humanoïde, animations, ragdoll). Ils se branchent grâce au contrat de [TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation). Viendront ensuite : l'intégration (traces sur les os, hitboxes, ragdoll à la mort), l'adversaire simple et les sons provisoires.
+
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
 - Locomotion : marche, course, sprint avec endurance, saut, accroupi.
