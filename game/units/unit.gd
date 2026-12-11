@@ -1,0 +1,218 @@
+class_name Unit
+extends CharacterBody3D
+## One fighter: player or bot, same scene. Only the controller differs.
+##
+## The simulation lives in simulate_tick(), called from _physics_process at 60 Hz. A controller
+## produces a UnitCommand each tick; the unit applies it, then emits signals. Visuals, sounds and
+## UI only read the public state and react to the signals (contract: docs/TECH.md 5.1).
+
+enum CombatState { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, BLOCK_IMPACT, DODGING, STAGGERED, DEAD }
+enum AttackKind { LIGHT, HEAVY }
+enum Zone { HEAD, TORSO, ARMS, LEGS }
+enum DamageType { SLASH, BLUNT, PIERCE }
+
+const TICK_RATE: int = 60
+const TICK_DELTA: float = 1.0 / 60.0
+
+signal combat_state_changed(state: CombatState)
+## Emitted at the press, and again when a light attack is upgraded to a heavy one.
+signal attack_started(kind: AttackKind, combo_index: int)
+signal hit_landed(info: HitInfo)
+signal hit_received(info: HitInfo)
+signal blocked(info: HitInfo)
+signal jumped
+signal landed(fall_speed: float)
+## foot is 0 or 1 (alternating).
+signal footstep(foot: int)
+signal health_changed(value: float, max_value: float)
+signal stamina_changed(value: float, max_value: float)
+signal exhausted
+signal died(info: HitInfo)
+signal controller_changed(controller: UnitController)
+
+@export var unit_id: int = 0
+@export var player_id: int = 0
+@export var army_id: int = 0
+@export var stats: UnitStats
+## Tests that step units by hand turn this off and call simulate_tick() themselves.
+@export var auto_tick: bool = true
+
+# Simulation state (read-only for the presentation).
+var look_yaw: float = 0.0
+var look_pitch: float = 0.0
+var sim_tick: int = 0
+var last_command: UnitCommand = UnitCommand.new()
+var controller: UnitController
+
+@onready var locomotion: UnitLocomotion = $Locomotion
+@onready var health: UnitHealth = $Health
+@onready var stamina: UnitStamina = $Stamina
+@onready var equipment: UnitEquipment = $Equipment
+@onready var combat: UnitCombat = $CombatController
+@onready var hitboxes: UnitHitboxes = $Hitboxes
+@onready var visual: Node3D = $Visual
+
+# Micro-profiling of the tick, enabled by benches only.
+static var profiling: bool = false
+static var profile_usec: int = 0
+static var profile_ticks: int = 0
+
+
+func _ready() -> void:
+	assert(Engine.physics_ticks_per_second == TICK_RATE, "Unit durations assume %d physics ticks per second" % TICK_RATE)
+	if stats == null:
+		stats = UnitStats.new()
+	look_yaw = rotation.y
+	locomotion.setup(self)
+	health.setup(self)
+	stamina.setup(self)
+	combat.setup(self)
+	hitboxes.setup(self)
+	if visual.has_method("bind_unit"):
+		visual.call("bind_unit", self)
+	hitboxes.collect()
+	for child: Node in get_children():
+		if child is UnitController:
+			controller = child as UnitController
+			controller.on_attached(self)
+			break
+	set_physics_process(auto_tick)
+
+
+func _physics_process(_delta: float) -> void:
+	simulate_tick()
+
+
+# --- Public state (contract 5.1) ---------------------------------------------------------------
+
+var combat_state: CombatState:
+	get:
+		return combat.state
+
+var attack_kind: AttackKind:
+	get:
+		return combat.attack_kind
+
+var combo_index: int:
+	get:
+		return combat.combo_index
+
+var state_progress: float:
+	get:
+		return combat.state_progress
+
+var dodge_direction: Vector2:
+	get:
+		return combat.dodge_direction
+
+var is_crouching: bool:
+	get:
+		return locomotion.is_crouching
+
+var is_sprinting: bool:
+	get:
+		return locomotion.is_sprinting
+
+var is_dead: bool:
+	get:
+		return combat.state == CombatState.DEAD
+
+var health_value: float:
+	get:
+		return health.value
+
+var stamina_value: float:
+	get:
+		return stamina.value
+
+
+# --- Simulation --------------------------------------------------------------------------------
+
+## One 60 Hz tick: command -> state machine -> movement -> stamina -> pose.
+func simulate_tick() -> void:
+	var started_usec := Time.get_ticks_usec() if profiling else 0
+	var cmd := _fetch_command()
+	last_command = cmd
+	if combat.state != CombatState.DEAD:
+		look_yaw = cmd.look_yaw
+		look_pitch = cmd.look_pitch
+		rotation.y = look_yaw
+	combat.tick(cmd)
+	locomotion.tick(cmd)
+	stamina.tick()
+	if visual.has_method("advance_pose"):
+		visual.call("advance_pose")
+	sim_tick += 1
+	if profiling:
+		profile_usec += Time.get_ticks_usec() - started_usec
+		profile_ticks += 1
+
+
+func _fetch_command() -> UnitCommand:
+	var cmd: UnitCommand = null
+	if controller != null and combat.state != CombatState.DEAD:
+		cmd = controller.produce(self, sim_tick)
+	if cmd == null:
+		cmd = UnitCommand.new()
+		cmd.look_yaw = look_yaw
+		cmd.look_pitch = look_pitch
+	cmd.sanitize()
+	cmd.tick = sim_tick
+	cmd.unit_id = unit_id
+	return cmd
+
+
+## Replaces the controller. The old one is detached (and returned) but not freed. Inputs held
+## by the previous controller are released; nothing else about the unit changes.
+func set_controller(new_controller: UnitController) -> UnitController:
+	var old := controller
+	if old == new_controller:
+		return old
+	if old != null:
+		old.on_detached(self)
+		if old.get_parent() == self:
+			remove_child(old)
+	controller = new_controller
+	combat.release_inputs()
+	if new_controller != null:
+		if new_controller.get_parent() == null:
+			new_controller.name = "Controller"
+			add_child(new_controller)
+		new_controller.on_attached(self)
+	controller_changed.emit(new_controller)
+	return old
+
+
+## Puts the unit back on its feet with full health and stamina (training dummies, tests).
+func respawn(at: Transform3D) -> void:
+	global_transform = at
+	look_yaw = rotation.y
+	look_pitch = 0.0
+	collision_layer = 4
+	health.reset()
+	stamina.reset()
+	combat.reset()
+	locomotion.reset()
+	hitboxes.set_enabled(true)
+	if visual.has_method("reset_visual"):
+		visual.call("reset_visual")
+
+
+# --- Presentation interface (calls into the visual) -------------------------------------------
+
+func get_socket(socket_name: StringName) -> Node3D:
+	return visual.call("get_socket", socket_name) as Node3D
+
+
+## [guard, tip] of the blade, followed by the weapon traces.
+func weapon_trace_points() -> Array[Node3D]:
+	var points: Array[Node3D] = []
+	if visual.has_method("weapon_trace_points"):
+		var raw: Array = visual.call("weapon_trace_points")
+		for item: Variant in raw:
+			points.append(item as Node3D)
+	return points
+
+
+func get_look_direction() -> Vector3:
+	return Basis.from_euler(Vector3(look_pitch, look_yaw, 0.0)) * Vector3.FORWARD

@@ -1,0 +1,63 @@
+class_name UnitCommand
+extends RefCounted
+## What a controller wants a unit to do during one physics tick.
+## A plain data object: it is what will travel over the network in phase 10.
+## `move` is in the look frame: x = right, y = forward, length <= 1.
+## Held inputs (`run`, `sprint`, `crouch`, `block`) are states; `jump`, `attack_pressed`,
+## `attack_released` and `dodge` are one-tick pulses.
+
+var tick: int = 0
+var unit_id: int = 0
+var move: Vector2 = Vector2.ZERO
+var look_yaw: float = 0.0
+var look_pitch: float = 0.0
+## True = run gait (default pace). False = walk.
+var run: bool = true
+var sprint: bool = false
+var crouch: bool = false
+var jump: bool = false
+var attack_pressed: bool = false
+var attack_released: bool = false
+var block: bool = false
+var dodge: bool = false
+## Dodge direction in the look frame (x = right, y = forward). Snapped to 4 directions by the unit.
+var dodge_direction: Vector2 = Vector2.ZERO
+
+
+## Clamps and cleans the values, so a buggy controller cannot inject NaN or huge vectors.
+func sanitize() -> void:
+	if not is_finite(move.x) or not is_finite(move.y):
+		move = Vector2.ZERO
+	move = move.limit_length(1.0)
+	if not is_finite(look_yaw):
+		look_yaw = 0.0
+	if not is_finite(look_pitch):
+		look_pitch = 0.0
+	look_pitch = clampf(look_pitch, -PI * 0.5, PI * 0.5)
+	if not is_finite(dodge_direction.x) or not is_finite(dodge_direction.y):
+		dodge_direction = Vector2.ZERO
+
+
+func duplicate_command() -> UnitCommand:
+	var copy := UnitCommand.new()
+	copy.tick = tick
+	copy.unit_id = unit_id
+	copy.move = move
+	copy.look_yaw = look_yaw
+	copy.look_pitch = look_pitch
+	copy.run = run
+	copy.sprint = sprint
+	copy.crouch = crouch
+	copy.jump = jump
+	copy.attack_pressed = attack_pressed
+	copy.attack_released = attack_released
+	copy.block = block
+	copy.dodge = dodge
+	copy.dodge_direction = dodge_direction
+	return copy
+
+
+## Flat representation, for logs, replays and (later) the wire.
+func to_array() -> Array:
+	return [tick, unit_id, move.x, move.y, look_yaw, look_pitch, run, sprint, crouch, jump,
+		attack_pressed, attack_released, block, dodge, dodge_direction.x, dodge_direction.y]

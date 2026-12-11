@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ArmorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/armor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Partial plate"
+resist_slash = PackedFloat32Array(0.60, 0.65, 0.55, 0.35)
+resist_blunt = PackedFloat32Array(0.50, 0.55, 0.45, 0.20)
+resist_pierce = PackedFloat32Array(0.20, 0.25, 0.20, 0.10)
+speed_mult = 0.92
+stamina_cost_mult = 1.15
+stamina_regen_mult = 0.92
