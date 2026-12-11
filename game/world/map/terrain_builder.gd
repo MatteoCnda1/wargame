@@ -268,9 +268,9 @@ func _erode() -> void:
 	var settings := layout.erosion
 	if settings == null:
 		return
-	var cell := int(settings.cell_size)
+	var cell := settings.cell_size
 	if cell < 1 or n % cell != 0:
-		errors.append("erosion cell_size %.1f must be a whole divisor of the map size %d" % [settings.cell_size, n])
+		errors.append("erosion cell_size %d must divide the map size %d" % [cell, n])
 		return
 	var m := n / cell
 	var grid := PackedFloat32Array()

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_erosion")
-cell_size = 2.0
+cell_size = 2
 droplets_per_cell = 0.6
 max_lifetime = 40
 height_unit = 400.0
