@@ -32,3 +32,10 @@ extends Resource
 @export var grass_spacing := 0.35
 ## Cells of grass around the camera per side (odd).
 @export var grass_grid := 5
+
+@export_group("Sky")
+@export_range(1, 4, 1) var sky_cloud_steps := 3
+@export_range(2, 6, 1) var sky_cloud_octaves := 5
+@export var sky_radiance_size: Sky.RadianceSize = Sky.RADIANCE_SIZE_128
+@export var sky_process_mode: Sky.ProcessMode = Sky.PROCESS_MODE_INCREMENTAL
+@export var color_grading := true

@@ -1,15 +1,11 @@
 [gd_scene format=3]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_day"]
-sky_top_color = Color(0.3, 0.48, 0.76, 1)
-sky_horizon_color = Color(0.68, 0.76, 0.85, 1)
-sky_curve = 0.12
-ground_bottom_color = Color(0.22, 0.21, 0.18, 1)
-ground_horizon_color = Color(0.68, 0.76, 0.85, 1)
-sun_angle_max = 20.0
+[ext_resource type="Material" path="res://game/world/environment/day_sky.tres" id="1_sky"]
+[ext_resource type="CompressedTexture3D" path="res://game/world/environment/day_lut.png" id="2_lut"]
 
 [sub_resource type="Sky" id="Sky_day"]
-sky_material = SubResource("SkyMaterial_day")
+sky_material = ExtResource("1_sky")
+process_mode = 2
 radiance_size = 2
 
 [sub_resource type="Environment" id="Environment_day"]
@@ -28,12 +24,14 @@ glow_intensity = 0.4
 glow_bloom = 0.03
 fog_enabled = true
 fog_light_color = Color(0.68, 0.74, 0.82, 1)
-fog_density = 0.0005
+fog_sun_scatter = 0.16
+fog_density = 0.00055
 fog_aerial_perspective = 0.85
-fog_sky_affect = 0.25
+fog_sky_affect = 0.2
 adjustment_enabled = true
-adjustment_contrast = 1.05
-adjustment_saturation = 1.15
+adjustment_contrast = 1.03
+adjustment_saturation = 1.05
+adjustment_color_correction = ExtResource("2_lut")
 
 [node name="DayEnvironment" type="Node3D"]
 
