@@ -5,7 +5,7 @@ extends RefCounted
 ## Normals point inside the tunnel; materials render both faces so the parts that
 ## stick out of the hillside look like rock from outside.
 
-const ARCH_SEGMENTS := 22
+const ARCH_SEGMENTS := CaveEntrance.ARCH_SEGMENTS
 const FLOOR_SEGMENTS := 6
 ## Openings are wider than the tunnel to cover the edges of the terrain hole.
 const MOUTH_FLARE := 1.35
@@ -26,6 +26,20 @@ const UV_TILE := 3.0
 const DEEP_OCCLUSION := 0.15
 const OCCLUSION_START := 1.0
 const OCCLUSION_END := 14.0
+## Rock skin around a styled opening (build_portal): rings from the opening
+## outwards (share of the skin width) and how far each stands off the terrain
+## wall. The last ring sinks into the terrain to hide the edge.
+const SKIN_RINGS: Array[float] = [0.0, 0.18, 0.4, 0.68, 1.0]
+const SKIN_LIFT: Array[float] = [0.0, 0.1, 0.3, 0.34, -0.5]
+## Bulges of the skin, in meters, and the scale of their noise.
+const SKIN_CRAG := 0.45
+## Floor patch laid in front of a styled opening, over the terrain cells the
+## shader drops there: length out of the opening and extra width on each side.
+const APRON_LENGTH := 2.4
+const APRON_SIDE := 2.0
+## Rings this close to a styled opening (meters beyond the wall's depth) are
+## pushed back inside the terrain wall.
+const CLAMP_MARGIN := 3.0
 
 var _noise := FastNoiseLite.new()
 
@@ -38,23 +52,53 @@ func _init(seed: int) -> void:
 	_noise.frequency = 0.18
 
 
-func build(path: CavePath) -> ArrayMesh:
+func build(path: CavePath, entrances: Array[CaveEntrance] = []) -> ArrayMesh:
 	var rings_floor: Array[PackedVector3Array] = []
 	var rings_arch: Array[PackedVector3Array] = []
 	var uv_along := PackedFloat32Array()
 	var count := path.positions.size()
-	_add_lip(path, 0, rings_floor, rings_arch, uv_along)
+	var e0: CaveEntrance = entrances[0] if entrances.size() > 0 else null
+	var e1: CaveEntrance = entrances[1] if entrances.size() > 1 and path.open_end else null
+	if e0 == null:
+		_add_lip(path, 0, rings_floor, rings_arch, uv_along)
 	for k in count:
 		var frame := _frame(path, k)
 		var along := path.cumulative[k]
-		var flare := lerpf(MOUTH_FLARE, 1.0, smoothstep(0.0, FLARE_LENGTH, path.from_mouth(along)))
+		# Plain mouths flare out; styled ones take their shape from the entrance.
+		var flare_start := 1.0 if e0 != null else lerpf(MOUTH_FLARE, 1.0, smoothstep(0.0, FLARE_LENGTH, along))
+		var flare_end := 1.0
+		if path.open_end and e1 == null:
+			flare_end = lerpf(MOUTH_FLARE, 1.0, smoothstep(0.0, FLARE_LENGTH, path.length - along))
+		var flare := maxf(flare_start, flare_end)
 		var w := path.widths[k] * 0.5 * flare
 		var h := path.heights[k] * flare
-		rings_floor.append(_floor_ring(path.positions[k], frame, w))
-		rings_arch.append(_arch_ring(path.positions[k], frame, w, h))
+		var floor_ring := PackedVector3Array()
+		var arch_ring := PackedVector3Array()
+		var entrance: CaveEntrance = null
+		var from_mouth := 0.0
+		if e0 != null and along <= e0.face_depth + CLAMP_MARGIN + e0.style.blend_length:
+			entrance = e0
+			from_mouth = along
+		elif e1 != null and path.length - along <= e1.face_depth + CLAMP_MARGIN + e1.style.blend_length:
+			entrance = e1
+			from_mouth = path.length - along
+		if entrance == null:
+			floor_ring = _floor_ring(path.positions[k], frame, w)
+			arch_ring = _arch_ring(path.positions[k], frame, w, h)
+		else:
+			var blend := 1.0 - smoothstep(0.0, entrance.style.blend_length, from_mouth)
+			floor_ring = _floor_ring(path.positions[k], frame, w, smoothstep(0.5, 4.0, from_mouth))
+			arch_ring = _arch_ring(path.positions[k], frame, w, h, entrance, blend)
+			# Whatever sticks out of the terrain wall goes back inside it: the
+			# tunnel ends exactly at the opening.
+			floor_ring = _inside_face(floor_ring, entrance)
+			arch_ring = _inside_face(arch_ring, entrance)
+		rings_floor.append(floor_ring)
+		rings_arch.append(arch_ring)
 		uv_along.append(along)
 	if path.open_end:
-		_add_lip(path, 1, rings_floor, rings_arch, uv_along)
+		if e1 == null:
+			_add_lip(path, 1, rings_floor, rings_arch, uv_along)
 	else:
 		_add_end_cap(path, rings_floor, rings_arch, uv_along)
 
@@ -68,6 +112,13 @@ func build(path: CavePath) -> ArrayMesh:
 	return mesh
 
 
+func _inside_face(ring: PackedVector3Array, entrance: CaveEntrance) -> PackedVector3Array:
+	var moved := PackedVector3Array()
+	for p in ring:
+		moved.append(entrance.clamp_to_face(p))
+	return moved
+
+
 ## Right vector (horizontal) at sample k, from the neighbouring samples.
 func _frame(path: CavePath, k: int) -> Vector3:
 	var a := path.positions[maxi(k - 1, 0)]
@@ -77,19 +128,23 @@ func _frame(path: CavePath, k: int) -> Vector3:
 	return Vector3(-forward.z, 0.0, forward.x)
 
 
-func _floor_ring(center: Vector3, right: Vector3, half_w: float) -> PackedVector3Array:
+## `bumps` scales the small bumps of the floor (0 near a styled opening, where
+## the floor meets the level ground).
+func _floor_ring(center: Vector3, right: Vector3, half_w: float, bumps := 1.0) -> PackedVector3Array:
 	var ring := PackedVector3Array()
 	for j in FLOOR_SEGMENTS + 1:
 		var s := lerpf(-half_w, half_w, float(j) / FLOOR_SEGMENTS)
 		var p := center + right * s
 		# Small bumps, none at the edges so the floor meets the walls.
 		var edge := 1.0 - absf(s) / half_w
-		p.y += _noise.get_noise_3dv(p * 2.0) * 0.12 * smoothstep(0.0, 0.3, edge)
+		p.y += _noise.get_noise_3dv(p * 2.0) * 0.12 * smoothstep(0.0, 0.3, edge) * bumps
 		ring.append(p)
 	return ring
 
 
-func _arch_ring(center: Vector3, right: Vector3, half_w: float, height: float) -> PackedVector3Array:
+## With an `entrance`, the ring takes the irregular outline of the opening by
+## `blend` (1 at the opening, 0 inside the tunnel).
+func _arch_ring(center: Vector3, right: Vector3, half_w: float, height: float, entrance: CaveEntrance = null, blend := 0.0) -> PackedVector3Array:
 	var ring := PackedVector3Array()
 	var rough := clampf(minf(half_w * 2.0, height) * 0.09, 0.25, 0.9)
 	for j in ARCH_SEGMENTS + 1:
@@ -102,6 +157,9 @@ func _arch_ring(center: Vector3, right: Vector3, half_w: float, height: float) -
 		var outward := (right * c + Vector3.UP * s).normalized()
 		# No displacement at the floor line so walls and floor stay joined.
 		p += outward * _noise.get_noise_3dv(p) * rough * smoothstep(0.0, 0.35, s)
+		if entrance != null and blend > 0.0:
+			var q := entrance.profile[j]
+			p = p.lerp(center + right * q.x + Vector3.UP * q.y, blend)
 		ring.append(p)
 	return ring
 
@@ -195,6 +253,102 @@ func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative:
 			# left to right (floor) or right to left over the top (arch), both work.
 			st.add_index(a); st.add_index(c); st.add_index(b)
 			st.add_index(b); st.add_index(c); st.add_index(d)
+	st.generate_normals()
+	st.generate_tangents()
+	st.commit(mesh)
+
+
+## The rock skin of a styled opening, laid over the terrain wall. The terrain
+## has holes at 1 m resolution, so it is cut with a margin around the opening:
+## surface 0 is a ring of rock from the opening outwards, close to the wall and
+## sinking into it at its outer edge; surface 1 is a patch of floor in front of
+## the opening. Normals point out of the wall.
+func build_portal(e: CaveEntrance) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var width := CaveEntrance.ARCH_SEGMENTS + 1
+	var rings: Array[PackedVector3Array] = []
+	var crag := FastNoiseLite.new()
+	crag.seed = _noise.seed + 3
+	crag.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	crag.fractal_type = FastNoiseLite.FRACTAL_FBM
+	crag.fractal_octaves = 3
+	crag.frequency = 0.45
+	for r in SKIN_RINGS.size():
+		var ring := PackedVector3Array()
+		for j in width:
+			var xy := e.profile[j] + e.outline_normal(j) * e.skin_width(j) * SKIN_RINGS[r]
+			xy.y = maxf(xy.y, 0.0)
+			var p := e.on_face(xy.x, xy.y)
+			var normal := e.ground_normal(p)
+			# On the floor line the skin lies flat on the ground.
+			var above := smoothstep(0.0, 1.2, xy.y)
+			var stand_off := lerpf(0.03, SKIN_LIFT[r], above)
+			var bulge := maxf(crag.get_noise_3dv(p) + 0.15, 0.0) * SKIN_CRAG * smoothstep(0.1, 0.5, SKIN_RINGS[r]) * above
+			ring.append(p + normal * (stand_off + bulge))
+		rings.append(ring)
+	# Wound so the generated normals point out of the wall: check one quad.
+	var j_mid := width / 2
+	var edge_a := rings[0][j_mid + 1] - rings[0][j_mid]
+	var edge_b := rings[1][j_mid] - rings[0][j_mid]
+	var flip := edge_a.cross(edge_b).dot(e.out + Vector3.UP) < 0.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rings.size():
+		var shade := lerpf(0.55, 1.0, smoothstep(0.0, 0.5, SKIN_RINGS[r]))
+		for j in width:
+			st.set_color(Color(shade, 0.0, 0.0))
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(rings[r][j])
+	for r in rings.size() - 1:
+		for j in width - 1:
+			var a := r * width + j
+			var b := a + 1
+			var c := a + width
+			var d := c + 1
+			if flip:
+				st.add_index(a); st.add_index(b); st.add_index(c)
+				st.add_index(b); st.add_index(d); st.add_index(c)
+			else:
+				st.add_index(a); st.add_index(c); st.add_index(b)
+				st.add_index(b); st.add_index(c); st.add_index(d)
+	st.generate_normals()
+	st.generate_tangents()
+	st.commit(mesh)
+	_add_apron(mesh, e)
+	return mesh
+
+
+## Floor patch: starts at the foot of the wall a hair above the ground and sinks
+## below it, so it only shows where the terrain is cut.
+func _add_apron(mesh: ArrayMesh, e: CaveEntrance) -> void:
+	const COLUMNS := 8
+	const ROWS: Array[float] = [-0.4, 0.0, 0.6, 1.2, APRON_LENGTH]
+	const LIFT: Array[float] = [0.03, 0.03, 0.0, -0.1, -0.3]
+	var half := e.half_width + APRON_SIDE
+	# Winding such that the normals point up (the same rule as the skin).
+	var up_first := e.right.cross(e.out).y > 0.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in ROWS.size():
+		for c in COLUMNS + 1:
+			var x := lerpf(-half, half, float(c) / COLUMNS)
+			var p := e.mouth + e.out * ROWS[r] + e.right * x
+			p.y = e.mouth.y + LIFT[r]
+			st.set_color(Color(0.8, 0.0, 0.0))
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(p)
+	for r in ROWS.size() - 1:
+		for c in COLUMNS:
+			var a := r * (COLUMNS + 1) + c
+			var b := a + 1
+			var cc := a + COLUMNS + 1
+			var d := cc + 1
+			if up_first:
+				st.add_index(a); st.add_index(cc); st.add_index(b)
+				st.add_index(b); st.add_index(cc); st.add_index(d)
+			else:
+				st.add_index(a); st.add_index(b); st.add_index(cc)
+				st.add_index(b); st.add_index(d); st.add_index(cc)
 	st.generate_normals()
 	st.generate_tangents()
 	st.commit(mesh)

@@ -83,6 +83,14 @@ Ce que tu as demandé (terrain creusable, fortifications destructibles, construc
 - **Coût** : environ 28 s de plus à la construction de la carte, pour 0,6 goutte par cellule et 40 pas au maximum. Aucun coût en jeu.
 - **Tests** : déterminisme (même graine, même relief), hauteurs finies, pente plus érodée que le plat. La crête doit rester infranchissable hors de la grotte ; le test de chemin par la grotte le vérifie.
 
+**Entrées de grottes (phase 1b)** : chaque `MapCave` peut porter un `CaveStyle` (Resource dans `game/data/caves/`), un style par grotte ; sans style, l'ancienne approche creusée reste.
+- **Styles** : `natural_cleft` (faille naturelle envahie de végétation) et `timbered` (étais de bois : deux poteaux et un linteau de travers). Prévus plus tard, pas encore codés : porte encastrée dans la roche, cascade au pied d'une falaise.
+- **Principe** : `TerrainBuilder._carve_entrance` creuse une entaille à flancs raides et un mur de fond (`CaveEntrance.face_u` donne où le terrain atteint une hauteur donnée). Le profil de l'ouverture est irrégulier (`CaveEntrance.profile`) et les anneaux du tunnel s'y fondent près de la bouche.
+- **Raccord** : le terrain 1 m ne suit pas une paroi à 66°, donc une « peau » de roche (`CaveMeshBuilder.build_portal`) recouvre les trous. `TerrainBuilder.uncovered_corners` vérifie qu'aucune maille retirée n'échappe à la peau (avertissement à la construction).
+- **Habillage** : pans de roche scannés (Poly Haven `rock_face_01/02`, coques minces : face visible vers +Z, dos enfoui dans le mur), fougères, racines, étais, sol humide (`cave_wet` → poids de boue).
+- **Brume** : `CaveMist` utilise un `FogVolume` si le preset a `volumetric_fog`, sinon une carte d'assombrissement (`cave_fade.gdshader`). Mesures : préréglage bas 7,88 ms (base 7,8), haut 24,75 ms (base 24,5).
+- **Réglages** : tout est dans `CaveStyle` (hauteur du mur, bruit du profil, densité de végétation, brume…).
+
 **Point à vérifier en phase 1** : Terrain3D propose une collision dynamique autour de la caméra et une collision complète. Les bots se battent loin de la caméra : il faut soit la collision complète (1 km², c'est peu), soit coller les bots au sol par requête de hauteur.
 
 ### 2.7 Préparer le multijoueur sans le coder

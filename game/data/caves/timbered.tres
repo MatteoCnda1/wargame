@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CaveStyle" format=3]
+
+[ext_resource type="Script" path="res://game/world/map/cave_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+style_name = "timbered"
+kind = 1
+wall_steepness = 3.0
+arch_power = 4.0
+tilt = 0.14
+roughness = 0.1
+ferns = 8
+roots = 3

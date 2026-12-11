@@ -18,6 +18,8 @@
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/ferns.tres" id="14_ferns"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/dead_branches.tres" id="16_branches"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/stumps.tres" id="17_stumps"]
+[ext_resource type="Resource" path="res://game/data/caves/natural_cleft.tres" id="18_cleft"]
+[ext_resource type="Resource" path="res://game/data/caves/timbered.tres" id="19_timbered"]
 
 [sub_resource type="Resource" id="plain_center"]
 script = ExtResource("2_zone")
@@ -154,6 +156,7 @@ widths = PackedFloat32Array(6, 5, 7, 22, 20, 6, 5, 6)
 heights = PackedFloat32Array(4.5, 4, 5, 11, 10, 4.5, 4, 4.5)
 open_end = true
 approach_length = 25.0
+style = ExtResource("19_timbered")
 
 [sub_resource type="Resource" id="grotto_west"]
 script = ExtResource("8_cave")
@@ -162,6 +165,7 @@ widths = PackedFloat32Array(5, 4.5, 9, 7)
 heights = PackedFloat32Array(4, 3.8, 6, 5)
 open_end = false
 approach_length = 20.0
+style = ExtResource("18_cleft")
 
 [resource]
 script = ExtResource("1_layout")

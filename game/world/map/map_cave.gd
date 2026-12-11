@@ -12,3 +12,6 @@ extends Resource
 @export var open_end := true
 ## Length of the ramp-shaped trench dug in front of each opening.
 @export var approach_length := 25.0
+## How the openings look (notch in the hillside, irregular outline, rock frame,
+## vegetation, mist). None: plain tunnel mouths.
+@export var style: CaveStyle

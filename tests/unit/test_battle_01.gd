@@ -328,6 +328,66 @@ func test_path_through_caves() -> bool:
 	return true
 
 
+## The three styled openings: a soldier column fits through (3 m of free floor
+## width), the middle stays free of collision, and the opening lies at the foot
+## of a wall higher than the tunnel.
+func test_cave_entrances_walkable_and_walled() -> bool:
+	for entry: Array in [[0, 0], [0, 1], [1, 0]]:
+		var tag := "cave %d end %d" % [entry[0], entry[1]]
+		var m := _mouth(entry[0], entry[1])
+		var mouth: Vector3 = m.position
+		var out: Vector3 = m.out
+		var right := Vector3(-out.z, 0.0, out.x)
+		# Free width at the floor, from the mouth in to the first rings.
+		for u: float in [1.0, 0.0, -1.0, -3.0, -6.0]:
+			var c := mouth + out * u + Vector3.UP * 1.0
+			var hit_l := _raycast(c, c - right * 8.0)
+			var hit_r := _raycast(c, c + right * 8.0)
+			var width := 16.0
+			if not hit_l.is_empty() and not hit_r.is_empty():
+				width = (hit_l.position as Vector3).distance_to(hit_r.position)
+			check(width >= 3.0, "%s: %.1f m free at u=%.0f" % [tag, width, u])
+		# The middle line is free from 8 m outside to 8 m inside.
+		var from := mouth + out * 8.0 + Vector3.UP * 1.6
+		var line := _raycast(from, from - out * 16.0)
+		check(line.is_empty(), "%s: nothing blocks the middle line (hit at %s)" % [tag, line.get("position", "-")])
+		# A wall at least 3 m above the top of the tunnel behind the opening.
+		var back := mouth - out * 8.0
+		var wall := _terrain.data.get_height(back) - mouth.y
+		check(wall >= 4.5 + 3.0, "%s: the wall stands %.1f m above the floor 8 m inside" % [tag, wall])
+	return true
+
+
+## Through the ridge cave starting from outside the notches, in both directions.
+func test_path_through_ridge_entrances() -> bool:
+	await _wait_navigation()
+	var a := _mouth(0, 0)
+	var b := _mouth(0, 1)
+	var from := Vector2(a.position.x + a.out.x * 12.0, a.position.z + a.out.z * 12.0)
+	var to := Vector2(b.position.x + b.out.x * 12.0, b.position.z + b.out.z * 12.0)
+	var path := _path(from, to)
+	check(_reaches(path, to), "a path joins the two notches of the ridge cave")
+	check(_underground(path) > 10, "it goes through the tunnel (%d points underground)" % _underground(path))
+	var back := _path(to, from)
+	check(_reaches(back, from), "and back")
+	var g := _mouth(1, 0)
+	var grotto_from := Vector2(g.position.x + g.out.x * 12.0, g.position.z + g.out.z * 12.0)
+	var inside := Vector2(g.position.x - g.out.x * 12.0, g.position.z - g.out.z * 12.0)
+	var in_path := _path(grotto_from, inside, g.position.y)
+	check(_reaches(in_path, inside), "the west grotto is reachable from its notch")
+	return true
+
+
+## Floor point and outward direction of the opening `end` of a cave.
+func _mouth(cave_index: int, end: int) -> Dictionary:
+	var cave := _layout.caves[cave_index]
+	var k := 0 if end == 0 else cave.points.size() - 1
+	var next := 1 if end == 0 else cave.points.size() - 2
+	var p := cave.points[k]
+	var out := Vector3(p.x - cave.points[next].x, 0.0, p.z - cave.points[next].z).normalized()
+	return {"position": Vector3(p.x, _cave_floor_y_at(cave_index, p), p.z), "out": out}
+
+
 func test_trunks_cut_from_navigation() -> bool:
 	await _wait_navigation()
 	var nav_map := _map.get_world_3d().navigation_map
@@ -392,10 +452,13 @@ func _underground(path: PackedVector3Array) -> int:
 
 
 func _cave_floor_y(cave_index: int) -> float:
+	return _cave_floor_y_at(cave_index, _layout.caves[cave_index].points[0])
+
+
+func _cave_floor_y_at(cave_index: int, p0: Vector3) -> float:
 	var mesh: Mesh = (_map.get_node("Caves/Cave%d" % cave_index) as MeshInstance3D).mesh
 	var floor_arrays := mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = floor_arrays[Mesh.ARRAY_VERTEX]
-	var p0 := _layout.caves[cave_index].points[0]
 	var best := INF
 	var y := 0.0
 	for v in vertices:

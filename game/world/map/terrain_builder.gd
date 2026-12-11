@@ -23,6 +23,11 @@ var river_field: PathField
 var ridge_fields: Array[PathField] = []
 var road_fields: Array[PathField] = []
 var caves: Array[CavePath] = []
+## Openings of the caves that have a CaveStyle.
+var entrances: Array[CaveEntrance] = []
+## Damp ground in front of the styled openings, 0..1 per pixel. Empty without
+## styled caves.
+var cave_wet := PackedFloat32Array()
 ## Distance along the river of each ford.
 var ford_along := PackedFloat32Array()
 ## Change in height left by the erosion (meters, negative where soil was
@@ -423,17 +428,31 @@ static func _interp(values: PackedFloat32Array, cumulative: PackedFloat32Array, 
 #region Caves
 
 func _shape_caves() -> void:
-	for cave in layout.caves:
+	for c in layout.caves.size():
+		var cave := layout.caves[c]
 		var max_w := 0.0
 		for w in cave.widths:
 			max_w = maxf(max_w, w)
 		var ground := height_at(Vector2(cave.points[0].x, cave.points[0].z))
 		var path := CavePath.new(cave, ground, n, origin, max_w * 0.5 + 8.0)
 		caves.append(path)
+		# Per end, how far from the opening the face of a styled opening reaches
+		# (the tunnel cover is not enforced there).
+		var face_depth: Array[float] = [0.0, 0.0]
 		for end in (2 if cave.open_end else 1):
-			_dig_approach(path, end, cave.approach_length)
-		_cover_tunnel(path)
-		_punch_holes(path)
+			if cave.style == null:
+				_dig_approach(path, end, cave.approach_length)
+				continue
+			var entrance := CaveEntrance.new(path, end, cave.style, layout.seed + c * 131, height_at)
+			entrance.cave_index = c
+			entrances.append(entrance)
+			_carve_entrance(entrance, cave.approach_length)
+			face_depth[end] = entrance.face_depth
+		_cover_tunnel(path, face_depth)
+		_punch_holes(path, face_depth)
+		for entrance in entrances:
+			if entrance.cave_index == c:
+				_punch_entrance(entrance)
 
 
 ## Shapes the ground in front of an opening: a trench where the slope is above
@@ -464,7 +483,7 @@ func _dig_approach(path: CavePath, end: int, approach: float) -> void:
 
 
 ## Raises the terrain where it would be too thin above the tunnel.
-func _cover_tunnel(path: CavePath) -> void:
+func _cover_tunnel(path: CavePath, face_depth: Array[float] = [0.0, 0.0]) -> void:
 	var f := path.field
 	var thin := 0
 	# The rounded back wall of a dead-end cave goes past the end of its path
@@ -475,6 +494,9 @@ func _cover_tunnel(path: CavePath) -> void:
 			continue
 		var along := f.along[i]
 		if along < 0.0 or along > path.length + end_cap:
+			continue
+		# The wall in front of a styled opening is higher than any cover.
+		if along < face_depth[0] or (path.open_end and path.length - along < face_depth[1]):
 			continue
 		var s := path.at(along)
 		var m := 1.0 - smoothstep(s.y * 0.5 + 1.0, s.y * 0.5 + 6.0, absf(f.lateral[i]))
@@ -490,13 +512,16 @@ func _cover_tunnel(path: CavePath) -> void:
 		warnings.append("cave: terrain raised over %d m² where the tunnel was too shallow" % thin)
 
 
-func _punch_holes(path: CavePath) -> void:
+func _punch_holes(path: CavePath, face_depth: Array[float] = [0.0, 0.0]) -> void:
 	var f := path.field
 	for i in n * n:
 		if f.distance[i] == INF:
 			continue
 		var along := f.along[i]
 		if along < 0.0 or along > path.length:
+			continue
+		# Styled openings cut their own holes (_punch_entrance).
+		if along < face_depth[0] or (path.open_end and path.length - along < face_depth[1]):
 			continue
 		var s := path.at(along)
 		if absf(f.lateral[i]) > s.y * 0.5 - 0.3:
@@ -505,6 +530,170 @@ func _punch_holes(path: CavePath) -> void:
 		# the collar of the cave mesh hides that gap.
 		if path.from_mouth(along) <= MOUTH_HOLE_DEPTH or heights[i] < s.x + s.z + 0.5:
 			holes[i] = 1
+
+## Cuts a notch into the hillside in front of a styled opening: a level corridor
+## between steep flanks, closed at the back by a wall that rises well above the
+## opening, then a ledge back to the hillside. The tunnel mouth is cut into the
+## foot of that wall (CaveEntrance.face_u finds where).
+func _carve_entrance(e: CaveEntrance, approach: float) -> void:
+	var style := e.style
+	var floor_y := e.mouth.y
+	var out2 := Vector2(e.out.x, e.out.z)
+	var right2 := Vector2(e.right.x, e.right.z)
+	var center := Vector2(e.mouth.x, e.mouth.z)
+	var corridor_half := e.max_half_width() + style.corridor_margin
+	var wall_top := e.top_height() + style.wall_height
+	# The wall is as high as the hill is a few meters behind it, within limits:
+	# a lower wall would leave a cut ledge with a second slope above it.
+	var behind := height_at(center - out2 * 9.0) - floor_y
+	var top := clampf(behind, wall_top, wall_top + 8.0)
+	var run := top / style.wall_steepness
+	e.face_depth = run + 1.0
+	e.wall_rise = top
+	var flank_run := style.flank_height / style.flank_steepness
+	# Level floor, then the ground meets the hillside along a ramp.
+	var steps := int(approach) + 1
+	var floor_profile := PackedFloat32Array()
+	var level := floor_y
+	for k in steps:
+		if k > style.flat_length:
+			level = clampf(height_at(center + out2 * k), level - 0.35, level + 0.12)
+		floor_profile.append(level)
+	if cave_wet.is_empty():
+		cave_wet.resize(n * n)
+		cave_wet.fill(0.0)
+	var crag := FastNoiseLite.new()
+	crag.seed = layout.seed * 31 + e.cave_index * 7 + e.end
+	crag.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	crag.fractal_type = FastNoiseLite.FRACTAL_FBM
+	crag.fractal_octaves = 3
+	crag.frequency = style.crag_scale
+	var reach_in := run + style.ledge_width + 2.0
+	var reach_side := corridor_half + flank_run + 8.0
+	var radius := ceilf(maxf(maxf(approach, reach_in), reach_side)) + 2.0
+	for iz in range(maxi(int(center.y - origin.y - radius), 0), mini(int(center.y - origin.y + radius), n - 1) + 1):
+		for ix in range(maxi(int(center.x - origin.x - radius), 0), mini(int(center.x - origin.x + radius), n - 1) + 1):
+			var world := Vector2(origin.x + ix, origin.y + iz)
+			var rel := world - center
+			var u := rel.dot(out2)
+			var v := rel.dot(right2)
+			var av := absf(v)
+			if u > approach or u < -reach_in or av > reach_side:
+				continue
+			var i := iz * n + ix
+			var along_floor := clampf(u, 0.0, approach)
+			var k0 := mini(int(along_floor), steps - 1)
+			var k1 := mini(k0 + 1, steps - 1)
+			var floor_h := lerpf(floor_profile[k0], floor_profile[k1], along_floor - k0)
+			var rise := 0.0
+			if u < 0.0:
+				rise = minf(style.wall_steepness * -u, top)
+			var cap := style.flank_height * (1.0 - smoothstep(style.notch_length * 0.35, style.notch_length, u))
+			rise = maxf(rise, minf(maxf(av - corridor_half, 0.0) * style.flank_steepness, cap))
+			# Crags on the rock, none at the foot (the floor stays level).
+			rise += crag.get_noise_2dv(world) * style.crag_amplitude * smoothstep(0.4, 3.0, rise) * 2.0
+			var target := floor_h + rise
+			var corridor := 1.0 - smoothstep(corridor_half - 0.4, corridor_half + 0.9, av)
+			var original := heights[i]
+			var wanted := lerpf(maxf(target, original), target, corridor)
+			var w_side := 1.0 - smoothstep(corridor_half + flank_run + 1.0, corridor_half + flank_run + 6.0, av)
+			var w_in := 1.0 - smoothstep(run, run + style.ledge_width, -u) if u < 0.0 else 1.0
+			var w_out := 1.0 - smoothstep(style.notch_length, style.notch_length + 6.0, u) if u > 0.0 else 1.0
+			var w_floor := corridor * (1.0 - smoothstep(approach * 0.6, approach, along_floor))
+			heights[i] = lerpf(original, wanted, maxf(w_side * w_in * w_out, w_floor))
+			if corridor > 0.0 and u > -2.0:
+				var dist := Vector2(maxf(u, 0.0), av * 0.5).length()
+				cave_wet[i] = maxf(cave_wet[i], corridor * (1.0 - smoothstep(style.wet_radius * 0.3, style.wet_radius, dist)))
+
+
+## Holes where the terrain wall lies inside the outline of an opening: the
+## vertices inside it, then one more corner for each cell the outline crosses
+## without a hole at any corner. The shader drops a vertex of a hole together
+## with the cells around it; the rock skin of the cave mesh
+## (CaveMeshBuilder.build_portal) covers all of that.
+func _punch_entrance(e: CaveEntrance) -> void:
+	var center := Vector2(e.mouth.x, e.mouth.z)
+	var out2 := Vector2(e.out.x, e.out.z)
+	var right2 := Vector2(e.right.x, e.right.z)
+	var radius := ceilf(maxf(e.face_depth, e.max_half_width())) + 4.0
+	var ix0 := maxi(int(center.x - origin.x - radius), 0)
+	var ix1 := mini(int(center.x - origin.x + radius), n - 2)
+	var iz0 := maxi(int(center.y - origin.y - radius), 0)
+	var iz1 := mini(int(center.y - origin.y + radius), n - 2)
+	for iz in range(iz0, iz1 + 1):
+		for ix in range(ix0, ix1 + 1):
+			var rel := Vector2(origin.x + ix, origin.y + iz) - center
+			var y := heights[iz * n + ix] - e.mouth.y
+			if y > 0.12 and rel.dot(out2) <= 1.5 and rel.dot(out2) >= -(e.face_depth + 3.0) and e.contains(rel.dot(right2), y):
+				holes[iz * n + ix] = 1
+	for iz in range(iz0, iz1 + 1):
+		for ix in range(ix0, ix1 + 1):
+			var corners: Array[int] = [iz * n + ix, iz * n + ix + 1, (iz + 1) * n + ix, (iz + 1) * n + ix + 1]
+			if holes[corners[0]] + holes[corners[1]] + holes[corners[2]] + holes[corners[3]] > 0:
+				continue
+			var crossed := false
+			for k in 9:
+				var p := Vector2(origin.x + ix + (k % 3) * 0.5, origin.y + iz + (k / 3) * 0.5)
+				var rel := p - center
+				var u := rel.dot(out2)
+				if u > 1.5 or u < -(e.face_depth + 3.0):
+					continue
+				var y := height_at(p) - e.mouth.y
+				if y > 0.12 and e.contains(rel.dot(right2), y):
+					crossed = true
+					break
+			if not crossed:
+				continue
+			# The corner closest to the outline.
+			var best := corners[0]
+			var best_distance := INF
+			for c in corners:
+				var rel := Vector2(origin.x + c % n, origin.y + c / n) - center
+				var d := e.distance_to_outline(rel.dot(right2), heights[c] - e.mouth.y)
+				if d < best_distance:
+					best_distance = d
+					best = c
+			holes[best] = 1
+
+
+## Corners, among the cells the shader drops around the holes of an opening,
+## that lie outside the opening and its rock skin, as (x, y) in the plane of the
+## opening: places where the terrain would show a gap. Empty when the skin
+## covers every cell.
+func uncovered_corners(e: CaveEntrance) -> PackedVector2Array:
+	var center := Vector2(e.mouth.x, e.mouth.z)
+	var out2 := Vector2(e.out.x, e.out.z)
+	var right2 := Vector2(e.right.x, e.right.z)
+	var radius := ceilf(maxf(e.face_depth, e.max_half_width())) + 6
+	var gaps := PackedVector2Array()
+	var ix0 := maxi(int(center.x - origin.x - radius), 1)
+	var ix1 := mini(int(center.x - origin.x + radius), n - 2)
+	var iz0 := maxi(int(center.y - origin.y - radius), 1)
+	var iz1 := mini(int(center.y - origin.y + radius), n - 2)
+	var seen := {}
+	for iz in range(iz0, iz1 + 1):
+		for ix in range(ix0, ix1 + 1):
+			if holes[iz * n + ix] == 0:
+				continue
+			# The dropped cells: those with a hole at one corner.
+			for dz in [-1, 0]:
+				for dx in [-1, 0]:
+					for cz in 2:
+						for cx in 2:
+							var key := Vector2i(ix + dx + cx, iz + dz + cz)
+							if seen.has(key):
+								continue
+							seen[key] = true
+							var rel := Vector2(origin.x + key.x, origin.y + key.y) - center
+							var y := heights[key.y * n + key.x] - e.mouth.y
+							var x := rel.dot(right2)
+							var u := rel.dot(out2)
+							# Apron: the floor in front of the opening is covered too.
+							if y < 0.3 and u < CaveMeshBuilder.APRON_LENGTH and absf(x) < e.half_width + CaveMeshBuilder.APRON_SIDE:
+								continue
+							if not e.covered(x, y):
+								gaps.append(Vector2(x, y))
+	return gaps
 
 #endregion
 
@@ -561,6 +750,9 @@ func make_control_image() -> Image:
 			var d := river_field.distance[i]
 			weights[Tex.RIVERBED] = 1.0 - smoothstep(river_half - 1.5, river_half + 0.5, d)
 			weights[Tex.MUD] = (1.0 - smoothstep(river_half + 1.0, river_half + 5.0 + jitter * 3.0, d)) * (1.0 - weights[Tex.RIVERBED])
+		if not cave_wet.is_empty() and cave_wet[i] > 0.0:
+			# Damp, dark ground in front of the cave openings.
+			weights[Tex.MUD] = maxf(weights[Tex.MUD], cave_wet[i] * (1.0 - weights[Tex.ROCK] - weights[Tex.MOSSY_ROCK]))
 		var other := 0.0
 		for k in range(1, tex_count):
 			other = maxf(other, weights[k])

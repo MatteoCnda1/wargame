@@ -27,6 +27,40 @@ func test_cave_mesh_faces_inward() -> bool:
 	return true
 
 
+## The shape of a styled opening on a synthetic hillside: wide enough to walk
+## through, irregular (no mirror symmetry) and, for the timbered style, a frame
+## that leaves 3 m between the posts and a lintel above head height.
+func test_cave_entrance_styles() -> bool:
+	var cave := MapCave.new()
+	cave.points = PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, -20), Vector3(0, 0, -40)])
+	cave.widths = PackedFloat32Array([7, 7, 7])
+	cave.heights = PackedFloat32Array([4.5, 4.5, 4.5])
+	var path := CavePath.new(cave, 10.0, 128, Vector2(-64, -64), 8.0)
+	var ground := func(p: Vector2) -> float: return 10.0 + maxf(-p.y, 0.0) * 0.5
+	for style_path: String in ["res://game/data/caves/natural_cleft.tres", "res://game/data/caves/timbered.tres"]:
+		var style := load(style_path) as CaveStyle
+		var e := CaveEntrance.new(path, 0, style, 5, ground)
+		var tag := style_path.get_file()
+		var floor_width := absf(e.profile[0].x - e.profile[e.profile.size() - 1].x)
+		check(floor_width >= 3.0, "%s: at least 3 m of floor at the opening (%.1f)" % [tag, floor_width])
+		check(e.contains(0.0, 1.0) and e.contains(0.0, 2.5), "%s: the middle of the opening is open" % tag)
+		check(not e.contains(0.0, e.top_height() + 0.5), "%s: nothing open above the lintel" % tag)
+		var asymmetry := 0.0
+		for k in 5:
+			var x := e.half_width * (0.2 + 0.15 * k)
+			asymmetry = maxf(asymmetry, absf(e.top_at(x) - e.top_at(-x)))
+		check(asymmetry > 0.03, "%s: the lintel is uneven (%.2f m)" % [tag, asymmetry])
+		# A perfect half-ellipse of the same size would have this height at 0.7 hw.
+		var ellipse := e.height * sqrt(1.0 - 0.49)
+		check(absf(e.top_at(e.half_width * 0.7) - ellipse) > 0.05 or absf(e.top_at(-e.half_width * 0.7) - ellipse) > 0.05, "%s: not a half-ellipse" % tag)
+		if style.kind == CaveStyle.Kind.TIMBERED:
+			var frame := CaveTimber.new(e, 3)
+			check(frame.post_x * 2.0 - style.timber_post >= 3.0, "timbered: 3 m between the posts (%.1f)" % (frame.post_x * 2.0 - style.timber_post))
+			check(frame.clear_height >= 2.5, "timbered: the lintel is above head height (%.1f)" % frame.clear_height)
+			check_eq(frame.posts.size(), 2, "timbered: two posts collide")
+	return true
+
+
 func test_tree_lods() -> bool:
 	var species: TreeSpecies = load("res://game/data/vegetation/oak.tres")
 	var gen := TreeGenerator.new(species, 7)

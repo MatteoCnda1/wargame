@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="CaveStyle" format=3]
+
+[ext_resource type="Script" path="res://game/world/map/cave_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+style_name = "natural_cleft"
+kind = 0
