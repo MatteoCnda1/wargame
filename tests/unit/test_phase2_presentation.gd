@@ -176,13 +176,13 @@ func test_sword_swing_is_rigid_deterministic_and_follows_the_state() -> bool:
 		var local_b: Vector3 = b[1].global_position - second.global_position
 		if local_a.distance_to(local_b) > 0.0001:
 			identical = false
-		if absf(a[0].global_position.distance_to(a[1].global_position) - 0.9) > 0.0001:
+		if absf(a[0].global_position.distance_to(a[1].global_position) - 0.9) > 0.003:
 			rigid = false
 		if first.combat_state == Unit.CombatState.ACTIVE:
 			tip_x.append(local_a.x)
 			reach = maxf(reach, -local_a.z)
 	check(identical, "two units in the same state have the sword at the same place, tick by tick")
-	check(rigid, "the blade keeps its length (0.9 m between guard and tip)")
+	check(rigid, "the blade keeps its length (0.9 m between guard and tip, float32 noise at 2.5 km from the origin)")
 	check_eq(tip_x.size(), 6, "six active ticks")
 	var decreasing := true
 	for i: int in range(1, tip_x.size()):
