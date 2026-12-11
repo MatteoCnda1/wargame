@@ -205,7 +205,7 @@ func test_player_to_bot_handover_after_death_keeps_the_unit_valid() -> bool:
 	check(first.is_dead, "first unit is dead")
 	var controller := first.set_controller(null)
 	check(controller is ScriptedController, "controller recovered from the dead unit")
-	second.set_controller(controller)
+	second.set_controller(controller).free()
 	fx.step(units, 20)
 	check(second.last_command.move == Vector2(0.0, 1.0), "the controller now drives the other unit")
 	check(first.is_dead and first.controller == null, "the corpse has no controller")

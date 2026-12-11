@@ -81,7 +81,7 @@ func test_exhaustion_blocks_sprint_and_attacks_until_the_threshold() -> bool:
 	check(not unit.is_sprinting, "no sprint while exhausted")
 	check_eq(exhausted_count[0], 1, "no second exhausted signal")
 	# Let go of everything and ask for an attack while exhausted.
-	unit.set_controller(ScriptedController.new().attack(unit.sim_tick + 5))
+	unit.set_controller(ScriptedController.new().attack(unit.sim_tick + 5)).free()
 	fx.step(units, 20)
 	check_eq(unit.combat_state, Unit.CombatState.IDLE, "an exhausted unit cannot attack")
 	check_eq(unit.stamina_value, 0.0, "and the regeneration is still on hold")
@@ -101,7 +101,7 @@ func test_exhaustion_blocks_sprint_and_attacks_until_the_threshold() -> bool:
 	check_eq(recovered - regen_started, 49, "exhaustion ends once stamina reaches 25 (50 ticks of 0.5)")
 	check(unit.stamina_value >= 25.0 and unit.stamina_value < 26.0, "stamina just above the threshold (%s)" % unit.stamina_value)
 	# Now an attack goes through.
-	unit.set_controller(ScriptedController.new().attack(unit.sim_tick + 1))
+	unit.set_controller(ScriptedController.new().attack(unit.sim_tick + 1)).free()
 	fx.step(units, 4)
 	check_eq(unit.combat_state, Unit.CombatState.WINDUP, "the unit attacks again once recovered")
 	unit.free()
