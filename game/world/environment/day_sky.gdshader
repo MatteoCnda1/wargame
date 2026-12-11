@@ -23,8 +23,14 @@ uniform float horizon_sun_warmth : hint_range(0.0, 1.0) = 0.26;
 group_uniforms cumulus;
 uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.40;
 uniform float cloud_softness : hint_range(0.05, 0.5) = 0.25;
-uniform float cloud_scale : hint_range(0.1, 4.0) = 0.95;
-uniform float cloud_height : hint_range(500.0, 5000.0) = 1500.0;
+uniform float cloud_scale : hint_range(0.1, 8.0) = 2.6;
+// Clouds are mapped on a curved dome, uv = dir.xz / (dir.y + curve): a flat
+// layer stretches them into streaks toward the horizon, where the distance to
+// the layer grows to more than 100 km. Higher = flatter dome, smaller clouds at
+// the horizon.
+uniform float cloud_horizon_curve : hint_range(0.05, 0.6) = 0.2;
+// Elevation (dir.y) below which the clouds dissolve into the horizon haze.
+uniform float cloud_horizon_fade : hint_range(0.01, 0.3) = 0.12;
 uniform float cloud_speed : hint_range(0.0, 0.05) = 0.0035;
 uniform vec2 cloud_wind_dir = vec2(0.85, 0.52);
 uniform vec3 cloud_lit_color : source_color = vec3(1.0, 0.98, 0.94);
@@ -41,7 +47,6 @@ uniform float cirrus_scale : hint_range(0.2, 4.0) = 1.15;
 uniform float cirrus_speed : hint_range(0.0, 0.05) = 0.002;
 uniform vec3 cirrus_color : source_color = vec3(0.96, 0.97, 1.0);
 
-const float EARTH_RADIUS = 6371000.0;
 const mat2 OCTAVE_ROT = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 
 float hash12(vec2 p) {
@@ -89,10 +94,9 @@ float cumulus_fbm(vec2 p, int octaves) {
 	return clamp((value / max(norm, 0.0001) - 0.28) / 0.44, 0.0, 1.0);
 }
 
-// Ray distance to a spherical atmospheric shell at altitude h above the observer.
-float shell_distance(float dir_y, float h) {
-	float r_y = EARTH_RADIUS * dir_y;
-	return sqrt(r_y * r_y + 2.0 * EARTH_RADIUS * h + h * h) - r_y;
+// Position on the curved cloud dome (see cloud_horizon_curve).
+vec2 dome_uv(vec3 dir, float curve) {
+	return dir.xz / (max(dir.y, 0.0) + curve);
 }
 
 float hg_phase(float cos_theta, float g) {
@@ -151,8 +155,8 @@ void sky() {
 		if (dir.y > 0.002) {
 			vec2 wind = normalize(cloud_wind_dir + vec2(0.0001));
 			vec2 wind_perp = vec2(-wind.y, wind.x);
-			float horizon_fade = smoothstep(0.004, 0.065, dir.y);
-			float haze_mix = smoothstep(0.004, 0.06, dir.y);
+			float horizon_fade = smoothstep(0.004, cloud_horizon_fade, dir.y);
+			float haze_mix = smoothstep(0.004, cloud_horizon_fade * 0.8, dir.y);
 			vec3 distant_haze = horizon_color + sun_color * (horizon_sun_warmth * pow(max(sun_cos, 0.0), 3.0) * 0.25);
 
 			// Evaluate cumulus first so opaque cloud interiors skip cirrus work.
@@ -161,10 +165,8 @@ void sky() {
 			int octs = clamp(cloud_octaves, 2, 6);
 
 			if (cloud_coverage > 0.01) {
-				float d = shell_distance(dir.y, cloud_height);
 				vec2 wind_offset = wind * (TIME * cloud_speed);
-				float uv_scale = 0.00070 * cloud_scale;
-				vec2 uv = (dir * d).xz * uv_scale + wind_offset;
+				vec2 uv = dome_uv(dir, cloud_horizon_curve) * cloud_scale + wind_offset;
 
 				float macro = macro_coverage(uv);
 				float threshold = mix(0.84, 0.34, cloud_coverage);
@@ -217,8 +219,8 @@ void sky() {
 
 			// High-altitude wispy cirrus layer (skipped when cumulus fully covers pixel).
 			if (cumulus_alpha < 0.97 && cirrus_coverage > 0.01 && cirrus_intensity > 0.01) {
-				float d_cirrus = shell_distance(dir.y, 7600.0);
-				vec2 c_pos = (dir * d_cirrus).xz * (0.00018 * cirrus_scale);
+				// Cirrus are higher: a flatter dome than the cumulus.
+				vec2 c_pos = dome_uv(dir, cloud_horizon_curve * 1.5) * (1.4 * cirrus_scale);
 				vec2 c_uv = vec2(dot(c_pos, wind), dot(c_pos, wind_perp));
 				c_uv += vec2(TIME * cirrus_speed, 0.0);
 				vec2 warp_uv = vec2(c_uv.x * 0.65, c_uv.y * 1.25);

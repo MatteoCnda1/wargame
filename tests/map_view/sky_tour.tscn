@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/map_view/map_tour.gd" id="1_tour"]
+[ext_resource type="PackedScene" path="res://maps/battle_01/battle_01.tscn" id="2_map"]
+
+[node name="SkyTour" type="Node3D"]
+script = ExtResource("1_tour")
+map_scene = ExtResource("2_map")
+viewpoints = PackedVector3Array(0, 40, 0, 0.3, 200, 60, 0, 40, 0, 300, 80, -200, 0, 40, 0, -300, 60, 300, -60, 70, 330, 0, 20, 0)
