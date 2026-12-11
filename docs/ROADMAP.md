@@ -82,17 +82,17 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - **Décor** : pas d'objets (clôtures, ruines, chemins usés, décalcomanies de boue).
 
 **Sans le PC maison** (technique, possible tout de suite sur le portable) :
-- [ ] **Érosion** hydraulique et thermique dans `TerrainBuilder`, qui produit aussi des masques d'écoulement, de dépôt et d'éboulis pour piloter les textures. Option : partir d'un vrai relief de l'IGN (RGE ALTI, Licence Ouverte), par exemple un vrai champ de bataille médiéval.
-- [ ] **Sol** :
-  - textures PBR 2K, et plus de couches (gravier, mousse, litière, terre caillouteuse) ;
+- [x] **Érosion** hydraulique par gouttes dans `TerrainBuilder` (`TerrainErosion`, réglages dans `game/data/terrain/erosion_temperate.tres`), sur le relief naturel avant la rivière, les routes et les grottes. Elle produit les masques d'écoulement et de dépôt qui pilotent les textures ([TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel)). Pas d'érosion thermique : elle aurait aplani les falaises voulues. Reste en option : partir d'un vrai relief de l'IGN (RGE ALTI, Licence Ouverte).
+- [~] **Sol** :
+  - [x] trois couches CC0 de plus : éboulis dans les ravines et au pied des pentes, herbe caillouteuse sur les pentes décapées, roche moussue sur les faces nord ;
   - mélange par hauteur et anti-répétition de Terrain3D ;
   - variation macro et carte de couleur tirée des masques d'érosion ;
   - terre humide près de l'eau.
-- [ ] **Falaises et rochers** : rochers scannés CC0 posés sur les fortes pentes et les falaises, et semis de blocs.
-- [ ] **Atmosphère** : nuages volumétriques, ciel physique, étalonnage des couleurs (LUT), vent commun à l'herbe et aux arbres.
-- [ ] **Rivière** : courant (flow map), écume sur les berges et au gué, réfraction, roseaux.
-- [ ] **Végétation basse** : fougères, buissons, fleurs, branches mortes (CC0), plusieurs espèces d'herbe.
-- [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget.
+- [x] **Falaises et rochers** : environ 320 rochers scannés CC0 (Poly Haven) sur les pentes de 20 à 55°, avec collision et découpe du navmesh (règle `slope_rocks`).
+- [~] **Atmosphère** : ciel procédural avec cumulus et cirrus, disque solaire, étalonnage par LUT 3D (fait par Gemini, en relecture). Reste : un vent commun à l'herbe et aux arbres (paramètres globaux de shader).
+- [~] **Rivière** : courant selon la profondeur, écume des berges, réfraction adoucie (fait par Codex, en relecture). Restent les roseaux.
+- [~] **Végétation basse** : fougères, buissons, souches (Codex, en cours). Restent les fleurs et plusieurs espèces d'herbe.
+- [~] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget (Codex, en cours).
 
 **Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :
 - [ ] **Arbres de meilleure qualité** : Blender avec MTree (gratuit) et des feuilles scannées, ou des arbres scannés sous licence libre. Les règles de répartition actuelles restent.
