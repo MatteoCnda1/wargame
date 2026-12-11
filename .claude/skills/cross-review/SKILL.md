@@ -22,6 +22,7 @@ Règle du projet : **aucune IA ne valide son propre travail.** Avant d'être fus
 
 - Jamais le même fournisseur que l'auteur.
 - Si un relecteur échoue faute de quota (Gemini a un quota individuel limité), passer à l'alternative de la même ligne et noter la substitution dans `docs/REVIEWS.md`.
+- Si Codex et Gemini sont tous deux indisponibles (quota, panne), tout passe sur Claude : l'implémentation et les relectures. La relecture est alors faite par un **autre modèle Claude** que l'auteur : Fable 5.2 relit Opus ou Sonnet, et Opus relit Fable. Note-le aussi dans `docs/REVIEWS.md`.
 - Les modèles disponibles changent. Vérifie avec `orchestrator_capabilities` avant de lancer une relecture.
 
 ## Quand
