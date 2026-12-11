@@ -24,6 +24,10 @@ extends Resource
 @export var ssil := false
 ## Real-time global illumination: bounce light, lit cave mouths.
 @export var sdfgi := false
+## SDFGI indirect light multiplier. The coarse cascades (up to 12.8 m cells) turn
+## thin trunks and branches into solid columns, which over-darkens forest floors
+## even with the foliage left out of the voxelization (see foliage.gdshader).
+@export var sdfgi_energy := 1.0
 @export var volumetric_fog := false
 @export var volumetric_fog_density := 0.0015
 @export var glow := true

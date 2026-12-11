@@ -15,6 +15,7 @@ soft_shadow_quality = 3
 ssao = true
 ssil = true
 sdfgi = true
+sdfgi_energy = 1.25
 volumetric_fog = true
 volumetric_fog_density = 0.0015
 glow = true
