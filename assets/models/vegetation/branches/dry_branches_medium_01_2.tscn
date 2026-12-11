@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dry_branches_medium_01_2_lod0.res" id="1_di00g"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dry_branches_medium_01_2_lod1.res" id="2_kn1dw"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dry_branches_medium_01_2_lod2.res" id="3_d6r0h"]
+
+[node name="DryBranchesMedium012" type="Node3D" unique_id=1868405618]
+
+[node name="DryBranchesMedium012LOD0" type="MeshInstance3D" parent="." unique_id=1428962661]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0033645928, 0.053956836, 0.016167697)
+mesh = ExtResource("1_di00g")
+
+[node name="DryBranchesMedium012LOD1" type="MeshInstance3D" parent="." unique_id=482201638]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0033645928, 0.053956836, 0.016167697)
+cast_shadow = 0
+mesh = ExtResource("2_kn1dw")
+
+[node name="DryBranchesMedium012LOD2" type="MeshInstance3D" parent="." unique_id=1042940987]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0033645928, 0.053956836, 0.016167697)
+cast_shadow = 0
+mesh = ExtResource("3_d6r0h")

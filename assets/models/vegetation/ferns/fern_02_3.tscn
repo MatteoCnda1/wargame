@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/ferns/fern_02_3_lod0.res" id="1_358nc"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/ferns/fern_02_3_lod1.res" id="2_6xq88"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/ferns/fern_02_3_lod2.res" id="3_2olbs"]
+
+[node name="Fern023" type="Node3D" unique_id=79481613]
+
+[node name="Fern023LOD0" type="MeshInstance3D" parent="." unique_id=1276875737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.004389107, 0.013578945, 0.055497527)
+mesh = ExtResource("1_358nc")
+
+[node name="Fern023LOD1" type="MeshInstance3D" parent="." unique_id=1041838134]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.004389107, 0.013578945, 0.055497527)
+cast_shadow = 0
+mesh = ExtResource("2_6xq88")
+
+[node name="Fern023LOD2" type="MeshInstance3D" parent="." unique_id=29745003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.004389107, 0.013578945, 0.055497527)
+cast_shadow = 0
+mesh = ExtResource("3_2olbs")

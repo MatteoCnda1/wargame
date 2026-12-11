@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dead_quiver_branch_01_0_lod0.res" id="1_w4xs2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dead_quiver_branch_01_0_lod1.res" id="2_qnf3j"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/branches/dead_quiver_branch_01_0_lod2.res" id="3_o7c7x"]
+
+[node name="DeadQuiverBranch010" type="Node3D" unique_id=963647242]
+
+[node name="DeadQuiverBranch010LOD0" type="MeshInstance3D" parent="." unique_id=2084349493]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.024998829, -0.0006507993, -0.016301878)
+mesh = ExtResource("1_w4xs2")
+
+[node name="DeadQuiverBranch010LOD1" type="MeshInstance3D" parent="." unique_id=510309745]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.024998829, -0.0006507993, -0.016301878)
+cast_shadow = 0
+mesh = ExtResource("2_qnf3j")
+
+[node name="DeadQuiverBranch010LOD2" type="MeshInstance3D" parent="." unique_id=781319385]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.024998829, -0.0006507993, -0.016301878)
+cast_shadow = 0
+mesh = ExtResource("3_o7c7x")
