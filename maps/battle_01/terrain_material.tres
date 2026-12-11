@@ -1,10 +1,10 @@
 [gd_resource type="Terrain3DMaterial" format=3]
 
-[sub_resource type="Gradient" id="Gradient_44veh"]
+[sub_resource type="Gradient" id="Gradient_rvgxa"]
 offsets = PackedFloat32Array(0.2, 1)
 colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
 
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_qq8yl"]
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_sn06o"]
 noise_type = 2
 frequency = 0.03
 cellular_jitter = 3.0
@@ -16,9 +16,9 @@ domain_warp_fractal_type = 2
 domain_warp_fractal_lacunarity = 1.5
 domain_warp_fractal_gain = 1.0
 
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_tper3"]
-noise = SubResource("FastNoiseLite_qq8yl")
-color_ramp = SubResource("Gradient_44veh")
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_ypxpc"]
+noise = SubResource("FastNoiseLite_sn06o")
+color_ramp = SubResource("Gradient_rvgxa")
 seamless = true
 
 [resource]
@@ -40,7 +40,7 @@ _shader_parameters = {
 &"noise1_offset": null,
 &"noise1_scale": null,
 &"noise2_scale": null,
-&"noise_texture": SubResource("NoiseTexture2D_tper3"),
+&"noise_texture": SubResource("NoiseTexture2D_ypxpc"),
 &"private": null,
 &"region_blend": null,
 &"world_background_noise": null,

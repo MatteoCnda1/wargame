@@ -30,6 +30,9 @@ extends Resource
 @export var roads: Array[MapPath] = []
 @export var forests: Array[MapZone] = []
 @export var caves: Array[MapCave] = []
+## Water erosion of the relief, before the river, roads and caves are cut in.
+## None: no erosion.
+@export var erosion: ErosionSettings
 
 @export_group("Vegetation")
 ## Applied in order: earlier rules claim space first.
@@ -38,6 +41,14 @@ extends Resource
 @export_group("Texturing")
 @export var rock_slope_start := 30.0
 @export var rock_slope_full := 42.0
+## Slope (degrees) where stones start to show through the grass.
+@export var stony_slope_start := 22.0
+## Erosion flow (0..1, log scale) above which a gully bed is covered with scree.
+@export_range(0.0, 1.0) var gully_flow := 0.6
+## Sediment thickness (m) from which a deposit is scree rather than soil.
+@export var scree_deposit := 1.2
+## Slope (degrees) from which deposits and gully beds show scree.
+@export var scree_slope_start := 10.0
 ## Distance from the map edge where navigation stops.
 @export var nav_margin := 40.0
 ## Navigation mesh settings (agent size, cells), copied for each chunk.

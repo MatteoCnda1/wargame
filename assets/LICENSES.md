@@ -15,6 +15,9 @@ Chaque asset ou lot d'assets ajouté au dépôt a sa ligne ici (voir `docs/ASSET
 | `assets/textures/terrain/mud/*` | Poly Haven [brown_mud_02](https://polyhaven.com/a/brown_mud_02), packé | — | CC0 | Non |
 | `assets/textures/terrain/riverbed/*` | Poly Haven [river_small_rocks](https://polyhaven.com/a/river_small_rocks), packé | — | CC0 | Non |
 | `assets/textures/terrain/forest_floor/*` | Poly Haven [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01), packé | — | CC0 | Non |
+| `assets/textures/terrain/scree/*` | Poly Haven [rocky_trail](https://polyhaven.com/a/rocky_trail), packé | — | CC0 | Non |
+| `assets/textures/terrain/rocky_grass/*` | Poly Haven [rocky_terrain_02](https://polyhaven.com/a/rocky_terrain_02), packé | — | CC0 | Non |
+| `assets/textures/terrain/mossy_rock/*` | Poly Haven [aerial_rocks_02](https://polyhaven.com/a/aerial_rocks_02), packé | — | CC0 | Non |
 | `assets/textures/bark/oak/*` | Poly Haven [jolcham_oak_bark_01](https://polyhaven.com/a/jolcham_oak_bark_01) (1K), renommé | — | CC0 | Non |
 | `assets/textures/bark/pine/*` | Poly Haven [knotted_pine_bark](https://polyhaven.com/a/knotted_pine_bark) (1K), renommé | — | CC0 | Non |
 | `assets/textures/foliage/*.png` | Composés par `tools/make_leaf_atlas.py` à partir d'ambientCG [LeafSet016](https://ambientcg.com/view?id=LeafSet016) et [LeafSet019](https://ambientcg.com/view?id=LeafSet019) | — | CC0 | Non |

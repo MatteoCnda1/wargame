@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ErosionSettings" format=3]
+
+[ext_resource type="Script" path="res://game/world/map/erosion_settings.gd" id="1_erosion"]
+
+[resource]
+script = ExtResource("1_erosion")
+cell_size = 2.0
+droplets_per_cell = 0.6
+max_lifetime = 40
+height_unit = 400.0
+inertia = 0.05
+capacity = 4.0
+min_capacity = 0.01
+erode_speed = 0.3
+deposit_speed = 0.3
+evaporation = 0.01
+gravity = 4.0
+brush_radius = 3.5
+plain_strength = 0.3

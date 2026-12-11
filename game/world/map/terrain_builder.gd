@@ -4,7 +4,7 @@ extends RefCounted
 ## Pure CPU work: it runs headless in tools/build_map.gd.
 
 ## Terrain3D texture ids, in the order of tools/pack_terrain_textures.gd.
-enum Tex { GRASS, ROCK, DIRT, MUD, RIVERBED, FOREST_FLOOR, WORN_GRASS }
+enum Tex { GRASS, ROCK, DIRT, MUD, RIVERBED, FOREST_FLOOR, WORN_GRASS, SCREE, ROCKY_GRASS, MOSSY_ROCK }
 
 ## Terrain kept above a tunnel ceiling, near the openings and further inside.
 const MOUTH_COVER := 1.2
@@ -25,6 +25,11 @@ var road_fields: Array[PathField] = []
 var caves: Array[CavePath] = []
 ## Distance along the river of each ford.
 var ford_along := PackedFloat32Array()
+## Change in height left by the erosion (meters, negative where soil was
+## carried away), and water that ran over each pixel (0..1). Empty without
+## erosion.
+var erosion_delta := PackedFloat32Array()
+var erosion_flow := PackedFloat32Array()
 var warnings := PackedStringArray()
 ## Problems that make the result unusable (build_map.gd stops on them).
 var errors := PackedStringArray()
@@ -46,6 +51,7 @@ func build() -> void:
 	_build_fields()
 	_base_heights()
 	_add_ridges()
+	_erode()
 	_carve_river()
 	_flatten_roads()
 	_shape_caves()
@@ -110,6 +116,15 @@ func forest_mask(p: Vector2) -> float:
 	for zone in layout.forests:
 		m = maxf(m, zone_mask(zone, p))
 	return m
+
+
+## 0..1, how much the ground at a pixel faces the north (-z).
+func _north_facing(i: int) -> float:
+	var iz := i / n
+	if iz == 0 or iz == n - 1:
+		return 0.0
+	var dz := (heights[i + n] - heights[i - n]) * 0.5
+	return smoothstep(0.0, 0.6, dz)
 
 
 ## Water depth at a pixel (0 when dry or outside the river).
@@ -245,6 +260,69 @@ func _add_ridges() -> void:
 			var rugged := _rock.get_noise_2d(wx, wz) * ridge.rock_noise * clampf(shape * (1.0 - shape) * 4.0, 0.0, 1.0)
 			var crest := ridge.height * (1.0 + ridge.height_variation * _warp.get_noise_1d(f.along[i] * 0.6 + r * 977.0) * 1.2)
 			heights[i] += (crest * shape + rugged) * taper
+
+
+## Runs TerrainErosion on a downsampled copy of the relief and adds the change
+## in height back, interpolated, so that the 1 m details of the noise stay.
+func _erode() -> void:
+	var settings := layout.erosion
+	if settings == null:
+		return
+	var cell := int(settings.cell_size)
+	if cell < 1 or n % cell != 0:
+		errors.append("erosion cell_size %.1f must be a whole divisor of the map size %d" % [settings.cell_size, n])
+		return
+	var m := n / cell
+	var grid := PackedFloat32Array()
+	grid.resize(m * m)
+	var inv := 1.0 / (cell * cell)
+	for gy in m:
+		for gx in m:
+			var sum := 0.0
+			for oy in cell:
+				var row := (gy * cell + oy) * n + gx * cell
+				for ox in cell:
+					sum += heights[row + ox]
+			grid[gy * m + gx] = sum * inv
+	var before := grid.duplicate()
+	var erosion := TerrainErosion.new(settings, m, grid)
+	for gy in m:
+		for gx in m:
+			var p := origin + (Vector2(gx, gy) + Vector2(0.5, 0.5)) * cell
+			var flat := 0.0
+			for zone in layout.plains:
+				flat = maxf(flat, zone_mask(zone, p))
+			erosion.strength[gy * m + gx] = lerpf(1.0, settings.plain_strength, flat)
+	erosion.run(layout.seed * 7919 + 17)
+	var delta := PackedFloat32Array()
+	delta.resize(m * m)
+	var max_flow := 0.0
+	for k in m * m:
+		delta[k] = erosion.heights[k] - before[k]
+		max_flow = maxf(max_flow, erosion.flow[k])
+	# Flow spans orders of magnitude (a slope vs. a gully that drains a hill):
+	# log scale.
+	var flow := PackedFloat32Array()
+	flow.resize(m * m)
+	var log_max := log(1.0 + max_flow)
+	for k in m * m:
+		flow[k] = log(1.0 + erosion.flow[k]) / log_max if log_max > 0.0 else 0.0
+	erosion_delta.resize(n * n)
+	erosion_flow.resize(n * n)
+	for iz in n:
+		var gyf := clampf((iz + 0.5) / cell - 0.5, 0.0, m - 1.001)
+		var gy := int(gyf)
+		var ty := gyf - gy
+		for ix in n:
+			var gxf := clampf((ix + 0.5) / cell - 0.5, 0.0, m - 1.001)
+			var gx := int(gxf)
+			var tx := gxf - gx
+			var k := gy * m + gx
+			var i := iz * n + ix
+			var dh := lerpf(lerpf(delta[k], delta[k + 1], tx), lerpf(delta[k + m], delta[k + m + 1], tx), ty)
+			erosion_delta[i] = dh
+			erosion_flow[i] = lerpf(lerpf(flow[k], flow[k + 1], tx), lerpf(flow[k + m], flow[k + m + 1], tx), ty)
+			heights[i] += dh
 
 
 func _carve_river() -> void:
@@ -453,12 +531,32 @@ func make_control_image() -> Image:
 		var p := Vector2(wx, wz)
 		var jitter := _detail.get_noise_2d(wx * 4.0, wz * 4.0)
 		weights.fill(0.0)
-		weights[Tex.ROCK] = smoothstep(layout.rock_slope_start, layout.rock_slope_full, slope_at(i) + jitter * 6.0)
+		var slope := slope_at(i) + jitter * 6.0
+		var rock := smoothstep(layout.rock_slope_start, layout.rock_slope_full, slope)
+		# Moss in patches, more on the faces turned to the north (-z), out of the sun.
+		var moss := clampf(_warp.get_noise_2d(wx * 2.2 + 300.0, wz * 2.2) * 1.6 + 0.35 + _north_facing(i) * 0.5, 0.0, 1.0)
+		weights[Tex.ROCK] = rock * (1.0 - moss)
+		weights[Tex.MOSSY_ROCK] = rock * moss
+		# Stones show through the grass on steep slopes and where the erosion
+		# carried the soil away; gully beds and the thick deposits at the foot
+		# of the slopes are scree.
+		var stony := smoothstep(layout.stony_slope_start, layout.rock_slope_start, slope)
+		if not erosion_delta.is_empty():
+			# Only on slopes: on flat ground the deposits are fine soil and the
+			# grass covers them.
+			var sloped := smoothstep(layout.scree_slope_start, layout.scree_slope_start + 8.0, slope)
+			var breakup := clampf(0.55 + _detail.get_noise_2d(wx * 9.0, wz * 9.0) * 1.2, 0.0, 1.0)
+			var cut := -erosion_delta[i]
+			stony = maxf(stony, smoothstep(0.5, 2.5, cut) * sloped * breakup)
+			var gully := smoothstep(layout.gully_flow, layout.gully_flow + 0.25, erosion_flow[i]) * smoothstep(0.4, 1.5, cut)
+			var talus := smoothstep(layout.scree_deposit, layout.scree_deposit * 2.5, erosion_delta[i])
+			weights[Tex.SCREE] = maxf(gully, talus) * sloped * breakup * (1.0 - rock)
+		weights[Tex.ROCKY_GRASS] = stony * (1.0 - rock)
 		weights[Tex.DIRT] = road_mask(i)
 		weights[Tex.FOREST_FLOOR] = forest_mask(p)
 		# Worn grass: road shoulders and scattered patches in the open.
 		var patches := smoothstep(0.15, 0.6, _warp.get_noise_2d(wx * 1.6 - 900.0, wz * 1.6) + jitter * 0.15)
-		weights[Tex.WORN_GRASS] = maxf(_road_shoulder(i), patches * 0.4) * (1.0 - weights[Tex.FOREST_FLOOR])
+		weights[Tex.WORN_GRASS] = maxf(maxf(_road_shoulder(i), patches * 0.4), weights[Tex.WORN_GRASS]) * (1.0 - weights[Tex.FOREST_FLOOR])
 		if layout.river != null and river_field.distance[i] != INF:
 			var d := river_field.distance[i]
 			weights[Tex.RIVERBED] = 1.0 - smoothstep(river_half - 1.5, river_half + 0.5, d)
@@ -509,6 +607,11 @@ func make_color_image() -> Image:
 		var rough := 0.5
 		# Shade under the canopy.
 		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest_mask(Vector2(wx, wz)) * 0.8)
+		# Gullies stay damp: darker and less rough.
+		if not erosion_flow.is_empty():
+			var damp := smoothstep(layout.gully_flow - 0.1, layout.gully_flow + 0.25, erosion_flow[i])
+			tint = tint.lerp(Color(0.8, 0.8, 0.76), damp * 0.5)
+			rough = lerpf(rough, 0.38, damp)
 		if layout.river != null and river_field.distance[i] != INF:
 			var wet := 1.0 - smoothstep(layout.river.width * 0.5, layout.river.width * 0.5 + 6.0, river_field.distance[i])
 			tint = tint.lerp(Color(0.72, 0.72, 0.7), wet * 0.6)

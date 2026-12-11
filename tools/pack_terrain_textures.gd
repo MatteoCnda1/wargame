@@ -2,7 +2,7 @@ extends SceneTree
 ## Packs raw PBR maps into Terrain3D texture sets and writes their import settings.
 ##
 ## Usage (headless):
-##   godot --headless --path . --script res://tools/pack_terrain_textures.gd -- <raw_dir>
+##   godot --headless --path . --script res://tools/pack_terrain_textures.gd -- <raw_dir> [name,name...]
 ##   godot --headless --path . --import
 ##
 ## Output per set, in res://assets/textures/terrain/<name>/:
@@ -22,21 +22,30 @@ const SETS: Array[Dictionary] = [
 	{"name": "riverbed", "source": "river_small_rocks", "provider": "polyhaven"},
 	{"name": "forest_floor", "source": "forrest_ground_01", "provider": "polyhaven"},
 	{"name": "worn_grass", "source": "Ground037", "provider": "ambientcg"},
+	{"name": "scree", "source": "rocky_trail", "provider": "polyhaven"},
+	{"name": "rocky_grass", "source": "rocky_terrain_02", "provider": "polyhaven"},
+	{"name": "mossy_rock", "source": "aerial_rocks_02", "provider": "polyhaven"},
 ]
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1:
-		push_error("usage: -- <raw_dir>")
+	if args.size() < 1 or args.size() > 2:
+		push_error("usage: -- <raw_dir> [name,name...]")
 		quit(2)
 		return
 	var raw_dir: String = args[0].path_join("textures")
+	# Packing again an unchanged set rewrites the same image: pick the new ones.
+	var only := args[1].split(",") if args.size() == 2 else PackedStringArray()
 	var failed := 0
+	var packed := 0
 	for set_info: Dictionary in SETS:
+		if not only.is_empty() and not only.has(set_info.name):
+			continue
+		packed += 1
 		if not _pack_set(raw_dir, set_info):
 			failed += 1
-	print("packed %d/%d sets" % [SETS.size() - failed, SETS.size()])
+	print("packed %d/%d sets" % [packed - failed, packed])
 	quit(1 if failed > 0 else 0)
 
 

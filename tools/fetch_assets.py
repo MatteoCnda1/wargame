@@ -22,6 +22,9 @@ POLYHAVEN_TEXTURES = {
     "brown_mud_02": "2k",
     "river_small_rocks": "2k",
     "forrest_ground_01": "2k",
+    "rocky_trail": "2k",
+    "rocky_terrain_02": "2k",
+    "aerial_rocks_02": "2k",
     "jolcham_oak_bark_01": "1k",
     "knotted_pine_bark": "1k",
 }

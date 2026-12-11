@@ -18,7 +18,7 @@ const CAVE_FLOOR_MATERIAL := "res://game/world/map/materials/cave_floor.tres"
 const CAVE_COLLISION_CHUNK := 12.0
 const GRASS_PROCESS_MATERIAL := "res://game/world/vegetation/grass/grass_process.tres"
 const GRASS_BLADE_MATERIAL := "res://game/world/vegetation/grass/grass_blade.tres"
-const TEXTURE_NAMES: Array[String] = ["grass", "rock", "dirt", "mud", "riverbed", "forest_floor", "worn_grass"]
+const TEXTURE_NAMES: Array[String] = ["grass", "rock", "dirt", "mud", "riverbed", "forest_floor", "worn_grass", "scree", "rocky_grass", "mossy_rock"]
 ## Per texture: uv_scale, detiling rotation, detiling shift, normal depth, ao strength.
 const TEXTURE_SETTINGS: Array[Array] = [
 	[0.12, 0.6, 0.3, 1.0, 0.5],
@@ -28,9 +28,12 @@ const TEXTURE_SETTINGS: Array[Array] = [
 	[0.2, 0.5, 0.3, 1.0, 0.6],
 	[0.12, 0.6, 0.3, 1.0, 0.5],
 	[0.12, 0.6, 0.3, 1.0, 0.5],
+	[0.15, 0.5, 0.3, 1.1, 0.6],
+	[0.1, 0.5, 0.3, 1.0, 0.5],
+	[0.06, 0.25, 0.2, 1.2, 0.6],
 ]
 ## Per texture: share of the grass clumps kept (GrassField).
-const GRASS_DENSITY: Array[float] = [1.0, 0.0, 0.0, 0.05, 0.0, 0.2, 0.55]
+const GRASS_DENSITY: Array[float] = [1.0, 0.0, 0.0, 0.05, 0.0, 0.2, 0.55, 0.05, 0.6, 0.0]
 
 
 func _initialize() -> void:
@@ -434,7 +437,8 @@ func _clear_dir(dir: String) -> void:
 func _make_preview(builder: TerrainBuilder, control_img: Image, scatter: VegetationScatter) -> Image:
 	const COLORS: Array[Color] = [
 		Color(0.42, 0.55, 0.25), Color(0.55, 0.53, 0.5), Color(0.6, 0.46, 0.3),
-		Color(0.4, 0.3, 0.2), Color(0.45, 0.45, 0.42), Color(0.22, 0.32, 0.15), Color(0.5, 0.55, 0.3)]
+		Color(0.4, 0.3, 0.2), Color(0.45, 0.45, 0.42), Color(0.22, 0.32, 0.15), Color(0.5, 0.55, 0.3),
+		Color(0.52, 0.5, 0.46), Color(0.45, 0.5, 0.3), Color(0.4, 0.45, 0.32)]
 	var n := builder.n
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
 	var control := control_img.get_data()

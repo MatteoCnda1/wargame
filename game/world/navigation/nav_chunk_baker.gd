@@ -127,25 +127,61 @@ func _clean(navmesh: NavigationMesh) -> void:
 		if kept.size() >= 3:
 			polygons.append(kept)
 
+	var removed := PackedByteArray()
+	removed.resize(polygons.size())
+	# A polygon with two overlapping edges or more is the extra one.
+	var overlaps := PackedInt32Array()
+	overlaps.resize(polygons.size())
+	for users: PackedInt32Array in _edge_users(polygons, removed, vertices, cell).values():
+		if users.size() > 2:
+			for q in users:
+				overlaps[q] += 1
+	for q in polygons.size():
+		if overlaps[q] >= 2:
+			removed[q] = 1
+	# Edges still shared by three polygons or more: the smallest one goes.
+	for pass_index in 8:
+		var crowded := false
+		for users: PackedInt32Array in _edge_users(polygons, removed, vertices, cell).values():
+			if users.size() <= 2:
+				continue
+			crowded = true
+			var smallest := users[0]
+			for q in users:
+				if _area(polygons[q], vertices) < _area(polygons[smallest], vertices):
+					smallest = q
+			removed[smallest] = 1
+		if not crowded:
+			break
+	navmesh.clear_polygons()
+	navmesh.vertices = vertices
+	for q in polygons.size():
+		if removed[q] == 0:
+			navmesh.add_polygon(polygons[q])
+
+
+## Polygons using each edge, keyed by the edge's two rounded vertices.
+func _edge_users(polygons: Array[PackedInt32Array], removed: PackedByteArray, vertices: PackedVector3Array, cell: Vector3) -> Dictionary[String, PackedInt32Array]:
 	var edges: Dictionary[String, PackedInt32Array] = {}
-	for p in polygons.size():
-		var polygon := polygons[p]
+	for q in polygons.size():
+		if removed[q] != 0:
+			continue
+		var polygon := polygons[q]
 		for j in polygon.size():
 			var a := Vector3i((vertices[polygon[j]] / cell).round())
 			var b := Vector3i((vertices[polygon[(j + 1) % polygon.size()]] / cell).round())
 			var key := str([a, b]) if str(a) < str(b) else str([b, a])
 			var users: PackedInt32Array = edges.get(key, PackedInt32Array())
-			users.append(p)
+			users.append(q)
 			edges[key] = users
-	var overlaps := PackedInt32Array()
-	overlaps.resize(polygons.size())
-	for users: PackedInt32Array in edges.values():
-		if users.size() > 2:
-			for p in users:
-				overlaps[p] += 1
-	navmesh.clear_polygons()
-	navmesh.vertices = vertices
-	for p in polygons.size():
-		# A polygon with two overlapping edges or more is the extra one.
-		if overlaps[p] < 2:
-			navmesh.add_polygon(polygons[p])
+	return edges
+
+
+## Area of a polygon seen from above.
+func _area(polygon: PackedInt32Array, vertices: PackedVector3Array) -> float:
+	var sum := 0.0
+	for j in polygon.size():
+		var a := vertices[polygon[j]]
+		var b := vertices[polygon[(j + 1) % polygon.size()]]
+		sum += a.x * b.z - b.x * a.z
+	return absf(sum) * 0.5

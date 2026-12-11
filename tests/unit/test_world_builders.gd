@@ -72,6 +72,45 @@ func _average_normal_y(mesh: Mesh, surface: int, keep: Callable) -> float:
 	return sum / maxi(count, 1)
 
 
+## A slope next to a flat: water must cut the slope, leave the flat alone,
+## and give the same result for the same seed.
+func test_erosion_cuts_slopes() -> bool:
+	const SIZE := 96
+	var grid := PackedFloat32Array()
+	grid.resize(SIZE * SIZE)
+	for y in SIZE:
+		for x in SIZE:
+			# Left half: a 30 degree slope (cells of 2 m) with gentle waves so
+			# that the water gathers. Right half: flat.
+			var slope := maxf(48.0 - x, 0.0) * 2.0 * tan(deg_to_rad(30.0))
+			grid[y * SIZE + x] = 10.0 + slope + sin(y * 0.4) * 0.3
+	var settings: ErosionSettings = load("res://game/data/terrain/erosion_temperate.tres").duplicate()
+	settings.droplets_per_cell = 1.0
+	var first := TerrainErosion.new(settings, SIZE, grid.duplicate())
+	first.run(42)
+	var second := TerrainErosion.new(settings, SIZE, grid.duplicate())
+	second.run(42)
+	check_eq(hash(second.heights), hash(first.heights), "same seed, same erosion")
+	var cut_slope := 0.0
+	var cut_flat := 0.0
+	var bad := 0
+	for y in range(8, SIZE - 8):
+		for x in range(8, SIZE - 8):
+			var i := y * SIZE + x
+			if not is_finite(first.heights[i]):
+				bad += 1
+				continue
+			var change := absf(first.heights[i] - grid[i])
+			if x < 40:
+				cut_slope += change
+			elif x > 60:
+				cut_flat += change
+	check_eq(bad, 0, "every eroded height is finite")
+	check(cut_slope > 0.0, "the slope is eroded")
+	check(cut_slope > cut_flat * 5.0, "the slope changes far more than the flat (%.1f vs %.1f)" % [cut_slope, cut_flat])
+	return true
+
+
 func test_small_layout_builds_finite_and_deterministic() -> bool:
 	var layout := _small_layout()
 	var first := TerrainBuilder.new(layout)
@@ -141,6 +180,9 @@ func _small_layout() -> MapLayout:
 	forest.radius = 40.0
 	layout.forests = [forest]
 	layout.vegetation = [load("res://game/data/vegetation/scatter/oak_trees.tres") as ScatterRule]
+	var erosion: ErosionSettings = load("res://game/data/terrain/erosion_temperate.tres").duplicate()
+	erosion.droplets_per_cell = 0.3
+	layout.erosion = erosion
 	return layout
 
 
