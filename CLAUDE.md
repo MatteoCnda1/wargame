@@ -32,6 +32,11 @@ Il travaille sur la même machine. Tout se lance en headless ou hors écran :
 - Toute fonctionnalité qui touche aux unités se mesure avec le bench « 150 soldats » (à partir de la phase 3).
 - D'abord des formes simples (greybox) : on prouve le gameplay avant de produire les assets.
 
+## Relecture croisée entre IA
+- Aucune IA ne valide son propre travail. Un changement de Claude, de Codex ou de Gemini est relu par une IA d'un **autre fournisseur** avant d'être fusionné dans la branche de phase. On fait aussi une relecture complète à chaque fin de phase.
+- La marche à suivre (qui relit qui, brief type, tri des remarques) est dans la compétence `cross-review` (`.claude/skills/cross-review/SKILL.md`). Chaque relecture est notée dans `docs/REVIEWS.md`.
+- Des tâches bien délimitées (shader, import d'assets, outil) peuvent être confiées à Codex ou Gemini pour économiser la session Claude.
+
 ## Règles d'assets
 - Aucun asset payant. Chaque asset ajouté a sa ligne dans `assets/LICENSES.md`.
 - Pas de Hunyuan3D (licence non valable dans l'UE). Pas de licence non commerciale (NC) pour l'audio.
