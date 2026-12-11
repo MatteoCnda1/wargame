@@ -191,8 +191,9 @@ static func _footprint_floor(height: Callable, p: Vector2, radius: float) -> flo
 
 
 ## (trunk radius, bole height) stored on the scene root by the tree generator.
-## Other scenes (rocks): the radius of a cylinder inside the LOD0 bounding box,
-## and its height.
+## Other scenes (rocks): the radius of a cylinder inside the LOD0 mesh bounding
+## box, and its top. The LOD node's own transform is left out: Terrain3D's
+## instancer ignores it and draws the mesh at the instance origin.
 static func _scene_meta(scene: PackedScene) -> Vector2:
 	var state := scene.get_state()
 	var radius := 0.0
@@ -209,7 +210,7 @@ static func _scene_meta(scene: PackedScene) -> Vector2:
 	var lod0 := root.get_child(0) as MeshInstance3D if root.get_child_count() > 0 else null
 	var meta := Vector2.ZERO
 	if lod0 != null and lod0.mesh != null:
-		var box := lod0.transform * lod0.mesh.get_aabb()
+		var box := lod0.mesh.get_aabb()
 		meta = Vector2(minf(box.size.x, box.size.z) * 0.5 * 0.85, box.end.y)
 	root.free()
 	return meta

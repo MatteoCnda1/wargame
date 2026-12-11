@@ -607,11 +607,13 @@ func make_color_image() -> Image:
 		var rough := 0.5
 		# Shade under the canopy.
 		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest_mask(Vector2(wx, wz)) * 0.8)
-		# Gullies stay damp: darker and less rough.
+		# Gullies on the slopes stay damp: a little darker and less rough. Not
+		# in the flat hollows, where a smooth patch only mirrors the blue sky.
 		if not erosion_flow.is_empty():
-			var damp := smoothstep(layout.gully_flow - 0.1, layout.gully_flow + 0.25, erosion_flow[i])
-			tint = tint.lerp(Color(0.8, 0.8, 0.76), damp * 0.5)
-			rough = lerpf(rough, 0.38, damp)
+			var damp := smoothstep(layout.gully_flow - 0.1, layout.gully_flow + 0.25, erosion_flow[i]) \
+				* smoothstep(layout.scree_slope_start * 0.5, layout.scree_slope_start, slope_at(i))
+			tint = tint.lerp(Color(0.82, 0.82, 0.78), damp * 0.4)
+			rough = lerpf(rough, 0.45, damp)
 		if layout.river != null and river_field.distance[i] != INF:
 			var wet := 1.0 - smoothstep(layout.river.width * 0.5, layout.river.width * 0.5 + 6.0, river_field.distance[i])
 			tint = tint.lerp(Color(0.72, 0.72, 0.7), wet * 0.6)
