@@ -100,7 +100,7 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 				continue
 			if not _is_free(p, rule.spacing):
 				continue
-			var footprint := meta[variant].x * scale + 0.3
+			var footprint := meta[variant].x * scale * rule.footprint_scale + 0.3
 			var y := _footprint_floor(builder.height_at, p, footprint) - rule.sink
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
 			var batch := variant_batches[variant]
@@ -122,7 +122,8 @@ func _density(rule: ScatterRule, p: Vector2) -> float:
 	var h := builder.heights[i]
 	var altitude := smoothstep(rule.altitude_min - rule.altitude_fade, rule.altitude_min, h) \
 		* (1.0 - smoothstep(rule.altitude_max, rule.altitude_max + rule.altitude_fade, h))
-	if altitude <= 0.0 or builder.slope_at(i) > rule.slope_max:
+	var slope := builder.slope_at(i)
+	if altitude <= 0.0 or slope > rule.slope_max or slope < rule.slope_min:
 		return 0.0
 	if _blocked(rule, i):
 		return 0.0
@@ -189,7 +190,9 @@ static func _footprint_floor(height: Callable, p: Vector2, radius: float) -> flo
 	return y
 
 
-## (trunk radius, bole height) stored on the scene root by the generator.
+## (trunk radius, bole height) stored on the scene root by the tree generator.
+## Other scenes (rocks): the radius of a cylinder inside the LOD0 bounding box,
+## and its height.
 static func _scene_meta(scene: PackedScene) -> Vector2:
 	var state := scene.get_state()
 	var radius := 0.0
@@ -200,4 +203,13 @@ static func _scene_meta(scene: PackedScene) -> Vector2:
 				radius = state.get_node_property_value(0, k)
 			&"metadata/bole_height":
 				bole = state.get_node_property_value(0, k)
-	return Vector2(radius, bole)
+	if radius > 0.0:
+		return Vector2(radius, bole)
+	var root := scene.instantiate()
+	var lod0 := root.get_child(0) as MeshInstance3D if root.get_child_count() > 0 else null
+	var meta := Vector2.ZERO
+	if lod0 != null and lod0.mesh != null:
+		var box := lod0.transform * lod0.mesh.get_aabb()
+		meta = Vector2(minf(box.size.x, box.size.z) * 0.5 * 0.85, box.end.y)
+	root.free()
+	return meta

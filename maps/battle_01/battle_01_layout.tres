@@ -14,6 +14,7 @@
 [ext_resource type="NavigationMesh" path="res://game/data/navigation/infantry_navmesh.tres" id="12_nav"]
 [ext_resource type="Resource" path="res://game/data/navigation/infantry_movement.tres" id="13_move"]
 [ext_resource type="Resource" path="res://game/data/terrain/erosion_temperate.tres" id="14_erosion"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/slope_rocks.tres" id="15_rocks"]
 
 [sub_resource type="Resource" id="plain_center"]
 script = ExtResource("2_zone")
@@ -181,7 +182,7 @@ roads = Array[ExtResource("7_path")]([SubResource("road_main")])
 forests = Array[ExtResource("2_zone")]([SubResource("forest_west"), SubResource("forest_southwest"), SubResource("forest_ridge_north"), SubResource("copse_ridge_foot"), SubResource("copse_south"), SubResource("forest_east_south"), SubResource("forest_east_north")])
 caves = Array[ExtResource("8_cave")]([SubResource("cave_ridge"), SubResource("grotto_west")])
 erosion = ExtResource("14_erosion")
-vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("10_pine")])
+vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("10_pine"), ExtResource("15_rocks")])
 rock_slope_start = 34.0
 rock_slope_full = 46.0
 nav_margin = 40.0

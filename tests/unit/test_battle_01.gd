@@ -107,7 +107,7 @@ func test_vegetation_instanced() -> bool:
 		buried = maxf(buried, -d)
 	check_eq(invalid, 0, "every trunk is finite and stands on the terrain collision")
 	check(floating < 0.05, "no tree floats (worst %.2f m above ground)" % floating)
-	check(buried < 1.5, "trees not sunk too deep (worst %.2f m)" % buried)
+	check(buried < 1.5, "trees and rocks not sunk too deep (worst %.2f m)" % buried)
 	return true
 
 
@@ -117,7 +117,8 @@ func test_tree_trunks_block() -> bool:
 	var tried := 0
 	for k in range(0, colliders.size(), 97):
 		var t := colliders.trunks[k]
-		var at := Vector3(t.x, t.y + 1.2, t.z)
+		# Rocks can be lower than a trunk at chest height.
+		var at := Vector3(t.x, t.y + minf(1.2, colliders.heights[k] * 0.5), t.z)
 		var hit := _raycast(at + Vector3(4, 0, 0), at, 2)
 		tried += 1
 		if not hit.is_empty() and hit.collider is TreeColliders:
