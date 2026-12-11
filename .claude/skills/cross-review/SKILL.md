@@ -21,6 +21,7 @@ Règle du projet : **aucune IA ne valide son propre travail.** Avant d'être fus
 | Fin de phase (tout le diff de la phase) | Claude Fable 5.2 (effort `high`) | Codex |
 
 - Jamais le même fournisseur que l'auteur.
+- Si un relecteur échoue faute de quota (Gemini a un quota individuel limité), passer à l'alternative de la même ligne et noter la substitution dans `docs/REVIEWS.md`.
 - Les modèles disponibles changent. Vérifie avec `orchestrator_capabilities` avant de lancer une relecture.
 
 ## Quand
