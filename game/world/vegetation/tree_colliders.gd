@@ -45,7 +45,7 @@ func _enter_tree() -> void:
 		PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
 		for k in chunks[key]:
 			var t := data.trunks[k]
-			var height := maxf(snappedf(data.heights[k], HEIGHT_STEP), 1.0)
+			var height := maxf(snappedf(data.heights[k], HEIGHT_STEP), data.minimum_heights[k])
 			var shape := _shape(maxf(snappedf(t.w, RADIUS_STEP), RADIUS_STEP), height)
 			var center := Vector3(t.x, t.y + height * 0.5, t.z)
 			PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis.IDENTITY, center))

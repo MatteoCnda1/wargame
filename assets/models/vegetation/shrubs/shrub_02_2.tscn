@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/shrubs/shrub_02_2_lod0.res" id="1_i6w7r"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/shrubs/shrub_02_2_lod1.res" id="2_puj25"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/shrubs/shrub_02_2_lod2.res" id="3_c4kmq"]
+
+[node name="Shrub022" type="Node3D" unique_id=552542598]
+
+[node name="Shrub022LOD0" type="MeshInstance3D" parent="." unique_id=859512923]
+mesh = ExtResource("1_i6w7r")
+
+[node name="Shrub022LOD1" type="MeshInstance3D" parent="." unique_id=46206084]
+cast_shadow = 0
+mesh = ExtResource("2_puj25")
+
+[node name="Shrub022LOD2" type="MeshInstance3D" parent="." unique_id=382512910]
+cast_shadow = 0
+mesh = ExtResource("3_c4kmq")

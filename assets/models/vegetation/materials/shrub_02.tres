@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/world/vegetation/foliage.gdshader" id="1_imm4o"]
+[ext_resource type="Texture2D" path="res://assets/models/vegetation/textures/shrub_02_albedo.res" id="2_nrnt7"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_imm4o")
+shader_parameter/albedo_texture = ExtResource("2_nrnt7")
+shader_parameter/albedo_tint = null
+shader_parameter/alpha_cut = null
+shader_parameter/mip_alpha_boost = null
+shader_parameter/transmission = null
+shader_parameter/roughness = null
+shader_parameter/wind_sway = 0.055
+shader_parameter/wind_speed = null
+shader_parameter/wind_direction = null
+shader_parameter/leaf_flutter = 0.002
+shader_parameter/leaf_flutter_height = 0.65
+shader_parameter/wind_reference_height = null
