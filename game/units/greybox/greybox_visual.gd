@@ -25,13 +25,13 @@ const WINDUP_POSES: Array[PackedFloat32Array] = [
 	[0.50, 1.25, -0.20, 100.0, 15.0],  # light 1: from the right
 	[-0.35, 1.25, -0.20, -100.0, 10.0],  # light 2: back from the left
 	[0.30, 1.75, 0.00, 5.0, 115.0],  # light 3: overhead
-	[0.25, 1.85, 0.10, 0.0, 135.0],  # heavy: high behind the head
+	[0.12, 1.85, 0.05, 0.0, 130.0],  # heavy: high behind the head
 ]
 const END_POSES: Array[PackedFloat32Array] = [
 	[-0.25, 1.15, -0.55, -70.0, -5.0],
 	[0.35, 1.10, -0.55, 75.0, -10.0],
 	[0.15, 1.35, -0.60, 0.0, -35.0],
-	[0.20, 1.30, -0.65, 0.0, -45.0],
+	[0.12, 1.30, -0.85, 0.0, -40.0],
 ]
 ## Shield pose = [x, y, z, yaw deg].
 const SHIELD_IDLE: PackedFloat32Array = [-0.42, 1.05, -0.22, 55.0]
@@ -44,8 +44,6 @@ const GROUND_ZONES: Array[Dictionary] = [
 	{"name": "arm_r", "zone": Unit.Zone.ARMS, "pos": Vector3(0.4, 1.15, 0), "box": Vector3(0.16, 0.55, 0.2)},
 	{"name": "legs", "zone": Unit.Zone.LEGS, "pos": Vector3(0, 0.4, 0), "box": Vector3(0.5, 0.8, 0.36)},
 ]
-
-static var _mesh_cache: Dictionary = {}
 
 var unit: Unit
 
@@ -320,29 +318,26 @@ func _build() -> void:
 	_body.name = "Body"
 	add_child(_body)
 
-	_body_mesh = _mesh_node(_shared_mesh("capsule", func() -> Mesh:
-		var capsule := CapsuleMesh.new()
-		capsule.radius = 0.35
-		capsule.height = 1.5
-		return capsule), _material)
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.35
+	capsule.height = 1.5
+	_body_mesh = _mesh_node(capsule, _material)
 	_body_mesh.name = "BodyMesh"
 	_body_mesh.position = Vector3(0.0, 0.75, 0.0)
 	_body.add_child(_body_mesh)
 
-	_head_mesh = _mesh_node(_shared_mesh("head", func() -> Mesh:
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.17
-		sphere.height = 0.34
-		return sphere), skin)
+	var head := SphereMesh.new()
+	head.radius = 0.17
+	head.height = 0.34
+	_head_mesh = _mesh_node(head, skin)
 	_head_mesh.name = "HeadMesh"
 	_head_mesh.position = Vector3(0.0, 1.62, 0.0)
 	_body.add_child(_head_mesh)
 
 	# A small box on the chest shows which way the unit faces.
-	_nose_mesh = _mesh_node(_shared_mesh("nose", func() -> Mesh:
-		var box := BoxMesh.new()
-		box.size = Vector3(0.12, 0.1, 0.16)
-		return box), skin)
+	var nose := BoxMesh.new()
+	nose.size = Vector3(0.12, 0.1, 0.16)
+	_nose_mesh = _mesh_node(nose, skin)
 	_nose_mesh.name = "Nose"
 	_nose_mesh.position = Vector3(0.0, 1.62, -0.2)
 	_body.add_child(_nose_mesh)
@@ -430,8 +425,3 @@ func _mesh_node(mesh: Mesh, material: Material) -> MeshInstance3D:
 	node.material_override = material
 	return node
 
-
-static func _shared_mesh(key: String, builder: Callable) -> Mesh:
-	if not _mesh_cache.has(key):
-		_mesh_cache[key] = builder.call()
-	return _mesh_cache[key] as Mesh
