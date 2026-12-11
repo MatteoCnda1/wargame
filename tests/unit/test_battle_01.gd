@@ -82,9 +82,15 @@ func test_vegetation_instanced() -> bool:
 			var cells: Dictionary = region.instances[mesh_id]
 			for cell: Vector2i in cells:
 				total += (cells[cell][0] as Array).size()
-	check(total > 800, "trees scattered over the map (%d)" % total)
+	check(total > 800, "vegetation scattered over the map (%d)" % total)
 	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
-	check_eq(colliders.size(), total, "one trunk collider per tree")
+	check(colliders.size() >= 800 and colliders.size() < total,
+		"tree trunks and stumps collide while low vegetation stays non-solid (%d / %d)" % [colliders.size(), total])
+	for rule: ScatterRule in _layout.vegetation:
+		if rule.rule_name in ["ferns", "shrubs", "dead_branches"]:
+			check(not rule.collision, "%s does not block soldiers" % rule.rule_name)
+		elif rule.rule_name == "stumps":
+			check(rule.collision, "stumps block soldiers")
 	# Tree bases are set into the ground, never floating. The reference is the
 	# terrain collision (a ray on layer "world"), not Terrain3D's get_height(),
 	# which reads the pixel without interpolation.

@@ -13,6 +13,10 @@
 [ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="11_rule"]
 [ext_resource type="NavigationMesh" path="res://game/data/navigation/infantry_navmesh.tres" id="12_nav"]
 [ext_resource type="Resource" path="res://game/data/navigation/infantry_movement.tres" id="13_move"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/ferns.tres" id="14_ferns"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/shrubs.tres" id="15_shrubs"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/dead_branches.tres" id="16_branches"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/stumps.tres" id="17_stumps"]
 
 [sub_resource type="Resource" id="plain_center"]
 script = ExtResource("2_zone")
@@ -179,7 +183,7 @@ river = SubResource("river_east")
 roads = Array[ExtResource("7_path")]([SubResource("road_main")])
 forests = Array[ExtResource("2_zone")]([SubResource("forest_west"), SubResource("forest_southwest"), SubResource("forest_ridge_north"), SubResource("copse_ridge_foot"), SubResource("copse_south"), SubResource("forest_east_south"), SubResource("forest_east_north")])
 caves = Array[ExtResource("8_cave")]([SubResource("cave_ridge"), SubResource("grotto_west")])
-vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("10_pine")])
+vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("10_pine"), ExtResource("14_ferns"), ExtResource("15_shrubs"), ExtResource("16_branches"), ExtResource("17_stumps")])
 rock_slope_start = 34.0
 rock_slope_full = 46.0
 nav_margin = 40.0
