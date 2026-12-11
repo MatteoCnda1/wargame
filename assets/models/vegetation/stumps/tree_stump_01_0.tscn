@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/tree_stump_01_0_lod0.res" id="1_pgirb"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/tree_stump_01_0_lod1.res" id="2_eej58"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/tree_stump_01_0_lod2.res" id="3_e8xm6"]
+
+[node name="TreeStump010" type="Node3D" unique_id=938143597]
+metadata/trunk_radius = 0.38167545318603513
+metadata/bole_height = 0.57266754
+
+[node name="TreeStump010LOD0" type="MeshInstance3D" parent="." unique_id=444303730]
+mesh = ExtResource("1_pgirb")
+
+[node name="TreeStump010LOD1" type="MeshInstance3D" parent="." unique_id=944535338]
+cast_shadow = 0
+mesh = ExtResource("2_eej58")
+
+[node name="TreeStump010LOD2" type="MeshInstance3D" parent="." unique_id=415618109]
+cast_shadow = 0
+mesh = ExtResource("3_e8xm6")

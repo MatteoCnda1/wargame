@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/branches/dry_branches_medium_01_0.tscn" id="2_dry"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/branches/dry_branches_medium_01_1.tscn" id="3_dry"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/branches/dry_branches_medium_01_2.tscn" id="4_dry"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/branches/dead_quiver_branch_01_0.tscn" id="5_dead"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "dead_branches"
+scenes = Array[PackedScene]([ExtResource("2_dry"), ExtResource("3_dry"), ExtResource("4_dry"), ExtResource("5_dead")])
+scale_min = 0.8
+scale_max = 1.2
+forest_density = 16.0
+clustering = 0.7
+spacing = 2.0
+slope_max = 22.0
+road_clearance = 4.0
+water_clearance = 5.0
+cave_clearance = 14.0
+sink = 0.02
+lod_ranges = PackedFloat32Array(12, 24, 38)
+last_shadow_lod = 0
+shadow_impostor = 0
+fade_margin = 4.0
+collision = false
