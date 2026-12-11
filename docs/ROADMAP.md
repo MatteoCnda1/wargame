@@ -19,7 +19,7 @@ Ton ordre : carte → modèles 3D → déplacements et actions → sons et musiq
 |---|---|---|
 | 0 | Fondations | S |
 | 1 | La carte | M |
-| 1b | Rendu de la carte (proposée, place à décider) | M |
+| 1b | Rendu de la carte (en partie faite, reprise après la phase 2) | M |
 | 2 | Le joueur (formes simples) | M |
 | 3 | Armées et IA (formes simples) + bench 150 | L |
 | 4 | Pipeline d'assets et vrais soldats | L |
@@ -72,6 +72,8 @@ S, M, L, XL donnent l'effort relatif, pas une durée.
 Les buissons et semis de rochers passent à la phase 1b.
 
 ## Phase 1b — Rendu de la carte (proposée, à placer avec l'utilisateur)
+
+> **Décision du 11/12/2026** : on termine les deux chantiers en cours (entrées de grotte, sous-bois en préréglage haut), puis on passe à la phase 2. Le reste de la 1b est repris plus tard, pour qu'on puisse juger la carte en s'y promenant. Ce reste comprend le sol, le vent commun, les roseaux, les fleurs et le buisson, ainsi que tout ce qui demande le PC fixe.
 
 Constat honnête après la phase 1 : la carte est jouable et tient le budget, mais elle a l'air d'un prototype propre, pas d'un jeu AAA. Les écarts principaux :
 - **Relief** : bruit et formes analytiques, sans érosion. Les collines sont molles, sans ravines, éboulis ni dépôts.
