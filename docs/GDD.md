@@ -1,0 +1,236 @@
+# Wargame — Game Design Document
+
+> Version 0.1 — 11/12/2026. Titre de travail : **Wargame**.
+> Rédigé à partir du cadrage du 11/12/2026. Les choix faits par défaut, validés le même jour, sont listés à la fin (§14).
+
+## 1. Vision
+
+Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une cinquantaine de soldats et tu te bats en personne au milieu d'eux, à la 1re ou à la 3e personne. Plusieurs armées s'affrontent jusqu'à ce qu'il n'en reste qu'une. Le public regarde : les beaux combats rapportent des largages de sponsors, parfois piégés.
+
+**Les trois piliers** (toute fonctionnalité doit servir au moins l'un d'eux) :
+
+1. **Être dans la mêlée.** Un combat à la 1re ou à la 3e personne, lisible, lourd et brutal.
+2. **Commander son armée.** Des ordres simples qui changent vraiment l'issue de la bataille, et des soldats IA crédibles.
+3. **Le spectacle paie.** La Faveur du public récompense le risque et le style. Les largages créent des retournements.
+
+**Cadre du projet** : un développeur et Claude, sans deadline, sans asset payant (tout est généré par IA ou récupéré gratuitement), PC Linux d'abord. Solo contre l'IA d'abord, multijoueur ensuite.
+
+## 2. Modes de jeu
+
+| Priorité | Mode | Armées / équipes | Carte | Victoire |
+|---|---|---|---|---|
+| **P1** | **Bataille rangée** | 2 à 5 armées | ~1 × 1 km, faite main ou générée | La dernière armée qui a encore des survivants |
+| P2 | Arène | Duel 1 contre 1 (variantes 2v2 plus tard) | Arène d'environ 80 × 50 m | Premier à 0 PV, en 2 manches gagnantes |
+| P3 | Hunger Games | 3 à 5 équipes (escouades) | ~2 × 2 km | Dernier en vie. Zone qui se resserre, loot, sponsors |
+| P4 | Tournoi | Tableau à élimination | Enchaîne arènes et cartes de bataille | Vainqueur du tableau (duels, mêlées par équipes, batailles) |
+
+### Budget d'unités
+
+- **Cible : 150 combattants en même temps** sur la carte. C'est la contrainte de performance qui guide toute la technique.
+- La taille des armées s'adapte au nombre d'armées : 2 armées → 75 chacune, 3 → 50, 5 → 30.
+- **Objectif secondaire : 250 combattants** (5 armées × 50 bots), en réduisant le détail des unités lointaines.
+- Multijoueur, plus tard : jusqu'à 5 joueurs humains, un par armée, avec ses bots. Le cadrage parle aussi de « ~10 humains par équipe » : cela relève d'une phase ultérieure, on vérifiera alors ce que permet le budget.
+
+## 3. Le joueur
+
+- **Il incarne le commandant de son armée.** C'est un combattant comme les autres, mieux équipé, avec des compétences de commandement.
+- **Trois vues**, avec une touche pour passer de l'une à l'autre :
+  - **1re personne** : immersion, précision au tir.
+  - **3e personne**, caméra à l'épaule : lisibilité de la mêlée.
+  - **Vue tactique** : caméra haute pour donner des ordres au clic. Le temps continue de s'écouler, avec un ralenti en option en solo.
+- **Mouvements** : marcher, courir (consomme de l'endurance), sauter, s'accroupir, ramasser, interagir. Les montures viendront plus tard.
+- **À sa mort**, le joueur prend le contrôle d'un soldat encore vivant de son armée. S'il n'en reste aucun, il passe en vue spectateur.
+
+## 4. Combat
+
+### 4.1 Corps à corps, version 1 (simple)
+
+- Attaque légère (enchaînement de 3 coups), attaque lourde (maintenir le clic, puis relâcher), blocage (avec un bouclier ou l'arme), esquive (pas de côté ou en arrière).
+- **Endurance** : les attaques, les blocages encaissés, le sprint et l'esquive la consomment. À zéro, le personnage est vulnérable.
+- **Dégâts** = arme × zone touchée (tête, torse, membres) × armure × type de dégât.
+- **Types de dégâts** : tranchant, contondant, perforant. Chaque type d'armure résiste différemment à chacun.
+
+**Plus tard (version 3)** : combat directionnel, avec 4 directions d'attaque et de parade.
+
+### 4.2 Distance
+
+- **Arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées et peuvent être récupérées, munitions limitées.
+- **Arbalète** : rechargement long, gros dégâts, perce mieux les armures.
+
+### 4.3 Armes et armures
+
+| Version | Armes |
+|---|---|
+| V1 | Épée et bouclier, arc, arbalète |
+| V2 | Épée longue à deux mains, masse, hache, lance, hallebarde |
+| Plus tard | Pique contre la cavalerie, armes de siège |
+
+| Armure | Protection | Coût |
+|---|---|---|
+| Gambison (tissu matelassé) | Faible, bonne contre le contondant | Aucun |
+| Cotte de mailles | Forte contre le tranchant | Un peu d'endurance |
+| Plates partielles | Forte, sauf contre le perforant | Moins de vitesse |
+| Harnois complet | Très forte | Beaucoup moins de vitesse et d'endurance |
+
+### 4.4 Compétences (couche RPG)
+
+Chaque classe a 2 ou 3 compétences avec un temps de recharge, et certaines coûtent de l'endurance. Elles restent réalistes, sans magie.
+
+| Classe | Compétences V1 |
+|---|---|
+| Commandant | *Cri de ralliement* (endurance pour les alliés proches), *Bannière* (zone de bonus défensif) |
+| Épéiste | *Coup de bouclier* (étourdit), *Charge* (course qui renverse) |
+| Archer | *Tir visé* (zoom, dégâts accrus), *Volée* (tir en cloche sur une zone) |
+| Arbalétrier | *Pavois* (pose un grand bouclier-abri), *Carreau perforant* |
+
+### 4.5 Mort
+
+Le corps tombe avec une physique de pantin désarticulé (ragdoll). Les corps restent sur le terrain (nombre limité), et les armes tombées peuvent être ramassées. Il y a du sang, mais pas de démembrement pour l'instant (§14).
+
+## 5. Armées et IA
+
+### 5.1 Composition
+
+- **Classes V1** : épéiste, archer, arbalétrier. **V2** : piquier, homme d'armes lourd. **Plus tard** : cavalier.
+- La composition se choisit avant la bataille, avec des modèles prêts à l'emploi en V1 (équilibrée, archers, infanterie lourde…).
+- Chaque armée a un **blason et des couleurs** (bannières, tabards). C'est aussi ce qui permet de reconnaître les camps.
+
+### 5.2 Escouades et ordres
+
+L'armée est découpée en 3 à 5 escouades. On donne les ordres à toute l'armée ou à une escouade, avec des raccourcis clavier ou au clic en vue tactique.
+
+| Ordre | Effet |
+|---|---|
+| Suivez-moi | L'escouade suit le joueur en formation |
+| Tenez la position | Elle tient le point désigné |
+| Chargez | Elle attaque l'ennemi le plus proche |
+| Attaquez la cible | Elle attaque l'escouade désignée |
+| Repli | Elle revient vers le joueur ou un point désigné |
+| Formation | Ligne, colonne, cercle, mur de boucliers |
+| Tir à volonté / Cessez le tir | Pour les escouades à distance |
+
+### 5.3 Comportement de l'IA
+
+- **Niveau soldat** (arbre de comportement) : garder sa place dans la formation → repérer → engager → combattre (choisir entre attaquer, bloquer et esquiver selon l'adversaire) → se replier si ses PV sont bas.
+- **Niveau commandant IA** (IA par scores d'utilité) : évalue le rapport de forces et le terrain, puis choisit un plan (tenir une hauteur, attaquer de front, déborder, cibler les archers).
+- **Difficulté** : réaction, précision, qualité des décisions du commandant.
+- **Moral et déroute** : idée pour la V2 (§14).
+
+## 6. Faveur du public et sponsors
+
+Le public (les Maîtres du jeu dans le mode Hunger Games) regarde la bataille. Chaque combattant accumule de la **Faveur**. Les armées IA en gagnent aussi : c'est une question d'équité.
+
+| Gagne de la Faveur | Perd de la Faveur |
+|---|---|
+| Tuer un ennemi (bonus si son équipement est supérieur) | Fuir un combat engagé |
+| Tir à la tête à l'arc ou à l'arbalète | Rester longtemps loin des combats |
+| Parade suivie d'une riposte mortelle | Achever un ennemi déjà à terre (déshonneur) |
+| Série de 3 victimes en 10 s | Frapper un allié |
+| Tuer un commandant | |
+| Gagner un combat en infériorité ou avec peu de PV | |
+| Long combat équilibré | |
+
+**Largages** : chaque palier de Faveur déclenche un coffre de sponsor, livré à un point **visible de tous** près du joueur. Il faut aller le chercher, et les ennemis le voient aussi. Le mode de livraison est à choisir (§14).
+
+| Coffre avantageux | Coffre piégé |
+|---|---|
+| Arme de meilleure qualité | Fumée colorée qui signale ta position à tous |
+| Pièce d'armure | Arme fragile qui casse au bout de quelques coups |
+| Bandages (soin) | Vin empoisonné (perte de PV lente) |
+| Carquois de flèches ou de carreaux | Ruche (zone d'abeilles qui gêne) |
+| Renforts (3 à 5 soldats) | Embuscade (un petit groupe hostile apparaît) |
+| Vin fortifiant (endurance) | |
+
+- Plus la Faveur est haute, meilleures sont les chances d'un bon coffre. Le déshonneur augmente les chances de piège.
+- On ne sait jamais à coup sûr ce que contient un coffre. Des indices, comme le sceau, peuvent aider.
+
+## 7. Loot et inventaire
+
+- On peut ramasser les armes, boucliers et carquois au sol, notamment sur les morts. En mode Hunger Games, il y a aussi des râteliers et des coffres.
+- **Inventaire simple** : 1 arme principale, 1 arme secondaire ou bouclier, 1 arme à distance, des munitions, 2 consommables.
+
+## 8. Monde et cartes
+
+### 8.1 Échelles
+
+Un terrain de foot fait 105 × 68 m, soit environ 0,007 km².
+
+| Carte | Taille | Comparaison | Traversée |
+|---|---|---|---|
+| Arène | ~80 × 50 m | L'arène du Colisée de Rome (83 × 48 m), un peu plus d'un demi-terrain de foot | Quelques secondes |
+| **Bataille rangée** | **1 × 1 km = 1 km²** | ~140 terrains de foot | ~12 min à pied, ~4 min en courant |
+| Hunger Games | 2 × 2 km = 4 km² | ~560 terrains de foot | ~25 min à pied, ~8 min en courant |
+| *Pour comparer* | 8 × 8 km = 64 km² | Taille courante d'une carte de battle royale moderne, faite pour 100 joueurs | — |
+
+En bataille rangée, les combats se concentrent sur 300 à 500 m. Le reste de la carte sert aux manœuvres (contournements, hauteurs, forêts) et au décor jusqu'à l'horizon.
+
+### 8.2 Cartes faites main et cartes générées
+
+- **Faites main** : sculptées et peintes dans l'éditeur, pour les cartes signature.
+- **Générées** : relief par bruit et règles (collines, rivières et gués, forêts, hameaux, routes), avec une graine pour pouvoir rejouer une carte.
+- **Paysages** : plaine bocagère, forêt, collines, rivière, village. Le château viendra avec les sièges.
+
+### 8.3 Fortifications, destruction et construction
+
+Le choix technique est détaillé dans [TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel).
+
+- **Destructible** : palissades, barricades, portes et murs en bois, puis la pierre avec les sièges.
+- **Constructible par le joueur et les bots** : pieux, barricades, pavois, fossés et tranchées creusés dans le terrain. Construire prend du temps.
+- **Plus tard** : sièges (béliers, échelles, tours, trébuchets) et sape (galeries sous les murs).
+
+### 8.4 Environnement
+
+Lumière réaliste (soleil, ciel, brume) dès la phase 1. Le cycle jour/nuit et la météo (pluie, brouillard) viendront plus tard.
+
+## 9. Direction artistique
+
+- **Réaliste historique**, Bas Moyen Âge (XIVe–XVe siècle) par défaut (§14).
+- **Références**, pour l'ambiance et les sensations uniquement : Kingdom Come: Deliverance (rendu), Mordhau et Chivalry 2 (mêlée), Mount & Blade II (commandement), Total War (échelle).
+- **Palette** : naturelle et un peu désaturée, lumière rasante, brume. Seules les couleurs héraldiques sont saturées, pour qu'on lise les camps au premier coup d'œil.
+- **Lisibilité avant tout** : on doit reconnaître son camp et la classe d'un ennemi à 30 m.
+- En attendant les vrais assets, on fait au mieux avec ce qu'on a. Le réalisme reste l'objectif final.
+
+## 10. Audio
+
+- Ambiances (vent, oiseaux, rumeur lointaine de bataille), impacts (métal, bois, chair), cris, ordres criés, tension des arcs.
+- Musique adaptative à trois niveaux : calme, tension, combat.
+- Sources : packs gratuits (voir [ASSET_PIPELINE.md](ASSET_PIPELINE.md)).
+
+## 11. Contrôles PC
+
+On utilise les touches physiques : ZQSD sur AZERTY, WASD sur QWERTY. Toutes les touches sont reconfigurables.
+
+| Action | Touche par défaut |
+|---|---|
+| Se déplacer | ZQSD / WASD |
+| Attaque (maintenir = attaque lourde) | Clic gauche |
+| Bloquer | Clic droit |
+| Esquive | Alt + direction |
+| Courir / Sauter / S'accroupir | Maj / Espace / Ctrl |
+| Ramasser, interagir | E |
+| Compétences | A, R, F |
+| Changer de vue (1re ↔ 3e personne) | V |
+| Vue tactique | Tab |
+| Choisir une escouade | F1 à F5 |
+| Ordres | 1 à 7, ou une roue d'ordres sur la touche C |
+
+## 12. Progression
+
+Pas de progression entre les parties pour l'instant : chaque partie se joue jusqu'au dernier survivant. Des déblocages de classes ou d'équipement pourront venir plus tard.
+
+## 13. Hors périmètre pour l'instant
+
+Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges, la sape, une campagne ou carte stratégique, le jour/nuit et la météo, le combat directionnel, les builds Windows et consoles, la personnalisation poussée.
+
+## 14. Choix par défaut (validés le 11/12/2026)
+
+| Sujet | Choix retenu | Alternative écartée |
+|---|---|---|
+| Période | XIVe–XVe siècle (arcs longs, arbalètes, plates, tournois) | XIe–XIIIe siècle (mailles, croisades) |
+| Mort du joueur | Il prend le contrôle d'un soldat de son armée | Vue spectateur seulement |
+| Vue tactique | Temps réel, ralenti en option en solo | Pause active |
+| Faveur pour les IA | Oui (équité) | Réservée aux joueurs |
+| Gore | Sang oui, démembrement non | Démembrement |
+| Moral et déroute | V2, désactivable | Jamais (les soldats se battent jusqu'à la mort) |
+| Livraison des sponsors | Coffre lancé par les Maîtres du jeu (trébuchet) en Hunger Games, chariot ou écuyer en bataille | Le coffre apparaît simplement avec une bannière |
+| Composition des armées | Modèles prêts à l'emploi | Budget de points libre |

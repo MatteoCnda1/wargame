@@ -1,0 +1,38 @@
+# Wargame — instructions projet
+
+Jeu PC de batailles médiévales réalistes (Godot 4). Un développeur et Claude, sans deadline.
+
+## Documents de référence (à lire avant de travailler sur une phase)
+- `docs/GDD.md` — le jeu (modes, combat, armées, Faveur et sponsors). Les choix par défaut, validés, sont au §14.
+- `docs/TECH.md` — stack figée, architecture, budget de performance, risques.
+- `docs/ASSET_PIPELINE.md` — génération et import des assets, registre des licences.
+- `docs/ROADMAP.md` — phases et critères de fin. Toujours savoir dans quelle phase on est.
+
+## Langue
+- Répondre à l'utilisateur en français. Les docs sont en français.
+- Code, noms de fichiers, identifiants et commentaires en anglais.
+
+## Stack figée (ne pas changer de version sans accord)
+Godot 4.7.2-stable (Forward+), Jolt (intégré), Terrain3D 1.1.0, LimboAI 1.8.1 (GDExtension), EffekseerForGodot4 1.80.7. Navigation via le NavigationServer3D de Godot (Recast).
+
+## Jamais de fenêtre sur l'écran de l'utilisateur
+Il travaille sur la même machine. Tout se lance en headless ou hors écran :
+- Import : `godot --headless --path . --import`
+- Tests : `godot --headless --path . --script res://tests/run_tests.gd` (code de sortie 1 en cas d'échec)
+- Captures d'images : `tools/render_offscreen.sh capture <res://scene.tscn> <dossier> [images] [fps]` (Xvnc virtuel + GPU NVIDIA)
+- Lancement de vérification : `tools/render_offscreen.sh run <res://scene.tscn> [images]`, puis chercher `SCRIPT ERROR` / `ERROR` dans le log
+- Le FPS mesuré sur l'écran virtuel ne veut rien dire (il est plafonné par la copie vers Xvnc) : la performance se mesure dans le moteur.
+- Godot est installé dans `~/.local/opt/godot-4.7.2/`, avec la commande `godot` dans `~/.local/bin`.
+
+## Règles de code
+- GDScript avec typage statique partout. Pas de C#. C++ (GDExtension) seulement si le profiler le justifie.
+- Une seule scène `Unit` pour le joueur et les bots, avec un contrôleur interchangeable.
+- Préparer le multi : toute action passe par une commande ; la logique tourne dans `_physics_process` ; le visuel, le son et l'UI réagissent à des signaux ; `player_id` et `army_id` partout ; aléatoire avec graine.
+- Équilibrage dans des Resources `.tres` (`game/data/`), pas de valeurs en dur dans le code.
+- Toute fonctionnalité qui touche aux unités se mesure avec le bench « 150 soldats » (à partir de la phase 3).
+- D'abord des formes simples (greybox) : on prouve le gameplay avant de produire les assets.
+
+## Règles d'assets
+- Aucun asset payant. Chaque asset ajouté a sa ligne dans `assets/LICENSES.md`.
+- Pas de Hunyuan3D (licence non valable dans l'UE). Pas de licence non commerciale (NC) pour l'audio.
+- Binaires dans Git LFS ; sources brutes (générations IA, .blend de travail) hors du dépôt.
