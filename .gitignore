@@ -14,3 +14,6 @@
 Thumbs.db
 *.swp
 .vscode/
+
+# dream-loop working files (target images, captures)
+.dream-loop/

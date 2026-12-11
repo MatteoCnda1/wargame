@@ -1,7 +1,9 @@
 shader_type spatial;
 // Cave walls and floor: world triplanar mapping of a terrain texture pair
-// (albedo + height, normal + roughness) and ambient occlusion from the vertex
-// color, so that sky light fades away from the openings.
+// (albedo + height, normal + roughness). The vertex color carries ambient
+// occlusion (red), so that sky light fades away from the openings, and depth
+// (green), which brings in a dim fill light deep inside: without it the tunnels
+// are black, all the more with SDFGI, which rightly finds no light there.
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_height : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -10,6 +12,10 @@ uniform vec3 tint : source_color = vec3(0.78, 0.76, 0.72);
 uniform float uv_scale = 0.22;
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float blend_sharpness = 4.0;
+// Fill light deep inside, standing for torches and light scattered from the
+// openings. Emission, so it is the same whatever the global illumination.
+uniform vec3 deep_fill : source_color = vec3(0.62, 0.56, 0.48);
+uniform float deep_fill_energy : hint_range(0.0, 1.0) = 0.7;
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -62,5 +68,6 @@ void fragment() {
 	ALBEDO = albedo * tint;
 	ROUGHNESS = nr_x.a * w.x + nr_y.a * w.y + nr_z.a * w.z;
 	AO = COLOR.r;
+	EMISSION = ALBEDO * deep_fill * deep_fill_energy * COLOR.g;
 	AO_LIGHT_AFFECT = 0.0;
 }

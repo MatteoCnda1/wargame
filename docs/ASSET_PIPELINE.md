@@ -91,9 +91,30 @@ Une image générée n'est qu'une couleur de base. Il faut produire les autres m
 
 Blender 4.3.2 est installé sur le portable. Le skill `cc-blender-skill`, qui permet à Claude de piloter Blender, vise Blender 5.x : il faudra mettre Blender à jour avant de l'utiliser (phase 4).
 
+### 3.5 Rendus de qualité : la boucle dream-loop
+
+Le skill [dream-loop](https://github.com/achimala/dream-loop) (MIT) est installé dans `.claude/skills/dream-loop/`.
+
+**Le principe** :
+1. Un modèle d'image produit une « capture cible » : une vraie capture du jeu, améliorée, et pas un concept art.
+2. Des agents modifient la scène (éclairage, matériaux, assets, shaders) pour s'en rapprocher.
+3. Une nouvelle capture hors écran est comparée à la cible, et la boucle recommence.
+
+**Adaptations au projet** :
+- **Capture cible** : générée par **Forge** sur le PC maison, en img2img à partir d'une capture de `tools/render_offscreen.sh`. Ainsi la cible améliore la scène existante au lieu d'en inventer une autre. L'utilisateur peut aussi fournir lui-même l'image cible.
+- **Modèles 3D** : le skill passe par fal.ai, qui est payant, ce qui est exclu. On utilise **TRELLIS.2 en local** à la place, en suivant le même découpage : une image de l'objet isolé, extraite de la cible, puis la conversion image → 3D.
+- **Organisation** : la session principale (Opus ou Sonnet) orchestre, et des sous-agents Fable font les passes. Le skill déconseille de prendre un très gros modèle comme orchestrateur.
+- **Contraintes** : headless uniquement, et la performance est vérifiée au bench à chaque passe. Une passe qui fait perdre le budget de la RTX 2050 en réglages bas est refusée.
+- **Prérequis** : Forge accessible à distance sur le PC maison (Wake-on-LAN), à mettre en place avant la première boucle.
+
 ## 4. Squelette et animations
 
 - **Un seul squelette humanoïde**, celui de MPFB2. Le **retargeting de Godot** (profil humanoïde à l'import) permet de mélanger des animations venues de sources différentes.
+- **Rigging automatique : [UniRig](https://github.com/VAST-AI-Research/UniRig)** (MIT, SIGGRAPH 2025 ; son successeur annoncé est SkinTokens).
+  - **Usage** : il pose un squelette et les poids de peau sur un modèle qui n'en a pas, comme les modèles TRELLIS.2 (armures et créatures éventuelles), les props articulés ou les personnages hors MPFB2.
+  - **Pour les soldats MPFB2**, le squelette d'origine reste la référence. UniRig sert alors à transférer ou corriger les poids des vêtements et armures générés.
+  - **Machine** : il tourne sur le PC maison (Python 3.11, PyTorch, GPU).
+  - **Licence des poids** pré-entraînés (Hugging Face `VAST-AI/UniRig`) : à vérifier avant le premier usage.
 - **Sources gratuites** :
   - **Quaternius**, *Universal Animation Library* (CC0).
   - **Mixamo** : gratuit avec un compte Adobe, libre de droits, mais en simple maintenance. On récupère ce qu'il faut tôt.

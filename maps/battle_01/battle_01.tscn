@@ -1,1459 +1,1459 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://game/world/environment/day_environment.tscn" id="1_qp8p6"]
-[ext_resource type="Terrain3DMaterial" path="res://maps/battle_01/terrain_material.tres" id="2_52064"]
-[ext_resource type="Terrain3DAssets" path="res://maps/battle_01/terrain_assets.tres" id="3_0oym1"]
-[ext_resource type="Material" path="res://game/world/water/river_water.tres" id="4_ed8kc"]
-[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/river.res" id="5_uw6jj"]
-[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_0.res" id="6_2ixdx"]
-[ext_resource type="Material" path="res://game/world/map/materials/cave_floor.tres" id="7_fkveu"]
-[ext_resource type="Material" path="res://game/world/map/materials/cave_rock.tres" id="8_5pm7i"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_0.res" id="9_op2lq"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_1.res" id="10_tabfr"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_2.res" id="11_xrwxt"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_3.res" id="12_6u06h"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_4.res" id="13_aiq7j"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_5.res" id="14_uovuq"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_6.res" id="15_4po4h"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_7.res" id="16_35ppr"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_8.res" id="17_eicfx"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_9.res" id="18_pj3ea"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_10.res" id="19_8dp6o"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_11.res" id="20_gwpbo"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_12.res" id="21_4fw4d"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_13.res" id="22_tox8n"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_14.res" id="23_tgp1u"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_15.res" id="24_s6a2n"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_16.res" id="25_tqc1w"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_17.res" id="26_xw8o7"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_18.res" id="27_43dt1"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_19.res" id="28_enobp"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_20.res" id="29_cy3fj"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_21.res" id="30_aottd"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_22.res" id="31_20v22"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_23.res" id="32_ypsgj"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_24.res" id="33_54rgn"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_25.res" id="34_lctvc"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_26.res" id="35_2ta0e"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_27.res" id="36_k60n1"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_28.res" id="37_7260v"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_29.res" id="38_djih1"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_5.res" id="39_7npyj"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_0_shape.res" id="40_8gqn6"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_0.res" id="41_o7n10"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_1_shape.res" id="42_7rwk2"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_4.res" id="43_aangs"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_2_shape.res" id="44_gwwp1"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_1.res" id="45_avtqk"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_3_shape.res" id="46_7r2pm"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_4_shape.res" id="47_uwyn4"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_5_shape.res" id="48_8ujws"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_6_shape.res" id="49_c04hl"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_4.res" id="50_28bkk"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_7_shape.res" id="51_suxvi"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_6.res" id="52_mrqe8"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_8_shape.res" id="53_lp1s1"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_9_shape.res" id="54_5pnyl"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_10_shape.res" id="55_c6xra"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_3.res" id="56_51skg"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_11_shape.res" id="57_p87pi"]
-[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_1.res" id="58_ppsqa"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_0.res" id="59_52e4e"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_1.res" id="60_x4p2n"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_2.res" id="61_mvrvw"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_3.res" id="62_37mu7"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_4.res" id="63_uka8y"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_5.res" id="64_dor6v"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_6.res" id="65_f2pyd"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_7.res" id="66_2s34b"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_8.res" id="67_3iiib"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_9.res" id="68_dt431"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_0_shape.res" id="69_73bje"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_1_shape.res" id="70_17l1u"]
-[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_2.res" id="71_0aamt"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_2_shape.res" id="72_gggej"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_3_shape.res" id="73_f80do"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_4_shape.res" id="74_8ovvy"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_5_shape.res" id="75_h0xv1"]
-[ext_resource type="Script" path="res://game/world/vegetation/grass/grass_field.gd" id="76_p2pr4"]
-[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_process.tres" id="77_aialp"]
-[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_blade.tres" id="78_8ebtu"]
-[ext_resource type="Script" path="res://game/world/vegetation/tree_colliders.gd" id="79_6xny6"]
-[ext_resource type="Resource" path="res://maps/battle_01/generated/tree_collision.res" id="80_cujv7"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-8.res" id="81_7qyx7"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-8.res" id="82_1kj0q"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-8.res" id="83_lpn3s"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-8.res" id="84_qi5fx"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-8.res" id="85_s4lxp"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-8.res" id="86_qtsdn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-8.res" id="87_pqe38"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-8.res" id="88_vv0gk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-8.res" id="89_mj3el"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-8.res" id="90_vp2un"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-8.res" id="91_uxc8j"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-8.res" id="92_241gv"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-8.res" id="93_cbraj"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-8.res" id="94_ljmqf"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-8.res" id="95_oqkyk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-8.res" id="96_slvd0"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-7.res" id="97_8wqhd"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-7.res" id="98_1iv0g"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-7.res" id="99_khjgo"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-7.res" id="100_i61a4"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-7.res" id="101_o6dxh"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-7.res" id="102_x68gp"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-7.res" id="103_i1ph1"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-7.res" id="104_6ptvs"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-7.res" id="105_fl8ei"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-7.res" id="106_f8xfy"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-7.res" id="107_b7eje"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-7.res" id="108_2pube"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-7.res" id="109_nxmct"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-7.res" id="110_6u8je"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-7.res" id="111_5xs4k"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-7.res" id="112_iupbo"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-6.res" id="113_18ijg"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-6.res" id="114_p2xlk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-6.res" id="115_xuyqc"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-6.res" id="116_pa8ht"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-6.res" id="117_nchyy"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-6.res" id="118_nvudj"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-6.res" id="119_4vevn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-6.res" id="120_qd34d"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-6.res" id="121_or80r"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-6.res" id="122_j53d6"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-6.res" id="123_ejg7c"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-6.res" id="124_sxce1"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-6.res" id="125_cvwh2"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-6.res" id="126_5i60p"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-6.res" id="127_olshy"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-6.res" id="128_n8qay"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-5.res" id="129_xirsy"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-5.res" id="130_e5kgd"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-5.res" id="131_8xha5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-5.res" id="132_4325q"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-5.res" id="133_oo7a3"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-5.res" id="134_syoki"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-5.res" id="135_3rg1p"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-5.res" id="136_nvotx"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-5.res" id="137_ypqg6"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-5.res" id="138_wgb31"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-5.res" id="139_j1svu"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-5.res" id="140_23ede"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-5.res" id="141_msx2b"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-5.res" id="142_428l3"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-5.res" id="143_weuox"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-5.res" id="144_sg21g"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-4.res" id="145_l8gf5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-4.res" id="146_edwig"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-4.res" id="147_b8sc0"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-4.res" id="148_uumly"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-4.res" id="149_tj34a"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-4.res" id="150_k04cb"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-4.res" id="151_5l5rr"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-4.res" id="152_yaaf2"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-4.res" id="153_q68j0"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-4.res" id="154_u4trv"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-4.res" id="155_r3nbc"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-4.res" id="156_5t4ix"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-4.res" id="157_80b2j"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-4.res" id="158_mpj8p"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-4.res" id="159_y60nb"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-4.res" id="160_cb5yn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-3.res" id="161_o08lx"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-3.res" id="162_2084e"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-3.res" id="163_cwe8l"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-3.res" id="164_aqgeg"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-3.res" id="165_avgxu"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-3.res" id="166_d5pkm"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-3.res" id="167_bsib7"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-3.res" id="168_0cm6r"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-3.res" id="169_ja307"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-3.res" id="170_dopde"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-3.res" id="171_csmjq"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-3.res" id="172_u45eg"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-3.res" id="173_f87bu"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-3.res" id="174_qmbqv"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-3.res" id="175_662wq"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-3.res" id="176_iqh2r"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-2.res" id="177_iloek"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-2.res" id="178_arlfl"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-2.res" id="179_it6wn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-2.res" id="180_mhmrb"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-2.res" id="181_8nih4"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-2.res" id="182_trf4b"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-2.res" id="183_hlien"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-2.res" id="184_y4tio"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-2.res" id="185_qgjo7"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-2.res" id="186_mne4r"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-2.res" id="187_ro8s5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-2.res" id="188_x8whg"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-2.res" id="189_otc5c"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-2.res" id="190_wgq2k"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-2.res" id="191_tfva5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-2.res" id="192_a5uu0"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-1.res" id="193_sfaed"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-1.res" id="194_64o03"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-1.res" id="195_kbs0d"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-1.res" id="196_x5qpd"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-1.res" id="197_2qyvk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-1.res" id="198_yqknd"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-1.res" id="199_i03bp"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-1.res" id="200_si48b"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-1.res" id="201_qk1ga"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-1.res" id="202_kif77"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-1.res" id="203_307ts"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-1.res" id="204_1bx0x"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-1.res" id="205_62jsu"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-1.res" id="206_3o37g"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-1.res" id="207_s1qfw"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-1.res" id="208_7sguc"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_0.res" id="209_fjmn0"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_0.res" id="210_2f2jl"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_0.res" id="211_ujhrq"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_0.res" id="212_mavhg"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_0.res" id="213_4gx37"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_0.res" id="214_djvun"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_0.res" id="215_b6vpx"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_0.res" id="216_4v6bn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_0.res" id="217_h713i"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_0.res" id="218_xaubr"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_0.res" id="219_83l64"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_0.res" id="220_k0nia"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_0.res" id="221_uovng"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_0.res" id="222_slxlv"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_0.res" id="223_k3bh3"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_0.res" id="224_4uylj"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_1.res" id="225_hqogx"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_1.res" id="226_68cs5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_1.res" id="227_km1h1"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_1.res" id="228_b4ean"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_1.res" id="229_2t47y"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_1.res" id="230_4foov"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_1.res" id="231_1dvl5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_1.res" id="232_2yp7k"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_1.res" id="233_wx3ul"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_1.res" id="234_qqe6q"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_1.res" id="235_oitxu"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_1.res" id="236_vxaaa"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_1.res" id="237_qyqdk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_1.res" id="238_db3cc"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_1.res" id="239_l2cio"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_1.res" id="240_8xm37"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_2.res" id="241_233o4"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_2.res" id="242_bsv41"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_2.res" id="243_he2hn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_2.res" id="244_eoxe1"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_2.res" id="245_bq0oe"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_2.res" id="246_8gvth"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_2.res" id="247_jikda"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_2.res" id="248_8dk6g"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_2.res" id="249_eafx5"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_2.res" id="250_a3cyo"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_2.res" id="251_2xpw8"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_2.res" id="252_b400j"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_2.res" id="253_tvvxq"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_2.res" id="254_f0ndt"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_2.res" id="255_kcr4l"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_2.res" id="256_ya81k"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_3.res" id="257_va37q"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_3.res" id="258_sma04"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_3.res" id="259_ob8g0"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_3.res" id="260_18jfy"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_3.res" id="261_ntf6y"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_3.res" id="262_wrk66"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_3.res" id="263_p3mf4"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_3.res" id="264_mjw8j"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_3.res" id="265_glqos"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_3.res" id="266_853tw"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_3.res" id="267_f30qs"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_3.res" id="268_idbiw"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_3.res" id="269_ku2y2"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_3.res" id="270_ljmk8"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_3.res" id="271_0ylq4"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_3.res" id="272_6vsyy"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_4.res" id="273_isdmp"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_4.res" id="274_gp4e1"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_4.res" id="275_rrwgc"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_4.res" id="276_vxkrx"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_4.res" id="277_1dj7i"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_4.res" id="278_o4q02"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_4.res" id="279_sidjt"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_4.res" id="280_5auhl"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_4.res" id="281_nxwte"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_4.res" id="282_viu03"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_4.res" id="283_73jbl"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_4.res" id="284_5cnd1"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_4.res" id="285_ri6gs"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_4.res" id="286_gur7v"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_4.res" id="287_4mbvh"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_4.res" id="288_gmco3"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_5.res" id="289_0c3jj"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_5.res" id="290_y7fes"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_5.res" id="291_ofucd"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_5.res" id="292_nvidq"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_5.res" id="293_bqg20"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_5.res" id="294_b0xx2"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_5.res" id="295_xg4wr"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_5.res" id="296_3t6dn"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_5.res" id="297_k1j4u"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_5.res" id="298_kwaxb"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_5.res" id="299_656dv"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_5.res" id="300_lrmbm"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_5.res" id="301_fgq3w"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_5.res" id="302_1vtue"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_5.res" id="303_6cx4l"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_5.res" id="304_ta45y"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_6.res" id="305_ptwii"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_6.res" id="306_0i50y"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_6.res" id="307_nws4c"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_6.res" id="308_o2xxr"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_6.res" id="309_wu7qi"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_6.res" id="310_d781k"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_6.res" id="311_xs084"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_6.res" id="312_b68wk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_6.res" id="313_bw4mk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_6.res" id="314_yhsfp"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_6.res" id="315_5d0mm"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_6.res" id="316_ix3fk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_6.res" id="317_jckjb"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_6.res" id="318_0ui4y"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_6.res" id="319_vqahg"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_6.res" id="320_2dvv6"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_7.res" id="321_m8cbr"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_7.res" id="322_kfccv"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_7.res" id="323_1jfng"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_7.res" id="324_ribdp"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_7.res" id="325_x5kgk"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_7.res" id="326_g6cic"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_7.res" id="327_05g03"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_7.res" id="328_4762m"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_7.res" id="329_3jpkl"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_7.res" id="330_ot7og"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_7.res" id="331_aecyj"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_7.res" id="332_6ch0p"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_7.res" id="333_q3b74"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_7.res" id="334_s6fed"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_7.res" id="335_nurxm"]
-[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_7.res" id="336_dw1c8"]
+[ext_resource type="PackedScene" path="res://game/world/environment/day_environment.tscn" id="1_1ylrr"]
+[ext_resource type="Terrain3DMaterial" path="res://maps/battle_01/terrain_material.tres" id="2_bf6vu"]
+[ext_resource type="Terrain3DAssets" path="res://maps/battle_01/terrain_assets.tres" id="3_pknm8"]
+[ext_resource type="Material" path="res://game/world/water/river_water.tres" id="4_imap6"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/river.res" id="5_whqg7"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_0.res" id="6_y1vsm"]
+[ext_resource type="Material" path="res://game/world/map/materials/cave_floor.tres" id="7_c64vg"]
+[ext_resource type="Material" path="res://game/world/map/materials/cave_rock.tres" id="8_l6d8o"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_0.res" id="9_f8csm"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_1.res" id="10_5pba6"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_2.res" id="11_rnr4n"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_3.res" id="12_ed00e"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_4.res" id="13_5dh04"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_5.res" id="14_ki2og"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_6.res" id="15_cc2lk"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_7.res" id="16_f60oo"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_8.res" id="17_cdn52"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_9.res" id="18_22nmh"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_10.res" id="19_ct87m"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_11.res" id="20_6ejdc"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_12.res" id="21_jqd7q"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_13.res" id="22_nfxiw"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_14.res" id="23_4dfkb"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_15.res" id="24_ya751"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_16.res" id="25_a45og"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_17.res" id="26_cy4yi"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_18.res" id="27_3tsrr"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_19.res" id="28_8vvgd"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_20.res" id="29_13dwl"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_21.res" id="30_7ds02"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_22.res" id="31_5riig"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_23.res" id="32_gl253"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_24.res" id="33_ejyxm"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_25.res" id="34_gs8cq"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_26.res" id="35_2x86p"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_27.res" id="36_krjw0"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_28.res" id="37_2t68h"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_29.res" id="38_esv0l"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_5.res" id="39_63enn"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_0_shape.res" id="40_1puc0"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_0.res" id="41_y72pg"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_1_shape.res" id="42_i8d0l"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_4.res" id="43_dgdc6"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_2_shape.res" id="44_qa2j4"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_1.res" id="45_qaks6"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_3_shape.res" id="46_u0tkh"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_4_shape.res" id="47_77igw"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_5_shape.res" id="48_g1p1v"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_6_shape.res" id="49_jusec"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_4.res" id="50_l6xlj"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_7_shape.res" id="51_cmt3o"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_6.res" id="52_0plqk"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_8_shape.res" id="53_dprb7"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_9_shape.res" id="54_p7tuh"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_10_shape.res" id="55_p5lf8"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_3.res" id="56_ptiry"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_11_shape.res" id="57_adflq"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_1.res" id="58_wdje5"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_0.res" id="59_ft1wa"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_1.res" id="60_xy8ot"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_2.res" id="61_o4uvq"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_3.res" id="62_ua3ma"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_4.res" id="63_7moom"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_5.res" id="64_1vucr"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_6.res" id="65_odvwb"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_7.res" id="66_ntn4m"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_8.res" id="67_m8paj"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_9.res" id="68_2avj1"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_0_shape.res" id="69_6f4s1"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_1_shape.res" id="70_kyg8w"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_2.res" id="71_3ptxk"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_2_shape.res" id="72_xv8yl"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_3_shape.res" id="73_iecm6"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_4_shape.res" id="74_m2ctn"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_5_shape.res" id="75_pn0wn"]
+[ext_resource type="Script" path="res://game/world/vegetation/grass/grass_field.gd" id="76_qe2ym"]
+[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_process.tres" id="77_75kg0"]
+[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_blade.tres" id="78_48lyf"]
+[ext_resource type="Script" path="res://game/world/vegetation/tree_colliders.gd" id="79_o3j6s"]
+[ext_resource type="Resource" path="res://maps/battle_01/generated/tree_collision.res" id="80_kdb1k"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-8.res" id="81_7k5ck"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-8.res" id="82_xqxg8"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-8.res" id="83_bx6re"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-8.res" id="84_gkf3k"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-8.res" id="85_otxay"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-8.res" id="86_jrjv3"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-8.res" id="87_0pva6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-8.res" id="88_w1ome"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-8.res" id="89_uc3jr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-8.res" id="90_byhaj"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-8.res" id="91_06n5x"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-8.res" id="92_1m8ua"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-8.res" id="93_xc2kg"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-8.res" id="94_reshy"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-8.res" id="95_8tvcu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-8.res" id="96_y40ot"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-7.res" id="97_xs5fc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-7.res" id="98_fa83q"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-7.res" id="99_gmmvy"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-7.res" id="100_wkk00"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-7.res" id="101_q4mn6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-7.res" id="102_8nm8y"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-7.res" id="103_3dpr5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-7.res" id="104_35ska"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-7.res" id="105_bgvf6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-7.res" id="106_sdnb4"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-7.res" id="107_8qss3"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-7.res" id="108_7mtbf"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-7.res" id="109_7ik3l"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-7.res" id="110_fnb3f"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-7.res" id="111_prdyo"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-7.res" id="112_r43b4"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-6.res" id="113_0ya6r"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-6.res" id="114_sp0t8"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-6.res" id="115_lhjcv"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-6.res" id="116_8tdnx"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-6.res" id="117_unufi"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-6.res" id="118_tmyuu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-6.res" id="119_5x03w"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-6.res" id="120_e1cdr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-6.res" id="121_50w8x"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-6.res" id="122_fy78d"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-6.res" id="123_a5xxw"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-6.res" id="124_10fcy"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-6.res" id="125_m2euc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-6.res" id="126_uvubx"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-6.res" id="127_g5f17"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-6.res" id="128_kmyop"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-5.res" id="129_od1bt"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-5.res" id="130_6olde"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-5.res" id="131_os07x"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-5.res" id="132_ixt88"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-5.res" id="133_l0dbw"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-5.res" id="134_7ofyw"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-5.res" id="135_3nqsw"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-5.res" id="136_d46cr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-5.res" id="137_6fo16"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-5.res" id="138_1mwa0"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-5.res" id="139_noxru"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-5.res" id="140_tquag"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-5.res" id="141_u2gln"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-5.res" id="142_4i1ip"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-5.res" id="143_17kmw"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-5.res" id="144_4vc12"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-4.res" id="145_qimsi"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-4.res" id="146_jfsek"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-4.res" id="147_u0six"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-4.res" id="148_k4uin"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-4.res" id="149_hexqy"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-4.res" id="150_fc3ab"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-4.res" id="151_tq7ls"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-4.res" id="152_12mop"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-4.res" id="153_11jus"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-4.res" id="154_031x7"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-4.res" id="155_hvqyc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-4.res" id="156_3wjd1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-4.res" id="157_gjw8g"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-4.res" id="158_u6ux0"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-4.res" id="159_q76vr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-4.res" id="160_d3yuq"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-3.res" id="161_c3qem"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-3.res" id="162_xfxfo"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-3.res" id="163_m06u3"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-3.res" id="164_s7qg7"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-3.res" id="165_pf1fx"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-3.res" id="166_0l5an"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-3.res" id="167_1p8hu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-3.res" id="168_1o6bv"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-3.res" id="169_uulvj"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-3.res" id="170_sbk7i"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-3.res" id="171_g5qkd"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-3.res" id="172_tjwdr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-3.res" id="173_2d6yv"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-3.res" id="174_qnfo8"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-3.res" id="175_00wbu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-3.res" id="176_dequl"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-2.res" id="177_2hgvb"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-2.res" id="178_gpqiu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-2.res" id="179_rfoh1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-2.res" id="180_uowwh"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-2.res" id="181_6j1ge"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-2.res" id="182_v743w"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-2.res" id="183_ftcts"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-2.res" id="184_1mno7"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-2.res" id="185_vnj1t"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-2.res" id="186_ir1o6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-2.res" id="187_dxs6l"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-2.res" id="188_cj4pa"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-2.res" id="189_n8pge"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-2.res" id="190_2sfxm"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-2.res" id="191_3ijvx"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-2.res" id="192_h5y4f"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_-1.res" id="193_eogh1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_-1.res" id="194_awo6n"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_-1.res" id="195_wq7is"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_-1.res" id="196_ngc7d"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_-1.res" id="197_0koe2"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_-1.res" id="198_o6hjg"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_-1.res" id="199_urb4e"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_-1.res" id="200_k01xg"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_-1.res" id="201_m3aiv"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_-1.res" id="202_w2pfd"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_-1.res" id="203_yslo0"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_-1.res" id="204_clcim"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_-1.res" id="205_b40wr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_-1.res" id="206_3up7x"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_-1.res" id="207_rcd7l"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_-1.res" id="208_aidwi"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_0.res" id="209_norki"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_0.res" id="210_4plus"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_0.res" id="211_exwub"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_0.res" id="212_nc0j5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_0.res" id="213_akgcv"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_0.res" id="214_qlan1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_0.res" id="215_idod7"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_0.res" id="216_0rxyy"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_0.res" id="217_emd7n"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_0.res" id="218_j6gab"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_0.res" id="219_63vys"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_0.res" id="220_8koa1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_0.res" id="221_0cjf6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_0.res" id="222_hg8sj"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_0.res" id="223_hmodc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_0.res" id="224_8tlv7"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_1.res" id="225_0iefa"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_1.res" id="226_il4db"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_1.res" id="227_opb4g"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_1.res" id="228_ak7ln"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_1.res" id="229_naol0"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_1.res" id="230_22jn3"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_1.res" id="231_xtibj"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_1.res" id="232_2ml4n"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_1.res" id="233_xht16"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_1.res" id="234_hwuxd"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_1.res" id="235_dn7mi"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_1.res" id="236_nc54b"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_1.res" id="237_cciei"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_1.res" id="238_g7lrt"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_1.res" id="239_l2bqc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_1.res" id="240_042kc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_2.res" id="241_6q0xs"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_2.res" id="242_c36vg"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_2.res" id="243_oq2l4"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_2.res" id="244_wssfy"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_2.res" id="245_aedy4"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_2.res" id="246_3lslx"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_2.res" id="247_ovl1j"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_2.res" id="248_ujwwe"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_2.res" id="249_r6dq3"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_2.res" id="250_odkht"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_2.res" id="251_5hyho"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_2.res" id="252_mdsa7"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_2.res" id="253_kk280"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_2.res" id="254_d3jqi"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_2.res" id="255_pnpy5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_2.res" id="256_lu8e1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_3.res" id="257_h5ewu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_3.res" id="258_ftomn"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_3.res" id="259_c4e7m"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_3.res" id="260_2d3iu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_3.res" id="261_hxkcj"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_3.res" id="262_87lhh"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_3.res" id="263_4wuuq"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_3.res" id="264_rvkxa"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_3.res" id="265_rp0mx"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_3.res" id="266_shbj3"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_3.res" id="267_0mmwd"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_3.res" id="268_1fo48"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_3.res" id="269_rjn3o"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_3.res" id="270_qpthm"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_3.res" id="271_ljvmm"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_3.res" id="272_yo5gp"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_4.res" id="273_rys6y"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_4.res" id="274_1ygwc"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_4.res" id="275_1keni"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_4.res" id="276_d5si0"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_4.res" id="277_pcetj"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_4.res" id="278_8fj26"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_4.res" id="279_5bm7j"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_4.res" id="280_60djb"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_4.res" id="281_p833f"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_4.res" id="282_s0iin"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_4.res" id="283_7yj48"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_4.res" id="284_8khjf"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_4.res" id="285_nc1yu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_4.res" id="286_pnd1b"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_4.res" id="287_hrf38"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_4.res" id="288_rxbyg"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_5.res" id="289_2ykfr"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_5.res" id="290_6hmi5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_5.res" id="291_bngsb"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_5.res" id="292_pirw1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_5.res" id="293_3eekl"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_5.res" id="294_dvmdh"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_5.res" id="295_poa40"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_5.res" id="296_8lcjb"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_5.res" id="297_hy54e"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_5.res" id="298_ob2es"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_5.res" id="299_ayfb2"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_5.res" id="300_yyk7w"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_5.res" id="301_ttv25"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_5.res" id="302_gyqk6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_5.res" id="303_ast1p"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_5.res" id="304_afrtq"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_6.res" id="305_pfckl"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_6.res" id="306_0hpdf"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_6.res" id="307_bq311"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_6.res" id="308_j11ln"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_6.res" id="309_3h4p5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_6.res" id="310_l8e3d"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_6.res" id="311_8rqf4"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_6.res" id="312_iv3um"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_6.res" id="313_q12ic"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_6.res" id="314_x6ptb"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_6.res" id="315_2hxw5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_6.res" id="316_og0xu"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_6.res" id="317_2ik3y"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_6.res" id="318_elt3d"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_6.res" id="319_uw8c4"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_6.res" id="320_nt2l2"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-8_7.res" id="321_l1g1j"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-7_7.res" id="322_g22kp"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-6_7.res" id="323_87vd1"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-5_7.res" id="324_gelg8"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-4_7.res" id="325_ist0n"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-3_7.res" id="326_g3fko"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-2_7.res" id="327_tnlbi"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_-1_7.res" id="328_h6i7o"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_0_7.res" id="329_sv4fb"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_1_7.res" id="330_4mld0"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_2_7.res" id="331_ikhj6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_3_7.res" id="332_bsk2n"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_4_7.res" id="333_uovd6"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_7.res" id="334_m12u5"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_7.res" id="335_hwwpo"]
+[ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_7.res" id="336_ha2gc"]
 
-[node name="Battle01" type="Node3D" unique_id=442583054]
+[node name="Battle01" type="Node3D" unique_id=1852230723]
 
-[node name="DayEnvironment" type="Node3D" parent="." unique_id=94469511 instance=ExtResource("1_qp8p6")]
+[node name="DayEnvironment" type="Node3D" parent="." unique_id=1007714429 instance=ExtResource("1_1ylrr")]
 
-[node name="Terrain3D" type="Terrain3D" parent="." unique_id=977878914]
-data_directory = "maps/battle_01/terrain"
-material = ExtResource("2_52064")
-assets = ExtResource("3_0oym1")
+[node name="Terrain3D" type="Terrain3D" parent="." unique_id=1418836883]
+data_directory = "res://maps/battle_01/terrain"
+material = ExtResource("2_bf6vu")
+assets = ExtResource("3_pknm8")
 collision_mode = 3
 displacement_sharpness = 0.5
 top_level = true
 metadata/_edit_lock_ = true
 
-[node name="River" type="MeshInstance3D" parent="." unique_id=1047071782]
-material_override = ExtResource("4_ed8kc")
+[node name="River" type="MeshInstance3D" parent="." unique_id=106484141]
+material_override = ExtResource("4_imap6")
 cast_shadow = 0
-mesh = ExtResource("5_uw6jj")
+mesh = ExtResource("5_whqg7")
 
-[node name="Caves" type="Node3D" parent="." unique_id=169274592]
+[node name="Caves" type="Node3D" parent="." unique_id=41700482]
 
-[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=1071546327]
-mesh = ExtResource("6_2ixdx")
-surface_material_override/0 = ExtResource("7_fkveu")
-surface_material_override/1 = ExtResource("8_5pm7i")
+[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=1574223906]
+mesh = ExtResource("6_y1vsm")
+surface_material_override/0 = ExtResource("7_c64vg")
+surface_material_override/1 = ExtResource("8_l6d8o")
 
-[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=1920646464]
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=1456165757]
 
-[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=126073540]
-shape = ExtResource("9_op2lq")
+[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1123121668]
+shape = ExtResource("9_f8csm")
 
-[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=700654505]
-shape = ExtResource("10_tabfr")
+[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=792757224]
+shape = ExtResource("10_5pba6")
 
-[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1588476472]
-shape = ExtResource("11_xrwxt")
+[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1168319425]
+shape = ExtResource("11_rnr4n")
 
-[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2082934974]
-shape = ExtResource("12_6u06h")
+[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=863695744]
+shape = ExtResource("12_ed00e")
 
-[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1333369483]
-shape = ExtResource("13_aiq7j")
+[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=107050277]
+shape = ExtResource("13_5dh04")
 
-[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1552962724]
-shape = ExtResource("14_uovuq")
+[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1475872838]
+shape = ExtResource("14_ki2og")
 
-[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=284007121]
-shape = ExtResource("15_4po4h")
+[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1993651708]
+shape = ExtResource("15_cc2lk")
 
-[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1183556745]
-shape = ExtResource("16_35ppr")
+[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=672672025]
+shape = ExtResource("16_f60oo")
 
-[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1219420853]
-shape = ExtResource("17_eicfx")
+[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=755597079]
+shape = ExtResource("17_cdn52")
 
-[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1214315158]
-shape = ExtResource("18_pj3ea")
+[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=287130461]
+shape = ExtResource("18_22nmh")
 
-[node name="Shape10" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=519759382]
-shape = ExtResource("19_8dp6o")
+[node name="Shape10" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=155422915]
+shape = ExtResource("19_ct87m")
 
-[node name="Shape11" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2003184958]
-shape = ExtResource("20_gwpbo")
+[node name="Shape11" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1948210661]
+shape = ExtResource("20_6ejdc")
 
-[node name="Shape12" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1986188226]
-shape = ExtResource("21_4fw4d")
+[node name="Shape12" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=777073896]
+shape = ExtResource("21_jqd7q")
 
-[node name="Shape13" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=982384751]
-shape = ExtResource("22_tox8n")
+[node name="Shape13" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=679861961]
+shape = ExtResource("22_nfxiw")
 
-[node name="Shape14" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=743630972]
-shape = ExtResource("23_tgp1u")
+[node name="Shape14" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=991186616]
+shape = ExtResource("23_4dfkb")
 
-[node name="Shape15" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=811905257]
-shape = ExtResource("24_s6a2n")
+[node name="Shape15" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=452320766]
+shape = ExtResource("24_ya751")
 
-[node name="Shape16" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=847171685]
-shape = ExtResource("25_tqc1w")
+[node name="Shape16" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=924064271]
+shape = ExtResource("25_a45og")
 
-[node name="Shape17" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=511145653]
-shape = ExtResource("26_xw8o7")
+[node name="Shape17" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1852611261]
+shape = ExtResource("26_cy4yi")
 
-[node name="Shape18" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1014354065]
-shape = ExtResource("27_43dt1")
+[node name="Shape18" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=574495801]
+shape = ExtResource("27_3tsrr")
 
-[node name="Shape19" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=169327624]
-shape = ExtResource("28_enobp")
+[node name="Shape19" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1888941717]
+shape = ExtResource("28_8vvgd")
 
-[node name="Shape20" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=482053516]
-shape = ExtResource("29_cy3fj")
+[node name="Shape20" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=127718613]
+shape = ExtResource("29_13dwl")
 
-[node name="Shape21" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=571372410]
-shape = ExtResource("30_aottd")
+[node name="Shape21" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=207775454]
+shape = ExtResource("30_7ds02")
 
-[node name="Shape22" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1844769907]
-shape = ExtResource("31_20v22")
+[node name="Shape22" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=305473265]
+shape = ExtResource("31_5riig")
 
-[node name="Shape23" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=412365694]
-shape = ExtResource("32_ypsgj")
+[node name="Shape23" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1584440991]
+shape = ExtResource("32_gl253")
 
-[node name="Shape24" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1837007087]
-shape = ExtResource("33_54rgn")
+[node name="Shape24" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2126760650]
+shape = ExtResource("33_ejyxm")
 
-[node name="Shape25" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=416440321]
-shape = ExtResource("34_lctvc")
+[node name="Shape25" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=723394306]
+shape = ExtResource("34_gs8cq")
 
-[node name="Shape26" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1945511790]
-shape = ExtResource("35_2ta0e")
+[node name="Shape26" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=575240090]
+shape = ExtResource("35_2x86p")
 
-[node name="Shape27" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=71697150]
-shape = ExtResource("36_k60n1")
+[node name="Shape27" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=86783880]
+shape = ExtResource("36_krjw0")
 
-[node name="Shape28" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1152982707]
-shape = ExtResource("37_7260v")
+[node name="Shape28" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=816534749]
+shape = ExtResource("37_2t68h")
 
-[node name="Shape29" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1158720818]
-shape = ExtResource("38_djih1")
+[node name="Shape29" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=450690203]
+shape = ExtResource("38_esv0l")
 
-[node name="Dressing" type="Node3D" parent="Caves/Cave0" unique_id=466525564]
+[node name="Dressing" type="Node3D" parent="Caves/Cave0" unique_id=28372713]
 
-[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1258326764]
+[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1298156201]
 transform = Transform3D(2.1533077, 0, 0.515394, 0, 2.2141285, 0, -0.515394, 0, 2.1533077, -126.04076, 21.434551, -246.94753)
-mesh = ExtResource("39_7npyj")
+mesh = ExtResource("39_63enn")
 
-[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1853729569]
+[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=310170369]
 transform = Transform3D(0.9725306, 0, 0.23277506, 0, 1, 0, -0.23277509, 0, 0.9725306, -126.04076, 21.434551, -246.94753)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock0Collision" unique_id=24599539]
-shape = ExtResource("40_8gqn6")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock0Collision" unique_id=1817839511]
+shape = ExtResource("40_1puc0")
 
-[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=2022327582]
+[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=2067212337]
 transform = Transform3D(0.75115913, 0, 1.4523876, 0, 1.635136, 0, -1.4523876, 0, 0.75115913, -127.07948, 22.652124, -248.53499)
-mesh = ExtResource("41_o7n10")
+mesh = ExtResource("41_y72pg")
 
-[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=169259581]
+[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1661884946]
 transform = Transform3D(0.45938632, 0, 0.8882366, 0, 1, 0, -0.8882366, 0, 0.45938632, -127.07948, 22.652124, -248.53499)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock1Collision" unique_id=1580141795]
-shape = ExtResource("42_7rwk2")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock1Collision" unique_id=676769064]
+shape = ExtResource("42_i8d0l")
 
-[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1631514446]
+[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=356900443]
 transform = Transform3D(-1.293064, 0, -1.2731525, 0, 1.8146436, 0, 1.2731525, 0, -1.293064, -127.53003, 20.560915, -245.99347)
-mesh = ExtResource("43_aangs")
+mesh = ExtResource("43_dgdc6")
 
-[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1835368341]
+[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1208854756]
 transform = Transform3D(-0.71257186, 0, -0.7015992, 0, 1, 0, 0.7015992, 0, -0.71257186, -127.53003, 20.560915, -245.99347)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock2Collision" unique_id=50006414]
-shape = ExtResource("44_gwwp1")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock2Collision" unique_id=1031947103]
+shape = ExtResource("44_qa2j4")
 
-[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=650799220]
+[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=504702147]
 transform = Transform3D(-1.0788314, 0, -2.043156, 0, 2.31049, 0, 2.043156, 0, -1.0788314, -112.142876, 20.832504, -246.11632)
-mesh = ExtResource("45_avtqk")
+mesh = ExtResource("45_qaks6")
 
-[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1429578418]
+[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=607602818]
 transform = Transform3D(-0.46692756, 0, -0.8842955, 0, 1, 0, 0.8842955, 0, -0.46692756, -112.142876, 20.832504, -246.11632)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock3Collision" unique_id=548642519]
-shape = ExtResource("46_7r2pm")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock3Collision" unique_id=388373502]
+shape = ExtResource("46_u0tkh")
 
-[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=919177691]
+[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1854519161]
 transform = Transform3D(0.6781378, 0, 1.7373496, 0, 1.8650079, 0, -1.7373496, 0, 0.6781378, -112.379234, 21.351004, -247.3065)
-mesh = ExtResource("45_avtqk")
+mesh = ExtResource("45_qaks6")
 
-[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1832237362]
+[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1225396221]
 transform = Transform3D(0.36361122, 0, 0.93155074, 0, 1, 0, -0.9315508, 0, 0.36361122, -112.379234, 21.351004, -247.3065)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock4Collision" unique_id=1810303817]
-shape = ExtResource("47_uwyn4")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock4Collision" unique_id=542067460]
+shape = ExtResource("47_77igw")
 
-[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=486377898]
+[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=690378149]
 transform = Transform3D(-1.313444, 0, -1.0159475, 0, 1.6605072, 0, 1.0159475, 0, -1.313444, -113.359764, 20.380875, -244.90279)
-mesh = ExtResource("43_aangs")
+mesh = ExtResource("43_dgdc6")
 
-[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=260908827]
+[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1577577147]
 transform = Transform3D(-0.7909896, 0, -0.6118296, 0, 1, 0, 0.6118296, 0, -0.7909896, -113.359764, 20.380875, -244.90279)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock5Collision" unique_id=1279657669]
-shape = ExtResource("48_8ujws")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock5Collision" unique_id=1569203354]
+shape = ExtResource("48_g1p1v")
 
-[node name="Rock6" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=522733309]
+[node name="Rock6" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=649569238]
 transform = Transform3D(0.750795, 0, 1.8244797, 0, 1.9729215, 0, -1.8244797, 0, 0.750795, -45.99562, 31.056776, -374.55536)
-mesh = ExtResource("41_o7n10")
+mesh = ExtResource("41_y72pg")
 
-[node name="Rock6Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1999837119]
+[node name="Rock6Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1972837317]
 transform = Transform3D(0.38054988, 0, 0.92476034, 0, 1, 0, -0.9247604, 0, 0.38054988, -45.99562, 31.056776, -374.55536)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock6Collision" unique_id=1578658281]
-shape = ExtResource("49_c04hl")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock6Collision" unique_id=404834996]
+shape = ExtResource("49_jusec")
 
-[node name="Rock7" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=88547431]
+[node name="Rock7" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=352965706]
 transform = Transform3D(1.9509265, 0, 0.23300882, 0, 1.964792, 0, -0.23300882, 0, 1.9509265, -46.636723, 34.737263, -373.50043)
-mesh = ExtResource("50_28bkk")
+mesh = ExtResource("50_l6xlj")
 
-[node name="Rock7Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1732243294]
+[node name="Rock7Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=574100246]
 transform = Transform3D(0.99294305, 0, 0.118592106, 0, 1, 0, -0.118592106, 0, 0.99294305, -46.636723, 34.737263, -373.50043)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock7Collision" unique_id=1022561606]
-shape = ExtResource("51_suxvi")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock7Collision" unique_id=776792858]
+shape = ExtResource("51_cmt3o")
 
-[node name="Rock8" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=232487483]
+[node name="Rock8" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1620635581]
 transform = Transform3D(0.9837152, 0, 1.1885372, 0, 1.5428274, 0, -1.1885372, 0, 0.9837152, -45.277637, 32.01391, -375.71576)
-mesh = ExtResource("52_mrqe8")
+mesh = ExtResource("52_0plqk")
 
-[node name="Rock8Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1820305018]
+[node name="Rock8Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=2086167339]
 transform = Transform3D(0.6376055, 0, 0.7703631, 0, 1, 0, -0.7703631, 0, 0.6376055, -45.277637, 32.01391, -375.71576)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock8Collision" unique_id=637279886]
-shape = ExtResource("53_lp1s1")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock8Collision" unique_id=457190848]
+shape = ExtResource("53_dprb7")
 
-[node name="Rock9" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1717073150]
+[node name="Rock9" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1214440934]
 transform = Transform3D(-1.2687573, 0, 1.6387051, 0, 2.0724623, 0, -1.6387051, 0, -1.2687573, -56.99665, 29.089785, -382.08752)
-mesh = ExtResource("39_7npyj")
+mesh = ExtResource("39_63enn")
 
-[node name="Rock9Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=233243483]
+[node name="Rock9Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=359049915]
 transform = Transform3D(-0.61219805, 0, 0.7907044, 0, 1, 0, -0.7907044, 0, -0.61219805, -56.99665, 29.089785, -382.08752)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock9Collision" unique_id=2018932586]
-shape = ExtResource("54_5pnyl")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock9Collision" unique_id=1003132758]
+shape = ExtResource("54_p7tuh")
 
-[node name="Rock10" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=81844296]
+[node name="Rock10" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1891325274]
 transform = Transform3D(1.4438488, 0, -1.298415, 0, 1.9417983, 0, 1.298415, 0, 1.4438488, -58.10144, 29.978415, -380.75134)
-mesh = ExtResource("41_o7n10")
+mesh = ExtResource("41_y72pg")
 
-[node name="Rock10Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=769219080]
+[node name="Rock10Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1538980293]
 transform = Transform3D(0.7435627, 0, -0.66866624, 0, 1, 0, 0.66866624, 0, 0.7435627, -58.10144, 29.978415, -380.75134)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock10Collision" unique_id=1581300672]
-shape = ExtResource("55_c6xra")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock10Collision" unique_id=984600569]
+shape = ExtResource("55_p5lf8")
 
-[node name="Rock11" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1795874369]
+[node name="Rock11" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=625552344]
 transform = Transform3D(1.1778467, 0, 1.0655189, 0, 1.5882863, 0, -1.0655189, 0, 1.1778467, -56.5671, 28.189857, -383.05695)
-mesh = ExtResource("56_51skg")
+mesh = ExtResource("56_ptiry")
 
-[node name="Rock11Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1249995836]
+[node name="Rock11Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=871736536]
 transform = Transform3D(0.7415834, 0, 0.67086077, 0, 1, 0, -0.67086077, 0, 0.7415834, -56.5671, 28.189857, -383.05695)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock11Collision" unique_id=1734164234]
-shape = ExtResource("57_p87pi")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock11Collision" unique_id=531353978]
+shape = ExtResource("57_adflq")
 
-[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=2101739641]
-mesh = ExtResource("58_ppsqa")
-surface_material_override/0 = ExtResource("7_fkveu")
-surface_material_override/1 = ExtResource("8_5pm7i")
+[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=1863544722]
+mesh = ExtResource("58_wdje5")
+surface_material_override/0 = ExtResource("7_c64vg")
+surface_material_override/1 = ExtResource("8_l6d8o")
 
-[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=1827695242]
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=358823492]
 
-[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1359088408]
-shape = ExtResource("59_52e4e")
+[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=722565171]
+shape = ExtResource("59_ft1wa")
 
-[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1845548216]
-shape = ExtResource("60_x4p2n")
+[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1918751108]
+shape = ExtResource("60_xy8ot")
 
-[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=391777744]
-shape = ExtResource("61_mvrvw")
+[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=716237797]
+shape = ExtResource("61_o4uvq")
 
-[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1772289005]
-shape = ExtResource("62_37mu7")
+[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=994927661]
+shape = ExtResource("62_ua3ma")
 
-[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=252535642]
-shape = ExtResource("63_uka8y")
+[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1863214070]
+shape = ExtResource("63_7moom")
 
-[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=652637147]
-shape = ExtResource("64_dor6v")
+[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1041013552]
+shape = ExtResource("64_1vucr")
 
-[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=181899001]
-shape = ExtResource("65_f2pyd")
+[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=617465307]
+shape = ExtResource("65_odvwb")
 
-[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=948397914]
-shape = ExtResource("66_2s34b")
+[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1578084533]
+shape = ExtResource("66_ntn4m")
 
-[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=2046462483]
-shape = ExtResource("67_3iiib")
+[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=2147081204]
+shape = ExtResource("67_m8paj")
 
-[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=336927455]
-shape = ExtResource("68_dt431")
+[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=51663705]
+shape = ExtResource("68_2avj1")
 
-[node name="Dressing" type="Node3D" parent="Caves/Cave1" unique_id=1371626482]
+[node name="Dressing" type="Node3D" parent="Caves/Cave1" unique_id=429039919]
 
-[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1720136817]
+[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=586345975]
 transform = Transform3D(-0.56781375, 0, 1.9906386, 0, 2.0700374, 0, -1.9906386, 0, -0.56781375, -305.5135, 20.715528, -275.9841)
-mesh = ExtResource("39_7npyj")
+mesh = ExtResource("39_63enn")
 
-[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=125071545]
+[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=606367885]
 transform = Transform3D(-0.2743012, 0, 0.9616438, 0, 1, 0, -0.9616438, 0, -0.2743012, -305.5135, 20.715528, -275.9841)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock0Collision" unique_id=664639044]
-shape = ExtResource("69_73bje")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock0Collision" unique_id=143920308]
+shape = ExtResource("69_6f4s1")
 
-[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1065789382]
+[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=834962709]
 transform = Transform3D(-0.88346493, 0, -1.6764432, 0, 1.894986, 0, 1.6764432, 0, -0.88346493, -307.36295, 20.850264, -276.80988)
-mesh = ExtResource("41_o7n10")
+mesh = ExtResource("41_y72pg")
 
-[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1839373905]
+[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1498492239]
 transform = Transform3D(-0.46621186, 0, -0.8846731, 0, 1, 0, 0.8846731, 0, -0.46621186, -307.36295, 20.850264, -276.80988)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock1Collision" unique_id=1368536881]
-shape = ExtResource("70_17l1u")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock1Collision" unique_id=80847958]
+shape = ExtResource("70_kyg8w")
 
-[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=958937609]
+[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=954664353]
 transform = Transform3D(-0.90295905, 0, -1.2826117, 0, 1.5685751, 0, 1.2826117, 0, -0.90295905, -306.32956, 20.633423, -274.14008)
-mesh = ExtResource("71_0aamt")
+mesh = ExtResource("71_3ptxk")
 
-[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1396303239]
+[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1951074963]
 transform = Transform3D(-0.57565564, 0, -0.8176922, 0, 1, 0, 0.8176923, 0, -0.57565564, -306.32956, 20.633423, -274.14008)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock2Collision" unique_id=180243873]
-shape = ExtResource("72_gggej")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock2Collision" unique_id=700022883]
+shape = ExtResource("72_xv8yl")
 
-[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1630357093]
+[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=2030788084]
 transform = Transform3D(-1.9416435, 0, -0.6926846, 0, 2.0615022, 0, 0.6926846, 0, -1.9416435, -294.71936, 20.806301, -277.18945)
-mesh = ExtResource("50_28bkk")
+mesh = ExtResource("50_l6xlj")
 
-[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1323512980]
+[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1071775757]
 transform = Transform3D(-0.94185853, 0, -0.33600962, 0, 1, 0, 0.33600962, 0, -0.94185853, -294.71936, 20.806301, -277.18945)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock3Collision" unique_id=495720914]
-shape = ExtResource("73_f80do")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock3Collision" unique_id=1437355825]
+shape = ExtResource("73_iecm6")
 
-[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=353133914]
+[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=288240044]
 transform = Transform3D(1.3449217, 0, 1.1779824, 0, 1.7878639, 0, -1.1779824, 0, 1.3449217, -294.2482, 20.782005, -279.15833)
-mesh = ExtResource("50_28bkk")
+mesh = ExtResource("50_l6xlj")
 
-[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=524058510]
+[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=2141291201]
 transform = Transform3D(0.7522507, 0, 0.6588771, 0, 1, 0, -0.6588771, 0, 0.7522507, -294.2482, 20.782005, -279.15833)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock4Collision" unique_id=2041540242]
-shape = ExtResource("74_8ovvy")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock4Collision" unique_id=2055449006]
+shape = ExtResource("74_m2ctn")
 
-[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=932518722]
+[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=590212591]
 transform = Transform3D(-0.34782422, 0, 1.5908357, 0, 1.6284164, 0, -1.5908357, 0, -0.34782422, -293.43204, 20.89055, -276.38315)
-mesh = ExtResource("52_mrqe8")
+mesh = ExtResource("52_0plqk")
 
-[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=2083063514]
+[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=388054136]
 transform = Transform3D(-0.21359661, 0, 0.976922, 0, 1, 0, -0.976922, 0, -0.21359661, -293.43204, 20.89055, -276.38315)
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock5Collision" unique_id=1630483605]
-shape = ExtResource("75_h0xv1")
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock5Collision" unique_id=898835848]
+shape = ExtResource("75_pn0wn")
 
-[node name="Grass" type="Node3D" parent="." unique_id=92407920 node_paths=PackedStringArray("terrain")]
-script = ExtResource("76_p2pr4")
+[node name="Grass" type="Node3D" parent="." unique_id=23368844 node_paths=PackedStringArray("terrain")]
+script = ExtResource("76_qe2ym")
 terrain = NodePath("../Terrain3D")
-process_material = ExtResource("77_aialp")
-blade_material = ExtResource("78_8ebtu")
+process_material = ExtResource("77_75kg0")
+blade_material = ExtResource("78_48lyf")
 texture_density = PackedFloat32Array(1, 0, 0, 0.05, 0, 0.2, 0.55)
 texture_colors = PackedColorArray(0.1070231, 0.13843161, 0.025186857, 1, 0.08021981, 0.056128494, 0.0343398, 1, 0.072271846, 0.02415763, 0.008568125, 1, 0.06662594, 0.051269453, 0.033104762, 1, 0.17788841, 0.13843161, 0.093058966, 1, 0.2663556, 0.22696589, 0.099898726, 1, 0.29613826, 0.2746773, 0.08865559, 1)
 seed = 1
 
-[node name="TreeCollision" type="Node3D" parent="." unique_id=579958842]
-script = ExtResource("79_6xny6")
-data = ExtResource("80_cujv7")
+[node name="TreeCollision" type="Node3D" parent="." unique_id=1636936729]
+script = ExtResource("79_o3j6s")
+data = ExtResource("80_kdb1k")
 
-[node name="Navigation" type="Node3D" parent="." unique_id=598246234]
+[node name="Navigation" type="Node3D" parent="." unique_id=1708189292]
 
-[node name="Chunk_-8_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1454353789]
-navigation_mesh = ExtResource("81_7qyx7")
+[node name="Chunk_-8_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1663514706]
+navigation_mesh = ExtResource("81_7k5ck")
 
-[node name="Chunk_-7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=167678966]
-navigation_mesh = ExtResource("82_1kj0q")
+[node name="Chunk_-7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=2105383493]
+navigation_mesh = ExtResource("82_xqxg8")
 
-[node name="Chunk_-6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=815146065]
-navigation_mesh = ExtResource("83_lpn3s")
+[node name="Chunk_-6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=574545615]
+navigation_mesh = ExtResource("83_bx6re")
 
-[node name="Chunk_-5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=957301954]
-navigation_mesh = ExtResource("84_qi5fx")
+[node name="Chunk_-5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=2112228224]
+navigation_mesh = ExtResource("84_gkf3k")
 
-[node name="Chunk_-4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=946844026]
-navigation_mesh = ExtResource("85_s4lxp")
+[node name="Chunk_-4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=235104717]
+navigation_mesh = ExtResource("85_otxay")
 
-[node name="Chunk_-3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=744050048]
-navigation_mesh = ExtResource("86_qtsdn")
+[node name="Chunk_-3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1311478555]
+navigation_mesh = ExtResource("86_jrjv3")
 
-[node name="Chunk_-2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=827838297]
-navigation_mesh = ExtResource("87_pqe38")
+[node name="Chunk_-2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=950718940]
+navigation_mesh = ExtResource("87_0pva6")
 
-[node name="Chunk_-1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=557593519]
-navigation_mesh = ExtResource("88_vv0gk")
+[node name="Chunk_-1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=2025353018]
+navigation_mesh = ExtResource("88_w1ome")
 
-[node name="Chunk_0_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1667569611]
-navigation_mesh = ExtResource("89_mj3el")
+[node name="Chunk_0_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1604620320]
+navigation_mesh = ExtResource("89_uc3jr")
 
-[node name="Chunk_1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1983352612]
-navigation_mesh = ExtResource("90_vp2un")
+[node name="Chunk_1_-8" type="NavigationRegion3D" parent="Navigation" unique_id=525643902]
+navigation_mesh = ExtResource("90_byhaj")
 
-[node name="Chunk_2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1452725501]
-navigation_mesh = ExtResource("91_uxc8j")
+[node name="Chunk_2_-8" type="NavigationRegion3D" parent="Navigation" unique_id=194660615]
+navigation_mesh = ExtResource("91_06n5x")
 
-[node name="Chunk_3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=991455989]
-navigation_mesh = ExtResource("92_241gv")
+[node name="Chunk_3_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1293325734]
+navigation_mesh = ExtResource("92_1m8ua")
 
-[node name="Chunk_4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1821058115]
-navigation_mesh = ExtResource("93_cbraj")
+[node name="Chunk_4_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1889459341]
+navigation_mesh = ExtResource("93_xc2kg")
 
-[node name="Chunk_5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1550134285]
-navigation_mesh = ExtResource("94_ljmqf")
+[node name="Chunk_5_-8" type="NavigationRegion3D" parent="Navigation" unique_id=638624796]
+navigation_mesh = ExtResource("94_reshy")
 
-[node name="Chunk_6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1921476518]
-navigation_mesh = ExtResource("95_oqkyk")
+[node name="Chunk_6_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1954065945]
+navigation_mesh = ExtResource("95_8tvcu")
 
-[node name="Chunk_7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=1153256402]
-navigation_mesh = ExtResource("96_slvd0")
+[node name="Chunk_7_-8" type="NavigationRegion3D" parent="Navigation" unique_id=751890712]
+navigation_mesh = ExtResource("96_y40ot")
 
-[node name="Chunk_-8_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1046189010]
-navigation_mesh = ExtResource("97_8wqhd")
+[node name="Chunk_-8_-7" type="NavigationRegion3D" parent="Navigation" unique_id=119805949]
+navigation_mesh = ExtResource("97_xs5fc")
 
-[node name="Chunk_-7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1578401854]
-navigation_mesh = ExtResource("98_1iv0g")
+[node name="Chunk_-7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=869872640]
+navigation_mesh = ExtResource("98_fa83q")
 
-[node name="Chunk_-6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1059796771]
-navigation_mesh = ExtResource("99_khjgo")
+[node name="Chunk_-6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=400353672]
+navigation_mesh = ExtResource("99_gmmvy")
 
-[node name="Chunk_-5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=2071994855]
-navigation_mesh = ExtResource("100_i61a4")
+[node name="Chunk_-5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=2038642235]
+navigation_mesh = ExtResource("100_wkk00")
 
-[node name="Chunk_-4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1010341176]
-navigation_mesh = ExtResource("101_o6dxh")
+[node name="Chunk_-4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=178492622]
+navigation_mesh = ExtResource("101_q4mn6")
 
-[node name="Chunk_-3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=842409075]
-navigation_mesh = ExtResource("102_x68gp")
+[node name="Chunk_-3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=393543903]
+navigation_mesh = ExtResource("102_8nm8y")
 
-[node name="Chunk_-2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=975404401]
-navigation_mesh = ExtResource("103_i1ph1")
+[node name="Chunk_-2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=937299905]
+navigation_mesh = ExtResource("103_3dpr5")
 
-[node name="Chunk_-1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=2040017539]
-navigation_mesh = ExtResource("104_6ptvs")
+[node name="Chunk_-1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1618128752]
+navigation_mesh = ExtResource("104_35ska")
 
-[node name="Chunk_0_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1870363129]
-navigation_mesh = ExtResource("105_fl8ei")
+[node name="Chunk_0_-7" type="NavigationRegion3D" parent="Navigation" unique_id=863391944]
+navigation_mesh = ExtResource("105_bgvf6")
 
-[node name="Chunk_1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=2120962421]
-navigation_mesh = ExtResource("106_f8xfy")
+[node name="Chunk_1_-7" type="NavigationRegion3D" parent="Navigation" unique_id=43044700]
+navigation_mesh = ExtResource("106_sdnb4")
 
-[node name="Chunk_2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=330034332]
-navigation_mesh = ExtResource("107_b7eje")
+[node name="Chunk_2_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1687195351]
+navigation_mesh = ExtResource("107_8qss3")
 
-[node name="Chunk_3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1276889439]
-navigation_mesh = ExtResource("108_2pube")
+[node name="Chunk_3_-7" type="NavigationRegion3D" parent="Navigation" unique_id=500295944]
+navigation_mesh = ExtResource("108_7mtbf")
 
-[node name="Chunk_4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=901847681]
-navigation_mesh = ExtResource("109_nxmct")
+[node name="Chunk_4_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1495487676]
+navigation_mesh = ExtResource("109_7ik3l")
 
-[node name="Chunk_5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=505923817]
-navigation_mesh = ExtResource("110_6u8je")
+[node name="Chunk_5_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1313709100]
+navigation_mesh = ExtResource("110_fnb3f")
 
-[node name="Chunk_6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1395497616]
-navigation_mesh = ExtResource("111_5xs4k")
+[node name="Chunk_6_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1234008663]
+navigation_mesh = ExtResource("111_prdyo")
 
-[node name="Chunk_7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=1198177551]
-navigation_mesh = ExtResource("112_iupbo")
+[node name="Chunk_7_-7" type="NavigationRegion3D" parent="Navigation" unique_id=223282706]
+navigation_mesh = ExtResource("112_r43b4")
 
-[node name="Chunk_-8_-6" type="NavigationRegion3D" parent="Navigation" unique_id=299989487]
-navigation_mesh = ExtResource("113_18ijg")
+[node name="Chunk_-8_-6" type="NavigationRegion3D" parent="Navigation" unique_id=202184188]
+navigation_mesh = ExtResource("113_0ya6r")
 
-[node name="Chunk_-7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=176915460]
-navigation_mesh = ExtResource("114_p2xlk")
+[node name="Chunk_-7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=550021894]
+navigation_mesh = ExtResource("114_sp0t8")
 
-[node name="Chunk_-6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=116648616]
-navigation_mesh = ExtResource("115_xuyqc")
+[node name="Chunk_-6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=581722672]
+navigation_mesh = ExtResource("115_lhjcv")
 
-[node name="Chunk_-5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1685874389]
-navigation_mesh = ExtResource("116_pa8ht")
+[node name="Chunk_-5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=623266393]
+navigation_mesh = ExtResource("116_8tdnx")
 
-[node name="Chunk_-4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1639422032]
-navigation_mesh = ExtResource("117_nchyy")
+[node name="Chunk_-4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=687524578]
+navigation_mesh = ExtResource("117_unufi")
 
-[node name="Chunk_-3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=756617805]
-navigation_mesh = ExtResource("118_nvudj")
+[node name="Chunk_-3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1348130182]
+navigation_mesh = ExtResource("118_tmyuu")
 
-[node name="Chunk_-2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1323147694]
-navigation_mesh = ExtResource("119_4vevn")
+[node name="Chunk_-2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=920598168]
+navigation_mesh = ExtResource("119_5x03w")
 
-[node name="Chunk_-1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=2109423334]
-navigation_mesh = ExtResource("120_qd34d")
+[node name="Chunk_-1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=243179704]
+navigation_mesh = ExtResource("120_e1cdr")
 
-[node name="Chunk_0_-6" type="NavigationRegion3D" parent="Navigation" unique_id=683164641]
-navigation_mesh = ExtResource("121_or80r")
+[node name="Chunk_0_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1960683373]
+navigation_mesh = ExtResource("121_50w8x")
 
-[node name="Chunk_1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=952388471]
-navigation_mesh = ExtResource("122_j53d6")
+[node name="Chunk_1_-6" type="NavigationRegion3D" parent="Navigation" unique_id=971356449]
+navigation_mesh = ExtResource("122_fy78d")
 
-[node name="Chunk_2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=858241567]
-navigation_mesh = ExtResource("123_ejg7c")
+[node name="Chunk_2_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1023122519]
+navigation_mesh = ExtResource("123_a5xxw")
 
-[node name="Chunk_3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=509537808]
-navigation_mesh = ExtResource("124_sxce1")
+[node name="Chunk_3_-6" type="NavigationRegion3D" parent="Navigation" unique_id=129583208]
+navigation_mesh = ExtResource("124_10fcy")
 
-[node name="Chunk_4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1469262747]
-navigation_mesh = ExtResource("125_cvwh2")
+[node name="Chunk_4_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1593672184]
+navigation_mesh = ExtResource("125_m2euc")
 
-[node name="Chunk_5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=212730960]
-navigation_mesh = ExtResource("126_5i60p")
+[node name="Chunk_5_-6" type="NavigationRegion3D" parent="Navigation" unique_id=2072791481]
+navigation_mesh = ExtResource("126_uvubx")
 
-[node name="Chunk_6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=522904320]
-navigation_mesh = ExtResource("127_olshy")
+[node name="Chunk_6_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1395884814]
+navigation_mesh = ExtResource("127_g5f17")
 
-[node name="Chunk_7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=1153092002]
-navigation_mesh = ExtResource("128_n8qay")
+[node name="Chunk_7_-6" type="NavigationRegion3D" parent="Navigation" unique_id=559054487]
+navigation_mesh = ExtResource("128_kmyop")
 
-[node name="Chunk_-8_-5" type="NavigationRegion3D" parent="Navigation" unique_id=2019383397]
-navigation_mesh = ExtResource("129_xirsy")
+[node name="Chunk_-8_-5" type="NavigationRegion3D" parent="Navigation" unique_id=648219534]
+navigation_mesh = ExtResource("129_od1bt")
 
-[node name="Chunk_-7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=639671101]
-navigation_mesh = ExtResource("130_e5kgd")
+[node name="Chunk_-7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=617866267]
+navigation_mesh = ExtResource("130_6olde")
 
-[node name="Chunk_-6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=2072452730]
-navigation_mesh = ExtResource("131_8xha5")
+[node name="Chunk_-6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=310536822]
+navigation_mesh = ExtResource("131_os07x")
 
-[node name="Chunk_-5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=337500076]
-navigation_mesh = ExtResource("132_4325q")
+[node name="Chunk_-5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=483799992]
+navigation_mesh = ExtResource("132_ixt88")
 
-[node name="Chunk_-4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=258075382]
-navigation_mesh = ExtResource("133_oo7a3")
+[node name="Chunk_-4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1224424984]
+navigation_mesh = ExtResource("133_l0dbw")
 
-[node name="Chunk_-3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=621966695]
-navigation_mesh = ExtResource("134_syoki")
+[node name="Chunk_-3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=596888988]
+navigation_mesh = ExtResource("134_7ofyw")
 
-[node name="Chunk_-2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=632987550]
-navigation_mesh = ExtResource("135_3rg1p")
+[node name="Chunk_-2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=838571660]
+navigation_mesh = ExtResource("135_3nqsw")
 
-[node name="Chunk_-1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1187263484]
-navigation_mesh = ExtResource("136_nvotx")
+[node name="Chunk_-1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1319316013]
+navigation_mesh = ExtResource("136_d46cr")
 
-[node name="Chunk_0_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1710404074]
-navigation_mesh = ExtResource("137_ypqg6")
+[node name="Chunk_0_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1815778593]
+navigation_mesh = ExtResource("137_6fo16")
 
-[node name="Chunk_1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1179167383]
-navigation_mesh = ExtResource("138_wgb31")
+[node name="Chunk_1_-5" type="NavigationRegion3D" parent="Navigation" unique_id=67537947]
+navigation_mesh = ExtResource("138_1mwa0")
 
-[node name="Chunk_2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1670668788]
-navigation_mesh = ExtResource("139_j1svu")
+[node name="Chunk_2_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1571630602]
+navigation_mesh = ExtResource("139_noxru")
 
-[node name="Chunk_3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1387023447]
-navigation_mesh = ExtResource("140_23ede")
+[node name="Chunk_3_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1454615515]
+navigation_mesh = ExtResource("140_tquag")
 
-[node name="Chunk_4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=2000766190]
-navigation_mesh = ExtResource("141_msx2b")
+[node name="Chunk_4_-5" type="NavigationRegion3D" parent="Navigation" unique_id=764313876]
+navigation_mesh = ExtResource("141_u2gln")
 
-[node name="Chunk_5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=357370600]
-navigation_mesh = ExtResource("142_428l3")
+[node name="Chunk_5_-5" type="NavigationRegion3D" parent="Navigation" unique_id=487279715]
+navigation_mesh = ExtResource("142_4i1ip")
 
-[node name="Chunk_6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1581252826]
-navigation_mesh = ExtResource("143_weuox")
+[node name="Chunk_6_-5" type="NavigationRegion3D" parent="Navigation" unique_id=1422800281]
+navigation_mesh = ExtResource("143_17kmw")
 
-[node name="Chunk_7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=613125527]
-navigation_mesh = ExtResource("144_sg21g")
+[node name="Chunk_7_-5" type="NavigationRegion3D" parent="Navigation" unique_id=143245885]
+navigation_mesh = ExtResource("144_4vc12")
 
-[node name="Chunk_-8_-4" type="NavigationRegion3D" parent="Navigation" unique_id=962054442]
-navigation_mesh = ExtResource("145_l8gf5")
+[node name="Chunk_-8_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1719757269]
+navigation_mesh = ExtResource("145_qimsi")
 
-[node name="Chunk_-7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=2101149140]
-navigation_mesh = ExtResource("146_edwig")
+[node name="Chunk_-7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1601952281]
+navigation_mesh = ExtResource("146_jfsek")
 
-[node name="Chunk_-6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=828893366]
-navigation_mesh = ExtResource("147_b8sc0")
+[node name="Chunk_-6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=509714885]
+navigation_mesh = ExtResource("147_u0six")
 
-[node name="Chunk_-5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1067564060]
-navigation_mesh = ExtResource("148_uumly")
+[node name="Chunk_-5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=325476520]
+navigation_mesh = ExtResource("148_k4uin")
 
-[node name="Chunk_-4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1214269351]
-navigation_mesh = ExtResource("149_tj34a")
+[node name="Chunk_-4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1625252493]
+navigation_mesh = ExtResource("149_hexqy")
 
-[node name="Chunk_-3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1206741464]
-navigation_mesh = ExtResource("150_k04cb")
+[node name="Chunk_-3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=2002264871]
+navigation_mesh = ExtResource("150_fc3ab")
 
-[node name="Chunk_-2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=196232024]
-navigation_mesh = ExtResource("151_5l5rr")
+[node name="Chunk_-2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=279038264]
+navigation_mesh = ExtResource("151_tq7ls")
 
-[node name="Chunk_-1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1024928385]
-navigation_mesh = ExtResource("152_yaaf2")
+[node name="Chunk_-1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1439432481]
+navigation_mesh = ExtResource("152_12mop")
 
-[node name="Chunk_0_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1583199791]
-navigation_mesh = ExtResource("153_q68j0")
+[node name="Chunk_0_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1696819750]
+navigation_mesh = ExtResource("153_11jus")
 
-[node name="Chunk_1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=910263987]
-navigation_mesh = ExtResource("154_u4trv")
+[node name="Chunk_1_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1678632481]
+navigation_mesh = ExtResource("154_031x7")
 
-[node name="Chunk_2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1760080944]
-navigation_mesh = ExtResource("155_r3nbc")
+[node name="Chunk_2_-4" type="NavigationRegion3D" parent="Navigation" unique_id=36974200]
+navigation_mesh = ExtResource("155_hvqyc")
 
-[node name="Chunk_3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1312319096]
-navigation_mesh = ExtResource("156_5t4ix")
+[node name="Chunk_3_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1343040995]
+navigation_mesh = ExtResource("156_3wjd1")
 
-[node name="Chunk_4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=572841824]
-navigation_mesh = ExtResource("157_80b2j")
+[node name="Chunk_4_-4" type="NavigationRegion3D" parent="Navigation" unique_id=986430124]
+navigation_mesh = ExtResource("157_gjw8g")
 
-[node name="Chunk_5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1965165738]
-navigation_mesh = ExtResource("158_mpj8p")
+[node name="Chunk_5_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1307823951]
+navigation_mesh = ExtResource("158_u6ux0")
 
-[node name="Chunk_6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=21658764]
-navigation_mesh = ExtResource("159_y60nb")
+[node name="Chunk_6_-4" type="NavigationRegion3D" parent="Navigation" unique_id=465197326]
+navigation_mesh = ExtResource("159_q76vr")
 
-[node name="Chunk_7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1816766706]
-navigation_mesh = ExtResource("160_cb5yn")
+[node name="Chunk_7_-4" type="NavigationRegion3D" parent="Navigation" unique_id=1614493376]
+navigation_mesh = ExtResource("160_d3yuq")
 
-[node name="Chunk_-8_-3" type="NavigationRegion3D" parent="Navigation" unique_id=768437883]
-navigation_mesh = ExtResource("161_o08lx")
+[node name="Chunk_-8_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1712591196]
+navigation_mesh = ExtResource("161_c3qem")
 
-[node name="Chunk_-7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=126588387]
-navigation_mesh = ExtResource("162_2084e")
+[node name="Chunk_-7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=5068620]
+navigation_mesh = ExtResource("162_xfxfo")
 
-[node name="Chunk_-6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=581314379]
-navigation_mesh = ExtResource("163_cwe8l")
+[node name="Chunk_-6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=16828412]
+navigation_mesh = ExtResource("163_m06u3")
 
-[node name="Chunk_-5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=100763550]
-navigation_mesh = ExtResource("164_aqgeg")
+[node name="Chunk_-5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=615279437]
+navigation_mesh = ExtResource("164_s7qg7")
 
-[node name="Chunk_-4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1232761718]
-navigation_mesh = ExtResource("165_avgxu")
+[node name="Chunk_-4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=2014543891]
+navigation_mesh = ExtResource("165_pf1fx")
 
-[node name="Chunk_-3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=22492716]
-navigation_mesh = ExtResource("166_d5pkm")
+[node name="Chunk_-3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1208469544]
+navigation_mesh = ExtResource("166_0l5an")
 
-[node name="Chunk_-2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1138446799]
-navigation_mesh = ExtResource("167_bsib7")
+[node name="Chunk_-2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1756832474]
+navigation_mesh = ExtResource("167_1p8hu")
 
-[node name="Chunk_-1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=2016292554]
-navigation_mesh = ExtResource("168_0cm6r")
+[node name="Chunk_-1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=536547942]
+navigation_mesh = ExtResource("168_1o6bv")
 
-[node name="Chunk_0_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1005283653]
-navigation_mesh = ExtResource("169_ja307")
+[node name="Chunk_0_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1878103841]
+navigation_mesh = ExtResource("169_uulvj")
 
-[node name="Chunk_1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=306105194]
-navigation_mesh = ExtResource("170_dopde")
+[node name="Chunk_1_-3" type="NavigationRegion3D" parent="Navigation" unique_id=2098434127]
+navigation_mesh = ExtResource("170_sbk7i")
 
-[node name="Chunk_2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1593459866]
-navigation_mesh = ExtResource("171_csmjq")
+[node name="Chunk_2_-3" type="NavigationRegion3D" parent="Navigation" unique_id=281499652]
+navigation_mesh = ExtResource("171_g5qkd")
 
-[node name="Chunk_3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=2145304978]
-navigation_mesh = ExtResource("172_u45eg")
+[node name="Chunk_3_-3" type="NavigationRegion3D" parent="Navigation" unique_id=804553581]
+navigation_mesh = ExtResource("172_tjwdr")
 
-[node name="Chunk_4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=689835729]
-navigation_mesh = ExtResource("173_f87bu")
+[node name="Chunk_4_-3" type="NavigationRegion3D" parent="Navigation" unique_id=454776396]
+navigation_mesh = ExtResource("173_2d6yv")
 
-[node name="Chunk_5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=442359940]
-navigation_mesh = ExtResource("174_qmbqv")
+[node name="Chunk_5_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1345522849]
+navigation_mesh = ExtResource("174_qnfo8")
 
-[node name="Chunk_6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1086681734]
-navigation_mesh = ExtResource("175_662wq")
+[node name="Chunk_6_-3" type="NavigationRegion3D" parent="Navigation" unique_id=1168965918]
+navigation_mesh = ExtResource("175_00wbu")
 
-[node name="Chunk_7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=911554568]
-navigation_mesh = ExtResource("176_iqh2r")
+[node name="Chunk_7_-3" type="NavigationRegion3D" parent="Navigation" unique_id=861819912]
+navigation_mesh = ExtResource("176_dequl")
 
-[node name="Chunk_-8_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1646098067]
-navigation_mesh = ExtResource("177_iloek")
+[node name="Chunk_-8_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1610560645]
+navigation_mesh = ExtResource("177_2hgvb")
 
-[node name="Chunk_-7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1580504597]
-navigation_mesh = ExtResource("178_arlfl")
+[node name="Chunk_-7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=127434055]
+navigation_mesh = ExtResource("178_gpqiu")
 
-[node name="Chunk_-6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=185995992]
-navigation_mesh = ExtResource("179_it6wn")
+[node name="Chunk_-6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1144702040]
+navigation_mesh = ExtResource("179_rfoh1")
 
-[node name="Chunk_-5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=660583893]
-navigation_mesh = ExtResource("180_mhmrb")
+[node name="Chunk_-5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=724651805]
+navigation_mesh = ExtResource("180_uowwh")
 
-[node name="Chunk_-4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1621220796]
-navigation_mesh = ExtResource("181_8nih4")
+[node name="Chunk_-4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1713023924]
+navigation_mesh = ExtResource("181_6j1ge")
 
-[node name="Chunk_-3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1368789612]
-navigation_mesh = ExtResource("182_trf4b")
+[node name="Chunk_-3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=521865705]
+navigation_mesh = ExtResource("182_v743w")
 
-[node name="Chunk_-2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=568541990]
-navigation_mesh = ExtResource("183_hlien")
+[node name="Chunk_-2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1981691725]
+navigation_mesh = ExtResource("183_ftcts")
 
-[node name="Chunk_-1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=819156088]
-navigation_mesh = ExtResource("184_y4tio")
+[node name="Chunk_-1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1852443028]
+navigation_mesh = ExtResource("184_1mno7")
 
-[node name="Chunk_0_-2" type="NavigationRegion3D" parent="Navigation" unique_id=476016010]
-navigation_mesh = ExtResource("185_qgjo7")
+[node name="Chunk_0_-2" type="NavigationRegion3D" parent="Navigation" unique_id=42136666]
+navigation_mesh = ExtResource("185_vnj1t")
 
-[node name="Chunk_1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=242330141]
-navigation_mesh = ExtResource("186_mne4r")
+[node name="Chunk_1_-2" type="NavigationRegion3D" parent="Navigation" unique_id=704302790]
+navigation_mesh = ExtResource("186_ir1o6")
 
-[node name="Chunk_2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=269653018]
-navigation_mesh = ExtResource("187_ro8s5")
+[node name="Chunk_2_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1808087539]
+navigation_mesh = ExtResource("187_dxs6l")
 
-[node name="Chunk_3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=606930714]
-navigation_mesh = ExtResource("188_x8whg")
+[node name="Chunk_3_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1086632881]
+navigation_mesh = ExtResource("188_cj4pa")
 
-[node name="Chunk_4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1382617414]
-navigation_mesh = ExtResource("189_otc5c")
+[node name="Chunk_4_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1327126242]
+navigation_mesh = ExtResource("189_n8pge")
 
-[node name="Chunk_5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=192208764]
-navigation_mesh = ExtResource("190_wgq2k")
+[node name="Chunk_5_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1626707990]
+navigation_mesh = ExtResource("190_2sfxm")
 
-[node name="Chunk_6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=376931624]
-navigation_mesh = ExtResource("191_tfva5")
+[node name="Chunk_6_-2" type="NavigationRegion3D" parent="Navigation" unique_id=668226600]
+navigation_mesh = ExtResource("191_3ijvx")
 
-[node name="Chunk_7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=1307352160]
-navigation_mesh = ExtResource("192_a5uu0")
+[node name="Chunk_7_-2" type="NavigationRegion3D" parent="Navigation" unique_id=294340918]
+navigation_mesh = ExtResource("192_h5y4f")
 
-[node name="Chunk_-8_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1814498805]
-navigation_mesh = ExtResource("193_sfaed")
+[node name="Chunk_-8_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2129966661]
+navigation_mesh = ExtResource("193_eogh1")
 
-[node name="Chunk_-7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1148775490]
-navigation_mesh = ExtResource("194_64o03")
+[node name="Chunk_-7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1451683518]
+navigation_mesh = ExtResource("194_awo6n")
 
-[node name="Chunk_-6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=111288817]
-navigation_mesh = ExtResource("195_kbs0d")
+[node name="Chunk_-6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1902155990]
+navigation_mesh = ExtResource("195_wq7is")
 
-[node name="Chunk_-5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1678394292]
-navigation_mesh = ExtResource("196_x5qpd")
+[node name="Chunk_-5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=911148477]
+navigation_mesh = ExtResource("196_ngc7d")
 
-[node name="Chunk_-4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=826669425]
-navigation_mesh = ExtResource("197_2qyvk")
+[node name="Chunk_-4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1943919734]
+navigation_mesh = ExtResource("197_0koe2")
 
-[node name="Chunk_-3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1732527504]
-navigation_mesh = ExtResource("198_yqknd")
+[node name="Chunk_-3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1153357577]
+navigation_mesh = ExtResource("198_o6hjg")
 
-[node name="Chunk_-2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=511884904]
-navigation_mesh = ExtResource("199_i03bp")
+[node name="Chunk_-2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=338247806]
+navigation_mesh = ExtResource("199_urb4e")
 
-[node name="Chunk_-1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=221547444]
-navigation_mesh = ExtResource("200_si48b")
+[node name="Chunk_-1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=862653985]
+navigation_mesh = ExtResource("200_k01xg")
 
-[node name="Chunk_0_-1" type="NavigationRegion3D" parent="Navigation" unique_id=444861257]
-navigation_mesh = ExtResource("201_qk1ga")
+[node name="Chunk_0_-1" type="NavigationRegion3D" parent="Navigation" unique_id=162190445]
+navigation_mesh = ExtResource("201_m3aiv")
 
-[node name="Chunk_1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1347704345]
-navigation_mesh = ExtResource("202_kif77")
+[node name="Chunk_1_-1" type="NavigationRegion3D" parent="Navigation" unique_id=734733707]
+navigation_mesh = ExtResource("202_w2pfd")
 
-[node name="Chunk_2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1387801700]
-navigation_mesh = ExtResource("203_307ts")
+[node name="Chunk_2_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1673956503]
+navigation_mesh = ExtResource("203_yslo0")
 
-[node name="Chunk_3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=883177116]
-navigation_mesh = ExtResource("204_1bx0x")
+[node name="Chunk_3_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1012483011]
+navigation_mesh = ExtResource("204_clcim")
 
-[node name="Chunk_4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2053883456]
-navigation_mesh = ExtResource("205_62jsu")
+[node name="Chunk_4_-1" type="NavigationRegion3D" parent="Navigation" unique_id=536124856]
+navigation_mesh = ExtResource("205_b40wr")
 
-[node name="Chunk_5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2021318489]
-navigation_mesh = ExtResource("206_3o37g")
+[node name="Chunk_5_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1707445615]
+navigation_mesh = ExtResource("206_3up7x")
 
-[node name="Chunk_6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=2031455455]
-navigation_mesh = ExtResource("207_s1qfw")
+[node name="Chunk_6_-1" type="NavigationRegion3D" parent="Navigation" unique_id=845325483]
+navigation_mesh = ExtResource("207_rcd7l")
 
-[node name="Chunk_7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=1036940512]
-navigation_mesh = ExtResource("208_7sguc")
+[node name="Chunk_7_-1" type="NavigationRegion3D" parent="Navigation" unique_id=82273021]
+navigation_mesh = ExtResource("208_aidwi")
 
-[node name="Chunk_-8_0" type="NavigationRegion3D" parent="Navigation" unique_id=1740886688]
-navigation_mesh = ExtResource("209_fjmn0")
+[node name="Chunk_-8_0" type="NavigationRegion3D" parent="Navigation" unique_id=1814939174]
+navigation_mesh = ExtResource("209_norki")
 
-[node name="Chunk_-7_0" type="NavigationRegion3D" parent="Navigation" unique_id=2016415750]
-navigation_mesh = ExtResource("210_2f2jl")
+[node name="Chunk_-7_0" type="NavigationRegion3D" parent="Navigation" unique_id=627408406]
+navigation_mesh = ExtResource("210_4plus")
 
-[node name="Chunk_-6_0" type="NavigationRegion3D" parent="Navigation" unique_id=179819150]
-navigation_mesh = ExtResource("211_ujhrq")
+[node name="Chunk_-6_0" type="NavigationRegion3D" parent="Navigation" unique_id=457061660]
+navigation_mesh = ExtResource("211_exwub")
 
-[node name="Chunk_-5_0" type="NavigationRegion3D" parent="Navigation" unique_id=544288887]
-navigation_mesh = ExtResource("212_mavhg")
+[node name="Chunk_-5_0" type="NavigationRegion3D" parent="Navigation" unique_id=551662065]
+navigation_mesh = ExtResource("212_nc0j5")
 
-[node name="Chunk_-4_0" type="NavigationRegion3D" parent="Navigation" unique_id=1521410390]
-navigation_mesh = ExtResource("213_4gx37")
+[node name="Chunk_-4_0" type="NavigationRegion3D" parent="Navigation" unique_id=916213596]
+navigation_mesh = ExtResource("213_akgcv")
 
-[node name="Chunk_-3_0" type="NavigationRegion3D" parent="Navigation" unique_id=1580121813]
-navigation_mesh = ExtResource("214_djvun")
+[node name="Chunk_-3_0" type="NavigationRegion3D" parent="Navigation" unique_id=154001922]
+navigation_mesh = ExtResource("214_qlan1")
 
-[node name="Chunk_-2_0" type="NavigationRegion3D" parent="Navigation" unique_id=305176660]
-navigation_mesh = ExtResource("215_b6vpx")
+[node name="Chunk_-2_0" type="NavigationRegion3D" parent="Navigation" unique_id=669284213]
+navigation_mesh = ExtResource("215_idod7")
 
-[node name="Chunk_-1_0" type="NavigationRegion3D" parent="Navigation" unique_id=1121202053]
-navigation_mesh = ExtResource("216_4v6bn")
+[node name="Chunk_-1_0" type="NavigationRegion3D" parent="Navigation" unique_id=174451519]
+navigation_mesh = ExtResource("216_0rxyy")
 
-[node name="Chunk_0_0" type="NavigationRegion3D" parent="Navigation" unique_id=1462568147]
-navigation_mesh = ExtResource("217_h713i")
+[node name="Chunk_0_0" type="NavigationRegion3D" parent="Navigation" unique_id=1002667275]
+navigation_mesh = ExtResource("217_emd7n")
 
-[node name="Chunk_1_0" type="NavigationRegion3D" parent="Navigation" unique_id=1849005545]
-navigation_mesh = ExtResource("218_xaubr")
+[node name="Chunk_1_0" type="NavigationRegion3D" parent="Navigation" unique_id=659198338]
+navigation_mesh = ExtResource("218_j6gab")
 
-[node name="Chunk_2_0" type="NavigationRegion3D" parent="Navigation" unique_id=1199403643]
-navigation_mesh = ExtResource("219_83l64")
+[node name="Chunk_2_0" type="NavigationRegion3D" parent="Navigation" unique_id=669053214]
+navigation_mesh = ExtResource("219_63vys")
 
-[node name="Chunk_3_0" type="NavigationRegion3D" parent="Navigation" unique_id=383537890]
-navigation_mesh = ExtResource("220_k0nia")
+[node name="Chunk_3_0" type="NavigationRegion3D" parent="Navigation" unique_id=773245912]
+navigation_mesh = ExtResource("220_8koa1")
 
-[node name="Chunk_4_0" type="NavigationRegion3D" parent="Navigation" unique_id=1925127475]
-navigation_mesh = ExtResource("221_uovng")
+[node name="Chunk_4_0" type="NavigationRegion3D" parent="Navigation" unique_id=1583650159]
+navigation_mesh = ExtResource("221_0cjf6")
 
-[node name="Chunk_5_0" type="NavigationRegion3D" parent="Navigation" unique_id=1740119844]
-navigation_mesh = ExtResource("222_slxlv")
+[node name="Chunk_5_0" type="NavigationRegion3D" parent="Navigation" unique_id=524644084]
+navigation_mesh = ExtResource("222_hg8sj")
 
-[node name="Chunk_6_0" type="NavigationRegion3D" parent="Navigation" unique_id=422602064]
-navigation_mesh = ExtResource("223_k3bh3")
+[node name="Chunk_6_0" type="NavigationRegion3D" parent="Navigation" unique_id=970502439]
+navigation_mesh = ExtResource("223_hmodc")
 
-[node name="Chunk_7_0" type="NavigationRegion3D" parent="Navigation" unique_id=1786847779]
-navigation_mesh = ExtResource("224_4uylj")
+[node name="Chunk_7_0" type="NavigationRegion3D" parent="Navigation" unique_id=1348909272]
+navigation_mesh = ExtResource("224_8tlv7")
 
-[node name="Chunk_-8_1" type="NavigationRegion3D" parent="Navigation" unique_id=2046516211]
-navigation_mesh = ExtResource("225_hqogx")
+[node name="Chunk_-8_1" type="NavigationRegion3D" parent="Navigation" unique_id=1650474104]
+navigation_mesh = ExtResource("225_0iefa")
 
-[node name="Chunk_-7_1" type="NavigationRegion3D" parent="Navigation" unique_id=519042024]
-navigation_mesh = ExtResource("226_68cs5")
+[node name="Chunk_-7_1" type="NavigationRegion3D" parent="Navigation" unique_id=1406956284]
+navigation_mesh = ExtResource("226_il4db")
 
-[node name="Chunk_-6_1" type="NavigationRegion3D" parent="Navigation" unique_id=2027668381]
-navigation_mesh = ExtResource("227_km1h1")
+[node name="Chunk_-6_1" type="NavigationRegion3D" parent="Navigation" unique_id=16939795]
+navigation_mesh = ExtResource("227_opb4g")
 
-[node name="Chunk_-5_1" type="NavigationRegion3D" parent="Navigation" unique_id=2028114050]
-navigation_mesh = ExtResource("228_b4ean")
+[node name="Chunk_-5_1" type="NavigationRegion3D" parent="Navigation" unique_id=1891696907]
+navigation_mesh = ExtResource("228_ak7ln")
 
-[node name="Chunk_-4_1" type="NavigationRegion3D" parent="Navigation" unique_id=355410687]
-navigation_mesh = ExtResource("229_2t47y")
+[node name="Chunk_-4_1" type="NavigationRegion3D" parent="Navigation" unique_id=1235793622]
+navigation_mesh = ExtResource("229_naol0")
 
-[node name="Chunk_-3_1" type="NavigationRegion3D" parent="Navigation" unique_id=1950665295]
-navigation_mesh = ExtResource("230_4foov")
+[node name="Chunk_-3_1" type="NavigationRegion3D" parent="Navigation" unique_id=1798389048]
+navigation_mesh = ExtResource("230_22jn3")
 
-[node name="Chunk_-2_1" type="NavigationRegion3D" parent="Navigation" unique_id=1845722740]
-navigation_mesh = ExtResource("231_1dvl5")
+[node name="Chunk_-2_1" type="NavigationRegion3D" parent="Navigation" unique_id=2081484519]
+navigation_mesh = ExtResource("231_xtibj")
 
-[node name="Chunk_-1_1" type="NavigationRegion3D" parent="Navigation" unique_id=451813562]
-navigation_mesh = ExtResource("232_2yp7k")
+[node name="Chunk_-1_1" type="NavigationRegion3D" parent="Navigation" unique_id=2084158866]
+navigation_mesh = ExtResource("232_2ml4n")
 
-[node name="Chunk_0_1" type="NavigationRegion3D" parent="Navigation" unique_id=846107005]
-navigation_mesh = ExtResource("233_wx3ul")
+[node name="Chunk_0_1" type="NavigationRegion3D" parent="Navigation" unique_id=1928844137]
+navigation_mesh = ExtResource("233_xht16")
 
-[node name="Chunk_1_1" type="NavigationRegion3D" parent="Navigation" unique_id=1176005706]
-navigation_mesh = ExtResource("234_qqe6q")
+[node name="Chunk_1_1" type="NavigationRegion3D" parent="Navigation" unique_id=190942180]
+navigation_mesh = ExtResource("234_hwuxd")
 
-[node name="Chunk_2_1" type="NavigationRegion3D" parent="Navigation" unique_id=1160687845]
-navigation_mesh = ExtResource("235_oitxu")
+[node name="Chunk_2_1" type="NavigationRegion3D" parent="Navigation" unique_id=238343149]
+navigation_mesh = ExtResource("235_dn7mi")
 
-[node name="Chunk_3_1" type="NavigationRegion3D" parent="Navigation" unique_id=730207738]
-navigation_mesh = ExtResource("236_vxaaa")
+[node name="Chunk_3_1" type="NavigationRegion3D" parent="Navigation" unique_id=1241033024]
+navigation_mesh = ExtResource("236_nc54b")
 
-[node name="Chunk_4_1" type="NavigationRegion3D" parent="Navigation" unique_id=1974594234]
-navigation_mesh = ExtResource("237_qyqdk")
+[node name="Chunk_4_1" type="NavigationRegion3D" parent="Navigation" unique_id=336102910]
+navigation_mesh = ExtResource("237_cciei")
 
-[node name="Chunk_5_1" type="NavigationRegion3D" parent="Navigation" unique_id=1537741304]
-navigation_mesh = ExtResource("238_db3cc")
+[node name="Chunk_5_1" type="NavigationRegion3D" parent="Navigation" unique_id=2141095291]
+navigation_mesh = ExtResource("238_g7lrt")
 
-[node name="Chunk_6_1" type="NavigationRegion3D" parent="Navigation" unique_id=1554599696]
-navigation_mesh = ExtResource("239_l2cio")
+[node name="Chunk_6_1" type="NavigationRegion3D" parent="Navigation" unique_id=1820740736]
+navigation_mesh = ExtResource("239_l2bqc")
 
-[node name="Chunk_7_1" type="NavigationRegion3D" parent="Navigation" unique_id=1319072594]
-navigation_mesh = ExtResource("240_8xm37")
+[node name="Chunk_7_1" type="NavigationRegion3D" parent="Navigation" unique_id=1687733039]
+navigation_mesh = ExtResource("240_042kc")
 
-[node name="Chunk_-8_2" type="NavigationRegion3D" parent="Navigation" unique_id=576769581]
-navigation_mesh = ExtResource("241_233o4")
+[node name="Chunk_-8_2" type="NavigationRegion3D" parent="Navigation" unique_id=1447788816]
+navigation_mesh = ExtResource("241_6q0xs")
 
-[node name="Chunk_-7_2" type="NavigationRegion3D" parent="Navigation" unique_id=756238448]
-navigation_mesh = ExtResource("242_bsv41")
+[node name="Chunk_-7_2" type="NavigationRegion3D" parent="Navigation" unique_id=1144704940]
+navigation_mesh = ExtResource("242_c36vg")
 
-[node name="Chunk_-6_2" type="NavigationRegion3D" parent="Navigation" unique_id=197133059]
-navigation_mesh = ExtResource("243_he2hn")
+[node name="Chunk_-6_2" type="NavigationRegion3D" parent="Navigation" unique_id=597683028]
+navigation_mesh = ExtResource("243_oq2l4")
 
-[node name="Chunk_-5_2" type="NavigationRegion3D" parent="Navigation" unique_id=1678671948]
-navigation_mesh = ExtResource("244_eoxe1")
+[node name="Chunk_-5_2" type="NavigationRegion3D" parent="Navigation" unique_id=1101788926]
+navigation_mesh = ExtResource("244_wssfy")
 
-[node name="Chunk_-4_2" type="NavigationRegion3D" parent="Navigation" unique_id=1744017470]
-navigation_mesh = ExtResource("245_bq0oe")
+[node name="Chunk_-4_2" type="NavigationRegion3D" parent="Navigation" unique_id=520301918]
+navigation_mesh = ExtResource("245_aedy4")
 
-[node name="Chunk_-3_2" type="NavigationRegion3D" parent="Navigation" unique_id=1814163618]
-navigation_mesh = ExtResource("246_8gvth")
+[node name="Chunk_-3_2" type="NavigationRegion3D" parent="Navigation" unique_id=716899084]
+navigation_mesh = ExtResource("246_3lslx")
 
-[node name="Chunk_-2_2" type="NavigationRegion3D" parent="Navigation" unique_id=417880926]
-navigation_mesh = ExtResource("247_jikda")
+[node name="Chunk_-2_2" type="NavigationRegion3D" parent="Navigation" unique_id=650596424]
+navigation_mesh = ExtResource("247_ovl1j")
 
-[node name="Chunk_-1_2" type="NavigationRegion3D" parent="Navigation" unique_id=699261860]
-navigation_mesh = ExtResource("248_8dk6g")
+[node name="Chunk_-1_2" type="NavigationRegion3D" parent="Navigation" unique_id=16191549]
+navigation_mesh = ExtResource("248_ujwwe")
 
-[node name="Chunk_0_2" type="NavigationRegion3D" parent="Navigation" unique_id=1776000127]
-navigation_mesh = ExtResource("249_eafx5")
+[node name="Chunk_0_2" type="NavigationRegion3D" parent="Navigation" unique_id=1098184141]
+navigation_mesh = ExtResource("249_r6dq3")
 
-[node name="Chunk_1_2" type="NavigationRegion3D" parent="Navigation" unique_id=2033393598]
-navigation_mesh = ExtResource("250_a3cyo")
+[node name="Chunk_1_2" type="NavigationRegion3D" parent="Navigation" unique_id=1455315280]
+navigation_mesh = ExtResource("250_odkht")
 
-[node name="Chunk_2_2" type="NavigationRegion3D" parent="Navigation" unique_id=926328732]
-navigation_mesh = ExtResource("251_2xpw8")
+[node name="Chunk_2_2" type="NavigationRegion3D" parent="Navigation" unique_id=211048484]
+navigation_mesh = ExtResource("251_5hyho")
 
-[node name="Chunk_3_2" type="NavigationRegion3D" parent="Navigation" unique_id=1558453715]
-navigation_mesh = ExtResource("252_b400j")
+[node name="Chunk_3_2" type="NavigationRegion3D" parent="Navigation" unique_id=943950283]
+navigation_mesh = ExtResource("252_mdsa7")
 
-[node name="Chunk_4_2" type="NavigationRegion3D" parent="Navigation" unique_id=116369852]
-navigation_mesh = ExtResource("253_tvvxq")
+[node name="Chunk_4_2" type="NavigationRegion3D" parent="Navigation" unique_id=746014240]
+navigation_mesh = ExtResource("253_kk280")
 
-[node name="Chunk_5_2" type="NavigationRegion3D" parent="Navigation" unique_id=190093470]
-navigation_mesh = ExtResource("254_f0ndt")
+[node name="Chunk_5_2" type="NavigationRegion3D" parent="Navigation" unique_id=1839750350]
+navigation_mesh = ExtResource("254_d3jqi")
 
-[node name="Chunk_6_2" type="NavigationRegion3D" parent="Navigation" unique_id=779999695]
-navigation_mesh = ExtResource("255_kcr4l")
+[node name="Chunk_6_2" type="NavigationRegion3D" parent="Navigation" unique_id=1006929800]
+navigation_mesh = ExtResource("255_pnpy5")
 
-[node name="Chunk_7_2" type="NavigationRegion3D" parent="Navigation" unique_id=300510674]
-navigation_mesh = ExtResource("256_ya81k")
+[node name="Chunk_7_2" type="NavigationRegion3D" parent="Navigation" unique_id=1048033153]
+navigation_mesh = ExtResource("256_lu8e1")
 
-[node name="Chunk_-8_3" type="NavigationRegion3D" parent="Navigation" unique_id=1259151860]
-navigation_mesh = ExtResource("257_va37q")
+[node name="Chunk_-8_3" type="NavigationRegion3D" parent="Navigation" unique_id=2058970936]
+navigation_mesh = ExtResource("257_h5ewu")
 
-[node name="Chunk_-7_3" type="NavigationRegion3D" parent="Navigation" unique_id=1665333504]
-navigation_mesh = ExtResource("258_sma04")
+[node name="Chunk_-7_3" type="NavigationRegion3D" parent="Navigation" unique_id=1558346537]
+navigation_mesh = ExtResource("258_ftomn")
 
-[node name="Chunk_-6_3" type="NavigationRegion3D" parent="Navigation" unique_id=1387343113]
-navigation_mesh = ExtResource("259_ob8g0")
+[node name="Chunk_-6_3" type="NavigationRegion3D" parent="Navigation" unique_id=1696963274]
+navigation_mesh = ExtResource("259_c4e7m")
 
-[node name="Chunk_-5_3" type="NavigationRegion3D" parent="Navigation" unique_id=538212478]
-navigation_mesh = ExtResource("260_18jfy")
+[node name="Chunk_-5_3" type="NavigationRegion3D" parent="Navigation" unique_id=1581592970]
+navigation_mesh = ExtResource("260_2d3iu")
 
-[node name="Chunk_-4_3" type="NavigationRegion3D" parent="Navigation" unique_id=283999028]
-navigation_mesh = ExtResource("261_ntf6y")
+[node name="Chunk_-4_3" type="NavigationRegion3D" parent="Navigation" unique_id=317742944]
+navigation_mesh = ExtResource("261_hxkcj")
 
-[node name="Chunk_-3_3" type="NavigationRegion3D" parent="Navigation" unique_id=1871195084]
-navigation_mesh = ExtResource("262_wrk66")
+[node name="Chunk_-3_3" type="NavigationRegion3D" parent="Navigation" unique_id=1983321827]
+navigation_mesh = ExtResource("262_87lhh")
 
-[node name="Chunk_-2_3" type="NavigationRegion3D" parent="Navigation" unique_id=512377042]
-navigation_mesh = ExtResource("263_p3mf4")
+[node name="Chunk_-2_3" type="NavigationRegion3D" parent="Navigation" unique_id=1589061047]
+navigation_mesh = ExtResource("263_4wuuq")
 
-[node name="Chunk_-1_3" type="NavigationRegion3D" parent="Navigation" unique_id=547765101]
-navigation_mesh = ExtResource("264_mjw8j")
+[node name="Chunk_-1_3" type="NavigationRegion3D" parent="Navigation" unique_id=1708195553]
+navigation_mesh = ExtResource("264_rvkxa")
 
-[node name="Chunk_0_3" type="NavigationRegion3D" parent="Navigation" unique_id=1966979294]
-navigation_mesh = ExtResource("265_glqos")
+[node name="Chunk_0_3" type="NavigationRegion3D" parent="Navigation" unique_id=633757984]
+navigation_mesh = ExtResource("265_rp0mx")
 
-[node name="Chunk_1_3" type="NavigationRegion3D" parent="Navigation" unique_id=1085051837]
-navigation_mesh = ExtResource("266_853tw")
+[node name="Chunk_1_3" type="NavigationRegion3D" parent="Navigation" unique_id=468757631]
+navigation_mesh = ExtResource("266_shbj3")
 
-[node name="Chunk_2_3" type="NavigationRegion3D" parent="Navigation" unique_id=1701946476]
-navigation_mesh = ExtResource("267_f30qs")
+[node name="Chunk_2_3" type="NavigationRegion3D" parent="Navigation" unique_id=1714665843]
+navigation_mesh = ExtResource("267_0mmwd")
 
-[node name="Chunk_3_3" type="NavigationRegion3D" parent="Navigation" unique_id=1376475817]
-navigation_mesh = ExtResource("268_idbiw")
+[node name="Chunk_3_3" type="NavigationRegion3D" parent="Navigation" unique_id=1112682995]
+navigation_mesh = ExtResource("268_1fo48")
 
-[node name="Chunk_4_3" type="NavigationRegion3D" parent="Navigation" unique_id=80046033]
-navigation_mesh = ExtResource("269_ku2y2")
+[node name="Chunk_4_3" type="NavigationRegion3D" parent="Navigation" unique_id=831814932]
+navigation_mesh = ExtResource("269_rjn3o")
 
-[node name="Chunk_5_3" type="NavigationRegion3D" parent="Navigation" unique_id=1404150749]
-navigation_mesh = ExtResource("270_ljmk8")
+[node name="Chunk_5_3" type="NavigationRegion3D" parent="Navigation" unique_id=2100369915]
+navigation_mesh = ExtResource("270_qpthm")
 
-[node name="Chunk_6_3" type="NavigationRegion3D" parent="Navigation" unique_id=884426296]
-navigation_mesh = ExtResource("271_0ylq4")
+[node name="Chunk_6_3" type="NavigationRegion3D" parent="Navigation" unique_id=1025040393]
+navigation_mesh = ExtResource("271_ljvmm")
 
-[node name="Chunk_7_3" type="NavigationRegion3D" parent="Navigation" unique_id=151688621]
-navigation_mesh = ExtResource("272_6vsyy")
+[node name="Chunk_7_3" type="NavigationRegion3D" parent="Navigation" unique_id=160481697]
+navigation_mesh = ExtResource("272_yo5gp")
 
-[node name="Chunk_-8_4" type="NavigationRegion3D" parent="Navigation" unique_id=17293046]
-navigation_mesh = ExtResource("273_isdmp")
+[node name="Chunk_-8_4" type="NavigationRegion3D" parent="Navigation" unique_id=932759992]
+navigation_mesh = ExtResource("273_rys6y")
 
-[node name="Chunk_-7_4" type="NavigationRegion3D" parent="Navigation" unique_id=1711042563]
-navigation_mesh = ExtResource("274_gp4e1")
+[node name="Chunk_-7_4" type="NavigationRegion3D" parent="Navigation" unique_id=84656593]
+navigation_mesh = ExtResource("274_1ygwc")
 
-[node name="Chunk_-6_4" type="NavigationRegion3D" parent="Navigation" unique_id=1790060148]
-navigation_mesh = ExtResource("275_rrwgc")
+[node name="Chunk_-6_4" type="NavigationRegion3D" parent="Navigation" unique_id=122242750]
+navigation_mesh = ExtResource("275_1keni")
 
-[node name="Chunk_-5_4" type="NavigationRegion3D" parent="Navigation" unique_id=1786225587]
-navigation_mesh = ExtResource("276_vxkrx")
+[node name="Chunk_-5_4" type="NavigationRegion3D" parent="Navigation" unique_id=1995651598]
+navigation_mesh = ExtResource("276_d5si0")
 
-[node name="Chunk_-4_4" type="NavigationRegion3D" parent="Navigation" unique_id=1861586294]
-navigation_mesh = ExtResource("277_1dj7i")
+[node name="Chunk_-4_4" type="NavigationRegion3D" parent="Navigation" unique_id=973002810]
+navigation_mesh = ExtResource("277_pcetj")
 
-[node name="Chunk_-3_4" type="NavigationRegion3D" parent="Navigation" unique_id=684524909]
-navigation_mesh = ExtResource("278_o4q02")
+[node name="Chunk_-3_4" type="NavigationRegion3D" parent="Navigation" unique_id=1302974536]
+navigation_mesh = ExtResource("278_8fj26")
 
-[node name="Chunk_-2_4" type="NavigationRegion3D" parent="Navigation" unique_id=334281175]
-navigation_mesh = ExtResource("279_sidjt")
+[node name="Chunk_-2_4" type="NavigationRegion3D" parent="Navigation" unique_id=433807667]
+navigation_mesh = ExtResource("279_5bm7j")
 
-[node name="Chunk_-1_4" type="NavigationRegion3D" parent="Navigation" unique_id=134174970]
-navigation_mesh = ExtResource("280_5auhl")
+[node name="Chunk_-1_4" type="NavigationRegion3D" parent="Navigation" unique_id=130268450]
+navigation_mesh = ExtResource("280_60djb")
 
-[node name="Chunk_0_4" type="NavigationRegion3D" parent="Navigation" unique_id=459716651]
-navigation_mesh = ExtResource("281_nxwte")
+[node name="Chunk_0_4" type="NavigationRegion3D" parent="Navigation" unique_id=1334029480]
+navigation_mesh = ExtResource("281_p833f")
 
-[node name="Chunk_1_4" type="NavigationRegion3D" parent="Navigation" unique_id=1277628375]
-navigation_mesh = ExtResource("282_viu03")
+[node name="Chunk_1_4" type="NavigationRegion3D" parent="Navigation" unique_id=264516296]
+navigation_mesh = ExtResource("282_s0iin")
 
-[node name="Chunk_2_4" type="NavigationRegion3D" parent="Navigation" unique_id=1582516299]
-navigation_mesh = ExtResource("283_73jbl")
+[node name="Chunk_2_4" type="NavigationRegion3D" parent="Navigation" unique_id=1583367870]
+navigation_mesh = ExtResource("283_7yj48")
 
-[node name="Chunk_3_4" type="NavigationRegion3D" parent="Navigation" unique_id=1521425134]
-navigation_mesh = ExtResource("284_5cnd1")
+[node name="Chunk_3_4" type="NavigationRegion3D" parent="Navigation" unique_id=1692478872]
+navigation_mesh = ExtResource("284_8khjf")
 
-[node name="Chunk_4_4" type="NavigationRegion3D" parent="Navigation" unique_id=924832724]
-navigation_mesh = ExtResource("285_ri6gs")
+[node name="Chunk_4_4" type="NavigationRegion3D" parent="Navigation" unique_id=1326979266]
+navigation_mesh = ExtResource("285_nc1yu")
 
-[node name="Chunk_5_4" type="NavigationRegion3D" parent="Navigation" unique_id=2022673635]
-navigation_mesh = ExtResource("286_gur7v")
+[node name="Chunk_5_4" type="NavigationRegion3D" parent="Navigation" unique_id=110792920]
+navigation_mesh = ExtResource("286_pnd1b")
 
-[node name="Chunk_6_4" type="NavigationRegion3D" parent="Navigation" unique_id=250152265]
-navigation_mesh = ExtResource("287_4mbvh")
+[node name="Chunk_6_4" type="NavigationRegion3D" parent="Navigation" unique_id=771996381]
+navigation_mesh = ExtResource("287_hrf38")
 
-[node name="Chunk_7_4" type="NavigationRegion3D" parent="Navigation" unique_id=1891462295]
-navigation_mesh = ExtResource("288_gmco3")
+[node name="Chunk_7_4" type="NavigationRegion3D" parent="Navigation" unique_id=675582183]
+navigation_mesh = ExtResource("288_rxbyg")
 
-[node name="Chunk_-8_5" type="NavigationRegion3D" parent="Navigation" unique_id=1282757889]
-navigation_mesh = ExtResource("289_0c3jj")
+[node name="Chunk_-8_5" type="NavigationRegion3D" parent="Navigation" unique_id=1531523954]
+navigation_mesh = ExtResource("289_2ykfr")
 
-[node name="Chunk_-7_5" type="NavigationRegion3D" parent="Navigation" unique_id=366293056]
-navigation_mesh = ExtResource("290_y7fes")
+[node name="Chunk_-7_5" type="NavigationRegion3D" parent="Navigation" unique_id=1568519312]
+navigation_mesh = ExtResource("290_6hmi5")
 
-[node name="Chunk_-6_5" type="NavigationRegion3D" parent="Navigation" unique_id=578425227]
-navigation_mesh = ExtResource("291_ofucd")
+[node name="Chunk_-6_5" type="NavigationRegion3D" parent="Navigation" unique_id=2028734280]
+navigation_mesh = ExtResource("291_bngsb")
 
-[node name="Chunk_-5_5" type="NavigationRegion3D" parent="Navigation" unique_id=1616761572]
-navigation_mesh = ExtResource("292_nvidq")
+[node name="Chunk_-5_5" type="NavigationRegion3D" parent="Navigation" unique_id=206539652]
+navigation_mesh = ExtResource("292_pirw1")
 
-[node name="Chunk_-4_5" type="NavigationRegion3D" parent="Navigation" unique_id=1081693224]
-navigation_mesh = ExtResource("293_bqg20")
+[node name="Chunk_-4_5" type="NavigationRegion3D" parent="Navigation" unique_id=122791038]
+navigation_mesh = ExtResource("293_3eekl")
 
-[node name="Chunk_-3_5" type="NavigationRegion3D" parent="Navigation" unique_id=394978290]
-navigation_mesh = ExtResource("294_b0xx2")
+[node name="Chunk_-3_5" type="NavigationRegion3D" parent="Navigation" unique_id=1871746565]
+navigation_mesh = ExtResource("294_dvmdh")
 
-[node name="Chunk_-2_5" type="NavigationRegion3D" parent="Navigation" unique_id=178278255]
-navigation_mesh = ExtResource("295_xg4wr")
+[node name="Chunk_-2_5" type="NavigationRegion3D" parent="Navigation" unique_id=9775780]
+navigation_mesh = ExtResource("295_poa40")
 
-[node name="Chunk_-1_5" type="NavigationRegion3D" parent="Navigation" unique_id=1427191565]
-navigation_mesh = ExtResource("296_3t6dn")
+[node name="Chunk_-1_5" type="NavigationRegion3D" parent="Navigation" unique_id=829667258]
+navigation_mesh = ExtResource("296_8lcjb")
 
-[node name="Chunk_0_5" type="NavigationRegion3D" parent="Navigation" unique_id=909257040]
-navigation_mesh = ExtResource("297_k1j4u")
+[node name="Chunk_0_5" type="NavigationRegion3D" parent="Navigation" unique_id=1673120401]
+navigation_mesh = ExtResource("297_hy54e")
 
-[node name="Chunk_1_5" type="NavigationRegion3D" parent="Navigation" unique_id=68088577]
-navigation_mesh = ExtResource("298_kwaxb")
+[node name="Chunk_1_5" type="NavigationRegion3D" parent="Navigation" unique_id=872867994]
+navigation_mesh = ExtResource("298_ob2es")
 
-[node name="Chunk_2_5" type="NavigationRegion3D" parent="Navigation" unique_id=2062247855]
-navigation_mesh = ExtResource("299_656dv")
+[node name="Chunk_2_5" type="NavigationRegion3D" parent="Navigation" unique_id=135861550]
+navigation_mesh = ExtResource("299_ayfb2")
 
-[node name="Chunk_3_5" type="NavigationRegion3D" parent="Navigation" unique_id=750818245]
-navigation_mesh = ExtResource("300_lrmbm")
+[node name="Chunk_3_5" type="NavigationRegion3D" parent="Navigation" unique_id=316140161]
+navigation_mesh = ExtResource("300_yyk7w")
 
-[node name="Chunk_4_5" type="NavigationRegion3D" parent="Navigation" unique_id=6011615]
-navigation_mesh = ExtResource("301_fgq3w")
+[node name="Chunk_4_5" type="NavigationRegion3D" parent="Navigation" unique_id=757961295]
+navigation_mesh = ExtResource("301_ttv25")
 
-[node name="Chunk_5_5" type="NavigationRegion3D" parent="Navigation" unique_id=1380708827]
-navigation_mesh = ExtResource("302_1vtue")
+[node name="Chunk_5_5" type="NavigationRegion3D" parent="Navigation" unique_id=1230941387]
+navigation_mesh = ExtResource("302_gyqk6")
 
-[node name="Chunk_6_5" type="NavigationRegion3D" parent="Navigation" unique_id=1126036118]
-navigation_mesh = ExtResource("303_6cx4l")
+[node name="Chunk_6_5" type="NavigationRegion3D" parent="Navigation" unique_id=1864454592]
+navigation_mesh = ExtResource("303_ast1p")
 
-[node name="Chunk_7_5" type="NavigationRegion3D" parent="Navigation" unique_id=1270605524]
-navigation_mesh = ExtResource("304_ta45y")
+[node name="Chunk_7_5" type="NavigationRegion3D" parent="Navigation" unique_id=2052631862]
+navigation_mesh = ExtResource("304_afrtq")
 
-[node name="Chunk_-8_6" type="NavigationRegion3D" parent="Navigation" unique_id=1023556473]
-navigation_mesh = ExtResource("305_ptwii")
+[node name="Chunk_-8_6" type="NavigationRegion3D" parent="Navigation" unique_id=1279499033]
+navigation_mesh = ExtResource("305_pfckl")
 
-[node name="Chunk_-7_6" type="NavigationRegion3D" parent="Navigation" unique_id=1731769157]
-navigation_mesh = ExtResource("306_0i50y")
+[node name="Chunk_-7_6" type="NavigationRegion3D" parent="Navigation" unique_id=907749646]
+navigation_mesh = ExtResource("306_0hpdf")
 
-[node name="Chunk_-6_6" type="NavigationRegion3D" parent="Navigation" unique_id=1643255943]
-navigation_mesh = ExtResource("307_nws4c")
+[node name="Chunk_-6_6" type="NavigationRegion3D" parent="Navigation" unique_id=1312104692]
+navigation_mesh = ExtResource("307_bq311")
 
-[node name="Chunk_-5_6" type="NavigationRegion3D" parent="Navigation" unique_id=514881606]
-navigation_mesh = ExtResource("308_o2xxr")
+[node name="Chunk_-5_6" type="NavigationRegion3D" parent="Navigation" unique_id=44521976]
+navigation_mesh = ExtResource("308_j11ln")
 
-[node name="Chunk_-4_6" type="NavigationRegion3D" parent="Navigation" unique_id=960552800]
-navigation_mesh = ExtResource("309_wu7qi")
+[node name="Chunk_-4_6" type="NavigationRegion3D" parent="Navigation" unique_id=927799878]
+navigation_mesh = ExtResource("309_3h4p5")
 
-[node name="Chunk_-3_6" type="NavigationRegion3D" parent="Navigation" unique_id=598574114]
-navigation_mesh = ExtResource("310_d781k")
+[node name="Chunk_-3_6" type="NavigationRegion3D" parent="Navigation" unique_id=157261664]
+navigation_mesh = ExtResource("310_l8e3d")
 
-[node name="Chunk_-2_6" type="NavigationRegion3D" parent="Navigation" unique_id=1990483422]
-navigation_mesh = ExtResource("311_xs084")
+[node name="Chunk_-2_6" type="NavigationRegion3D" parent="Navigation" unique_id=310668498]
+navigation_mesh = ExtResource("311_8rqf4")
 
-[node name="Chunk_-1_6" type="NavigationRegion3D" parent="Navigation" unique_id=445184204]
-navigation_mesh = ExtResource("312_b68wk")
+[node name="Chunk_-1_6" type="NavigationRegion3D" parent="Navigation" unique_id=1788237531]
+navigation_mesh = ExtResource("312_iv3um")
 
-[node name="Chunk_0_6" type="NavigationRegion3D" parent="Navigation" unique_id=1496952370]
-navigation_mesh = ExtResource("313_bw4mk")
+[node name="Chunk_0_6" type="NavigationRegion3D" parent="Navigation" unique_id=1778246294]
+navigation_mesh = ExtResource("313_q12ic")
 
-[node name="Chunk_1_6" type="NavigationRegion3D" parent="Navigation" unique_id=742433736]
-navigation_mesh = ExtResource("314_yhsfp")
+[node name="Chunk_1_6" type="NavigationRegion3D" parent="Navigation" unique_id=2039718068]
+navigation_mesh = ExtResource("314_x6ptb")
 
-[node name="Chunk_2_6" type="NavigationRegion3D" parent="Navigation" unique_id=1486971752]
-navigation_mesh = ExtResource("315_5d0mm")
+[node name="Chunk_2_6" type="NavigationRegion3D" parent="Navigation" unique_id=1982615324]
+navigation_mesh = ExtResource("315_2hxw5")
 
-[node name="Chunk_3_6" type="NavigationRegion3D" parent="Navigation" unique_id=2039217600]
-navigation_mesh = ExtResource("316_ix3fk")
+[node name="Chunk_3_6" type="NavigationRegion3D" parent="Navigation" unique_id=2076295048]
+navigation_mesh = ExtResource("316_og0xu")
 
-[node name="Chunk_4_6" type="NavigationRegion3D" parent="Navigation" unique_id=1954215271]
-navigation_mesh = ExtResource("317_jckjb")
+[node name="Chunk_4_6" type="NavigationRegion3D" parent="Navigation" unique_id=2007994698]
+navigation_mesh = ExtResource("317_2ik3y")
 
-[node name="Chunk_5_6" type="NavigationRegion3D" parent="Navigation" unique_id=1812180545]
-navigation_mesh = ExtResource("318_0ui4y")
+[node name="Chunk_5_6" type="NavigationRegion3D" parent="Navigation" unique_id=1428968398]
+navigation_mesh = ExtResource("318_elt3d")
 
-[node name="Chunk_6_6" type="NavigationRegion3D" parent="Navigation" unique_id=2082387228]
-navigation_mesh = ExtResource("319_vqahg")
+[node name="Chunk_6_6" type="NavigationRegion3D" parent="Navigation" unique_id=1182777693]
+navigation_mesh = ExtResource("319_uw8c4")
 
-[node name="Chunk_7_6" type="NavigationRegion3D" parent="Navigation" unique_id=1319411623]
-navigation_mesh = ExtResource("320_2dvv6")
+[node name="Chunk_7_6" type="NavigationRegion3D" parent="Navigation" unique_id=1795760181]
+navigation_mesh = ExtResource("320_nt2l2")
 
-[node name="Chunk_-8_7" type="NavigationRegion3D" parent="Navigation" unique_id=12477050]
-navigation_mesh = ExtResource("321_m8cbr")
+[node name="Chunk_-8_7" type="NavigationRegion3D" parent="Navigation" unique_id=1869694074]
+navigation_mesh = ExtResource("321_l1g1j")
 
-[node name="Chunk_-7_7" type="NavigationRegion3D" parent="Navigation" unique_id=541908486]
-navigation_mesh = ExtResource("322_kfccv")
+[node name="Chunk_-7_7" type="NavigationRegion3D" parent="Navigation" unique_id=2014274144]
+navigation_mesh = ExtResource("322_g22kp")
 
-[node name="Chunk_-6_7" type="NavigationRegion3D" parent="Navigation" unique_id=1178448301]
-navigation_mesh = ExtResource("323_1jfng")
+[node name="Chunk_-6_7" type="NavigationRegion3D" parent="Navigation" unique_id=656336444]
+navigation_mesh = ExtResource("323_87vd1")
 
-[node name="Chunk_-5_7" type="NavigationRegion3D" parent="Navigation" unique_id=1475979686]
-navigation_mesh = ExtResource("324_ribdp")
+[node name="Chunk_-5_7" type="NavigationRegion3D" parent="Navigation" unique_id=903811034]
+navigation_mesh = ExtResource("324_gelg8")
 
-[node name="Chunk_-4_7" type="NavigationRegion3D" parent="Navigation" unique_id=1436409266]
-navigation_mesh = ExtResource("325_x5kgk")
+[node name="Chunk_-4_7" type="NavigationRegion3D" parent="Navigation" unique_id=967947108]
+navigation_mesh = ExtResource("325_ist0n")
 
-[node name="Chunk_-3_7" type="NavigationRegion3D" parent="Navigation" unique_id=1435525538]
-navigation_mesh = ExtResource("326_g6cic")
+[node name="Chunk_-3_7" type="NavigationRegion3D" parent="Navigation" unique_id=940881966]
+navigation_mesh = ExtResource("326_g3fko")
 
-[node name="Chunk_-2_7" type="NavigationRegion3D" parent="Navigation" unique_id=2048959848]
-navigation_mesh = ExtResource("327_05g03")
+[node name="Chunk_-2_7" type="NavigationRegion3D" parent="Navigation" unique_id=453993690]
+navigation_mesh = ExtResource("327_tnlbi")
 
-[node name="Chunk_-1_7" type="NavigationRegion3D" parent="Navigation" unique_id=483883621]
-navigation_mesh = ExtResource("328_4762m")
+[node name="Chunk_-1_7" type="NavigationRegion3D" parent="Navigation" unique_id=1446199457]
+navigation_mesh = ExtResource("328_h6i7o")
 
-[node name="Chunk_0_7" type="NavigationRegion3D" parent="Navigation" unique_id=1113107401]
-navigation_mesh = ExtResource("329_3jpkl")
+[node name="Chunk_0_7" type="NavigationRegion3D" parent="Navigation" unique_id=471868521]
+navigation_mesh = ExtResource("329_sv4fb")
 
-[node name="Chunk_1_7" type="NavigationRegion3D" parent="Navigation" unique_id=460514239]
-navigation_mesh = ExtResource("330_ot7og")
+[node name="Chunk_1_7" type="NavigationRegion3D" parent="Navigation" unique_id=1543757818]
+navigation_mesh = ExtResource("330_4mld0")
 
-[node name="Chunk_2_7" type="NavigationRegion3D" parent="Navigation" unique_id=1072924674]
-navigation_mesh = ExtResource("331_aecyj")
+[node name="Chunk_2_7" type="NavigationRegion3D" parent="Navigation" unique_id=1930085019]
+navigation_mesh = ExtResource("331_ikhj6")
 
-[node name="Chunk_3_7" type="NavigationRegion3D" parent="Navigation" unique_id=80058013]
-navigation_mesh = ExtResource("332_6ch0p")
+[node name="Chunk_3_7" type="NavigationRegion3D" parent="Navigation" unique_id=2089829444]
+navigation_mesh = ExtResource("332_bsk2n")
 
-[node name="Chunk_4_7" type="NavigationRegion3D" parent="Navigation" unique_id=1149075293]
-navigation_mesh = ExtResource("333_q3b74")
+[node name="Chunk_4_7" type="NavigationRegion3D" parent="Navigation" unique_id=1291904085]
+navigation_mesh = ExtResource("333_uovd6")
 
-[node name="Chunk_5_7" type="NavigationRegion3D" parent="Navigation" unique_id=1096049537]
-navigation_mesh = ExtResource("334_s6fed")
+[node name="Chunk_5_7" type="NavigationRegion3D" parent="Navigation" unique_id=1022840944]
+navigation_mesh = ExtResource("334_m12u5")
 
-[node name="Chunk_6_7" type="NavigationRegion3D" parent="Navigation" unique_id=2125736670]
-navigation_mesh = ExtResource("335_nurxm")
+[node name="Chunk_6_7" type="NavigationRegion3D" parent="Navigation" unique_id=662390459]
+navigation_mesh = ExtResource("335_hwwpo")
 
-[node name="Chunk_7_7" type="NavigationRegion3D" parent="Navigation" unique_id=470183526]
-navigation_mesh = ExtResource("336_dw1c8")
+[node name="Chunk_7_7" type="NavigationRegion3D" parent="Navigation" unique_id=1919378639]
+navigation_mesh = ExtResource("336_ha2gc")

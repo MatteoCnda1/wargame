@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="GraphicsPreset" format=3]
+
+[ext_resource type="Script" path="res://game/world/environment/graphics_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+preset_name = "high"
+render_scale = 1.0
+taa = true
+mesh_lod_threshold = 1.0
+sun_shadow_distance = 500.0
+sun_shadow_mode = 2
+directional_shadow_size = 4096
+soft_shadow_quality = 3
+ssao = true
+ssil = true
+sdfgi = true
+volumetric_fog = true
+volumetric_fog_density = 0.0015
+glow = true
+grass_spacing = 0.35
+grass_grid = 5

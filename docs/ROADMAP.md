@@ -19,6 +19,7 @@ Ton ordre : carte → modèles 3D → déplacements et actions → sons et musiq
 |---|---|---|
 | 0 | Fondations | S |
 | 1 | La carte | M |
+| 1b | Rendu de la carte (proposée, place à décider) | M |
 | 2 | Le joueur (formes simples) | M |
 | 3 | Armées et IA (formes simples) + bench 150 | L |
 | 4 | Pipeline d'assets et vrais soldats | L |
@@ -54,11 +55,53 @@ S, M, L, XL donnent l'effort relatif, pas une durée.
 - [x] Herbe sur le GPU autour de la caméra, densité et couleur selon la texture du sol.
 - [x] Grottes : maillage, collision, matériau triplanaire avec occlusion, entrées habillées de rochers CC0.
 - [ ] Buissons et semis de rochers sur la carte (optionnel).
-- [~] Lumière : soleil, ciel, brouillard et occlusion ambiante en place. Restent les préréglages bas et haut (illumination globale, brouillard volumétrique, densité de l'herbe), et la lumière dans les grottes : l'intérieur est encore presque noir.
+- [x] Lumière : soleil, ciel, brouillard, et préréglages graphiques bas et haut appliqués par l'autoload `Graphics` (`--graphics low|high`). Le haut ajoute SSAO, SSIL, SDFGI, le brouillard volumétrique, des ombres plus lointaines et une herbe plus dense. Les grottes ont une lumière d'appoint qui monte avec la profondeur, la même dans les deux préréglages ([TECH.md §3](TECH.md#3-budget-de-performance)).
 - [x] Navmesh calculé sur la carte en carrés de 64 m, sols des grottes compris, troncs comme obstacles. Les tests vérifient un chemin d'un bout à l'autre de la carte, le passage de la rivière par le gué, la traversée des deux grottes, et qu'aucun tronc n'est sur le navmesh ([TECH.md §2.4](TECH.md#24-navigation-recast-via-navigationserver3d)). Collision Terrain3D : `FULL_GAME`, pour que les bots aient le sol partout.
-- [x] Première mesure de performance : 12,9 ms GPU en moyenne et 14,7 ms au pire en 1080p sur la RTX 2050, réglages actuels ([TECH.md §3](TECH.md#3-budget-de-performance)).
+- [x] Mesure de performance en 1080p sur la RTX 2050 ([TECH.md §3](TECH.md#3-budget-de-performance)) :
+  - préréglage bas : 7,5 ms GPU en moyenne, 8,9 ms au pire (environ 130 fps pour la carte seule) ;
+  - préréglage haut : 23,4 ms en moyenne, 29,1 ms au pire (environ 43 fps).
+- [x] Relecture complète de la phase par un second modèle (Fable 5.2) : 16 remarques, 13 corrigées. Restent les identifiants qui changent dans le `.tscn` à chaque reconstruction, et deux améliorations de tests.
 
 **Critères de fin** : on se balade en caméra libre sur toute la carte ; le navmesh la couvre (chemin valide d'un bout à l'autre) ; au moins 30 fps sur la RTX 2050 en réglages bas.
+
+**Phase terminée le 11/12/2026** :
+- la caméra libre se lance avec `tests/map_view/battle_01_view.tscn` ;
+- les tests vérifient le navmesh de bout en bout, par le gué et à travers les deux grottes ;
+- en préréglage bas, la carte seule tourne à environ 130 fps.
+
+Les buissons et semis de rochers passent à la phase 1b.
+
+## Phase 1b — Rendu de la carte (proposée, à placer avec l'utilisateur)
+
+Constat honnête après la phase 1 : la carte est jouable et tient le budget, mais elle a l'air d'un prototype propre, pas d'un jeu AAA. Les écarts principaux :
+- **Relief** : bruit et formes analytiques, sans érosion. Les collines sont molles, sans ravines, éboulis ni dépôts.
+- **Sol** : une texture qui se répète, peu de variation à grande échelle, des falaises texturées par étirement.
+- **Arbres** : générés, lisibles de loin, mais pauvres de près. Ni sous-bois ni impostors pour les forêts lointaines.
+- **Herbe** : une seule espèce, uniforme, sans fleurs ni touffes variées.
+- **Ciel et eau** : un ciel sans nuages, une eau basique.
+- **Décor** : pas d'objets (clôtures, ruines, chemins usés, décalcomanies de boue).
+
+**Sans le PC maison** (technique, possible tout de suite sur le portable) :
+- [ ] **Érosion** hydraulique et thermique dans `TerrainBuilder`, qui produit aussi des masques d'écoulement, de dépôt et d'éboulis pour piloter les textures. Option : partir d'un vrai relief de l'IGN (RGE ALTI, Licence Ouverte), par exemple un vrai champ de bataille médiéval.
+- [ ] **Sol** :
+  - textures PBR 2K, et plus de couches (gravier, mousse, litière, terre caillouteuse) ;
+  - mélange par hauteur et anti-répétition de Terrain3D ;
+  - variation macro et carte de couleur tirée des masques d'érosion ;
+  - terre humide près de l'eau.
+- [ ] **Falaises et rochers** : rochers scannés CC0 posés sur les fortes pentes et les falaises, et semis de blocs.
+- [ ] **Atmosphère** : nuages volumétriques, ciel physique, étalonnage des couleurs (LUT), vent commun à l'herbe et aux arbres.
+- [ ] **Rivière** : courant (flow map), écume sur les berges et au gué, réfraction, roseaux.
+- [ ] **Végétation basse** : fougères, buissons, fleurs, branches mortes (CC0), plusieurs espèces d'herbe.
+- [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget.
+
+**Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :
+- [ ] **Arbres de meilleure qualité** : Blender avec MTree (gratuit) et des feuilles scannées, ou des arbres scannés sous licence libre. Les règles de répartition actuelles restent.
+- [ ] **Objets médiévaux** (clôtures, ruines, charrettes, palissades) avec TRELLIS.2. Grottes habillées de roche scannée.
+- [ ] **Boucles dream-loop** sur 4 à 5 points de vue fixes, avec des captures cibles faites par Forge ([ASSET_PIPELINE.md §3.5](ASSET_PIPELINE.md#35-rendus-de-qualité--la-boucle-dream-loop)).
+
+**Garde-fou** : chaque passe repasse le bench. En réglages bas sur la RTX 2050, la carte doit rester sous 10 ms GPU, pour laisser la place aux 150 soldats.
+
+**Critères de fin** : sur 5 points de vue de référence, les captures soutiennent la comparaison avec des captures de jeux récents du genre, jugées par l'utilisateur. Le budget de performance est tenu.
 
 ## Phase 2 — Le joueur (formes simples)
 

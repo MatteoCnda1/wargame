@@ -21,7 +21,8 @@ const COLLAR := 2.2
 const ARCH_POWER := 2.6
 const UV_TILE := 3.0
 ## Ambient occlusion (vertex color) deep inside, and the distance from the
-## opening over which it fades in.
+## opening over which it fades in. The same distance drives the cave shader's
+## deep fill light, so the sky light fades out as the fill fades in.
 const DEEP_OCCLUSION := 0.15
 const OCCLUSION_START := 1.0
 const OCCLUSION_END := 14.0
@@ -57,13 +58,13 @@ func build(path: CavePath) -> ArrayMesh:
 	else:
 		_add_end_cap(path, rings_floor, rings_arch, uv_along)
 
-	var occlusion := PackedFloat32Array()
+	var depth := PackedFloat32Array()
 	for along in uv_along:
 		var from_mouth := minf(along, path.length - along) if path.open_end else along
-		occlusion.append(lerpf(1.0, DEEP_OCCLUSION, smoothstep(OCCLUSION_START, OCCLUSION_END, maxf(from_mouth, 0.0))))
+		depth.append(smoothstep(OCCLUSION_START, OCCLUSION_END, maxf(from_mouth, 0.0)))
 	var mesh := ArrayMesh.new()
-	_add_surface(mesh, rings_floor, uv_along, occlusion)
-	_add_surface(mesh, rings_arch, uv_along, occlusion)
+	_add_surface(mesh, rings_floor, uv_along, depth)
+	_add_surface(mesh, rings_arch, uv_along, depth)
 	return mesh
 
 
@@ -166,9 +167,10 @@ func _add_end_cap(path: CavePath, rings_floor: Array[PackedVector3Array], rings_
 		uv_along.append(path.cumulative[last] + (step + 1) * depth / STEPS)
 
 
-## `occlusion` (one value per ring) goes to the vertex color, read as ambient
-## occlusion by the cave shader.
-func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative: PackedFloat32Array, occlusion: PackedFloat32Array) -> void:
+## `depth` (one value per ring, 0 at the openings, 1 deep inside) goes to the
+## vertex color: ambient occlusion in red, depth in green, both read by the cave
+## shader.
+func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative: PackedFloat32Array, depth: PackedFloat32Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var width := rings[0].size()
@@ -179,8 +181,8 @@ func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative:
 			if j > 0:
 				arc += ring[j].distance_to(ring[j - 1])
 			var ring_id := mini(k, cumulative.size() - 1)
-			var ao := occlusion[ring_id]
-			st.set_color(Color(ao, ao, ao))
+			var t := depth[ring_id]
+			st.set_color(Color(lerpf(1.0, DEEP_OCCLUSION, t), t, 0.0))
 			st.set_uv(Vector2(arc / UV_TILE, cumulative[ring_id] / UV_TILE))
 			st.add_vertex(ring[j])
 	for k in rings.size() - 1:
