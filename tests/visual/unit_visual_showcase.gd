@@ -201,6 +201,16 @@ func _process(delta: float) -> void:
 	var target: Vector3 = _unit.global_position + Vector3(0, 1.0, 0)
 	var offset: Vector3
 	match _cam_mode:
+		"fps":
+			# First person: the camera sits on the `head` socket (eyes), looking along the unit's yaw.
+			var eyes: Node3D = _visual.get_socket(&"head")
+			_camera.fov = 80.0
+			_camera.global_position = eyes.global_position
+			_camera.global_basis = Basis(Vector3.UP, _unit.look_yaw)
+			return
+		"close":
+			target = _unit.global_position + Vector3(0, 1.2, 0)
+			offset = Vector3(1.4, 0.2, -2.0)
 		"side": offset = Vector3(4.2, 0.6, 0.0)
 		"back": offset = Vector3(1.2, 1.0, 4.0)
 		_: offset = Vector3(2.4, 0.9, -3.6)

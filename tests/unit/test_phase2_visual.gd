@@ -341,6 +341,31 @@ func test_attack_clip_time_follows_state_progress() -> bool:
 	return true
 
 
+func test_animation_lod_and_first_person_helpers() -> bool:
+	var pair: Array = _spawn()
+	var unit: FakeUnit = pair[0]
+	var visual: UnitVisual = pair[1]
+	var animation_tree: AnimationTree = visual.get_animation_tree()
+	await _frames(2)
+	visual.set_animation_lod(1)
+	check_eq(animation_tree.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL, "LOD 1 advances by hand")
+	unit.set_combat_state(FakeUnit.CombatState.STAGGERED)
+	await _frames(SETTLE + 8)
+	check_eq(visual.current_state(), &"Stunned", "LOD 1 still follows the unit")
+	visual.set_animation_lod(2)
+	check(not animation_tree.active, "LOD 2 freezes the pose")
+	visual.set_animation_lod(0)
+	check_eq(animation_tree.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS, "LOD 0 is the physics mode again")
+	check(animation_tree.active, "LOD 0 reactivates the tree")
+	visual.set_body_visible(false)
+	var mesh := visual.get_skeleton().find_child("Mannequin", false, false) as MeshInstance3D
+	check(mesh != null and not mesh.visible, "set_body_visible(false) hides the mannequin")
+	visual.set_body_visible(true)
+	check(mesh.visible, "set_body_visible(true) shows it again")
+	await _despawn(pair)
+	return true
+
+
 func test_death_hands_over_to_the_ragdoll() -> bool:
 	var pair: Array = _spawn(Vector3(0, 0.02, 0))
 	var unit: FakeUnit = pair[0]

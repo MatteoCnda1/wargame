@@ -261,6 +261,33 @@ Les traces d'arme ne visent que la couche 4.
 
 **Dégâts** = base de l'arme (type) × multiplicateur d'attaque × multiplicateur de zone × (1 − résistance de l'armure pour ce type et cette zone). Le calcul est une fonction pure `DamageModel.compute(...)`, testée en headless. Le blocage réduit puis coûte de l'endurance ; à zéro d'endurance, le blocage casse et l'unité est étourdie (`STAGGERED`).
 
+### 5.2 Présentation : `UnitVisual` (phase 2)
+
+`game/units/visual/unit_visual.tscn` : le mannequin provisoire (Quaternius, CC0), son `AnimationTree`, ses points d'attache, ses zones de dégâts et son ragdoll. Il **lit** l'unité (`bind(unit)`, propriétés et signaux du §5.1) et n'écrit jamais dedans. Il se teste avec `tests/visual/fake_unit.gd`, qui imite le §5.1.
+
+**API** : `bind(unit)`, `unbind()`, `get_socket(nom)` (`weapon_r`, `shield_l`, `head`, et en plus `weapon_guard`, `weapon_tip`), `weapon_trace_points()` (garde puis pointe), `hitbox_bones()` (os → `HEAD`, `TORSO`, `ARMS`, `LEGS`, en `StringName`), `create_hitboxes()` (une `Area3D` par os principal, couche 4, méta `hit_zone`, `bone`, `unit_id`), `start_ragdoll(impulsion)`, `set_body_visible(bool)` (1re personne), `set_animation_lod(0, 1 ou 2)`, `current_state()`.
+
+**Squelette** : profil humanoïde de Godot (`GeneralSkeleton`, os du `SkeletonProfileHumanoid`). Le modèle regarde vers +Z dans le glTF ; `UnitVisual` le tourne de 180° pour qu'il regarde vers -Z (devant = -Z, comme la caméra) et se met lui-même au cap `look_yaw` (réglage `drive_yaw`).
+
+**`AnimationTree`** : une machine à états (`game/units/visual/unit_animation_tree.gd`, graphe construit une fois et partagé), en mode physique, avec le squelette en mode physique aussi. États : `Locomotion` (blend space 2D : repos, 8 directions en marche et en course, position = vitesse locale droite/avant en m/s), `Crouch`, `Sprint`, `JumpStart`, `Fall`, `Land`, `Attack1..3`, `HeavyCharge`, `HeavyHold`, `HeavyStrike`, `BlockEnter`, `BlockHold`, `BlockImpact`, `DodgeForward/Back/Left/Right`, `Stunned`, `ShieldBash` (pas encore déclenché), `HitFront/Back/Left/Right`, `Death`. Un changement d'état met environ 3 ticks à se voir (le temps du `travel` de Godot), puis le fondu (`xfade_*` dans `game/data/visual/unit_visual_tuning.tres`).
+
+**Durée des attaques** : elle vient des données de l'arme, pas des clips. Pour chaque clip d'attaque, `attack_timings` donne la fin de la préparation et la fin de la phase active, en secondes dans le clip. À chaque tick, `WINDUP` joue de 0 à `windup_end`, `ACTIVE` de `windup_end` à `active_end` et `RECOVERY` du reste à la fin, au rythme de `state_progress`. Le clip est positionné par un `AnimationNodeTimeSeek`, tick après tick.
+
+**Marche dans 8 directions avec une seule marche avant** : le blend space donne le clip avant aux directions avant et latérales, le clip joué à l'envers à l'arrière ; `StrafeTwistModifier` tourne le bassin vers la direction du déplacement et redresse la colonne (réglages `twist_*`). Le pas ne glisse pas trop au sol grâce à `*_clip_speed` (vitesse au sol de chaque clip, mesurée sur les pieds : marche 1,1 ; course 3,6 ; sprint 4,8 ; accroupi 0,85 m/s) qui règle la vitesse de lecture.
+
+**Ragdoll** (`unit_ragdoll.gd`) : `PhysicalBoneSimulator3D` avec 14 corps (bassin, colonne, thorax, tête, bras, avant-bras, cuisses, jambes, pieds), joints 6DOF à limites angulaires (genoux et coudes : charnières qui ne plient que dans le bon sens). Couche 5 `ragdoll` (nommée dans `project.godot`), masque 1 `world` : le ragdoll ne pousse ni les unités ni les autres ragdolls. Détection continue des collisions sur chaque corps (sinon les membres fins s'enfoncent dans le sol). 20 ragdolls actifs au plus (`max_active_ragdolls`) : les plus anciens sont figés où ils gisent (`freeze_ragdoll()`), de même qu'un ragdoll immobile depuis 6 s. Les armes restent accrochées aux mains.
+
+**Mesure** (11 ms de physique pour 150 `UnitVisual` animés en même temps, tous au niveau de détail 0, CPU, sans rendu, le 12/12/2026) : le niveau de détail 1 (animation manuelle, un tick sur 4) et 2 (pose figée) sont prêts, à brancher sur la distance au joueur en phase 3. Le bench « 150 soldats » reste à faire à ce moment-là.
+
+**Hypothèses de lecture du contrat §5.1, à confirmer à l'intégration** :
+1. `Vector2` des directions (`dodge_direction`, comme `move`) : convention `Input.get_vector`, devant = **-y**, droite = +x (réglage `forward_is_negative_y`).
+2. `state_progress` de l'attaque lourde : `WINDUP` va de 0 à 1 pendant la charge, puis **reste à 1** tant que le bouton est tenu (c'est le « maintien » ; `HeavyHold`).
+3. `HitInfo.direction` : sens de déplacement du coup (de l'attaquant vers la cible), en repère du monde.
+4. `hit_received` n'interrompt pas une attaque, une esquive ou un étourdissement (pas de tressaillement dessiné) ; en `IDLE` il déclenche `Hit*` pendant `hit_reaction_time`.
+5. Le sprint se lit sur `is_sprinting` s'il existe, sinon sur la vitesse (`sprint_speed_threshold`). Le contrat n'a pas cette propriété : à ajouter côté `Unit`, c'est plus fiable.
+6. Mort : `died` (ou `combat_state_changed(DEAD)`) lance l'animation `Death`, puis le ragdoll au bout de `death_ragdoll_delay` (0,45 s). L'unité peut aussi appeler `start_ragdoll()` elle-même plus tôt.
+7. Les valeurs de `combat_state` et `attack_kind` sont comparées comme des entiers dans l'ordre du §5.1 (`IDLE`=0 … `DEAD`=8 ; `LIGHT`=0, `HEAVY`=1).
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.

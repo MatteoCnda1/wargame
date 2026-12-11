@@ -63,6 +63,9 @@ var _ragdoll_active: bool = false
 var _ragdoll_frozen: bool = false
 var _ragdoll_time: float = 0.0
 var _library: AnimationLibrary
+var _lod: int = 0
+var _lod_tick: int = 0
+var _lod_accumulated: float = 0.0
 
 
 func _ready() -> void:
@@ -164,6 +167,40 @@ func create_hitboxes() -> Array[Area3D]:
 	return _hitboxes
 
 
+## Hides or shows the mannequin mesh (the sword and shield stay as they are). For the first
+## person camera, which sits inside the head.
+func set_body_visible(shown: bool) -> void:
+	for mesh: Node in _skeleton.find_children("*", "MeshInstance3D", false, false):
+		(mesh as MeshInstance3D).visible = shown
+
+
+## Animation level of detail (docs/TECH.md §3). 0: AnimationTree in physics mode, every tick.
+## 1: manual mode, advanced every `lod_manual_interval_ticks` ticks, no strafe twist.
+## 2: pose frozen, nothing evaluated.
+func set_animation_lod(level: int) -> void:
+	if level == _lod or _ragdoll_active:
+		return
+	_lod = level
+	_lod_tick = 0
+	_lod_accumulated = 0.0
+	match level:
+		0:
+			_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+			_tree.active = true
+			_twist.active = true
+		1:
+			_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			_tree.active = true
+			_twist.active = false
+		_:
+			_tree.active = false
+			_twist.active = false
+
+
+func get_animation_lod() -> int:
+	return _lod
+
+
 func get_skeleton() -> Skeleton3D:
 	return _skeleton
 
@@ -259,6 +296,7 @@ func _on_died(info: Variant = null) -> void:
 		return
 	_dead = true
 	_death_time = 0.0
+	set_animation_lod(0)
 	var direction: Vector3 = _info_direction(info)
 	_death_impulse = direction.normalized() * tuning.default_ragdoll_impulse if direction.length() > 0.01 else Vector3.ZERO
 	_set_state(&"Death")
@@ -302,12 +340,20 @@ func _physics_process(delta: float) -> void:
 		return
 	if _unit == null or not is_instance_valid(_unit):
 		return
+	if _lod >= 2:
+		return
 	if drive_yaw:
 		global_rotation = Vector3(0.0, float(_read(&"look_yaw", global_rotation.y)), 0.0)
 	var state: StringName = _desired_state()
 	_set_state(state)
 	_drive_parameters(state, delta)
 	_update_pivot(delta)
+	if _lod == 1:
+		_lod_accumulated += delta
+		_lod_tick += 1
+		if _lod_tick % maxi(tuning.lod_manual_interval_ticks, 1) == 0:
+			_tree.advance(_lod_accumulated)
+			_lod_accumulated = 0.0
 	if _dead:
 		_death_time += delta
 		if tuning.death_ragdoll_delay >= 0.0 and _death_time >= tuning.death_ragdoll_delay:

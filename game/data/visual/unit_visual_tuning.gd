@@ -79,6 +79,10 @@ extends Resource
 ## Seconds after which a ragdoll that stopped moving is put to sleep (frozen).
 @export var ragdoll_freeze_after: float = 6.0
 
+@export_group("Animation level of detail")
+## Level 1 (beyond about 40 m, TECH §3): the AnimationTree advances by hand every N physics ticks.
+@export var lod_manual_interval_ticks: int = 4
+
 @export_group("Sockets")
 ## Eye position relative to the Head bone, in model space (+Z is forward in the glTF).
 @export var eye_offset: Vector3 = Vector3(0.0, 0.085, 0.09)
