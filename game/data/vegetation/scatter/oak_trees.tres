@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/oak_0.tscn" id="2_oak"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/oak_1.tscn" id="3_oak"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/oak_2.tscn" id="4_oak"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/oak_3.tscn" id="5_oak"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "oak_trees"
+scenes = Array[PackedScene]([ExtResource("2_oak"), ExtResource("3_oak"), ExtResource("4_oak"), ExtResource("5_oak")])
+scale_min = 0.8
+scale_max = 1.15
+forest_density = 150.0
+open_density = 0.7
+border_density = 70.0
+clustering = 1.0
+spacing = 6.0
+altitude_max = 44.0
+altitude_fade = 8.0
+slope_max = 32.0
+road_clearance = 3.0
+water_clearance = 5.0
+cave_clearance = 14.0
+sink = 0.15
+lod_ranges = PackedFloat32Array(40, 110, 650)
+last_shadow_lod = 2
+shadow_impostor = 1
+fade_margin = 6.0
+collision = true
+collision_radius_scale = 1.0

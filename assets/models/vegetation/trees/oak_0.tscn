@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/oak_0_lod0.res" id="1_sicau"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/oak_0_lod1.res" id="2_h8ney"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/oak_0_lod2.res" id="3_usgvv"]
+
+[node name="Oak0" type="Node3D" unique_id=1341231649]
+metadata/tree_height = 15.889617
+metadata/trunk_radius = 0.45975372
+metadata/bole_height = 4.766885089874267
+
+[node name="OakLOD0" type="MeshInstance3D" parent="." unique_id=559502532]
+mesh = ExtResource("1_sicau")
+
+[node name="OakLOD1" type="MeshInstance3D" parent="." unique_id=1125391070]
+mesh = ExtResource("2_h8ney")
+
+[node name="OakLOD2" type="MeshInstance3D" parent="." unique_id=1973781534]
+mesh = ExtResource("3_usgvv")

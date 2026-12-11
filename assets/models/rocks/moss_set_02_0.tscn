@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_0.res" id="1_2avqq"]
+
+[node name="MossSet020" type="Node3D" unique_id=1860283814]
+
+[node name="MossSet020LOD0" type="MeshInstance3D" parent="." unique_id=1365779725]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06733692, 0.47013798, 0.0073112845)
+mesh = ExtResource("1_2avqq")

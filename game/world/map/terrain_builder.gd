@@ -10,10 +10,11 @@ enum Tex { GRASS, ROCK, DIRT, MUD, RIVERBED, FOREST_FLOOR, WORN_GRASS }
 const MOUTH_COVER := 1.2
 const MIN_COVER := 2.0
 const MOUTH_ZONE := 8.0
-## Depth from each opening where the terrain is always cut out.
-const MOUTH_HOLE_DEPTH := 1.5
 ## Water deeper than this is not walkable.
 const MAX_WADE_DEPTH := 0.9
+## Depth from each opening where the terrain is always cut out (the terrain
+## rises from the approach to the cover there and would close the opening).
+const MOUTH_HOLE_DEPTH := 1.5
 
 var layout: MapLayout
 var n: int
@@ -342,7 +343,9 @@ func _shape_caves() -> void:
 		_punch_holes(path)
 
 
-## Digs a ramp-shaped trench in front of an opening so it sits in a steep face.
+## Shapes the ground in front of an opening: a trench where the slope is above
+## the cave floor, a fill where it is below, so that the ground meets the floor
+## at the mouth and leaves it along a gentle ramp.
 func _dig_approach(path: CavePath, end: int, approach: float) -> void:
 	var mouth := path.mouth(end)
 	var out := path.outward(end)
@@ -361,8 +364,10 @@ func _dig_approach(path: CavePath, end: int, approach: float) -> void:
 			if w <= 0.0:
 				continue
 			var i := iz * n + ix
-			var target := mouth.y + maxf(a, 0.0) * 0.12
-			heights[i] = minf(heights[i], lerpf(heights[i], target, w))
+			var along := maxf(a, 0.0)
+			# Allowed band: at most 12 % up and 35 % down from the floor level.
+			var shaped := clampf(heights[i], mouth.y - along * 0.35, mouth.y + along * 0.12)
+			heights[i] = lerpf(heights[i], shaped, w)
 
 
 ## Raises the terrain where it would be too thin above the tunnel.
@@ -400,6 +405,8 @@ func _punch_holes(path: CavePath) -> void:
 		var s := path.at(along)
 		if absf(f.lateral[i]) > s.y * 0.5 - 0.3:
 			continue
+		# The cut at the openings also removes the cover just above the arch:
+		# the collar of the cave mesh hides that gap.
 		if path.from_mouth(along) <= MOUTH_HOLE_DEPTH or heights[i] < s.x + s.z + 0.5:
 			holes[i] = 1
 

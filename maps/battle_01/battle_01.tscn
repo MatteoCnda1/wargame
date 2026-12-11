@@ -1,51 +1,430 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://game/world/environment/day_environment.tscn" id="1_p77bi"]
-[ext_resource type="Terrain3DMaterial" path="res://maps/battle_01/terrain_material.tres" id="2_8q537"]
-[ext_resource type="Terrain3DAssets" path="res://maps/battle_01/terrain_assets.tres" id="3_aqasp"]
-[ext_resource type="Material" path="res://game/world/water/river_water.tres" id="4_rl5jp"]
-[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/river.res" id="5_bbuhp"]
-[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_0.res" id="6_0g5uv"]
-[ext_resource type="Material" path="res://game/world/map/materials/cave_floor.tres" id="7_3u02w"]
-[ext_resource type="Material" path="res://game/world/map/materials/cave_rock.tres" id="8_gorkr"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape.res" id="9_gf0pf"]
-[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_1.res" id="10_pm8g2"]
-[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape.res" id="11_dj6ud"]
+[ext_resource type="PackedScene" path="res://game/world/environment/day_environment.tscn" id="1_d5nkl"]
+[ext_resource type="Terrain3DMaterial" path="res://maps/battle_01/terrain_material.tres" id="2_fo2wa"]
+[ext_resource type="Terrain3DAssets" path="res://maps/battle_01/terrain_assets.tres" id="3_mjiim"]
+[ext_resource type="Material" path="res://game/world/water/river_water.tres" id="4_sbk4w"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/river.res" id="5_3pk32"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_0.res" id="6_tyvuo"]
+[ext_resource type="Material" path="res://game/world/map/materials/cave_floor.tres" id="7_tly7j"]
+[ext_resource type="Material" path="res://game/world/map/materials/cave_rock.tres" id="8_8matt"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_0.res" id="9_6qlki"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_1.res" id="10_8ym23"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_2.res" id="11_myjjw"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_3.res" id="12_3c7ax"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_4.res" id="13_ftlu4"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_5.res" id="14_3yjgs"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_6.res" id="15_ahj35"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_7.res" id="16_mj1qt"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_8.res" id="17_tsvui"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_9.res" id="18_akb35"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_10.res" id="19_x3b4c"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_11.res" id="20_puqva"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_12.res" id="21_h6cxb"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_13.res" id="22_wfm5t"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_14.res" id="23_6f77c"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_15.res" id="24_5vevp"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_16.res" id="25_m4acq"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_17.res" id="26_u8h24"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_18.res" id="27_gxyxx"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_19.res" id="28_yexjo"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_20.res" id="29_kh4jo"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_21.res" id="30_u8tgp"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_22.res" id="31_gmawj"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_23.res" id="32_ou4wf"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_24.res" id="33_a3ho1"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_25.res" id="34_xhma0"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_26.res" id="35_upp42"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_27.res" id="36_41p35"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_28.res" id="37_u4oph"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_shape_29.res" id="38_4o3x5"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_5.res" id="39_856ip"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_0_shape.res" id="40_iy3lm"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_0.res" id="41_e262i"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_1_shape.res" id="42_7ey2b"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_4.res" id="43_c2ynq"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_2_shape.res" id="44_vuq3e"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_1.res" id="45_34bq1"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_3_shape.res" id="46_uhgio"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_4_shape.res" id="47_a4txd"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_5_shape.res" id="48_0imxd"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_6_shape.res" id="49_281i5"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_4.res" id="50_pyrlp"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_7_shape.res" id="51_vwaf5"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_6.res" id="52_rk3qf"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_8_shape.res" id="53_oj2qu"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_9_shape.res" id="54_opl3r"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_10_shape.res" id="55_e7x5u"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_02_3.res" id="56_j2jpt"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_0_rock_11_shape.res" id="57_4xcsi"]
+[ext_resource type="ArrayMesh" path="res://maps/battle_01/generated/cave_1.res" id="58_8guk4"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_0.res" id="59_5745r"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_1.res" id="60_stmty"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_2.res" id="61_c0a4b"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_3.res" id="62_bjpiq"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_4.res" id="63_1xi6s"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_5.res" id="64_2sy0y"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_6.res" id="65_kb2bf"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_7.res" id="66_vlr2n"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_8.res" id="67_43my0"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_shape_9.res" id="68_t72wr"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_0_shape.res" id="69_tg0cd"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_1_shape.res" id="70_3elho"]
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/moss_set_01_2.res" id="71_5p5od"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_2_shape.res" id="72_mf3hr"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_3_shape.res" id="73_yg07s"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_4_shape.res" id="74_o4tvw"]
+[ext_resource type="Shape3D" path="res://maps/battle_01/generated/cave_1_rock_5_shape.res" id="75_nsdjn"]
+[ext_resource type="Script" path="res://game/world/vegetation/grass/grass_field.gd" id="76_335xd"]
+[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_process.tres" id="77_wqx3q"]
+[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_blade.tres" id="78_ty6ge"]
+[ext_resource type="Script" path="res://game/world/vegetation/tree_colliders.gd" id="79_vlnsp"]
+[ext_resource type="Resource" path="res://maps/battle_01/generated/tree_collision.res" id="80_aiv2q"]
 
-[node name="Battle01" type="Node3D" unique_id=563862075]
+[node name="Battle01" type="Node3D" unique_id=1394263886]
 
-[node name="DayEnvironment" type="Node3D" parent="." unique_id=1138517238 instance=ExtResource("1_p77bi")]
+[node name="DayEnvironment" type="Node3D" parent="." unique_id=1392220646 instance=ExtResource("1_d5nkl")]
 
-[node name="Terrain3D" type="Terrain3D" parent="." unique_id=635333322]
-data_directory = "res://maps/battle_01/terrain"
-material = ExtResource("2_8q537")
-assets = ExtResource("3_aqasp")
+[node name="Terrain3D" type="Terrain3D" parent="." unique_id=2080537179]
+data_directory = "maps/battle_01/terrain"
+material = ExtResource("2_fo2wa")
+assets = ExtResource("3_mjiim")
 collision_mode = 3
 displacement_sharpness = 0.5
 
-[node name="River" type="MeshInstance3D" parent="." unique_id=284412920]
-material_override = ExtResource("4_rl5jp")
+[node name="River" type="MeshInstance3D" parent="." unique_id=659330163]
+material_override = ExtResource("4_sbk4w")
 cast_shadow = 0
-mesh = ExtResource("5_bbuhp")
+mesh = ExtResource("5_3pk32")
 
-[node name="Caves" type="Node3D" parent="." unique_id=2142467468]
+[node name="Caves" type="Node3D" parent="." unique_id=1614362919]
 
-[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=916500269]
-mesh = ExtResource("6_0g5uv")
-surface_material_override/0 = ExtResource("7_3u02w")
-surface_material_override/1 = ExtResource("8_gorkr")
+[node name="Cave0" type="MeshInstance3D" parent="Caves" unique_id=1444066271]
+mesh = ExtResource("6_tyvuo")
+surface_material_override/0 = ExtResource("7_tly7j")
+surface_material_override/1 = ExtResource("8_8matt")
 
-[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=1153739128]
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave0" unique_id=1796211171]
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=469270322]
-shape = ExtResource("9_gf0pf")
+[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=506020300]
+shape = ExtResource("9_6qlki")
 
-[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=1292578832]
-mesh = ExtResource("10_pm8g2")
-surface_material_override/0 = ExtResource("7_3u02w")
-surface_material_override/1 = ExtResource("8_gorkr")
+[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=619927745]
+shape = ExtResource("10_8ym23")
 
-[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=1373492861]
+[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1401731731]
+shape = ExtResource("11_myjjw")
 
-[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=423580242]
-shape = ExtResource("11_dj6ud")
+[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1269488537]
+shape = ExtResource("12_3c7ax")
+
+[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1793154061]
+shape = ExtResource("13_ftlu4")
+
+[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=794978769]
+shape = ExtResource("14_3yjgs")
+
+[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1252567436]
+shape = ExtResource("15_ahj35")
+
+[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=2141309189]
+shape = ExtResource("16_mj1qt")
+
+[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1038546543]
+shape = ExtResource("17_tsvui")
+
+[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=473033996]
+shape = ExtResource("18_akb35")
+
+[node name="Shape10" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=557958287]
+shape = ExtResource("19_x3b4c")
+
+[node name="Shape11" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1171176557]
+shape = ExtResource("20_puqva")
+
+[node name="Shape12" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1799355618]
+shape = ExtResource("21_h6cxb")
+
+[node name="Shape13" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1567885776]
+shape = ExtResource("22_wfm5t")
+
+[node name="Shape14" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=57925268]
+shape = ExtResource("23_6f77c")
+
+[node name="Shape15" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1218976623]
+shape = ExtResource("24_5vevp")
+
+[node name="Shape16" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=264100059]
+shape = ExtResource("25_m4acq")
+
+[node name="Shape17" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1356386707]
+shape = ExtResource("26_u8h24")
+
+[node name="Shape18" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1075816691]
+shape = ExtResource("27_gxyxx")
+
+[node name="Shape19" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1392231081]
+shape = ExtResource("28_yexjo")
+
+[node name="Shape20" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=903992834]
+shape = ExtResource("29_kh4jo")
+
+[node name="Shape21" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1422067667]
+shape = ExtResource("30_u8tgp")
+
+[node name="Shape22" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=648307123]
+shape = ExtResource("31_gmawj")
+
+[node name="Shape23" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=861106497]
+shape = ExtResource("32_ou4wf")
+
+[node name="Shape24" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1955855094]
+shape = ExtResource("33_a3ho1")
+
+[node name="Shape25" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1912606962]
+shape = ExtResource("34_xhma0")
+
+[node name="Shape26" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1695329131]
+shape = ExtResource("35_upp42")
+
+[node name="Shape27" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=1555212982]
+shape = ExtResource("36_41p35")
+
+[node name="Shape28" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=221106171]
+shape = ExtResource("37_u4oph")
+
+[node name="Shape29" type="CollisionShape3D" parent="Caves/Cave0/Collision" unique_id=392273153]
+shape = ExtResource("38_4o3x5")
+
+[node name="Dressing" type="Node3D" parent="Caves/Cave0" unique_id=1125043150]
+
+[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1494487848]
+transform = Transform3D(2.1533077, 0, 0.515394, 0, 2.2141285, 0, -0.515394, 0, 2.1533077, -126.04076, 21.434551, -246.94753)
+mesh = ExtResource("39_856ip")
+
+[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1679218597]
+transform = Transform3D(0.9725306, 0, 0.23277506, 0, 1, 0, -0.23277509, 0, 0.9725306, -126.04076, 21.434551, -246.94753)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock0Collision" unique_id=873650364]
+shape = ExtResource("40_iy3lm")
+
+[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=601712759]
+transform = Transform3D(0.75115913, 0, 1.4523876, 0, 1.635136, 0, -1.4523876, 0, 0.75115913, -127.07948, 22.652124, -248.53499)
+mesh = ExtResource("41_e262i")
+
+[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=735949105]
+transform = Transform3D(0.45938632, 0, 0.8882366, 0, 1, 0, -0.8882366, 0, 0.45938632, -127.07948, 22.652124, -248.53499)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock1Collision" unique_id=1934342703]
+shape = ExtResource("42_7ey2b")
+
+[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1597709602]
+transform = Transform3D(-1.293064, 0, -1.2731525, 0, 1.8146436, 0, 1.2731525, 0, -1.293064, -127.53003, 20.560915, -245.99347)
+mesh = ExtResource("43_c2ynq")
+
+[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1403322614]
+transform = Transform3D(-0.71257186, 0, -0.7015992, 0, 1, 0, 0.7015992, 0, -0.71257186, -127.53003, 20.560915, -245.99347)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock2Collision" unique_id=368964427]
+shape = ExtResource("44_vuq3e")
+
+[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=562589803]
+transform = Transform3D(-1.0788314, 0, -2.043156, 0, 2.31049, 0, 2.043156, 0, -1.0788314, -112.142876, 20.832504, -246.11632)
+mesh = ExtResource("45_34bq1")
+
+[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=757803618]
+transform = Transform3D(-0.46692756, 0, -0.8842955, 0, 1, 0, 0.8842955, 0, -0.46692756, -112.142876, 20.832504, -246.11632)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock3Collision" unique_id=1822094971]
+shape = ExtResource("46_uhgio")
+
+[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1793898069]
+transform = Transform3D(0.6781378, 0, 1.7373496, 0, 1.8650079, 0, -1.7373496, 0, 0.6781378, -112.379234, 21.351004, -247.3065)
+mesh = ExtResource("45_34bq1")
+
+[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1071425039]
+transform = Transform3D(0.36361122, 0, 0.93155074, 0, 1, 0, -0.9315508, 0, 0.36361122, -112.379234, 21.351004, -247.3065)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock4Collision" unique_id=72266430]
+shape = ExtResource("47_a4txd")
+
+[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1036257952]
+transform = Transform3D(-1.313444, 0, -1.0159475, 0, 1.6605072, 0, 1.0159475, 0, -1.313444, -113.359764, 20.380875, -244.90279)
+mesh = ExtResource("43_c2ynq")
+
+[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=364914333]
+transform = Transform3D(-0.7909896, 0, -0.6118296, 0, 1, 0, 0.6118296, 0, -0.7909896, -113.359764, 20.380875, -244.90279)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock5Collision" unique_id=232601832]
+shape = ExtResource("48_0imxd")
+
+[node name="Rock6" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=498333993]
+transform = Transform3D(0.750795, 0, 1.8244797, 0, 1.9729215, 0, -1.8244797, 0, 0.750795, -45.99562, 31.056776, -374.55536)
+mesh = ExtResource("41_e262i")
+
+[node name="Rock6Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1824849752]
+transform = Transform3D(0.38054988, 0, 0.92476034, 0, 1, 0, -0.9247604, 0, 0.38054988, -45.99562, 31.056776, -374.55536)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock6Collision" unique_id=473080842]
+shape = ExtResource("49_281i5")
+
+[node name="Rock7" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=261197554]
+transform = Transform3D(1.9509265, 0, 0.23300882, 0, 1.964792, 0, -0.23300882, 0, 1.9509265, -46.636723, 34.737263, -373.50043)
+mesh = ExtResource("50_pyrlp")
+
+[node name="Rock7Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=1891941866]
+transform = Transform3D(0.99294305, 0, 0.118592106, 0, 1, 0, -0.118592106, 0, 0.99294305, -46.636723, 34.737263, -373.50043)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock7Collision" unique_id=1010917088]
+shape = ExtResource("51_vwaf5")
+
+[node name="Rock8" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=1124094636]
+transform = Transform3D(0.9837152, 0, 1.1885372, 0, 1.5428274, 0, -1.1885372, 0, 0.9837152, -45.277637, 32.01391, -375.71576)
+mesh = ExtResource("52_rk3qf")
+
+[node name="Rock8Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=109359812]
+transform = Transform3D(0.6376055, 0, 0.7703631, 0, 1, 0, -0.7703631, 0, 0.6376055, -45.277637, 32.01391, -375.71576)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock8Collision" unique_id=689644050]
+shape = ExtResource("53_oj2qu")
+
+[node name="Rock9" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=140593606]
+transform = Transform3D(-1.2687573, 0, 1.6387051, 0, 2.0724623, 0, -1.6387051, 0, -1.2687573, -56.99665, 29.089785, -382.08752)
+mesh = ExtResource("39_856ip")
+
+[node name="Rock9Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=2006555078]
+transform = Transform3D(-0.61219805, 0, 0.7907044, 0, 1, 0, -0.7907044, 0, -0.61219805, -56.99665, 29.089785, -382.08752)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock9Collision" unique_id=332336532]
+shape = ExtResource("54_opl3r")
+
+[node name="Rock10" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=224119220]
+transform = Transform3D(1.4438488, 0, -1.298415, 0, 1.9417983, 0, 1.298415, 0, 1.4438488, -58.10144, 29.978415, -380.75134)
+mesh = ExtResource("41_e262i")
+
+[node name="Rock10Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=715404475]
+transform = Transform3D(0.7435627, 0, -0.66866624, 0, 1, 0, 0.66866624, 0, 0.7435627, -58.10144, 29.978415, -380.75134)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock10Collision" unique_id=590223808]
+shape = ExtResource("55_e7x5u")
+
+[node name="Rock11" type="MeshInstance3D" parent="Caves/Cave0/Dressing" unique_id=270378720]
+transform = Transform3D(1.1778467, 0, 1.0655189, 0, 1.5882863, 0, -1.0655189, 0, 1.1778467, -56.5671, 28.189857, -383.05695)
+mesh = ExtResource("56_j2jpt")
+
+[node name="Rock11Collision" type="StaticBody3D" parent="Caves/Cave0/Dressing" unique_id=174271864]
+transform = Transform3D(0.7415834, 0, 0.67086077, 0, 1, 0, -0.67086077, 0, 0.7415834, -56.5671, 28.189857, -383.05695)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave0/Dressing/Rock11Collision" unique_id=431668545]
+shape = ExtResource("57_4xcsi")
+
+[node name="Cave1" type="MeshInstance3D" parent="Caves" unique_id=1362069555]
+mesh = ExtResource("58_8guk4")
+surface_material_override/0 = ExtResource("7_tly7j")
+surface_material_override/1 = ExtResource("8_8matt")
+
+[node name="Collision" type="StaticBody3D" parent="Caves/Cave1" unique_id=703074207]
+
+[node name="Shape0" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=625153990]
+shape = ExtResource("59_5745r")
+
+[node name="Shape1" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1542639350]
+shape = ExtResource("60_stmty")
+
+[node name="Shape2" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=538654903]
+shape = ExtResource("61_c0a4b")
+
+[node name="Shape3" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1102249623]
+shape = ExtResource("62_bjpiq")
+
+[node name="Shape4" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1211165180]
+shape = ExtResource("63_1xi6s")
+
+[node name="Shape5" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=426861072]
+shape = ExtResource("64_2sy0y")
+
+[node name="Shape6" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1691990455]
+shape = ExtResource("65_kb2bf")
+
+[node name="Shape7" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=562122646]
+shape = ExtResource("66_vlr2n")
+
+[node name="Shape8" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=781263689]
+shape = ExtResource("67_43my0")
+
+[node name="Shape9" type="CollisionShape3D" parent="Caves/Cave1/Collision" unique_id=1068972719]
+shape = ExtResource("68_t72wr")
+
+[node name="Dressing" type="Node3D" parent="Caves/Cave1" unique_id=1246306037]
+
+[node name="Rock0" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1688893557]
+transform = Transform3D(-0.56781375, 0, 1.9906386, 0, 2.0700374, 0, -1.9906386, 0, -0.56781375, -305.5135, 20.715528, -275.9841)
+mesh = ExtResource("39_856ip")
+
+[node name="Rock0Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1382678070]
+transform = Transform3D(-0.2743012, 0, 0.9616438, 0, 1, 0, -0.9616438, 0, -0.2743012, -305.5135, 20.715528, -275.9841)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock0Collision" unique_id=1630156310]
+shape = ExtResource("69_tg0cd")
+
+[node name="Rock1" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1613680511]
+transform = Transform3D(-0.88346493, 0, -1.6764432, 0, 1.894986, 0, 1.6764432, 0, -0.88346493, -307.36295, 20.850264, -276.80988)
+mesh = ExtResource("41_e262i")
+
+[node name="Rock1Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1885138521]
+transform = Transform3D(-0.46621186, 0, -0.8846731, 0, 1, 0, 0.8846731, 0, -0.46621186, -307.36295, 20.850264, -276.80988)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock1Collision" unique_id=815461069]
+shape = ExtResource("70_3elho")
+
+[node name="Rock2" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=333000367]
+transform = Transform3D(-0.90295905, 0, -1.2826117, 0, 1.5685751, 0, 1.2826117, 0, -0.90295905, -306.32956, 20.633423, -274.14008)
+mesh = ExtResource("71_5p5od")
+
+[node name="Rock2Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=924845648]
+transform = Transform3D(-0.57565564, 0, -0.8176922, 0, 1, 0, 0.8176923, 0, -0.57565564, -306.32956, 20.633423, -274.14008)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock2Collision" unique_id=1575170422]
+shape = ExtResource("72_mf3hr")
+
+[node name="Rock3" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1538508828]
+transform = Transform3D(-1.9416435, 0, -0.6926846, 0, 2.0615022, 0, 0.6926846, 0, -1.9416435, -294.71936, 20.806301, -277.18945)
+mesh = ExtResource("50_pyrlp")
+
+[node name="Rock3Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1553320129]
+transform = Transform3D(-0.94185853, 0, -0.33600962, 0, 1, 0, 0.33600962, 0, -0.94185853, -294.71936, 20.806301, -277.18945)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock3Collision" unique_id=486011910]
+shape = ExtResource("73_yg07s")
+
+[node name="Rock4" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=557297683]
+transform = Transform3D(1.3449217, 0, 1.1779824, 0, 1.7878639, 0, -1.1779824, 0, 1.3449217, -294.2482, 20.782005, -279.15833)
+mesh = ExtResource("50_pyrlp")
+
+[node name="Rock4Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=1609801245]
+transform = Transform3D(0.7522507, 0, 0.6588771, 0, 1, 0, -0.6588771, 0, 0.7522507, -294.2482, 20.782005, -279.15833)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock4Collision" unique_id=1281028181]
+shape = ExtResource("74_o4tvw")
+
+[node name="Rock5" type="MeshInstance3D" parent="Caves/Cave1/Dressing" unique_id=1091555951]
+transform = Transform3D(-0.34782422, 0, 1.5908357, 0, 1.6284164, 0, -1.5908357, 0, -0.34782422, -293.43204, 20.89055, -276.38315)
+mesh = ExtResource("52_rk3qf")
+
+[node name="Rock5Collision" type="StaticBody3D" parent="Caves/Cave1/Dressing" unique_id=2128256139]
+transform = Transform3D(-0.21359661, 0, 0.976922, 0, 1, 0, -0.976922, 0, -0.21359661, -293.43204, 20.89055, -276.38315)
+
+[node name="Shape" type="CollisionShape3D" parent="Caves/Cave1/Dressing/Rock5Collision" unique_id=1767669834]
+shape = ExtResource("75_nsdjn")
+
+[node name="Grass" type="Node3D" parent="." unique_id=529620246 node_paths=PackedStringArray("terrain")]
+script = ExtResource("76_335xd")
+terrain = NodePath("../Terrain3D")
+process_material = ExtResource("77_wqx3q")
+blade_material = ExtResource("78_ty6ge")
+texture_density = PackedFloat32Array(1, 0, 0, 0.05, 0, 0.2, 0.55)
+texture_colors = PackedColorArray(0.1070231, 0.13843161, 0.025186857, 1, 0.08021981, 0.056128494, 0.0343398, 1, 0.072271846, 0.02415763, 0.008568125, 1, 0.06662594, 0.051269453, 0.033104762, 1, 0.17788841, 0.13843161, 0.093058966, 1, 0.2663556, 0.22696589, 0.099898726, 1, 0.29613826, 0.2746773, 0.08865559, 1)
+
+[node name="TreeCollision" type="Node3D" parent="." unique_id=1618475663]
+script = ExtResource("79_vlnsp")
+data = ExtResource("80_aiv2q")

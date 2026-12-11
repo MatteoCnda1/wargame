@@ -4,14 +4,20 @@ extends SceneTree
 ## Usage:
 ##   godot --headless --path . --script res://tools/build_map.gd -- <layout.tres> [--preview <dir>] [--preview-only]
 ##
-## Writes next to the layout: terrain/ (Terrain3D regions), terrain_assets.tres,
-## terrain_material.tres. With --preview, also writes a shaded top view PNG.
+## Writes next to the layout: terrain/ (Terrain3D regions and scattered
+## vegetation instances), terrain_assets.tres, terrain_material.tres, generated/
+## (river, caves, tree collision) and the map scene. With --preview, also writes
+## a shaded top view PNG.
 
 const TERRAIN_TEXTURES := "res://assets/textures/terrain"
 const ENVIRONMENT_SCENE := "res://game/world/environment/day_environment.tscn"
 const WATER_MATERIAL := "res://game/world/water/river_water.tres"
 const CAVE_ROCK_MATERIAL := "res://game/world/map/materials/cave_rock.tres"
 const CAVE_FLOOR_MATERIAL := "res://game/world/map/materials/cave_floor.tres"
+## Side of the cells the cave collision is split into, in meters.
+const CAVE_COLLISION_CHUNK := 12.0
+const GRASS_PROCESS_MATERIAL := "res://game/world/vegetation/grass/grass_process.tres"
+const GRASS_BLADE_MATERIAL := "res://game/world/vegetation/grass/grass_blade.tres"
 const TEXTURE_NAMES: Array[String] = ["grass", "rock", "dirt", "mud", "riverbed", "forest_floor", "worn_grass"]
 ## Per texture: uv_scale, detiling rotation, detiling shift, normal depth, ao strength.
 const TEXTURE_SETTINGS: Array[Array] = [
@@ -23,6 +29,8 @@ const TEXTURE_SETTINGS: Array[Array] = [
 	[0.12, 0.6, 0.3, 1.0, 0.5],
 	[0.12, 0.6, 0.3, 1.0, 0.5],
 ]
+## Per texture: share of the grass clumps kept (GrassField).
+const GRASS_DENSITY: Array[float] = [1.0, 0.0, 0.0, 0.05, 0.0, 0.2, 0.55]
 
 
 func _initialize() -> void:
@@ -53,18 +61,25 @@ func _initialize() -> void:
 	_report(builder)
 	for w in builder.warnings:
 		print("WARNING: ", w)
+	t0 = Time.get_ticks_msec()
+	var scatter := VegetationScatter.new(builder)
+	scatter.scatter(layout.vegetation)
+	print("vegetation scattered in %.1f s: %d instances, %d trunk colliders" % [
+		(Time.get_ticks_msec() - t0) / 1000.0, scatter.instance_count(), scatter.colliders.size()])
+	for batch in scatter.batches:
+		print("  %s: %d" % [batch.scene.resource_path.get_file().get_basename(), batch.transforms.size()])
 
 	if not preview_dir.is_empty():
 		DirAccess.make_dir_recursive_absolute(preview_dir)
 		var path := preview_dir.path_join(layout.map_name + "_top.png")
-		_make_preview(builder, control_img).save_png(path)
+		_make_preview(builder, control_img, scatter).save_png(path)
 		print("preview: ", path)
 	if preview_only:
 		quit(0)
 		return
 
-	var ok := await _save_terrain(layout, map_dir, height_img, control_img, color_img)
-	ok = ok and _save_scene(builder, map_dir)
+	var ok := await _save_terrain(layout, map_dir, height_img, control_img, color_img, scatter)
+	ok = ok and _save_scene(builder, scatter, map_dir)
 	quit(0 if ok else 1)
 
 
@@ -91,7 +106,7 @@ func _report(builder: TerrainBuilder) -> void:
 	print("holes: %d px" % hole_count)
 
 
-func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, control_img: Image, color_img: Image) -> bool:
+func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, control_img: Image, color_img: Image, scatter: VegetationScatter) -> bool:
 	var data_dir := map_dir.path_join("terrain")
 	_clear_dir(data_dir)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(data_dir))
@@ -100,12 +115,18 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 	terrain.name = "Terrain3D"
 	terrain.region_size = layout.region_size as Terrain3D.RegionSize
 	terrain.vertex_spacing = 1.0
-	terrain.assets = _make_assets()
+	terrain.assets = _make_assets(scatter)
 	terrain.material = _make_material()
 	root.add_child(terrain)
 	await process_frame
 	var half := layout.half_size()
 	terrain.data.import_images([height_img, control_img, color_img], Vector3(-half, 0.0, -half), 0.0, 1.0)
+	var data := terrain.data
+	scatter.settle(func(p: Vector2) -> float: return data.get_height(Vector3(p.x, 0.0, p.y)))
+	for id in scatter.batches.size():
+		var batch := scatter.batches[id]
+		if not batch.transforms.is_empty():
+			terrain.instancer.add_transforms(id, batch.transforms, batch.colors, false)
 	terrain.data.save_directory(data_dir)
 
 	var assets_path := map_dir.path_join("terrain_assets.tres")
@@ -119,7 +140,7 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 
 
 ## The map scene: environment, terrain and the generated world pieces.
-func _save_scene(builder: TerrainBuilder, map_dir: String) -> bool:
+func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: String) -> bool:
 	var layout := builder.layout
 	var generated_dir := map_dir.path_join("generated")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(generated_dir))
@@ -156,6 +177,7 @@ func _save_scene(builder: TerrainBuilder, map_dir: String) -> bool:
 	world.add_child(caves)
 	caves.owner = world
 	var cave_builder := CaveMeshBuilder.new(layout.seed)
+	var dressing := CaveDressing.new(layout.seed + 17)
 	for c in builder.caves.size():
 		var mesh := cave_builder.build(builder.caves[c])
 		mesh = _save_resource(mesh, generated_dir.path_join("cave_%d.res" % c))
@@ -166,17 +188,39 @@ func _save_scene(builder: TerrainBuilder, map_dir: String) -> bool:
 		cave.set_surface_override_material(1, load(CAVE_ROCK_MATERIAL))
 		caves.add_child(cave)
 		cave.owner = world
-		var shape := mesh.create_trimesh_shape()
-		shape.backface_collision = true
 		var body := StaticBody3D.new()
 		body.name = "Collision"
-		var collision := CollisionShape3D.new()
-		collision.name = "Shape"
-		collision.shape = _save_resource(shape, generated_dir.path_join("cave_%d_shape.res" % c))
-		body.add_child(collision)
 		cave.add_child(body)
 		body.owner = world
-		collision.owner = world
+		var chunks := _split_faces(mesh.get_faces(), CAVE_COLLISION_CHUNK)
+		for k in chunks.size():
+			var shape := ConcavePolygonShape3D.new()
+			shape.set_faces(chunks[k])
+			# One-sided: the faces point into the tunnel. Double-sided concave
+			# shapes made Jolt miss some ray casts against the walls.
+			shape.backface_collision = false
+			var collision := CollisionShape3D.new()
+			collision.name = "Shape%d" % k
+			collision.shape = _save_resource(shape, generated_dir.path_join("cave_%d_shape_%d.res" % [c, k]))
+			body.add_child(collision)
+			collision.owner = world
+		_dress_cave(cave, dressing.dress(builder.caves[c], builder.height_at), generated_dir, c, world)
+
+	var grass := GrassField.new()
+	grass.name = "Grass"
+	grass.terrain = terrain
+	grass.process_material = load(GRASS_PROCESS_MATERIAL)
+	grass.blade_material = load(GRASS_BLADE_MATERIAL)
+	grass.texture_density = PackedFloat32Array(GRASS_DENSITY)
+	grass.texture_colors = _texture_average_colors()
+	world.add_child(grass)
+	grass.owner = world
+
+	var trees := TreeColliders.new()
+	trees.name = "TreeCollision"
+	trees.data = _save_resource(scatter.colliders, generated_dir.path_join("tree_collision.res"))
+	world.add_child(trees)
+	trees.owner = world
 
 	var scene := PackedScene.new()
 	var err := scene.pack(world)
@@ -185,6 +229,58 @@ func _save_scene(builder: TerrainBuilder, map_dir: String) -> bool:
 	world.free()
 	print("scene saved: ", map_dir.path_join(layout.map_name + ".tscn"), " (", error_string(err), ")")
 	return err == OK
+
+
+## Groups triangles by the horizontal cell of their center: smaller pieces keep
+## the broad phase bounds tight.
+func _split_faces(faces: PackedVector3Array, cell: float) -> Array[PackedVector3Array]:
+	var groups := {}
+	for t in range(0, faces.size(), 3):
+		var center := (faces[t] + faces[t + 1] + faces[t + 2]) / 3.0
+		var key := Vector2i(floori(center.x / cell), floori(center.z / cell))
+		if not groups.has(key):
+			groups[key] = PackedVector3Array()
+		var group: PackedVector3Array = groups[key]
+		group.append_array([faces[t], faces[t + 1], faces[t + 2]])
+		groups[key] = group
+	var result: Array[PackedVector3Array] = []
+	for key: Vector2i in groups:
+		result.append(groups[key])
+	return result
+
+
+## Boulders around the openings of a cave, each with a static convex body (the
+## scale is baked into the shape: physics bodies must not be scaled).
+func _dress_cave(cave: Node3D, pieces: Array[CaveDressing.Piece], generated_dir: String, cave_index: int, world: Node) -> void:
+	var holder := Node3D.new()
+	holder.name = "Dressing"
+	cave.add_child(holder)
+	holder.owner = world
+	for k in pieces.size():
+		var piece := pieces[k]
+		var mesh := load(piece.mesh_path) as Mesh
+		var rock := MeshInstance3D.new()
+		rock.name = "Rock%d" % k
+		rock.mesh = mesh
+		rock.transform = piece.transform
+		holder.add_child(rock)
+		rock.owner = world
+		var scale := piece.transform.basis.get_scale().x
+		var hull := mesh.create_convex_shape(true, true) as ConvexPolygonShape3D
+		var points := hull.points
+		for i in points.size():
+			points[i] *= scale
+		hull.points = points
+		var body := StaticBody3D.new()
+		body.name = "Rock%dCollision" % k
+		body.transform = Transform3D(piece.transform.basis.orthonormalized(), piece.transform.origin)
+		var collision := CollisionShape3D.new()
+		collision.name = "Shape"
+		collision.shape = _save_resource(hull, generated_dir.path_join("cave_%d_rock_%d_shape.res" % [cave_index, k]))
+		body.add_child(collision)
+		holder.add_child(body)
+		body.owner = world
+		collision.owner = world
 
 
 ## Saves a generated resource and returns it loaded from disk, so the scene
@@ -197,8 +293,23 @@ func _save_resource(resource: Resource, path: String) -> Resource:
 	return ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
 
 
-func _make_assets() -> Terrain3DAssets:
+func _make_assets(scatter: VegetationScatter) -> Terrain3DAssets:
 	var assets := Terrain3DAssets.new()
+	# One mesh asset per scene variant, in batch order.
+	for id in scatter.batches.size():
+		var batch := scatter.batches[id]
+		var rule := batch.rule
+		var mesh_asset := Terrain3DMeshAsset.new()
+		mesh_asset.name = batch.scene.resource_path.get_file().get_basename()
+		mesh_asset.scene_file = batch.scene
+		mesh_asset.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON
+		for lod in rule.lod_ranges.size():
+			mesh_asset.set_lod_range(lod, rule.lod_ranges[lod])
+		mesh_asset.last_lod = rule.lod_ranges.size() - 1
+		mesh_asset.last_shadow_lod = rule.last_shadow_lod
+		mesh_asset.shadow_impostor = rule.shadow_impostor
+		mesh_asset.fade_margin = rule.fade_margin
+		assets.set_mesh_asset(id, mesh_asset)
 	for id in TEXTURE_NAMES.size():
 		var tex_name := TEXTURE_NAMES[id]
 		var settings := TEXTURE_SETTINGS[id]
@@ -213,6 +324,20 @@ func _make_assets() -> Terrain3DAssets:
 		ta.ao_strength = settings[4]
 		assets.set_texture_asset(id, ta)
 	return assets
+
+
+## Linear average albedo of each terrain texture, to tint the grass like the ground.
+func _texture_average_colors() -> PackedColorArray:
+	var colors := PackedColorArray()
+	for tex_name in TEXTURE_NAMES:
+		var path := TERRAIN_TEXTURES.path_join(tex_name).path_join(tex_name + "_alb_ht.png")
+		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+		image.convert(Image.FORMAT_RGB8)
+		# Halving steps average every pixel (a direct resize would sample a few).
+		while image.get_width() > 1:
+			image.resize(maxi(image.get_width() / 2, 1), maxi(image.get_height() / 2, 1), Image.INTERPOLATE_BILINEAR)
+		colors.append(image.get_pixel(0, 0).srgb_to_linear())
+	return colors
 
 
 func _make_material() -> Terrain3DMaterial:
@@ -237,7 +362,7 @@ func _clear_dir(dir: String) -> void:
 
 
 ## Shaded top view: hillshade times the color of the dominant texture.
-func _make_preview(builder: TerrainBuilder, control_img: Image) -> Image:
+func _make_preview(builder: TerrainBuilder, control_img: Image, scatter: VegetationScatter) -> Image:
 	const COLORS: Array[Color] = [
 		Color(0.42, 0.55, 0.25), Color(0.55, 0.53, 0.5), Color(0.6, 0.46, 0.3),
 		Color(0.4, 0.3, 0.2), Color(0.45, 0.45, 0.42), Color(0.22, 0.32, 0.15), Color(0.5, 0.55, 0.3)]
@@ -266,4 +391,10 @@ func _make_preview(builder: TerrainBuilder, control_img: Image) -> Image:
 			elif not (value & 2) and depth == 0.0:
 				c = c.darkened(0.35)
 			img.set_pixel(ix, iz, c)
+	var half := builder.layout.half_size()
+	for batch in scatter.batches:
+		for t in batch.transforms:
+			var px := Vector2i(roundi(t.origin.x + half), roundi(t.origin.z + half))
+			if px.x >= 0 and px.y >= 0 and px.x < n and px.y < n:
+				img.set_pixelv(px, Color(0.05, 0.16, 0.05))
 	return img

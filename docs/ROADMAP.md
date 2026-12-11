@@ -48,12 +48,15 @@ S, M, L, XL donnent l'effort relatif, pas une durée.
 
 ## Phase 1 — La carte (bataille rangée, 1 km²)
 
-- Carte Terrain3D faite main : collines, une rivière avec un gué, une forêt, une plaine centrale pour la bataille.
-- Textures CC0 (herbe, terre, boue, roche, chemin), empaquetées pour Terrain3D, mélangées selon la pente.
-- Végétation : herbe et buissons avec l'outil d'instanciation de Terrain3D, arbres et rochers.
-- Lumière réaliste : soleil, ciel, brouillard volumétrique, illumination globale, occlusion ambiante.
-- Navmesh calculé sur la carte. Choix du mode de collision Terrain3D ([TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel)).
-- Première mesure de performance.
+- [x] Carte Terrain3D décrite dans un fichier de données (`battle_01_layout.tres`) et construite par `tools/build_map.gd` : collines, falaises, une rivière avec un gué, une route, deux grottes traversantes, des forêts, une plaine centrale pour la bataille.
+- [x] Textures CC0 (herbe, terre, boue, roche, chemin, lit de rivière, sous-bois), empaquetées pour Terrain3D, mélangées selon la pente.
+- [x] Arbres : chênes et pins générés (`tools/build_vegetation.gd`, 3 niveaux de détail), répartis par des règles de données (`ScatterRule`) avec l'instancieur de Terrain3D, environ 1 370 arbres, collision des troncs.
+- [x] Herbe sur le GPU autour de la caméra, densité et couleur selon la texture du sol.
+- [x] Grottes : maillage, collision, matériau triplanaire avec occlusion, entrées habillées de rochers CC0.
+- [ ] Buissons et semis de rochers sur la carte (optionnel).
+- [~] Lumière : soleil, ciel, brouillard et occlusion ambiante en place. Restent les préréglages bas et haut (illumination globale, brouillard volumétrique, densité de l'herbe), et la lumière dans les grottes : l'intérieur est encore presque noir.
+- [ ] Navmesh calculé sur la carte, en morceaux, sols des grottes compris, troncs comme obstacles ; test d'un chemin valide d'un bout à l'autre. Choix du mode de collision Terrain3D ([TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel)).
+- [x] Première mesure de performance : 12,9 ms GPU en moyenne et 14,7 ms au pire en 1080p sur la RTX 2050, réglages actuels ([TECH.md §3](TECH.md#3-budget-de-performance)).
 
 **Critères de fin** : on se balade en caméra libre sur toute la carte ; le navmesh la couvre (chemin valide d'un bout à l'autre) ; au moins 30 fps sur la RTX 2050 en réglages bas.
 

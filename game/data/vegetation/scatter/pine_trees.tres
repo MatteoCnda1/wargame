@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/pine_0.tscn" id="2_pine"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/pine_1.tscn" id="3_pine"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/pine_2.tscn" id="4_pine"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/pine_3.tscn" id="5_pine"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "pine_trees"
+scenes = Array[PackedScene]([ExtResource("2_pine"), ExtResource("3_pine"), ExtResource("4_pine"), ExtResource("5_pine")])
+scale_min = 0.85
+scale_max = 1.15
+forest_density = 200.0
+open_density = 0.8
+border_density = 90.0
+clustering = 1.0
+spacing = 4.5
+altitude_min = 38.0
+altitude_fade = 8.0
+slope_max = 38.0
+road_clearance = 3.0
+water_clearance = 5.0
+cave_clearance = 14.0
+sink = 0.15
+lod_ranges = PackedFloat32Array(40, 110, 650)
+last_shadow_lod = 2
+shadow_impostor = 1
+fade_margin = 6.0
+collision = true
+collision_radius_scale = 1.0

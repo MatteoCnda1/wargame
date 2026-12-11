@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="TreeSpecies" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/tree_species.gd" id="1_species"]
+[ext_resource type="Material" path="res://game/world/vegetation/materials/pine_bark.tres" id="2_bark"]
+[ext_resource type="Material" path="res://game/world/vegetation/materials/conifer_leaves.tres" id="3_leaves"]
+
+[resource]
+script = ExtResource("1_species")
+species_name = "pine"
+kind = 1
+height_min = 17.0
+height_max = 24.0
+trunk_radius = 0.33
+trunk_lean = 2.0
+trunk_wiggle = 0.25
+crown_start = 0.35
+branch_count = 64
+branch_angle = 98.0
+branch_length = 0.2
+branch_curve = -0.12
+twigs_per_branch = 0
+twig_length = 0.0
+leaf_card_size = 1.3
+leaf_density = 2.6
+leaf_regions = Array[Rect2]([Rect2(0.25, 0.03, 0.6, 0.26), Rect2(0.03, 0.31, 0.93, 0.3), Rect2(0.03, 0.62, 0.95, 0.36)])
+scale_min = 0.8
+scale_max = 1.15
+bark_material = ExtResource("2_bark")
+leaf_material = ExtResource("3_leaves")
+lod_leaf_share = PackedFloat32Array(1, 0.5, 0.3)

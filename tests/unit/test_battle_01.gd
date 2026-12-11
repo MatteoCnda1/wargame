@@ -71,6 +71,55 @@ func test_cave_entrance_is_open() -> bool:
 	return true
 
 
+func test_vegetation_instanced() -> bool:
+	var assets := _terrain.assets
+	check(assets.get_mesh_count() >= 8, "one mesh asset per tree variant (%d)" % assets.get_mesh_count())
+	# Terrain3DMeshAsset.get_instance_count() is only maintained in the editor:
+	# count the instances stored in the regions.
+	var total := 0
+	for region: Terrain3DRegion in _terrain.data.get_regions_active():
+		for mesh_id: int in region.instances:
+			var cells: Dictionary = region.instances[mesh_id]
+			for cell: Vector2i in cells:
+				total += (cells[cell][0] as Array).size()
+	check(total > 800, "trees scattered over the map (%d)" % total)
+	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
+	check_eq(colliders.size(), total, "one trunk collider per tree")
+	# Tree bases are set into the ground, never floating.
+	var floating := 0.0
+	var buried := 0.0
+	# NaN fails every comparison, so count invalid trunks explicitly: one NaN
+	# body hides its neighbours from Jolt's ray casts.
+	var invalid := 0
+	for k in colliders.size():
+		var t := colliders.trunks[k]
+		var d := t.y - _terrain.data.get_height(Vector3(t.x, 0, t.z))
+		if not (is_finite(d) and is_finite(t.w) and is_finite(colliders.heights[k])):
+			invalid += 1
+			continue
+		floating = maxf(floating, d)
+		buried = maxf(buried, -d)
+	check_eq(invalid, 0, "every trunk is finite and stands on terrain")
+	check(floating < 0.05, "no tree floats (worst %.2f m above ground)" % floating)
+	check(buried < 1.5, "trees not sunk too deep (worst %.2f m)" % buried)
+	return true
+
+
+func test_tree_trunks_block() -> bool:
+	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
+	var hits := 0
+	var tried := 0
+	for k in range(0, colliders.size(), 97):
+		var t := colliders.trunks[k]
+		var at := Vector3(t.x, t.y + 1.2, t.z)
+		var hit := _raycast(at + Vector3(4, 0, 0), at, 2)
+		tried += 1
+		if not hit.is_empty() and hit.collider is TreeColliders:
+			hits += 1
+	check(tried > 5 and hits == tried, "a ray toward a trunk stops on it (%d / %d)" % [hits, tried])
+	return true
+
+
 func _cave_floor_y(cave_index: int) -> float:
 	var mesh: Mesh = (_map.get_node("Caves/Cave%d" % cave_index) as MeshInstance3D).mesh
 	var floor_arrays := mesh.surface_get_arrays(0)
@@ -86,6 +135,6 @@ func _cave_floor_y(cave_index: int) -> float:
 	return y
 
 
-func _raycast(from: Vector3, to: Vector3) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to)
+func _raycast(from: Vector3, to: Vector3, mask: int = 0xFFFFFFFF) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, mask)
 	return _map.get_world_3d().direct_space_state.intersect_ray(query)

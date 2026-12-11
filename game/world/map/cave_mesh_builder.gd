@@ -12,11 +12,19 @@ const MOUTH_FLARE := 1.35
 const FLARE_LENGTH := 4.0
 ## The tunnel sticks out of each opening as a rock overhang that hides the
 ## terrain hole edges.
-const LIP_LENGTH := 2.5
-const LIP_FLARE := 1.6
+const LIP_LENGTH := 1.5
+const LIP_FLARE := 1.45
+## Width of the rock collar around each opening, covering the edge of the cut
+## in the terrain.
+const COLLAR := 2.2
 ## Arch shape: 2 = half ellipse, higher = straighter walls.
 const ARCH_POWER := 2.6
 const UV_TILE := 3.0
+## Ambient occlusion (vertex color) deep inside, and the distance from the
+## opening over which it fades in.
+const DEEP_OCCLUSION := 0.15
+const OCCLUSION_START := 1.0
+const OCCLUSION_END := 14.0
 
 var _noise := FastNoiseLite.new()
 
@@ -49,9 +57,13 @@ func build(path: CavePath) -> ArrayMesh:
 	else:
 		_add_end_cap(path, rings_floor, rings_arch, uv_along)
 
+	var occlusion := PackedFloat32Array()
+	for along in uv_along:
+		var from_mouth := minf(along, path.length - along) if path.open_end else along
+		occlusion.append(lerpf(1.0, DEEP_OCCLUSION, smoothstep(OCCLUSION_START, OCCLUSION_END, maxf(from_mouth, 0.0))))
 	var mesh := ArrayMesh.new()
-	_add_surface(mesh, rings_floor, uv_along, false)
-	_add_surface(mesh, rings_arch, uv_along, true)
+	_add_surface(mesh, rings_floor, uv_along, occlusion)
+	_add_surface(mesh, rings_arch, uv_along, occlusion)
 	return mesh
 
 
@@ -98,13 +110,40 @@ func _add_lip(path: CavePath, end: int, rings_floor: Array[PackedVector3Array], 
 	var k := 0 if end == 0 else path.positions.size() - 1
 	var out := path.outward(end)
 	var right := _frame(path, k)
+	var out3 := Vector3(out.x, 0.0, out.y)
 	var offsets := [LIP_LENGTH, LIP_LENGTH * 0.5] if end == 0 else [LIP_LENGTH * 0.5, LIP_LENGTH]
+	var lip_floor: Array[PackedVector3Array] = []
+	var lip_arch: Array[PackedVector3Array] = []
+	var lip_along := PackedFloat32Array()
 	for offset: float in offsets:
 		var flare := lerpf(MOUTH_FLARE, LIP_FLARE, offset / LIP_LENGTH)
-		var center := path.positions[k] + Vector3(out.x, 0.0, out.y) * offset
-		rings_floor.append(_floor_ring(center, right, path.widths[k] * 0.5 * flare))
-		rings_arch.append(_arch_ring(center, right, path.widths[k] * 0.5 * flare, path.heights[k] * flare))
-		uv_along.append(-offset if end == 0 else path.length + offset)
+		var center := path.positions[k] + out3 * offset
+		lip_floor.append(_floor_ring(center, right, path.widths[k] * 0.5 * flare))
+		lip_arch.append(_arch_ring(center, right, path.widths[k] * 0.5 * flare, path.heights[k] * flare))
+		lip_along.append(-offset if end == 0 else path.length + offset)
+	# Collar: the outer lip ring pushed out radially, as a rim around the opening.
+	var outer := 0 if end == 0 else 1
+	var center := path.positions[k] + out3 * LIP_LENGTH
+	var pivot := center + Vector3.UP * path.heights[k] * LIP_FLARE * 0.4
+	var collar_arch := PackedVector3Array()
+	for p in lip_arch[outer]:
+		collar_arch.append(p + (p - pivot).normalized() * COLLAR + out3 * 0.4)
+	var collar_floor := PackedVector3Array()
+	var half_w := path.widths[k] * 0.5 * LIP_FLARE
+	for p in lip_floor[outer]:
+		collar_floor.append(p + right * ((p - center).dot(right) / half_w) * COLLAR + out3 * 0.4 + Vector3.DOWN * 0.4)
+	var collar_along := -LIP_LENGTH - COLLAR if end == 0 else path.length + LIP_LENGTH + COLLAR
+	if end == 0:
+		lip_floor.push_front(collar_floor)
+		lip_arch.push_front(collar_arch)
+		lip_along.insert(0, collar_along)
+	else:
+		lip_floor.append(collar_floor)
+		lip_arch.append(collar_arch)
+		lip_along.append(collar_along)
+	rings_floor.append_array(lip_floor)
+	rings_arch.append_array(lip_arch)
+	uv_along.append_array(lip_along)
 
 
 ## Closes a dead end with rings that shrink into a rounded wall.
@@ -125,7 +164,9 @@ func _add_end_cap(path: CavePath, rings_floor: Array[PackedVector3Array], rings_
 		uv_along.append(path.cumulative[last] + (step + 1) * depth / STEPS)
 
 
-func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative: PackedFloat32Array, is_arch: bool) -> void:
+## `occlusion` (one value per ring) goes to the vertex color, read as ambient
+## occlusion by the cave shader.
+func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative: PackedFloat32Array, occlusion: PackedFloat32Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var width := rings[0].size()
@@ -135,7 +176,10 @@ func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative:
 		for j in width:
 			if j > 0:
 				arc += ring[j].distance_to(ring[j - 1])
-			st.set_uv(Vector2(arc / UV_TILE, cumulative[mini(k, cumulative.size() - 1)] / UV_TILE))
+			var ring_id := mini(k, cumulative.size() - 1)
+			var ao := occlusion[ring_id]
+			st.set_color(Color(ao, ao, ao))
+			st.set_uv(Vector2(arc / UV_TILE, cumulative[ring_id] / UV_TILE))
 			st.add_vertex(ring[j])
 	for k in rings.size() - 1:
 		for j in width - 1:
@@ -143,13 +187,10 @@ func _add_surface(mesh: ArrayMesh, rings: Array[PackedVector3Array], cumulative:
 			var b := a + 1
 			var c := a + width
 			var d := c + 1
-			# Wound so the generated normals face the inside of the tunnel.
-			if is_arch:
-				st.add_index(a); st.add_index(c); st.add_index(b)
-				st.add_index(b); st.add_index(c); st.add_index(d)
-			else:
-				st.add_index(a); st.add_index(b); st.add_index(c)
-				st.add_index(b); st.add_index(d); st.add_index(c)
+			# Wound so the generated normals face the inside of the tunnel: rings run
+			# left to right (floor) or right to left over the top (arch), both work.
+			st.add_index(a); st.add_index(c); st.add_index(b)
+			st.add_index(b); st.add_index(c); st.add_index(d)
 	st.generate_normals()
 	st.generate_tangents()
 	st.commit(mesh)

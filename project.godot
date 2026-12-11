@@ -46,3 +46,8 @@ common/physics_ticks_per_second=60
 [rendering]
 
 renderer/rendering_method="forward_plus"
+
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="vegetation"

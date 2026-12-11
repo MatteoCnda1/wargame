@@ -29,6 +29,10 @@ extends Resource
 @export var forests: Array[MapZone] = []
 @export var caves: Array[MapCave] = []
 
+@export_group("Vegetation")
+## Applied in order: earlier rules claim space first.
+@export var vegetation: Array[ScatterRule] = []
+
 @export_group("Texturing")
 @export var rock_slope_start := 30.0
 @export var rock_slope_full := 42.0

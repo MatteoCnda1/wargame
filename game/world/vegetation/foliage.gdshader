@@ -1,0 +1,51 @@
+shader_type spatial;
+// Foliage cards: alpha-scissored leaves with light transmission and wind sway.
+// Normals come from the mesh (spherical around the crown), kept the same on both
+// faces so the crown is lit as a volume.
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 albedo_tint : source_color = vec4(1.0);
+uniform float alpha_cut : hint_range(0.0, 1.0) = 0.45;
+uniform float mip_alpha_boost : hint_range(0.0, 1.0) = 0.25;
+uniform vec3 transmission : source_color = vec3(0.32, 0.4, 0.12);
+uniform float roughness : hint_range(0.0, 1.0) = 0.78;
+// Sway of the whole crown, in meters at 10 m above the tree base.
+uniform float wind_sway = 0.12;
+uniform float wind_speed = 1.1;
+uniform vec2 wind_direction = vec2(1.0, 0.35);
+uniform float leaf_flutter = 0.025;
+
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float phase = dot(origin.xz, vec2(0.13, 0.17));
+	float h = max(VERTEX.y, 0.0) * 0.1;
+	float sway = sin(TIME * wind_speed + phase) * 0.6 + sin(TIME * wind_speed * 2.3 + phase * 1.7) * 0.3;
+	vec3 world_dir = normalize(vec3(wind_direction.x, 0.0, wind_direction.y));
+	vec3 local_dir = normalize(inverse(mat3(MODEL_MATRIX)) * world_dir);
+	VERTEX += local_dir * sway * wind_sway * h * h;
+	VERTEX += NORMAL * sin(TIME * 4.3 + dot(VERTEX, vec3(3.1, 2.3, 1.7)) + phase) * leaf_flutter;
+}
+
+void fragment() {
+	vec4 tex = texture(albedo_texture, UV);
+	ALBEDO = tex.rgb * albedo_tint.rgb * COLOR.rgb;
+	// Mipmaps average the alpha down, so alpha-tested crowns thin out with
+	// distance: boost it with the mip level (Golus, "Anti-aliased Alpha Test").
+	vec2 texel = UV * vec2(textureSize(albedo_texture, 0));
+	vec2 dx = dFdx(texel);
+	vec2 dy = dFdy(texel);
+	float mip = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0);
+	ALPHA = tex.a * (1.0 + mip * mip_alpha_boost);
+	// Cards seen edge-on smear into streaks: thin them out to their densest leaves.
+	vec3 face_normal = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	float facing = abs(dot(face_normal, normalize(-VERTEX)));
+	ALPHA_SCISSOR_THRESHOLD = mix(alpha_cut, 0.97, 1.0 - smoothstep(0.15, 0.6, facing));
+	// Godot flips normals on back faces when culling is off: undo it.
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+	ROUGHNESS = roughness;
+	SPECULAR = 0.3;
+	BACKLIGHT = transmission;
+}

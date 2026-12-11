@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/pine_3_lod0.res" id="1_2idq7"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/pine_3_lod1.res" id="2_8whm5"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/pine_3_lod2.res" id="3_cyr7e"]
+
+[node name="Pine3" type="Node3D" unique_id=563227453]
+metadata/tree_height = 17.918507
+metadata/trunk_radius = 0.33630097
+metadata/bole_height = 6.271477317810058
+
+[node name="PineLOD0" type="MeshInstance3D" parent="." unique_id=2097996416]
+mesh = ExtResource("1_2idq7")
+
+[node name="PineLOD1" type="MeshInstance3D" parent="." unique_id=2063161798]
+mesh = ExtResource("2_8whm5")
+
+[node name="PineLOD2" type="MeshInstance3D" parent="." unique_id=2129525703]
+mesh = ExtResource("3_cyr7e")

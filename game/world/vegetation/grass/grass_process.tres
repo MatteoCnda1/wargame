@@ -1,0 +1,37 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/world/vegetation/grass/grass_process.gdshader" id="1_process"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_grass"]
+noise_type = 2
+frequency = 0.0145
+cellular_return_type = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_grass"]
+noise = SubResource("FastNoiseLite_grass")
+seamless = true
+
+[resource]
+shader = ExtResource("1_process")
+shader_parameter/main_noise = SubResource("NoiseTexture2D_grass")
+shader_parameter/main_noise_scale = 0.01
+shader_parameter/position_offset = Vector3(0, 0, 0)
+shader_parameter/align_to_normal = true
+shader_parameter/normal_strength = 0.3
+shader_parameter/random_rotation = true
+shader_parameter/random_spacing = 0.5
+shader_parameter/min_scale = Vector3(1, 0.3, 1)
+shader_parameter/max_scale = Vector3(1, 0.6, 1)
+shader_parameter/noise_scale = 0.0041
+shader_parameter/wind_speed = 0.025
+shader_parameter/wind_strength = 0.6
+shader_parameter/wind_dithering = 4.0
+shader_parameter/wind_direction = Vector2(1, 0.35)
+shader_parameter/clod_scale_boost = 0.3
+shader_parameter/clod_min_threshold = 0.3
+shader_parameter/clod_max_threshold = 0.8
+shader_parameter/patch_min_threshold = 0.02
+shader_parameter/patch_max_threshold = 0.15
+shader_parameter/condition_dither_range = 0.15
+shader_parameter/surface_slope_min = 0.75
+shader_parameter/distance_fade_ammount = 0.6
