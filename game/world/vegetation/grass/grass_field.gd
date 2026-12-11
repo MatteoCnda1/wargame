@@ -24,6 +24,8 @@ extends Node3D
 @export var texture_density := PackedFloat32Array()
 ## Per terrain texture id: linear average albedo of the texture.
 @export var texture_colors := PackedColorArray()
+## Same blades on every run and every client (set from the map seed).
+@export var seed := 0
 
 @export_group("Clump")
 @export var blades_per_clump := 3
@@ -46,6 +48,11 @@ func _ready() -> void:
 	_mesh.surface_set_material(0, blade_material)
 	_set_static_parameters()
 	_create_grid()
+	# The map textures are bound once, and again only when Terrain3D replaces
+	# them (regions added or removed); edits to their content need nothing.
+	_set_map_parameters()
+	terrain.data.maps_changed.connect(_set_map_parameters)
+	terrain.data.region_map_changed.connect(_set_map_parameters)
 
 
 func _exit_tree() -> void:
@@ -70,7 +77,6 @@ func _physics_process(_delta: float) -> void:
 		_position_grid(at)
 		RenderingServer.material_set_param(process_material.get_rid(), "camera_position", at)
 		_last_position = camera.global_position
-	_set_map_parameters()
 
 
 func _create_grid() -> void:
@@ -92,8 +98,7 @@ func _create_grid() -> void:
 			cell.fixed_fps = process_fixed_fps
 			cell.preprocess = 1.0 / float(process_fixed_fps)
 			cell.use_fixed_seed = true
-			if not _cells.is_empty():
-				cell.seed = _cells[0].seed
+			cell.seed = seed
 			add_child(cell)
 			cell.emitting = true
 			_cells.append(cell)

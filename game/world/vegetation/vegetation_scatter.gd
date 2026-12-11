@@ -25,10 +25,12 @@ const CELL := 4.0
 var builder: TerrainBuilder
 var batches: Array[Batch] = []
 var colliders := TreeColliderSet.new()
+var warnings := PackedStringArray()
 
 var _rng := RandomNumberGenerator.new()
 var _cluster := FastNoiseLite.new()
-var _occupied := {}
+## Occupancy grid: per cell, (x, z, spacing) of the instances placed in it.
+var _occupied: Dictionary[Vector2i, PackedVector3Array] = {}
 var _max_spacing := 0.0
 
 
@@ -69,8 +71,11 @@ func instance_count() -> int:
 func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array[Vector2]) -> void:
 	var half := builder.layout.half_size()
 	var step := rule.spacing
-	var cells := int(builder.layout.size / step)
+	# Rounded up so that the last row and column reach the map edge; candidates
+	# past it are rejected below.
+	var cells := ceili(builder.layout.size / step)
 	var cell_area := step * step
+	var saturated := false
 	for cz in cells:
 		for cx in cells:
 			var p := Vector2(-half + (cx + _rng.randf()) * step, -half + (cz + _rng.randf()) * step)
@@ -81,8 +86,17 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 			var yaw := _rng.randf_range(0.0, TAU)
 			var scale := _rng.randf_range(rule.scale_min, rule.scale_max)
 			var tint := Color(_rng.randf_range(0.88, 1.06), _rng.randf_range(0.92, 1.04), _rng.randf_range(0.9, 1.0))
+			# The terrain spans its pixels, from -half to half - 1 m.
+			if maxf(p.x, p.y) > half - 1.0:
+				continue
 			var density := _density(rule, p)
-			if density <= 0.0 or roll >= density * cell_area / HECTARE:
+			var chance := density * cell_area / HECTARE
+			if chance > 1.0 and not saturated:
+				# One candidate per cell: the density cannot go higher.
+				saturated = true
+				warnings.append("%s: %.0f per hectare asked, at most %.0f with a spacing of %.1f m" % [
+					rule.rule_name, density, HECTARE / cell_area, step])
+			if density <= 0.0 or roll >= chance:
 				continue
 			if not _is_free(p, rule.spacing):
 				continue
@@ -98,27 +112,6 @@ func _scatter_rule(rule: ScatterRule, variant_batches: Array[Batch], meta: Array
 			if rule.collision and meta[variant].x > 0.0:
 				batch.collider_ids[-1] = colliders.size()
 				colliders.add(Vector3(p.x, y, p.y), meta[variant].x * scale * rule.collision_radius_scale, meta[variant].y * scale)
-
-
-## Sets the instances on the final ground surface. `height` maps a world (x, z)
-## to the ground height; TerrainBuilder.height_at interpolates bilinearly, the
-## terrain mesh does not, which differs by up to meters on rugged ground.
-func settle(height: Callable) -> void:
-	for batch in batches:
-		var sink := batch.rule.sink
-		for k in batch.transforms.size():
-			var t := batch.transforms[k]
-			var p := Vector2(t.origin.x, t.origin.z)
-			var floor_y := _footprint_floor(height, p, batch.footprints[k])
-			# No terrain under any probe: keep the builder height.
-			if is_finite(floor_y):
-				t.origin.y = floor_y - sink
-			batch.transforms[k] = t
-			var c := batch.collider_ids[k]
-			if c >= 0:
-				var trunk := colliders.trunks[c]
-				trunk.y = t.origin.y
-				colliders.trunks[c] = trunk
 
 
 ## Instances per hectare wanted at `p`, 0 where the rule cannot place anything.
@@ -170,7 +163,7 @@ func _is_free(p: Vector2, spacing: float) -> bool:
 			var key := c + Vector2i(dx, dz)
 			if not _occupied.has(key):
 				continue
-			for other: Vector3 in _occupied[key]:
+			for other in _occupied[key]:
 				if p.distance_to(Vector2(other.x, other.y)) < (spacing + other.z) * 0.5:
 					return false
 	return true
@@ -178,26 +171,22 @@ func _is_free(p: Vector2, spacing: float) -> bool:
 
 func _occupy(p: Vector2, spacing: float) -> void:
 	var key := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
-	if not _occupied.has(key):
-		_occupied[key] = []
-	_occupied[key].append(Vector3(p.x, p.y, spacing))
+	var cell: PackedVector3Array = _occupied.get(key, PackedVector3Array())
+	cell.append(Vector3(p.x, p.y, spacing))
+	_occupied[key] = cell
 
 
 ## Lowest ground around the base, so that no side of the trunk floats on a slope.
-## Probes off the terrain (map edge, holes) return NaN and are skipped; NaN when
-## every probe misses. A NaN trunk must never reach the physics server: one body
-## with NaN bounds hides its neighbours from Jolt's ray casts.
+## `height` is TerrainBuilder.height_at: bilinear, within 0.09 m of the terrain
+## collision, and clamped to the map so never NaN. Terrain3D's data.get_height()
+## is not a substitute: it reads the pixel without interpolation (up to 2.5 m
+## off on slopes) and returns NaN outside the regions.
 static func _footprint_floor(height: Callable, p: Vector2, radius: float) -> float:
-	var y := INF
-	for k in 7:
-		var probe := p
-		if k > 0:
-			var a := TAU * (k - 1) / 6.0
-			probe += Vector2(cos(a), sin(a)) * radius
-		var h: float = height.call(probe)
-		if is_finite(h):
-			y = minf(y, h)
-	return y if is_finite(y) else NAN
+	var y: float = height.call(p)
+	for k in 6:
+		var a := TAU * k / 6.0
+		y = minf(y, height.call(p + Vector2(cos(a), sin(a)) * radius))
+	return y
 
 
 ## (trunk radius, bole height) stored on the scene root by the generator.

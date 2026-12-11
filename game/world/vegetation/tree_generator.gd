@@ -44,7 +44,7 @@ var _crown_radii := Vector3.ONE
 var rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 ## SurfaceTool does not expose its vertex count: tracked per tool.
-var _counts := {}
+var _counts: Dictionary[SurfaceTool, int] = {}
 
 
 func _init(tree_species: TreeSpecies, seed: int) -> void:

@@ -55,7 +55,7 @@ S, M, L, XL donnent l'effort relatif, pas une durée.
 - [x] Grottes : maillage, collision, matériau triplanaire avec occlusion, entrées habillées de rochers CC0.
 - [ ] Buissons et semis de rochers sur la carte (optionnel).
 - [~] Lumière : soleil, ciel, brouillard et occlusion ambiante en place. Restent les préréglages bas et haut (illumination globale, brouillard volumétrique, densité de l'herbe), et la lumière dans les grottes : l'intérieur est encore presque noir.
-- [ ] Navmesh calculé sur la carte, en morceaux, sols des grottes compris, troncs comme obstacles ; test d'un chemin valide d'un bout à l'autre. Choix du mode de collision Terrain3D ([TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel)).
+- [x] Navmesh calculé sur la carte en carrés de 64 m, sols des grottes compris, troncs comme obstacles. Les tests vérifient un chemin d'un bout à l'autre de la carte, le passage de la rivière par le gué, la traversée des deux grottes, et qu'aucun tronc n'est sur le navmesh ([TECH.md §2.4](TECH.md#24-navigation-recast-via-navigationserver3d)). Collision Terrain3D : `FULL_GAME`, pour que les bots aient le sol partout.
 - [x] Première mesure de performance : 12,9 ms GPU en moyenne et 14,7 ms au pire en 1080p sur la RTX 2050, réglages actuels ([TECH.md §3](TECH.md#3-budget-de-performance)).
 
 **Critères de fin** : on se balade en caméra libre sur toute la carte ; le navmesh la couvre (chemin valide d'un bout à l'autre) ; au moins 30 fps sur la RTX 2050 en réglages bas.

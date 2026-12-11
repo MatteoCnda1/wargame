@@ -43,7 +43,7 @@ func test_tree_lods() -> bool:
 	check(gen.height >= species.height_min and gen.height <= species.height_max, "height in range")
 	var again := TreeGenerator.new(species, 7)
 	again.generate()
-	check_eq(again.cards.size(), gen.cards.size(), "same seed, same tree")
+	check_eq(_mesh_hash(again.build_mesh(0)), _mesh_hash(gen.build_mesh(0)), "same seed, same tree (vertex for vertex)")
 	# Bark normals point away from the trunk axis.
 	var arrays := gen.build_mesh(0).surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -70,3 +70,83 @@ func _average_normal_y(mesh: Mesh, surface: int, keep: Callable) -> float:
 			sum += normals[k].y
 			count += 1
 	return sum / maxi(count, 1)
+
+
+func test_small_layout_builds_finite_and_deterministic() -> bool:
+	var layout := _small_layout()
+	var first := TerrainBuilder.new(layout)
+	first.build()
+	check(first.errors.is_empty(), "no build error %s" % [first.errors])
+	var bad := 0
+	for h in first.heights:
+		if not is_finite(h):
+			bad += 1
+	check_eq(bad, 0, "every height is finite, even with a one-sided ridge")
+	var second := TerrainBuilder.new(layout)
+	second.build()
+	check_eq(hash(second.heights), hash(first.heights), "same layout, same heights")
+	var scatter := VegetationScatter.new(first)
+	scatter.scatter(layout.vegetation)
+	var again := VegetationScatter.new(second)
+	again.scatter(layout.vegetation)
+	check(scatter.colliders.size() > 0, "trees placed on the small map (%d)" % scatter.colliders.size())
+	check_eq(hash(again.colliders.trunks), hash(scatter.colliders.trunks), "same layout, same trees")
+	var off_map := 0
+	for t in scatter.colliders.trunks:
+		if not (is_finite(t.y) and t.x >= -128.0 and t.z >= -128.0 and t.x <= 127.0 and t.z <= 127.0):
+			off_map += 1
+	check_eq(off_map, 0, "every trunk is finite and on the map")
+	return true
+
+
+## 256 m map with every kind of shape, including a ridge whose right side has
+## no width (used to divide 0 by 0).
+func _small_layout() -> MapLayout:
+	var layout := MapLayout.new()
+	layout.map_name = "test_small"
+	layout.size = 256
+	layout.region_size = 64
+	layout.border_width = 20.0
+	layout.nav_margin = 10.0
+	layout.movement = load("res://game/data/navigation/infantry_movement.tres")
+	var ridge := MapRidge.new()
+	ridge.points = PackedVector2Array([Vector2(-80, -60), Vector2(80, -60)])
+	ridge.height = 25.0
+	ridge.right_width = 0.0
+	ridge.left_width = 40.0
+	ridge.end_taper = 20.0
+	layout.ridges = [ridge]
+	var hill := MapHill.new()
+	hill.center = Vector2(60, 60)
+	hill.radius = 40.0
+	layout.hills = [hill]
+	var river := MapRiver.new()
+	river.points = PackedVector2Array([Vector2(-20, -128), Vector2(0, 0), Vector2(-10, 128)])
+	river.valley_width = 20.0
+	var ford := MapFord.new()
+	ford.position = Vector2(0, 0)
+	river.fords = [ford]
+	layout.river = river
+	var road := MapPath.new()
+	road.points = PackedVector2Array([Vector2(-128, 10), Vector2(128, -5)])
+	layout.roads = [road]
+	var cave := MapCave.new()
+	cave.points = PackedVector3Array([Vector3(-40, 0, -45), Vector3(-40, 1, -75)])
+	cave.widths = PackedFloat32Array([5, 5])
+	cave.heights = PackedFloat32Array([4, 4])
+	cave.open_end = false
+	layout.caves = [cave]
+	var forest := MapZone.new()
+	forest.center = Vector2(-60, 60)
+	forest.radius = 40.0
+	layout.forests = [forest]
+	layout.vegetation = [load("res://game/data/vegetation/scatter/oak_trees.tres") as ScatterRule]
+	return layout
+
+
+func _mesh_hash(mesh: ArrayMesh) -> int:
+	var h := 0
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		h = hash([h, arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX]])
+	return h

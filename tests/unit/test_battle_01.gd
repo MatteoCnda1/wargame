@@ -85,7 +85,9 @@ func test_vegetation_instanced() -> bool:
 	check(total > 800, "trees scattered over the map (%d)" % total)
 	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
 	check_eq(colliders.size(), total, "one trunk collider per tree")
-	# Tree bases are set into the ground, never floating.
+	# Tree bases are set into the ground, never floating. The reference is the
+	# terrain collision (a ray on layer "world"), not Terrain3D's get_height(),
+	# which reads the pixel without interpolation.
 	var floating := 0.0
 	var buried := 0.0
 	# NaN fails every comparison, so count invalid trunks explicitly: one NaN
@@ -93,13 +95,17 @@ func test_vegetation_instanced() -> bool:
 	var invalid := 0
 	for k in colliders.size():
 		var t := colliders.trunks[k]
-		var d := t.y - _terrain.data.get_height(Vector3(t.x, 0, t.z))
-		if not (is_finite(d) and is_finite(t.w) and is_finite(colliders.heights[k])):
+		if not (is_finite(t.x) and is_finite(t.y) and is_finite(t.z) and is_finite(t.w) and is_finite(colliders.heights[k])):
 			invalid += 1
 			continue
+		var hit := _raycast(Vector3(t.x, t.y + 30.0, t.z), Vector3(t.x, t.y - 30.0, t.z), 1)
+		if hit.is_empty():
+			invalid += 1
+			continue
+		var d: float = t.y - (hit.position as Vector3).y
 		floating = maxf(floating, d)
 		buried = maxf(buried, -d)
-	check_eq(invalid, 0, "every trunk is finite and stands on terrain")
+	check_eq(invalid, 0, "every trunk is finite and stands on the terrain collision")
 	check(floating < 0.05, "no tree floats (worst %.2f m above ground)" % floating)
 	check(buried < 1.5, "trees not sunk too deep (worst %.2f m)" % buried)
 	return true
@@ -118,6 +124,152 @@ func test_tree_trunks_block() -> bool:
 			hits += 1
 	check(tried > 5 and hits == tried, "a ray toward a trunk stops on it (%d / %d)" % [hits, tried])
 	return true
+
+
+func test_collision_shapes_finite() -> bool:
+	# A single NaN point gives its body NaN bounds in Jolt's broad phase, which
+	# hides the neighbouring bodies from ray casts without any error.
+	var shapes := 0
+	var bad := 0
+	for node in _map.find_children("*", "CollisionShape3D", true, false):
+		var shape := (node as CollisionShape3D).shape
+		var points := PackedVector3Array()
+		if shape is ConcavePolygonShape3D:
+			points = (shape as ConcavePolygonShape3D).get_faces()
+		elif shape is ConvexPolygonShape3D:
+			points = (shape as ConvexPolygonShape3D).points
+		shapes += 1
+		for q in points:
+			if not (is_finite(q.x) and is_finite(q.y) and is_finite(q.z)):
+				bad += 1
+				break
+	check(shapes > 20, "cave and rock collision shapes found (%d)" % shapes)
+	check_eq(bad, 0, "no collision shape has a NaN or infinite point")
+	return true
+
+
+func test_navigation_chunks() -> bool:
+	var chunks := _map.get_node("Navigation").get_children()
+	check_eq(chunks.size(), 256, "one navigation region per 64 m chunk")
+	# Godot reports "edge errors" when an edge is shared by more than two
+	# polygons (overlaps left by Recast); the baker removes them.
+	var broken := 0
+	for region: NavigationRegion3D in chunks:
+		var navmesh := region.navigation_mesh
+		var cell := Vector3(navmesh.cell_size, navmesh.cell_height, navmesh.cell_size)
+		var vertices := navmesh.vertices
+		var edges := {}
+		for i in navmesh.get_polygon_count():
+			var polygon := navmesh.get_polygon(i)
+			for j in polygon.size():
+				var a := Vector3i((vertices[polygon[j]] / cell).floor())
+				var b := Vector3i((vertices[polygon[(j + 1) % polygon.size()]] / cell).floor())
+				var key := str([a, b]) if str(a) < str(b) else str([b, a])
+				edges[key] = edges.get(key, 0) + 1
+		for count: int in edges.values():
+			if count > 2:
+				broken += 1
+	check_eq(broken, 0, "no navigation edge shared by more than two polygons")
+	return true
+
+
+func test_path_across_map() -> bool:
+	await _wait_navigation()
+	var path := _path(Vector2(-420, 30), Vector2(430, 0))
+	check(_reaches(path, Vector2(430, 0)), "a path goes from the west edge to the east edge")
+	var length := _length(path)
+	check(length < 851.0 * 1.3, "the path is not a long detour (%.0f m for 851 m)" % length)
+	return true
+
+
+func test_river_crossed_at_ford() -> bool:
+	await _wait_navigation()
+	# Both points are north of the ford, on either side of the river: deep
+	# water is not navigable, so the path goes down to the ford and back.
+	var path := _path(Vector2(200, -300), Vector2(450, -300))
+	check(_reaches(path, Vector2(450, -300)), "the river can be crossed")
+	var ford: Vector2 = _layout.river.fords[0].position
+	var nearest := INF
+	for q in path:
+		nearest = minf(nearest, Vector2(q.x, q.z).distance_to(ford))
+	check(nearest < 20.0, "the crossing is at the ford (%.0f m from it)" % nearest)
+	return true
+
+
+func test_path_through_caves() -> bool:
+	await _wait_navigation()
+	# Through the ridge cave, from one mouth to the other.
+	var path := _path(Vector2(-118, -230), Vector2(-45, -395))
+	check(_reaches(path, Vector2(-45, -395)), "a path joins both mouths of the ridge cave")
+	check(_underground(path) > 10, "it goes through the tunnel (%d points underground)" % _underground(path))
+	# Into the dead-end grotto.
+	path = _path(Vector2(-298, -262), Vector2(-312, -310), 20.8)
+	check(_reaches(path, Vector2(-312, -310)), "a path leads to the back of the west grotto")
+	check(_underground(path) > 5, "the grotto floor is navigable (%d points underground)" % _underground(path))
+	return true
+
+
+func test_trunks_cut_from_navigation() -> bool:
+	await _wait_navigation()
+	var nav_map := _map.get_world_3d().navigation_map
+	var colliders := (_map.get_node("TreeCollision") as TreeColliders).data
+	var inside := 0
+	for k in colliders.size():
+		var t := colliders.trunks[k]
+		var closest := NavigationServer3D.map_get_closest_point(nav_map, Vector3(t.x, t.y + 0.3, t.z))
+		# Vertices are rounded to the 0.5 m cells: allow a quarter of a meter.
+		if Vector2(closest.x - t.x, closest.z - t.z).length() < t.w - 0.25:
+			inside += 1
+	check_eq(inside, 0, "no walkable navigation inside a trunk")
+	return true
+
+
+## Waits until the navigation map has merged the chunk regions (asynchronous,
+## about 1.5 s for this map).
+func _wait_navigation() -> void:
+	var nav_map := _map.get_world_3d().navigation_map
+	var probe := Vector3(0, _terrain.data.get_height(Vector3(0, 0, 0)), 0)
+	for i in 1200:
+		if NavigationServer3D.map_get_iteration_id(nav_map) > 0 \
+				and NavigationServer3D.map_get_closest_point(nav_map, probe).distance_to(probe) < 2.0:
+			return
+		await tree.physics_frame
+
+
+## Path between two ground points, searched without a polygon limit (the
+## default stops after 4096 polygons, about 300 m on this map).
+func _path(from: Vector2, to: Vector2, to_height := NAN) -> PackedVector3Array:
+	var nav_map := _map.get_world_3d().navigation_map
+	var start := Vector3(from.x, _terrain.data.get_height(Vector3(from.x, 0, from.y)), from.y)
+	var target := Vector3(to.x, to_height if is_finite(to_height) else _terrain.data.get_height(Vector3(to.x, 0, to.y)), to.y)
+	var params := NavigationPathQueryParameters3D.new()
+	params.map = nav_map
+	params.start_position = NavigationServer3D.map_get_closest_point(nav_map, start)
+	params.target_position = NavigationServer3D.map_get_closest_point(nav_map, target)
+	params.path_search_max_polygons = 0
+	var result := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(params, result)
+	return result.path
+
+
+func _reaches(path: PackedVector3Array, target: Vector2) -> bool:
+	return path.size() > 1 and Vector2(path[-1].x, path[-1].z).distance_to(target) < 3.0
+
+
+func _length(path: PackedVector3Array) -> float:
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += path[i].distance_to(path[i - 1])
+	return length
+
+
+## Path points well below the terrain surface, i.e. inside a cave.
+func _underground(path: PackedVector3Array) -> int:
+	var count := 0
+	for q in path:
+		if q.y < _terrain.data.get_height(Vector3(q.x, 0, q.z)) - 3.0:
+			count += 1
+	return count
 
 
 func _cave_floor_y(cave_index: int) -> float:

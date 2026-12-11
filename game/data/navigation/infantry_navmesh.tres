@@ -1,0 +1,21 @@
+[gd_resource type="NavigationMesh" format=3]
+
+; Navigation mesh settings for foot soldiers. Every map chunk is baked from a
+; copy of this resource. The cell size must match the navigation map
+; (project setting navigation/3d/default_cell_size). Agent sizes are multiples
+; of the cells, otherwise Recast rounds them up. 0.5 m cells keep a 1 km map
+; under ~100k polygons; 0.25 m doubled the count for no visible gain.
+
+[resource]
+cell_size = 0.5
+cell_height = 0.25
+border_size = 2.0
+agent_height = 1.75
+agent_radius = 0.5
+agent_max_climb = 0.5
+agent_max_slope = 40.0
+region_min_size = 8.0
+region_merge_size = 20.0
+edge_max_error = 1.0
+detail_sample_distance = 4.0
+detail_sample_max_error = 0.5

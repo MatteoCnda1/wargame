@@ -3,7 +3,9 @@ extends Resource
 ## Data describing a hand-designed map. TerrainBuilder turns it into heights and textures.
 
 @export var map_name := ""
-## Side of the square map in meters (1 px = 1 m). Must be a multiple of region_size.
+## Side of the square map in meters (1 px = 1 m). Must be a multiple of
+## 2 x region_size: the map is centered on the origin and its corner must fall
+## on the Terrain3D region grid.
 @export var size := 1024
 @export var region_size := 256
 @export var seed := 1
@@ -38,6 +40,13 @@ extends Resource
 @export var rock_slope_full := 42.0
 ## Distance from the map edge where navigation stops.
 @export var nav_margin := 40.0
+## Navigation mesh settings (agent size, cells), copied for each chunk.
+@export var navmesh_template: NavigationMesh
+## Side of a navigation chunk in meters: one chunk is the unit baked again
+## when the ground changes.
+@export var nav_chunk_size := 64.0
+## Wading depth and other movement limits of foot soldiers.
+@export var movement: MovementRules
 
 
 func half_size() -> float:

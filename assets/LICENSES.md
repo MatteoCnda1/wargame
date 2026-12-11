@@ -28,6 +28,7 @@ Chaque asset ou lot d'assets ajouté au dépôt a sa ligne ici (voir `docs/ASSET
 | Fichier(s) | Source | Licence |
 |---|---|---|
 | `game/world/vegetation/grass/grass_field.gd`, `grass_process.gdshader` | Dérivés de l'exemple de particules de Terrain3D 1.1.0 (`terrain_3D_particles.gd`, `particles.gdshader`) | MIT — notice conservée en tête des fichiers |
+| `game/world/navigation/nav_chunk_baker.gd` (fonction `_clean`) | Adapté du baker de navmesh de Terrain3D 1.1.0 (`addons/terrain_3d/menu/baker.gd`) | MIT — notice en tête du fichier |
 
 ## Plugins tiers (`addons/`)
 

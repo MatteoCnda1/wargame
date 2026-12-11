@@ -11,6 +11,8 @@
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/oak_trees.tres" id="9_oak"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/pine_trees.tres" id="10_pine"]
 [ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="11_rule"]
+[ext_resource type="NavigationMesh" path="res://game/data/navigation/infantry_navmesh.tres" id="12_nav"]
+[ext_resource type="Resource" path="res://game/data/navigation/infantry_movement.tres" id="13_move"]
 
 [sub_resource type="Resource" id="plain_center"]
 script = ExtResource("2_zone")
@@ -181,3 +183,6 @@ vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("1
 rock_slope_start = 34.0
 rock_slope_full = 46.0
 nav_margin = 40.0
+navmesh_template = ExtResource("12_nav")
+nav_chunk_size = 64.0
+movement = ExtResource("13_move")

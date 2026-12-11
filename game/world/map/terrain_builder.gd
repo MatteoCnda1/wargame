@@ -10,8 +10,6 @@ enum Tex { GRASS, ROCK, DIRT, MUD, RIVERBED, FOREST_FLOOR, WORN_GRASS }
 const MOUTH_COVER := 1.2
 const MIN_COVER := 2.0
 const MOUTH_ZONE := 8.0
-## Water deeper than this is not walkable.
-const MAX_WADE_DEPTH := 0.9
 ## Depth from each opening where the terrain is always cut out (the terrain
 ## rises from the approach to the cover there and would close the opening).
 const MOUTH_HOLE_DEPTH := 1.5
@@ -28,6 +26,8 @@ var caves: Array[CavePath] = []
 ## Distance along the river of each ford.
 var ford_along := PackedFloat32Array()
 var warnings := PackedStringArray()
+## Problems that make the result unusable (build_map.gd stops on them).
+var errors := PackedStringArray()
 
 var _macro := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
@@ -49,6 +49,18 @@ func build() -> void:
 	_carve_river()
 	_flatten_roads()
 	_shape_caves()
+	_check_heights()
+
+
+## Every height must be finite: a NaN would reach the heightmap, the collision
+## and every object placed on the ground.
+func _check_heights() -> void:
+	var bad := 0
+	for h in heights:
+		if not is_finite(h):
+			bad += 1
+	if bad > 0:
+		errors.append("%d heights are not finite (NaN or infinite): check the layout shapes" % bad)
 
 
 #region Queries
@@ -215,6 +227,9 @@ func _add_ridges() -> void:
 			if taper <= 0.0:
 				continue
 			var w := (ridge.right_width if lat >= 0.0 else ridge.left_width)
+			# A side of zero width has no slope (and 0 / 0 below would be NaN).
+			if w <= 0.0:
+				continue
 			w *= (1.0 + 0.15 * _warp.get_noise_2d(wx * 1.3, wz * 1.3)) * lerpf(0.5, 1.0, taper)
 			var u := absf(lat) / w
 			if u >= 1.0:
@@ -374,11 +389,14 @@ func _dig_approach(path: CavePath, end: int, approach: float) -> void:
 func _cover_tunnel(path: CavePath) -> void:
 	var f := path.field
 	var thin := 0
+	# The rounded back wall of a dead-end cave goes past the end of its path
+	# (CaveMeshBuilder: 0.45 x the last width): cover it too.
+	var end_cap := 0.0 if path.open_end else path.widths[path.widths.size() - 1] * 0.5
 	for i in n * n:
 		if f.distance[i] == INF:
 			continue
 		var along := f.along[i]
-		if along < 0.0 or along > path.length:
+		if along < 0.0 or along > path.length + end_cap:
 			continue
 		var s := path.at(along)
 		var m := 1.0 - smoothstep(s.y * 0.5 + 1.0, s.y * 0.5 + 6.0, absf(f.lateral[i]))
@@ -421,6 +439,7 @@ func make_height_image() -> Image:
 
 ## Control map: two textures per pixel with a blend, plus hole and navigation bits.
 func make_control_image() -> Image:
+	var max_wade := layout.movement.max_wade_depth
 	var bytes := PackedByteArray()
 	bytes.resize(n * n * 4)
 	var tex_count := Tex.size()
@@ -467,7 +486,7 @@ func make_control_image() -> Image:
 			second = first
 
 		var edge := minf(minf(wx + half, half - wx), minf(wz + half, half - wz))
-		var nav := edge > layout.nav_margin and holes[i] == 0 and water_depth(i) < MAX_WADE_DEPTH
+		var nav := edge > layout.nav_margin and holes[i] == 0 and water_depth(i) < max_wade
 		var value := (first << 27) | (second << 22) | (blend << 14)
 		if holes[i] != 0:
 			value |= 1 << 2

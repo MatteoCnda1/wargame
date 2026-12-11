@@ -44,6 +44,12 @@ func _initialize() -> void:
 		push_error("not a MapLayout: " + args[0])
 		quit(2)
 		return
+	var problems := _check_layout(layout)
+	if not problems.is_empty():
+		for problem in problems:
+			push_error("layout: " + problem)
+		quit(2)
+		return
 	var preview_dir := ""
 	var idx := args.find("--preview")
 	if idx >= 0 and idx + 1 < args.size():
@@ -61,6 +67,11 @@ func _initialize() -> void:
 	_report(builder)
 	for w in builder.warnings:
 		print("WARNING: ", w)
+	if not builder.errors.is_empty():
+		for e in builder.errors:
+			push_error(e)
+		quit(1)
+		return
 	t0 = Time.get_ticks_msec()
 	var scatter := VegetationScatter.new(builder)
 	scatter.scatter(layout.vegetation)
@@ -68,6 +79,8 @@ func _initialize() -> void:
 		(Time.get_ticks_msec() - t0) / 1000.0, scatter.instance_count(), scatter.colliders.size()])
 	for batch in scatter.batches:
 		print("  %s: %d" % [batch.scene.resource_path.get_file().get_basename(), batch.transforms.size()])
+	for w in scatter.warnings:
+		print("WARNING: ", w)
 
 	if not preview_dir.is_empty():
 		DirAccess.make_dir_recursive_absolute(preview_dir)
@@ -79,8 +92,23 @@ func _initialize() -> void:
 		return
 
 	var ok := await _save_terrain(layout, map_dir, height_img, control_img, color_img, scatter)
-	ok = ok and _save_scene(builder, scatter, map_dir)
+	if ok:
+		ok = await _save_scene(builder, scatter, map_dir)
 	quit(0 if ok else 1)
+
+
+## Settings the builder cannot work with; empty when the layout is usable.
+func _check_layout(layout: MapLayout) -> PackedStringArray:
+	var problems := PackedStringArray()
+	if layout.region_size <= 0 or layout.size % (2 * layout.region_size) != 0:
+		problems.append("size (%d) must be a multiple of 2 x region_size (%d)" % [layout.size, layout.region_size])
+	if layout.navmesh_template == null:
+		problems.append("navmesh_template is missing")
+	if layout.movement == null:
+		problems.append("movement is missing")
+	if layout.nav_chunk_size <= 0.0:
+		problems.append("nav_chunk_size must be positive")
+	return problems
 
 
 func _report(builder: TerrainBuilder) -> void:
@@ -121,8 +149,6 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 	await process_frame
 	var half := layout.half_size()
 	terrain.data.import_images([height_img, control_img, color_img], Vector3(-half, 0.0, -half), 0.0, 1.0)
-	var data := terrain.data
-	scatter.settle(func(p: Vector2) -> float: return data.get_height(Vector3(p.x, 0.0, p.y)))
 	for id in scatter.batches.size():
 		var batch := scatter.batches[id]
 		if not batch.transforms.is_empty():
@@ -139,10 +165,13 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 	return err == OK
 
 
-## The map scene: environment, terrain and the generated world pieces.
+## The map scene: environment, terrain, the generated world pieces and the
+## navigation mesh.
 func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: String) -> bool:
 	var layout := builder.layout
 	var generated_dir := map_dir.path_join("generated")
+	# Every file in it is rebuilt: nothing stale (old chunk or shape) survives.
+	_clear_dir(generated_dir)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(generated_dir))
 	var world := Node3D.new()
 	world.name = layout.map_name.to_pascal_case()
@@ -162,6 +191,7 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 	terrain.collision_mode = Terrain3DCollision.FULL_GAME
 	world.add_child(terrain)
 	terrain.owner = world
+	var nav_baker := NavChunkBaker.new(layout.navmesh_template, layout.nav_chunk_size, terrain)
 
 	if layout.river != null:
 		var water := MeshInstance3D.new()
@@ -204,7 +234,11 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 			collision.shape = _save_resource(shape, generated_dir.path_join("cave_%d_shape_%d.res" % [c, k]))
 			body.add_child(collision)
 			collision.owner = world
-		_dress_cave(cave, dressing.dress(builder.caves[c], builder.height_at), generated_dir, c, world)
+		var pieces := dressing.dress(builder.caves[c], builder.height_at)
+		_dress_cave(cave, pieces, generated_dir, c, world)
+		nav_baker.add_mesh(mesh, cave.transform)
+		for piece in pieces:
+			nav_baker.add_mesh(load(piece.mesh_path) as Mesh, piece.transform)
 
 	var grass := GrassField.new()
 	grass.name = "Grass"
@@ -213,6 +247,7 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 	grass.blade_material = load(GRASS_BLADE_MATERIAL)
 	grass.texture_density = PackedFloat32Array(GRASS_DENSITY)
 	grass.texture_colors = _texture_average_colors()
+	grass.seed = layout.seed
 	world.add_child(grass)
 	grass.owner = world
 
@@ -221,6 +256,20 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 	trees.data = _save_resource(scatter.colliders, generated_dir.path_join("tree_collision.res"))
 	world.add_child(trees)
 	trees.owner = world
+	nav_baker.set_trunks(scatter.colliders)
+
+	# The terrain loads its data only inside the tree.
+	root.add_child(world)
+	await process_frame
+	await process_frame
+	var lo := INF
+	var hi := -INF
+	for h in builder.heights:
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	nav_baker.height_range = Vector2(lo - 20.0, hi + 20.0)
+	_bake_navigation(nav_baker, layout, generated_dir, world)
+	root.remove_child(world)
 
 	var scene := PackedScene.new()
 	var err := scene.pack(world)
@@ -231,16 +280,36 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 	return err == OK
 
 
+## One NavigationRegion3D per chunk that has walkable ground.
+func _bake_navigation(nav_baker: NavChunkBaker, layout: MapLayout, generated_dir: String, world: Node) -> void:
+	var t0 := Time.get_ticks_msec()
+	var holder := Node3D.new()
+	holder.name = "Navigation"
+	world.add_child(holder)
+	holder.owner = world
+	var polygons := 0
+	for key in nav_baker.chunk_keys(layout.half_size()):
+		var navmesh := nav_baker.bake_chunk(key)
+		if navmesh == null:
+			continue
+		polygons += navmesh.get_polygon_count()
+		var region := NavigationRegion3D.new()
+		region.name = "Chunk_%d_%d" % [key.x, key.y]
+		region.navigation_mesh = _save_resource(navmesh, generated_dir.path_join("nav_%d_%d.res" % [key.x, key.y]))
+		holder.add_child(region)
+		region.owner = world
+	print("navigation baked in %.1f s: %d chunks, %d polygons" % [
+		(Time.get_ticks_msec() - t0) / 1000.0, holder.get_child_count(), polygons])
+
+
 ## Groups triangles by the horizontal cell of their center: smaller pieces keep
 ## the broad phase bounds tight.
 func _split_faces(faces: PackedVector3Array, cell: float) -> Array[PackedVector3Array]:
-	var groups := {}
+	var groups: Dictionary[Vector2i, PackedVector3Array] = {}
 	for t in range(0, faces.size(), 3):
 		var center := (faces[t] + faces[t + 1] + faces[t + 2]) / 3.0
 		var key := Vector2i(floori(center.x / cell), floori(center.z / cell))
-		if not groups.has(key):
-			groups[key] = PackedVector3Array()
-		var group: PackedVector3Array = groups[key]
+		var group: PackedVector3Array = groups.get(key, PackedVector3Array())
 		group.append_array([faces[t], faces[t + 1], faces[t + 2]])
 		groups[key] = group
 	var result: Array[PackedVector3Array] = []

@@ -111,7 +111,9 @@ func _add_lip(path: CavePath, end: int, rings_floor: Array[PackedVector3Array], 
 	var out := path.outward(end)
 	var right := _frame(path, k)
 	var out3 := Vector3(out.x, 0.0, out.y)
-	var offsets := [LIP_LENGTH, LIP_LENGTH * 0.5] if end == 0 else [LIP_LENGTH * 0.5, LIP_LENGTH]
+	var offsets: Array[float] = [LIP_LENGTH, LIP_LENGTH * 0.5]
+	if end != 0:
+		offsets.reverse()
 	var lip_floor: Array[PackedVector3Array] = []
 	var lip_arch: Array[PackedVector3Array] = []
 	var lip_along := PackedFloat32Array()

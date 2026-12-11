@@ -15,7 +15,8 @@ const HEIGHT_STEP := 0.5
 @export_flags_3d_physics var collision_mask := 0
 
 var _bodies: Array[RID] = []
-var _shapes := {}
+## Cylinder shapes shared by trunks of the same rounded (radius, height).
+var _shapes: Dictionary[Vector2, RID] = {}
 
 
 func _enter_tree() -> void:
@@ -23,7 +24,7 @@ func _enter_tree() -> void:
 		return
 	# Group the trunks per chunk first: each body gets all its shapes before it
 	# enters the space, so the broad phase sees its final bounds at once.
-	var chunks := {}
+	var chunks: Dictionary[Vector2i, PackedInt32Array] = {}
 	for k in data.size():
 		var t := data.trunks[k]
 		# A NaN shape gives its body NaN bounds, which hides every other body
@@ -32,9 +33,7 @@ func _enter_tree() -> void:
 			push_warning("TreeColliders: skipping trunk %d with invalid data %s" % [k, t])
 			continue
 		var key := Vector2i(floori(t.x / CHUNK), floori(t.z / CHUNK))
-		if not chunks.has(key):
-			chunks[key] = PackedInt32Array()
-		var ids: PackedInt32Array = chunks[key]
+		var ids: PackedInt32Array = chunks.get(key, PackedInt32Array())
 		ids.append(k)
 		chunks[key] = ids
 	var space := get_world_3d().space
@@ -44,7 +43,7 @@ func _enter_tree() -> void:
 		PhysicsServer3D.body_set_collision_layer(body, collision_layer)
 		PhysicsServer3D.body_set_collision_mask(body, collision_mask)
 		PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
-		for k in chunks[key] as PackedInt32Array:
+		for k in chunks[key]:
 			var t := data.trunks[k]
 			var height := maxf(snappedf(data.heights[k], HEIGHT_STEP), 1.0)
 			var shape := _shape(maxf(snappedf(t.w, RADIUS_STEP), RADIUS_STEP), height)
