@@ -110,6 +110,13 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 > **En cours depuis le 12/12/2026**, branche `phase-2-joueur`, en parallèle de la fin des grottes (phase 1b). Deux chantiers tournent en même temps : la simulation (unité, commandes, combat, caméras, en greybox) et le mannequin animé (squelette humanoïde, animations, ragdoll). Ils se branchent grâce au contrat de [TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation). Viendront ensuite : l'intégration (traces sur les os, hitboxes, ragdoll à la mort), l'adversaire simple et les sons provisoires.
 
+État au 12/12/2026 à 1 h 30 : les deux chantiers sont terminés, chacun sur sa branche, mais aucun n'est encore relu ni fusionné.
+- `t3/phase2-core-unit-simulation` : unité, commandes, combat, caméras et duel greybox. 623 tests réussis. Sur le micro-bench de 150 unités, un tick coûte 2,9 ms à l'arrêt, 5,4 ms en marche et 4,4 ms au combat.
+- `t3/phase-2-mannequin-unitvisual` : mannequin Quaternius (CC0), AnimationTree de 26 états, sockets, hitboxes et ragdoll de 14 corps. Les 150 visuels coûtent 11 ms de CPU : c'est à optimiser.
+- `t3/battle01-cave-entrances` (phase 1b) : entrées de grottes « fissure naturelle » et « galerie boisée ».
+
+Les relectures Fable du mannequin et des grottes ont été arrêtées avant leur fin. Celle du cœur n'est pas commencée. Il faut les relancer avant toute fusion.
+
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
 - Locomotion : marche, course, sprint avec endurance, saut, accroupi.
