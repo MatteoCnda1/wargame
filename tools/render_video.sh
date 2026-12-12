@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Films a scene off screen and encodes an MP4 plus a contact sheet (JPG, 1600 px wide).
+# Godot Movie Maker writes the mix of the audio buses next to the frames (frame.wav, Dummy driver:
+# nothing is played); it is muxed into the MP4 as AAC unless NO_AUDIO=1.
 #
 # Usage: tools/render_video.sh <res://scene.tscn> <frames> <out_dir> <name> [fps=30] [sheet_rows=4]
 #   -> <out_dir>/<name>.mp4 and <out_dir>/<name>_sheet.jpg
@@ -24,7 +26,11 @@ if grep -q "SCRIPT ERROR" "$FRAME_DIR.log"; then
 	echo "SCRIPT ERROR in the render of $SCENE (see $FRAME_DIR.log)" >&2
 	exit 1
 fi
-ffmpeg -loglevel error -y -framerate "$FPS" -i "$FRAME_DIR/frame%08d.png" -vf scale=1280:-2 \
+AUDIO_ARGS=()
+if [[ "${NO_AUDIO:-0}" != "1" && -s "$FRAME_DIR/frame.wav" ]]; then
+	AUDIO_ARGS=(-i "$FRAME_DIR/frame.wav" -c:a aac -b:a 160k -shortest)
+fi
+ffmpeg -loglevel error -y -framerate "$FPS" -i "$FRAME_DIR/frame%08d.png" "${AUDIO_ARGS[@]}" -vf scale=1280:-2 \
 	-c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart "$OUT_DIR/$NAME.mp4"
 # Contact sheet: 4 columns of 400 px, one frame every `step` frames so that the rows are filled.
 COUNT="$(ls "$FRAME_DIR" | grep -c '^frame.*\.png$')"
