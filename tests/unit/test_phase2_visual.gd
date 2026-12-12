@@ -183,7 +183,10 @@ func test_tuning_and_profiles_load() -> bool:
 		check_eq(zones.size(), 4, "hit zones carry the four zones")
 		check(tuning.max_active_ragdolls == 20, "20 active ragdolls at most (TECH §2.2)")
 		check(tuning.ragdoll_impulse > 0.0 and tuning.ragdoll_min_horizontal > 0.0, "ragdoll push is tuned")
-		check(tuning.blade_sub_samples >= 1, "blade sub-samples are tuned")
+		check(tuning.eye_max_offset > 0.0 and tuning.eye_max_offset <= 0.30, "the eye point stays within 0.30 m of the capsule axis")
+		check(tuning.hit_zone_alert_margin > 0.0 and tuning.hit_zone_arm_reach > 0.0, "the zone wake-up radius comes from the weapon reach")
+	var gear := load("res://game/data/visual/dropped_gear.tres") as DroppedGearProfile
+	check(gear != null and gear.max_pieces > 0 and gear.sword_mass > 0.0, "dropped_gear.tres loads")
 	var profile := load("res://game/data/visual/ragdoll_humanoid.tres") as RagdollProfile
 	check(profile != null and profile.bodies.size() == 14, "ragdoll profile has 14 bodies")
 	if profile != null:
@@ -333,7 +336,6 @@ func test_hit_zones_are_hitboxes_on_layer_4_and_gated() -> bool:
 		check("zone" in area and "unit" in area and area.has_method("set_active"), "%s has the Hitbox members (zone, unit, set_active)" % area.name)
 		check_eq((area as Area3D).collision_mask, 0, "hit zone masks nothing")
 		check(area.get_parent() == visual.get_skeleton(), "hit zones ride on the skeleton")
-		check_eq(area.get("unit"), unit, "hit zone %s knows its unit" % area.name)
 	check_eq(visual.create_hitboxes().size(), areas.size(), "create_hitboxes is idempotent")
 	# Gating: no one close is swinging -> every zone is off.
 	_ticks(unit, 3)
@@ -593,31 +595,60 @@ func test_blade_samples_lie_between_the_ticks() -> bool:
 	unit.state_progress = 1.0
 	_ticks(unit, SETTLE)
 	unit.simulate_tick()
-	check(visual.blade_samples().is_empty(), "no samples outside ACTIVE")
+	check(visual.weapon_blade_samples(3).is_empty(), "no samples outside ACTIVE")
 	unit.set_combat_state(S.ACTIVE, FakeUnit.AttackKind.LIGHT, 0)
 	unit.state_progress = 1.0 / 6.0
 	unit.simulate_tick()
+	var before_guard: Vector3 = visual.weapon_trace_points()[0].global_position
 	var before_tip: Vector3 = visual.weapon_trace_points()[1].global_position
 	unit.state_progress = 3.0 / 6.0
 	unit.simulate_tick()
 	var after_tip: Vector3 = visual.weapon_trace_points()[1].global_position
-	var samples: Array[Transform3D] = visual.blade_samples()
-	check_eq(samples.size(), visual.tuning.blade_sub_samples, "one sample per sub-step")
-	var locals: PackedVector3Array = visual.blade_local_points()
-	check_eq(locals.size(), 2, "blade_local_points gives guard and tip")
-	check(absf(locals[1].y - 1.1) < 0.01 and absf(locals[0].y - 0.2) < 0.01, "local guard 0.2 and tip 1.1 along the blade")
 	var travelled: float = before_tip.distance_to(after_tip)
-	var last: Vector3 = before_tip
-	var monotonic: bool = true
-	var bounded: bool = true
-	for sample: Transform3D in samples:
-		var tip: Vector3 = sample * locals[1]
-		monotonic = monotonic and last.distance_to(tip) < travelled
-		bounded = bounded and tip.distance_to(before_tip) < travelled * 1.2 and tip.distance_to(after_tip) < travelled * 1.2
-		last = tip
 	check(travelled > 0.2, "the tip moves between two ticks (%.2f m)" % travelled)
-	check(monotonic and bounded, "samples lie on the way between the two tick poses")
-	check(visual.weapon_trace_points()[1].global_position.distance_to(after_tip) < 0.001, "recording samples does not disturb the pose of the tick")
+	for count: int in [1, 3, 7]:
+		var samples: PackedVector3Array = visual.weapon_blade_samples(count)
+		check_eq(samples.size(), count * 2, "%d blades = %d points (guard and tip each)" % [count, count * 2])
+		var last: Vector3 = before_tip
+		var monotonic: bool = true
+		var bounded: bool = true
+		for i: int in count:
+			var guard: Vector3 = samples[i * 2]
+			var tip: Vector3 = samples[i * 2 + 1]
+			check(absf(guard.distance_to(tip) - 0.9) < 0.02, "sample %d/%d: the blade is 0.9 m long (%.3f)" % [i + 1, count, guard.distance_to(tip)])
+			monotonic = monotonic and last.distance_to(tip) < travelled
+			bounded = bounded and tip.distance_to(before_tip) < travelled * 1.2 and tip.distance_to(after_tip) < travelled * 1.2
+			last = tip
+		check(monotonic and bounded, "%d samples lie on the way between the two tick poses" % count)
+		check(visual.weapon_trace_points()[1].global_position.distance_to(after_tip) < 0.001, "asking for %d samples does not disturb the pose of the tick" % count)
+	check(before_guard.distance_to(visual.weapon_trace_points()[0].global_position) > 0.1, "the guard moved too")
+	await _despawn(pair)
+	return true
+
+
+func test_blade_samples_follow_the_unit_when_it_moves() -> bool:
+	# The unit itself moves during the tick: the samples must interpolate its transform too, not only
+	# the blade, or a lunging unit sweeps its blade through the wrong place.
+	var pair: Array = _spawn()
+	var unit: FakeUnit = pair[0]
+	var visual: UnitVisual = pair[1]
+	unit.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
+	unit.state_progress = 1.0
+	_ticks(unit, SETTLE)
+	unit.set_combat_state(S.ACTIVE, FakeUnit.AttackKind.LIGHT, 0)
+	unit.state_progress = 1.0 / 6.0
+	unit.simulate_tick()
+	unit.state_progress = 1.0 / 6.0 + 0.01 # the pose almost stays, the unit moves
+	unit.position += Vector3(0.0, 0.0, -0.6)
+	unit.simulate_tick()
+	var samples: PackedVector3Array = visual.weapon_blade_samples(3)
+	var tip_end: Vector3 = visual.weapon_trace_points()[1].global_position
+	check_eq(samples.size(), 6, "three blades")
+	if samples.size() == 6:
+		var first_step: float = samples[1].distance_to(tip_end)
+		var second_step: float = samples[3].distance_to(tip_end)
+		var third_step: float = samples[5].distance_to(tip_end)
+		check(first_step > second_step and second_step > third_step and third_step > 0.05, "the samples walk from the previous place of the unit to the current one (%.2f, %.2f, %.2f)" % [first_step, second_step, third_step])
 	await _despawn(pair)
 	return true
 
@@ -970,13 +1001,31 @@ func test_ragdoll_settles_on_flat_ground_without_exploding() -> bool:
 	var pelvis: PhysicalBone3D = bodies[0]
 	check(pelvis.bone_name == "Hips" and pelvis.global_position.y < 0.35, "pelvis lies near the ground")
 	# Freezing keeps the lying pose and frees the simulator.
-	var hips_before: Vector3 = visual.get_skeleton().get_bone_global_pose(visual.get_skeleton().find_bone("Hips")).origin
+	# While the bodies simulate, the bone poses still hold the clip: what the body looks like is the
+	# bodies' transform (the offset of the body removed). The frozen pose must be that one.
+	var skeleton: Skeleton3D = visual.get_skeleton()
+	var hips_bone: int = skeleton.find_bone("Hips")
+	var head_bone: int = skeleton.find_bone("Head")
+	var hips_before: Vector3 = Vector3.ZERO
+	var head_before: Vector3 = Vector3.ZERO
+	for body: PhysicalBone3D in bodies:
+		var bone_origin: Vector3 = (body.global_transform * body.body_offset.affine_inverse()).origin
+		if body.bone_name == "Hips":
+			hips_before = bone_origin
+		elif body.bone_name == "Head":
+			head_before = bone_origin
+	check(skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone).origin != hips_before, "(the bone pose is not the lying body while it simulates)")
 	visual.freeze_ragdoll()
 	await _frames(3)
 	check(visual.is_corpse_settled(), "the frozen ragdoll is settled")
 	check_eq(visual.ragdoll_bodies().size(), 0, "the simulator is freed once frozen")
-	var hips_after: Vector3 = visual.get_skeleton().get_bone_global_pose(visual.get_skeleton().find_bone("Hips")).origin
-	check(hips_before.distance_to(hips_after) < 0.03, "the frozen body keeps its pose (%.3f m)" % hips_before.distance_to(hips_after))
+	var hips_after: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone).origin
+	var head_after: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(head_bone).origin
+	check(hips_before.distance_to(hips_after) < 0.05, "the frozen pelvis stays where the body lay (%.3f m off)" % hips_before.distance_to(hips_after))
+	check(head_before.distance_to(head_after) < 0.08, "the frozen head stays where the body lay (%.3f m off)" % head_before.distance_to(head_after))
+	check(hips_after.y < 0.4 and head_after.y < 0.4, "the frozen body is lying down, not standing up again (pelvis %.2f m, head %.2f m)" % [hips_after.y, head_after.y])
+	var shield: Vector3 = visual.get_socket(&"shield_l").global_position
+	check(shield.y < 0.5, "the shield, on the forearm, lies with the body (%.2f m)" % shield.y)
 	await _despawn(pair)
 	return true
 

@@ -18,6 +18,7 @@ var _lane: int = 0
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
+	fx.greybox = true # these tests measure the greybox geometry; the mannequin has its own tests in test_phase2_visual
 	await fx.setup(tree)
 
 

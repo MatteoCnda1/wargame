@@ -33,6 +33,7 @@ class NoTraceVisual extends GreyboxVisual:
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
+	fx.greybox = true # these tests measure the greybox geometry; the mannequin has its own tests in test_phase2_visual
 	await fx.setup(tree)
 
 
@@ -198,7 +199,7 @@ func test_blade_interpolation_turns_instead_of_cutting_the_corner() -> bool:
 
 
 func _spawn_with_visual(script: GDScript, origin: Vector3, unit_id: int, controller: UnitController = null) -> Unit:
-	var unit := UnitSpawner.UNIT_SCENE.instantiate() as Unit
+	var unit := UnitSpawner.GREYBOX_SCENE.instantiate() as Unit
 	unit.auto_tick = false
 	unit.unit_id = unit_id
 	unit.position = origin
@@ -224,7 +225,7 @@ func test_a_unit_never_hits_itself() -> bool:
 
 func test_units_without_hitboxes_or_trace_points_are_reported() -> bool:
 	Unit.report_setup_errors = false
-	var no_visual := UnitSpawner.UNIT_SCENE.instantiate() as Unit
+	var no_visual := UnitSpawner.GREYBOX_SCENE.instantiate() as Unit
 	no_visual.auto_tick = false
 	no_visual.get_node("Visual").set_script(null)
 	fx.root.add_child(no_visual)

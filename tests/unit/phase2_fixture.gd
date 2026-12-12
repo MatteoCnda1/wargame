@@ -6,6 +6,9 @@ extends RefCounted
 
 var tree: SceneTree
 var root: Node3D
+## Spawn the greybox variant (capsule-and-boxes visual) instead of the mannequin. Suites that check
+## the greybox geometry set it; contract tests leave it off and run on the default unit.
+var greybox: bool = false
 
 
 func setup(scene_tree: SceneTree) -> void:
@@ -34,7 +37,8 @@ func teardown() -> void:
 ## `manual` units are ticked by step(); others tick themselves in the physics loop.
 func spawn(position: Vector3, yaw: float, unit_id: int, controller: UnitController = null,
 		army_id: int = 0, stats: UnitStats = null, manual: bool = true) -> Unit:
-	return UnitSpawner.spawn(root, position, yaw, unit_id, army_id, controller, 0, not manual, stats)
+	var scene: PackedScene = UnitSpawner.GREYBOX_SCENE if greybox else UnitSpawner.UNIT_SCENE
+	return UnitSpawner.spawn(root, position, yaw, unit_id, army_id, controller, 0, not manual, stats, scene)
 
 
 ## Ticks every unit by hand `count` times, in list order. After each round the hits found by the

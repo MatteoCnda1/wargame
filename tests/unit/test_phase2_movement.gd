@@ -189,7 +189,8 @@ func test_units_collide_on_the_units_layer() -> bool:
 	check_eq(unit.collision_layer, 4, "units live on layer 3 (value 4)")
 	check_eq(unit.collision_mask & 3, 3, "units collide with the world and the vegetation")
 	for hitbox: Hitbox in unit.hitboxes.hitboxes:
-		check_eq(hitbox.collision_layer, 8, "hitbox %s on layer 4 (value 8)" % hitbox.name)
+		# A mannequin zone sleeps (layer 0) until an attacker is near; awake it is on layer 4.
+		check(hitbox.collision_layer == 8 or hitbox.collision_layer == 0, "hitbox %s on layer 4 (value 8) or asleep" % hitbox.name)
 		check_eq(hitbox.collision_mask, 0, "hitboxes detect nothing")
 	unit.free()
 	return true

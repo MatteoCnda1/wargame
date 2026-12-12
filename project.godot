@@ -121,6 +121,7 @@ toggle_view={
 3d_physics/layer_3="units"
 3d_physics/layer_4="hitboxes"
 3d_physics/layer_5="ragdoll"
+3d_physics/layer_6="gear"
 
 [navigation]
 

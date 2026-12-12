@@ -114,6 +114,11 @@ var _blade_from: float = -1.0
 ## of the previous and of the current tick (empty state = no samples).
 var _sample_state: StringName = &""
 var _sample_to: float = 0.0
+## The unit's own transform at the end of the previous tick and of this one (a swing is traced while
+## the unit also moves and turns): the blade samples interpolate both.
+var _global_before: Transform3D = Transform3D.IDENTITY
+var _global_now: Transform3D = Transform3D.IDENTITY
+var _global_tracked: bool = false
 var _threat_hold: int = 0
 ## Physics frame of the last advance_pose(): the visual never steps twice in a frame.
 var _advanced_frame: int = -1
@@ -289,7 +294,9 @@ func weapon_blade_samples(count: int) -> PackedVector3Array:
 		if _twist.active:
 			_skeleton.advance(0.0)
 		_update_weapon_socket()
-		var world: Transform3D = _weapon_socket.global_transform
+		# The blade in the unit's space, carried by the unit's place between the two ticks.
+		var in_unit: Transform3D = global_transform.affine_inverse() * _weapon_socket.global_transform
+		var world: Transform3D = _global_before.interpolate_with(global_transform, float(k) / float(count + 1)) * in_unit
 		samples.append(world * guard_local)
 		samples.append(world * tip_local)
 	_tree.set(seek, _sample_to)
@@ -622,6 +629,12 @@ func _step() -> void:
 	_sample_state = &""
 	var combat: int = _combat_state()
 	_track_threat(combat)
+	if combat == CombatState.WINDUP or combat == CombatState.ACTIVE:
+		_global_before = _global_now if _global_tracked else global_transform
+		_global_now = global_transform
+		_global_tracked = true
+	else:
+		_global_tracked = false
 	if _corpse != Corpse.ALIVE:
 		_death_step()
 		if _corpse == Corpse.DONE or _ragdoll != Ragdoll.NONE:

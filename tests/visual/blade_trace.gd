@@ -130,10 +130,11 @@ func _trace(tick: int) -> void:
 	max_tip_step = maxf(max_tip_step, tip.distance_to(_prev_tip))
 	var exclude: Array[RID] = []
 	var chain: Array[Array] = [[_prev_guard, _prev_tip]]
-	if use_samples and visual.has_method("blade_samples"):
-		var locals: PackedVector3Array = visual.call("blade_local_points")
-		for sample: Transform3D in visual.call("blade_samples"):
-			chain.append([sample * locals[0], sample * locals[1]])
+	if use_samples and visual.has_method("weapon_blade_samples"):
+		# Same call as the simulation (rules.trace_substeps = 4: three blades between two ticks).
+		var blades: PackedVector3Array = visual.call("weapon_blade_samples", 3)
+		for i: int in blades.size() / 2:
+			chain.append([blades[i * 2], blades[i * 2 + 1]])
 	chain.append([guard, tip])
 	for i: int in range(1, chain.size()):
 		var prev: Array = chain[i - 1]
