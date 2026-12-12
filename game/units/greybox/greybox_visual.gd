@@ -4,7 +4,8 @@ extends Node3D
 ## It implements the same interface as the real UnitVisual (docs/TECH.md 5.1), so the simulation
 ## never knows which one it drives:
 ##   get_socket(name), weapon_trace_points(), hitbox_bones(), start_ragdoll(impulse)
-## plus the optional hooks bind_unit(unit), advance_pose(), set_first_person(on), reset_visual().
+## plus the optional hooks bind_unit(unit), advance_pose(), set_first_person(on), reset_visual(),
+## and the optional weapon_blade_samples(count) used by the weapon trace.
 ##
 ## The sword and shield are posed by code from the unit's combat_state and state_progress, once per
 ## tick (advance_pose, called at the end of Unit.simulate_tick): fully deterministic, so the blade
@@ -24,13 +25,13 @@ const POSE_STAGGER: PackedFloat32Array = [0.30, 0.85, -0.10, 40.0, 100.0]
 const WINDUP_POSES: Array[PackedFloat32Array] = [
 	[0.50, 1.25, -0.20, 100.0, 15.0],  # light 1: from the right
 	[-0.35, 1.25, -0.20, -100.0, 10.0],  # light 2: back from the left
-	[0.30, 1.75, 0.00, 5.0, 115.0],  # light 3: overhead
+	[0.12, 1.75, 0.00, 0.0, 115.0],  # light 3: overhead, on the centre line (the head is only 34 cm wide)
 	[0.12, 1.85, 0.05, 0.0, 130.0],  # heavy: high behind the head
 ]
 const END_POSES: Array[PackedFloat32Array] = [
 	[-0.25, 1.15, -0.55, -70.0, -5.0],
 	[0.35, 1.10, -0.55, 75.0, -10.0],
-	[0.15, 1.35, -0.60, 0.0, -35.0],
+	[0.08, 1.35, -0.60, 0.0, -35.0],
 	[0.12, 1.30, -0.85, 0.0, -40.0],
 ]
 ## Shield pose = [x, y, z, yaw deg].
@@ -38,6 +39,10 @@ const SHIELD_IDLE: PackedFloat32Array = [-0.42, 1.05, -0.22, 55.0]
 const SHIELD_BLOCK: PackedFloat32Array = [-0.08, 1.15, -0.62, 0.0]
 
 const IDLE_BLEND_TICKS: int = 10
+## The eyes never leave this horizontal distance from the unit's axis, whatever the lean: the first
+## person camera sits there and the capsule has a radius of 0.35 m.
+const MAX_HEAD_OFFSET: float = 0.22
+const HEAD_HEIGHT: float = 1.62
 
 const GROUND_ZONES: Array[Dictionary] = [
 	{"name": "head", "zone": Unit.Zone.HEAD, "pos": Vector3(0, 1.62, 0), "sphere": 0.17},
@@ -64,6 +69,8 @@ var _hitbox_base_y: Array[float] = []
 var _base_color: Color = Color(0.6, 0.6, 0.65)
 
 var _pose: PackedFloat32Array = POSE_IDLE.duplicate()
+## The sword pose of the previous tick, for weapon_blade_samples().
+var _pose_previous: PackedFloat32Array = POSE_IDLE.duplicate()
 var _pose_from: PackedFloat32Array = POSE_IDLE.duplicate()
 var _shield: PackedFloat32Array = SHIELD_IDLE.duplicate()
 var _shield_from: PackedFloat32Array = SHIELD_IDLE.duplicate()
@@ -112,6 +119,25 @@ func hitbox_bones() -> Dictionary:
 	return zones
 
 
+## Optional interface of the weapon trace: `count` blades between the sword pose of the previous
+## tick and the current one, in world space ([guard, tip] x count, oldest first). Evaluated exactly
+## in the pose parameters (hand position, blade angles), so the trace sees the real arc.
+func weapon_blade_samples(count: int) -> PackedVector3Array:
+	var samples := PackedVector3Array()
+	if count < 1 or unit == null:
+		return samples
+	var weapon := unit.equipment.weapon
+	var grip := weapon.grip_length if weapon != null else 0.2
+	var blade := weapon.blade_length if weapon != null else 0.9
+	for i: int in range(1, count + 1):
+		var weight := float(i) / float(count + 1)
+		var local_transform := _pose_transform(_lerp_pose(_pose_previous, _pose, weight))
+		var world_transform := global_transform * local_transform
+		samples.append(world_transform * Vector3(0.0, grip, 0.0))
+		samples.append(world_transform * Vector3(0.0, grip + blade, 0.0))
+	return samples
+
+
 func start_ragdoll(impulse: Vector3) -> void:
 	var push := Vector3(impulse.x, 0.0, impulse.z)
 	if push.length_squared() < 0.0001:
@@ -135,7 +161,7 @@ func bind_unit(owner_unit: Unit) -> void:
 	if weapon != null:
 		_set_blade(weapon.grip_length, weapon.blade_length)
 	unit.combat_state_changed.connect(_on_state_changed)
-	unit.attack_started.connect(_on_attack_started)
+	unit.attack_upgraded.connect(_on_attack_upgraded)
 	unit.hit_received.connect(_on_hit_received)
 	unit.died.connect(_on_died)
 
@@ -153,6 +179,7 @@ func reset_visual() -> void:
 	_body.rotation = Vector3.ZERO
 	_body.position = Vector3.ZERO
 	_pose = POSE_IDLE.duplicate()
+	_pose_previous = _pose
 	_pose_from = _pose
 	_shield = SHIELD_IDLE.duplicate()
 	_shield_from = _shield
@@ -172,6 +199,7 @@ func advance_pose() -> void:
 		return
 	_ticks_in_state += 1
 	var state := unit.combat_state
+	_pose_previous = _pose
 	var steady := state == Unit.CombatState.IDLE and _ticks_in_state > IDLE_BLEND_TICKS and not _pose_dirty
 	if not steady:
 		_update_sword_pose()
@@ -265,7 +293,12 @@ func _update_body() -> void:
 		lean_x += 0.35 * sin(minf(1.0, progress * 2.0) * PI)
 	elif state == Unit.CombatState.ACTIVE:
 		lean_x -= 0.12 * sin(progress * PI)
-	_body.rotation = Vector3(lean_x, 0.0, lean_z)
+	# Keep the eyes inside the capsule: the camera is there in first person.
+	var lean := Vector2(lean_x, lean_z)
+	var max_lean := asin(MAX_HEAD_OFFSET / HEAD_HEIGHT)
+	if lean.length() > max_lean:
+		lean = lean.normalized() * max_lean
+	_body.rotation = Vector3(lean.x, 0.0, lean.y)
 	_body.position = Vector3(0.0, -0.1 * _crouch_amount, 0.0)
 	_body_settled = true
 
@@ -324,7 +357,7 @@ func _on_state_changed(_state: Unit.CombatState) -> void:
 	_ticks_in_state = 0
 
 
-func _on_attack_started(_kind: Unit.AttackKind, _combo: int) -> void:
+func _on_attack_upgraded(_kind: Unit.AttackKind) -> void:
 	# A light attack upgraded to a heavy one restarts its windup from the raised pose.
 	_pose_from = _pose
 

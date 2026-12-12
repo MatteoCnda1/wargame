@@ -3,6 +3,10 @@ extends Node
 ## Source of commands for a unit: a player, a bot, a script or nothing. Interchangeable at any time.
 ## The base class produces an idle command (the unit stands still and keeps looking where it looks).
 
+## The unit this controller currently drives, set by Unit.set_controller. A controller drives one
+## unit at a time: giving it to another unit detaches it from this one.
+var attached_unit: Unit
+
 
 ## Called once per unit tick. Must be deterministic given its own state and the unit's.
 func produce(unit: Unit, tick: int) -> UnitCommand:

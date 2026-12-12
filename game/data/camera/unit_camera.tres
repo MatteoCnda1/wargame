@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UnitCameraSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/camera/unit_camera_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+pivot_above_head = 0.28
+arm_length = 3.4
+shoulder_offset = 1.05
+shoulder_side = 1
+pitch_offset_degrees = -9.0
+fov = 72.0
+collision_mask = 3
+collision_radius = 0.25
+collision_margin = 0.05
+wall_clearance = 0.3
+shoulder_return_speed = 4.0
+first_person_fov = 85.0
+fallback_eye_height = 1.6
+use_live_look = true

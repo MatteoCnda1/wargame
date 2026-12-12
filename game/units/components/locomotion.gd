@@ -20,6 +20,7 @@ func setup(owner_unit: Unit) -> void:
 	# Each unit owns its capsule: crouching resizes it.
 	_capsule = (_shape_node.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
 	_shape_node.shape = _capsule
+	unit.floor_snap_length = unit.stats.floor_snap_length
 	_apply_shape(false)
 
 
@@ -70,15 +71,20 @@ func tick(cmd: UnitCommand) -> void:
 		horizontal = horizontal.move_toward(target, accel * Unit.TICK_DELTA)
 
 	# A unit standing still on the floor does not need the physics query every tick: it is only
-	# re-grounded every 8th tick (spread by unit id so the cost is not synchronized).
+	# re-grounded every `idle_ground_check_interval` ticks (spread by unit id so the cost is not synchronized).
 	if on_floor and vertical == 0.0 and horizontal == Vector2.ZERO and state != Unit.CombatState.DODGING \
-			and ((unit.sim_tick + unit.unit_id) & 7) != 0:
+			and (unit.sim_tick + unit.unit_id) % maxi(1, stats.idle_ground_check_interval) != 0:
 		unit.velocity = Vector3.ZERO
 		_air_ticks = 0
 		return
 	unit.velocity = Vector3(horizontal.x, vertical, horizontal.y)
 	unit.move_and_slide()
 	_after_move(vertical)
+
+
+## No ground contact for more than the grace period: attack and dodge wait for the landing.
+func is_airborne() -> bool:
+	return _air_ticks > unit.stats.airborne_grace_ticks
 
 
 func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool) -> Vector2:
@@ -88,7 +94,7 @@ func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool)
 	var speed := stats.run_speed if cmd.run else stats.walk_speed
 	if is_crouching:
 		speed = stats.crouch_speed
-	elif cmd.sprint and state == Unit.CombatState.IDLE and on_floor and move.y > 0.3 and unit.stamina.can_spend():
+	elif cmd.sprint and state == Unit.CombatState.IDLE and on_floor and move.y > stats.sprint_min_forward and unit.stamina.can_spend():
 		speed = stats.sprint_speed
 		is_sprinting = true
 		unit.stamina.consume(stats.sprint_cost_per_second * Unit.TICK_DELTA * equipment.stamina_cost_mult())
@@ -108,7 +114,7 @@ func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool)
 func _after_move(vertical_before: float) -> void:
 	var on_floor := unit.is_on_floor()
 	if on_floor:
-		if _air_ticks >= 4:
+		if _air_ticks >= unit.stats.landing_min_air_ticks:
 			unit.landed.emit(maxf(0.0, -vertical_before))
 		_air_ticks = 0
 		var speed := Vector2(unit.velocity.x, unit.velocity.z).length()

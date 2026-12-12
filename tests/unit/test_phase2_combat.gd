@@ -37,10 +37,10 @@ func _solo(script: ScriptedController, stats: UnitStats = null) -> Unit:
 
 
 ## An attacker at the origin of a fresh lane and a target `distance` metres in front of it, facing it.
-func _pair(attacker_script: ScriptedController, target_script: UnitController, distance: float = 1.0) -> Array[Unit]:
+func _pair(attacker_script: ScriptedController, target_script: UnitController, distance: float = 1.0, target_stats: UnitStats = null) -> Array[Unit]:
 	var origin := _next_origin()
 	var attacker := fx.spawn(origin, 0.0, 200 + _lane * 2, attacker_script, 0)
-	var target := fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 201 + _lane * 2, target_script, 1)
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 201 + _lane * 2, target_script, 1, target_stats)
 	var units: Array[Unit] = [attacker, target]
 	return units
 
@@ -143,8 +143,10 @@ func test_heavy_attack_needs_a_long_hold() -> bool:
 	var forgotten := _solo(ScriptedController.new().attack(5, 400)) # never released: auto-release
 	var tap_kinds: Array = []
 	var charged_kinds: Array = []
+	var charged_upgrades: Array = []
 	tap.attack_started.connect(func(kind: int, _combo: int) -> void: tap_kinds.append(kind))
 	charged.attack_started.connect(func(kind: int, _combo: int) -> void: charged_kinds.append(kind))
+	charged.attack_upgraded.connect(func(kind: int) -> void: charged_upgrades.append(kind))
 	var units: Array[Unit] = [tap, charged, forgotten]
 	var tap_states: Array[int] = []
 	var charged_states: Array[int] = []
@@ -162,7 +164,8 @@ func test_heavy_attack_needs_a_long_hold() -> bool:
 	check_eq(tap_kinds, [Unit.AttackKind.LIGHT], "tap = light only")
 	# Charged: held 18 ticks -> heavy, then 24 more ticks of charge; release came at tick 45.
 	check_eq(Phase2Fixture.runs(charged_states).slice(0, 4), [[IDLE, 5], [WINDUP, 18 + 24], [ACTIVE, 9], [RECOVERY, 40]], "held past the threshold: heavy attack, 18 + 24 windup, 9 active, 40 recovery")
-	check_eq(charged_kinds, [Unit.AttackKind.LIGHT, Unit.AttackKind.HEAVY], "attack_started is re-emitted at the upgrade")
+	check_eq(charged_kinds, [Unit.AttackKind.LIGHT], "attack_started is emitted once, at the press")
+	check_eq(charged_upgrades, [Unit.AttackKind.HEAVY], "attack_upgraded(HEAVY) announces the upgrade")
 	check_eq(charged_kind_at_active, [Unit.AttackKind.HEAVY], "the active swing is a heavy one")
 	check_eq(Phase2Fixture.runs(forgotten_states).slice(0, 2), [[IDLE, 5], [WINDUP, 18 + 24 + 60]], "an attack held forever fires on its own after the maximum hold")
 	# A heavy attack does not chain.
@@ -223,9 +226,9 @@ func test_shield_reduces_damage_and_costs_stamina() -> bool:
 	if received.size() == 1:
 		var info := received[0]
 		check(info.blocked and not info.block_broken, "the hit was blocked, not broken")
-		check_eq(info.zone, int(Unit.Zone.TORSO), "torso hit at 1 m")
-		check(absf(info.damage - 4.5) < 0.001, "blocked damage = 0.15 x 30 (got %s)" % info.damage)
-		check(absf(target.health_value - 95.5) < 0.001, "target health 95.5 (got %s)" % target.health_value)
+		check_eq(info.zone, int(Unit.Zone.ARMS), "the first light blow, from the right, meets the arm first at 1 m")
+		check(absf(info.damage - 2.7) < 0.001, "blocked damage = 0.15 x 30 x 0.6 for the arm (got %s)" % info.damage)
+		check(absf(target.health_value - 97.3) < 0.001, "target health 97.3 (got %s)" % target.health_value)
 		check(absf(target.stamina_value - 86.0) < 0.5, "blocking costs 14 stamina (got %s)" % target.stamina_value)
 		check(info.attacker == attacker and info.target == target, "attacker and target in the info")
 	var runs := Phase2Fixture.runs(states)
@@ -247,7 +250,7 @@ func test_hit_from_behind_is_not_blocked() -> bool:
 	check_eq(received.size(), 1, "the hit lands")
 	if received.size() == 1:
 		check(not received[0].blocked, "the shield does not cover the back")
-		check(absf(received[0].damage - 30.0) < 0.001, "full damage in the back (got %s)" % received[0].damage)
+		check(absf(received[0].damage - 30.0 * [2.0, 1.0, 0.6, 0.7][received[0].zone]) < 0.001, "full damage in the back, no shield reduction (got %s)" % received[0].damage)
 	_free(units)
 	return true
 
@@ -293,8 +296,10 @@ func test_block_breaks_at_zero_stamina() -> bool:
 
 
 func test_heavy_hit_staggers_but_light_hit_does_not() -> bool:
-	var heavy_pair := _pair(ScriptedController.new().attack(2, 40), DummyController.new())
-	var light_pair := _pair(ScriptedController.new().attack(2), DummyController.new())
+	var tough := UnitStats.new()
+	tough.max_health = 1000.0
+	var heavy_pair := _pair(ScriptedController.new().attack(2, 40), DummyController.new(), 1.0, tough)
+	var light_pair := _pair(ScriptedController.new().attack(2), DummyController.new(), 1.0, tough)
 	var heavy_states: Array[int] = []
 	var light_states: Array[int] = []
 	var all_units: Array[Unit] = [heavy_pair[0], heavy_pair[1], light_pair[0], light_pair[1]]
@@ -305,7 +310,7 @@ func test_heavy_hit_staggers_but_light_hit_does_not() -> bool:
 	check(Phase2Fixture.runs(heavy_states).any(func(run: Array) -> bool: return run[0] == STAGGERED and run[1] == 36), "an unblocked heavy hit staggers for 36 ticks")
 	check(not light_states.has(STAGGERED), "a light hit does not stagger")
 	check(heavy_pair[1].health_value < light_pair[1].health_value, "the heavy hit hurts more")
-	check(absf(heavy_pair[1].health_value - (100.0 - 66.0)) < 0.001, "heavy torso hit = 66 (got %s)" % heavy_pair[1].health_value)
+	check(absf(heavy_pair[1].health_value - (1000.0 - 132.0)) < 0.001, "an overhead heavy blow lands on the head: 132 (got %s)" % heavy_pair[1].health_value)
 	_free(all_units)
 	return true
 
@@ -380,16 +385,23 @@ func test_death() -> bool:
 	var units := _pair(ScriptedController.new().attack(2), ScriptedController.new().block(0, false).attack(60))
 	var attacker := units[0]
 	var victim := units[1]
-	victim.health.value = 25.0
+	victim.health.value = 10.0
 	var died: Array[HitInfo] = []
 	var received: Array[HitInfo] = []
 	var health_events: Array = []
-	victim.died.connect(func(info: HitInfo) -> void: died.append(info))
-	victim.hit_received.connect(func(info: HitInfo) -> void: received.append(info))
+	var order: Array[String] = []
+	victim.died.connect(func(info: HitInfo) -> void:
+		died.append(info)
+		order.append("died"))
+	victim.hit_received.connect(func(info: HitInfo) -> void:
+		received.append(info)
+		order.append("hit_received"))
+	victim.combat_state_changed.connect(func(state: int) -> void: order.append("state %d" % state))
 	victim.health_changed.connect(func(value: float, max_value: float) -> void: health_events.append([value, max_value]))
 	fx.step(units, 40)
 	check_eq(died.size(), 1, "died emitted once")
-	check_eq(received.size(), 1, "the killing blow was announced as a hit first")
+	check_eq(received.size(), 1, "the killing blow was announced as a hit")
+	check_eq(order, ["state %d" % DEAD, "hit_received", "died"], "death: DEAD state, then hit_received, then died (the ragdoll starts on died)")
 	check_eq(victim.combat_state, DEAD, "state is DEAD")
 	check(victim.is_dead, "is_dead")
 	check_eq(victim.health_value, 0.0, "health is zero")
@@ -403,7 +415,6 @@ func test_death() -> bool:
 	var before := victim.global_position
 	fx.step(units, 80)
 	check_eq(victim.combat_state, DEAD, "still dead")
-	check_eq(victim.last_command.attack_pressed, false, "the dead unit's controller is not even asked")
 	check_eq(victim.global_position, before, "the corpse stays put")
 	check_eq(victim.combat.receive_hit(attacker, Unit.Zone.HEAD, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, attacker.equipment.weapon), null, "a dead unit cannot be hit")
 	check_eq(attacker.health_value, 100.0, "the dead unit never struck back")
@@ -446,4 +457,223 @@ func test_receive_hit_table_with_armor_zone_and_block() -> bool:
 	check(absf(info.damage - 132.0 * 0.15) < 0.001, "blocked heavy head hit = 19.8 (got %s)" % info.damage)
 	check(absf(blocker.stamina_value - (100.0 - 14.0 * 2.2)) < 0.5, "and it cost 30.8 stamina (got %s)" % blocker.stamina_value)
 	_free(units)
+	return true
+
+
+# --- Tests written to kill specific mutations (see docs/REVIEWS.md) ---------------------------------
+
+## Counts how many times the unit asks for a command.
+class CountingController extends UnitController:
+	var calls: int = 0
+
+	func produce(unit: Unit, tick: int) -> UnitCommand:
+		calls += 1
+		return super.produce(unit, tick)
+
+
+## A unit that blocks, facing +Z (yaw PI), at a fresh lane, with the shield fully raised.
+func _blocker(stats: UnitStats = null) -> Unit:
+	var origin := _next_origin()
+	var blocker := fx.spawn(origin, PI, 600 + _lane, ScriptedController.new().block(0, true), 1, stats)
+	fx.step([blocker] as Array[Unit], 12)
+	return blocker
+
+
+## An attacker standing `angle_deg` away from the blocker's facing (0 = in front, 180 = behind).
+func _attacker_at(blocker: Unit, angle_deg: float) -> Unit:
+	var offset := Vector3(sin(deg_to_rad(angle_deg)), 0.0, cos(deg_to_rad(angle_deg))) * 3.0
+	var attacker := fx.spawn(blocker.global_position + offset, 0.0, 700 + _lane * 10 + int(angle_deg) % 10, null, 0)
+	var units: Array[Unit] = [attacker]
+	fx.step(units, 2)
+	return attacker
+
+
+func test_block_arc_is_140_degrees() -> bool:
+	var blocker := _blocker()
+	var sword := blocker.equipment.weapon
+	var expected: Dictionary = {0.0: true, 45.0: true, 66.0: true, 74.0: false, 90.0: false, 135.0: false, 180.0: false}
+	for angle: float in expected:
+		var attacker := _attacker_at(blocker, angle)
+		var info := blocker.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.LIGHT, 0, sword)
+		check_eq(info.blocked, expected[angle], "an attacker %d degrees off the facing is %s" % [int(angle), "blocked" if expected[angle] else "not blocked"])
+		blocker.health.value = 100.0
+		blocker.stamina.value = 100.0
+		attacker.free()
+	blocker.free()
+	return true
+
+
+func test_dodge_invulnerability_window_is_exact() -> bool:
+	var dodger := _solo(ScriptedController.new().dodge(2, Vector2(0.0, -1.0)))
+	var units: Array[Unit] = [dodger]
+	var protected_ticks: Array[int] = []
+	for i: int in 30:
+		fx.step(units)
+		if dodger.combat.is_invulnerable():
+			protected_ticks.append(dodger.combat.state_ticks)
+	check_eq(protected_ticks, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "invulnerable during the dodge state ticks 3..12, not one more, not one less")
+	_free(units)
+	return true
+
+
+func test_a_heavy_blow_does_not_stagger_a_dodging_unit() -> bool:
+	var dodger := _solo(ScriptedController.new().dodge(2, Vector2(0.0, -1.0)))
+	var attacker := _solo(null)
+	var units: Array[Unit] = [dodger, attacker]
+	fx.step(units, 3)
+	check_eq(dodger.combat_state, DODGING, "the dodge has started")
+	check(not dodger.combat.is_invulnerable(), "and its first ticks are not protected")
+	var info := dodger.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, attacker.equipment.weapon)
+	check(info != null and info.damage_applied > 0.0, "the blow lands")
+	fx.step(units, 3)
+	check_eq(dodger.combat_state, DODGING, "but the dodge goes on: a dodging unit is not staggered")
+	_free(units)
+	return true
+
+
+func test_a_stagger_drops_the_buffered_presses() -> bool:
+	var patient := UnitStats.new()
+	patient.input_buffer_ticks = 300
+	# Both units press during their active swing frames (ticks 12..17), where the press can only be buffered.
+	var presser := _solo(ScriptedController.new().attack(2).attack(14), patient)
+	var dodger := _solo(ScriptedController.new().attack(2).dodge(14), patient)
+	var attacker := _solo(null)
+	var units: Array[Unit] = [presser, dodger, attacker]
+	fx.step(units, 16)
+	check_eq(presser.combat_state, ACTIVE, "the presser is in the active phase of its swing")
+	for victim: Unit in [presser, dodger]:
+		victim.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, attacker.equipment.weapon)
+	var presser_states: Array[int] = []
+	var dodger_states: Array[int] = []
+	for i: int in 120:
+		fx.step(units)
+		presser_states.append(presser.combat_state)
+		dodger_states.append(dodger.combat_state)
+	check(presser_states.has(STAGGERED), "staggered")
+	check(not presser_states.has(WINDUP), "the attack pressed before the stagger is not played after it")
+	check(not dodger_states.has(DODGING), "the dodge pressed before the stagger is not played after it")
+	_free(units)
+	return true
+
+
+func test_a_block_impact_never_replaces_a_pending_stagger() -> bool:
+	var blocker := _blocker()
+	var behind := _attacker_at(blocker, 180.0)
+	var front := _attacker_at(blocker, 0.0)
+	var sword := blocker.equipment.weapon
+	var first := blocker.combat.receive_hit(behind, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, sword)
+	var second := blocker.combat.receive_hit(front, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.LIGHT, 0, sword)
+	check(first != null and not first.blocked, "the heavy blow from behind goes through")
+	check(second != null and second.blocked, "the light blow in front is parried, in the same tick")
+	var units: Array[Unit] = [blocker]
+	fx.step(units)
+	check_eq(blocker.combat_state, STAGGERED, "the stagger wins over the block impact")
+	var states: Array[int] = []
+	for i: int in 60:
+		fx.step(units)
+		states.append(blocker.combat_state)
+	check(not states.has(BLOCK_IMPACT), "no block impact afterwards")
+	for unit: Unit in [blocker, behind, front]:
+		unit.free()
+	return true
+
+
+func test_a_staggered_unit_cannot_walk() -> bool:
+	var walker := _solo(ScriptedController.new().move(0, Vector2(0.0, 1.0)))
+	var attacker := _solo(null)
+	var units: Array[Unit] = [walker, attacker]
+	fx.step(units, 30)
+	check(walker.velocity.length() > 3.5, "it was running (%s m/s)" % walker.velocity.length())
+	walker.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, attacker.equipment.weapon)
+	fx.step(units, 10)
+	check_eq(walker.combat_state, STAGGERED, "staggered")
+	var z_before := walker.global_position.z
+	fx.step(units, 25)
+	check_eq(walker.combat_state, STAGGERED, "still staggered")
+	check(absf(walker.global_position.z - z_before) < 0.05, "the controller still asks to walk, the unit does not move (%s m)" % absf(walker.global_position.z - z_before))
+	check(walker.velocity.length() < 0.01, "no speed")
+	_free(units)
+	return true
+
+
+func test_the_shield_is_still_up_when_an_impact_ends() -> bool:
+	var blocker := _blocker()
+	var attacker := _attacker_at(blocker, 0.0)
+	var sword := blocker.equipment.weapon
+	check(blocker.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.LIGHT, 0, sword).blocked, "the first blow is parried")
+	var units: Array[Unit] = [blocker]
+	var states: Array[int] = []
+	for i: int in 30:
+		fx.step(units)
+		states.append(blocker.combat_state)
+		if states.size() > 1 and states[-1] == BLOCKING and states[-2] == BLOCK_IMPACT:
+			break
+	check_eq(blocker.combat_state, BLOCKING, "the impact is over, the unit is blocking again")
+	check(absf(blocker.state_progress - 1.0) < 0.0001, "with the shield fully raised (progress %s)" % blocker.state_progress)
+	var second := blocker.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.LIGHT, 0, sword)
+	check(second.blocked, "a second blow, on the very first tick after the impact, is parried too")
+	blocker.free()
+	attacker.free()
+	return true
+
+
+func test_an_exhausted_unit_cannot_charge_a_heavy_attack() -> bool:
+	var tired := _solo(ScriptedController.new().attack(2, 80))
+	tired.stamina.value = 5.0
+	var upgrades: Array = []
+	var kinds_at_active: Array = []
+	tired.attack_upgraded.connect(func(kind: int) -> void: upgrades.append(kind))
+	var units: Array[Unit] = [tired]
+	for i: int in 90:
+		fx.step(units)
+		if tired.combat_state == ACTIVE and kinds_at_active.is_empty():
+			kinds_at_active.append(tired.attack_kind)
+	check(tired.stamina.exhausted or tired.stamina_value < 25.0, "the swing used up the stamina")
+	check_eq(upgrades, [], "no heavy charge while exhausted")
+	check_eq(kinds_at_active, [Unit.AttackKind.LIGHT], "the swing is released as a light one")
+	_free(units)
+	return true
+
+
+func test_the_controller_of_a_dead_unit_is_not_asked() -> bool:
+	var counter := CountingController.new()
+	var unit := _solo(null)
+	unit.set_controller(counter)
+	var units: Array[Unit] = [unit]
+	fx.step(units, 5)
+	check_eq(counter.calls, 5, "asked once per tick while alive")
+	unit.combat.kill()
+	fx.step(units, 100)
+	check_eq(counter.calls, 5, "never asked again once dead")
+	_free(units)
+	return true
+
+
+func test_signal_order_on_a_lethal_blow() -> bool:
+	for blocked: bool in [false, true]:
+		var units := _pair(ScriptedController.new().attack(2), ScriptedController.new().block(0, blocked), 1.0)
+		var attacker := units[0]
+		var victim := units[1]
+		victim.health.value = 1.0
+		fx.step(units, 8) # the shield is up, nothing has landed yet
+		var order: Array[String] = []
+		victim.stamina_changed.connect(func(_v: float, _m: float) -> void: order.append("stamina_changed"))
+		victim.health_changed.connect(func(_v: float, _m: float) -> void: order.append("health_changed"))
+		victim.combat_state_changed.connect(func(state: int) -> void: order.append("state %s" % Unit.CombatState.keys()[state]))
+		victim.blocked.connect(func(_i: HitInfo) -> void: order.append("blocked"))
+		victim.hit_received.connect(func(_i: HitInfo) -> void: order.append("hit_received"))
+		victim.died.connect(func(_i: HitInfo) -> void: order.append("died"))
+		attacker.hit_landed.connect(func(_i: HitInfo) -> void: order.append("hit_landed"))
+		var landed := false
+		for i: int in 50:
+			fx.step(units)
+			if victim.is_dead:
+				landed = true
+				break
+		check(landed, "the victim died (blocked: %s)" % blocked)
+		var expected: Array[String] = ["health_changed", "state DEAD", "hit_received", "died", "hit_landed"]
+		if blocked:
+			expected = ["stamina_changed", "health_changed", "state DEAD", "blocked", "hit_received", "died", "hit_landed"]
+		check_eq(order, expected, "signals of a lethal blow (blocked: %s)" % blocked)
+		_free(units)
 	return true

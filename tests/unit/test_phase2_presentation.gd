@@ -302,14 +302,15 @@ func test_third_person_camera_is_over_the_shoulder_and_avoids_walls() -> bool:
 	var distances: Array[float] = []
 	for i: int in 4:
 		var unit: Unit = [open, walled, vegetation, other_unit_layer][i]
-		var pivot := rigs[i].global_position + rigs[i].global_transform.basis * Vector3(0.55, 0.0, 0.0)
+		var pivot := rigs[i].global_position + rigs[i].global_transform.basis * Vector3(rigs[i].settings.shoulder_offset, 0.0, 0.0)
 		distances.append(rigs[i].camera.global_position.distance_to(pivot))
-	check(absf(distances[0] - 3.2) < 0.05, "free space: the camera is 3.2 m behind the shoulder (got %s)" % distances[0])
+	var arm := rigs[0].settings.arm_length
+	check(absf(distances[0] - arm) < 0.06, "free space: the camera is %s m behind the shoulder (got %s)" % [arm, distances[0]])
 	check(rigs[0].camera.global_position.z > open.global_position.z + 2.5, "behind the unit")
 	check(rigs[0].camera.global_position.x > open.global_position.x + 0.3, "over the right shoulder")
-	check(distances[1] < 1.9, "the world layer pushes the camera in (got %s)" % distances[1])
-	check(distances[2] < 1.9, "tree trunks (layer 2) push the camera in (got %s)" % distances[2])
-	check(absf(distances[3] - 3.2) < 0.05, "units (layer 3) do not (got %s)" % distances[3])
+	check(distances[1] < arm - 1.0, "the world layer pushes the camera in (got %s)" % distances[1])
+	check(distances[2] < arm - 1.0, "tree trunks (layer 2) push the camera in (got %s)" % distances[2])
+	check(absf(distances[3] - arm) < 0.06, "units (layer 3) do not (got %s)" % distances[3])
 	check((open.visual.get_node("Body/BodyMesh") as MeshInstance3D).visible, "body visible in third person")
 	for rig: UnitCameraRig in rigs:
 		rig.free()

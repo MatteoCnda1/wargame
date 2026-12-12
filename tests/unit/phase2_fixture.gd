@@ -37,11 +37,14 @@ func spawn(position: Vector3, yaw: float, unit_id: int, controller: UnitControll
 	return UnitSpawner.spawn(root, position, yaw, unit_id, army_id, controller, 0, not manual, stats)
 
 
-## Ticks every unit by hand `count` times, in list order, then publishes hitbox transforms.
+## Ticks every unit by hand `count` times, in list order. After each round the hits found by the
+## weapon traces are resolved (CombatResolver.end_tick) and the hitbox transforms are published to
+## the physics server, exactly what the engine does at the end of a physics frame.
 func step(units: Array[Unit], count: int = 1) -> void:
 	for i: int in count:
 		for unit: Unit in units:
 			unit.simulate_tick()
+		CombatResolver.end_tick()
 		for unit: Unit in units:
 			unit.hitboxes.flush_transforms()
 
