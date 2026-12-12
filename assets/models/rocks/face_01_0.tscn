@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/rocks/face_01_0.res" id="1_uegqn"]
+
+[node name="Face010" type="Node3D" unique_id=993575408]
+
+[node name="Face010LOD0" type="MeshInstance3D" parent="." unique_id=1496848029]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3431542, 0.034359213, 1.5523965)
+mesh = ExtResource("1_uegqn")

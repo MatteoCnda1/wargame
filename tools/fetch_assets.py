@@ -32,6 +32,7 @@ POLYHAVEN_TEXTURES = {
     "aerial_rocks_02": "2k",
     "jolcham_oak_bark_01": "1k",
     "knotted_pine_bark": "1k",
+    "medieval_wood": "1k",
 }
 POLYHAVEN_MAPS = ("Diffuse", "nor_gl", "Rough", "AO", "Displacement")
 
@@ -39,6 +40,8 @@ POLYHAVEN_MAPS = ("Diffuse", "nor_gl", "Rough", "AO", "Displacement")
 POLYHAVEN_MODELS = [
     "rock_moss_set_01",
     "rock_moss_set_02",
+    "rock_face_01",
+    "rock_face_02",
     "rock_07",
     "rock_09",
     "fern_02",

@@ -328,6 +328,204 @@ func test_path_through_caves() -> bool:
 	return true
 
 
+## The three styled openings, as [cave, end].
+const ENTRANCES: Array[Array] = [[0, 0], [0, 1], [1, 0]]
+## Heights at which the free width is probed: ankles, belt, head.
+const PROBE_HEIGHTS: Array[float] = [0.3, 1.0, 1.9]
+## Smallest free width of a soldier column, in meters, and of the navigation
+## mesh across an opening (the agents keep their radius off the walls and need
+## 1.75 m of headroom, which the arch of the tunnel only gives in its middle).
+const MIN_FREE_WIDTH := 3.0
+const MIN_NAVIGATION_WIDTH := 2.5
+## The earthwork around an opening may add at most this much ground, in cubic
+## meters and as a rise: the openings are cut into the hill, not built on it.
+const MAX_FILL := 150.0
+const MAX_RISE := 1.0
+const CAPSULE_RADIUS := 0.35
+const CAPSULE_HEIGHT := 1.8
+const WALK_SPEED := 3.0
+
+
+## The three styled openings: a soldier column fits through (3 m of free floor
+## width at ankle, belt and head height), the middle stays free of collision,
+## the opening lies at the foot of a wall higher than the tunnel, and the
+## earthwork around it is a cut, not a fill.
+func test_cave_entrances_walkable_and_walled() -> bool:
+	for entry in ENTRANCES:
+		var tag := "cave %d end %d" % [entry[0], entry[1]]
+		var m := _mouth(entry[0], entry[1])
+		var mouth: Vector3 = m.position
+		var out: Vector3 = m.out
+		var right := Vector3(-out.z, 0.0, out.x)
+		# Free width from the mouth in to the first rings, at three heights.
+		# A ray that hits nothing is a failure, not a wide passage. The first
+		# meter inside is skipped: the rock skin of the mouth has no collider
+		# of its own, a ray lying in the seam between the tunnel and the
+		# terrain can slip through; the capsule walk covers that zone.
+		for u: float in [1.0, -1.0, -3.0, -6.0]:
+			for height: float in PROBE_HEIGHTS:
+				var c := mouth + out * u + Vector3.UP * height
+				var hit_l := _raycast(c, c - right * 12.0)
+				var hit_r := _raycast(c, c + right * 12.0)
+				var seen := not hit_l.is_empty() and not hit_r.is_empty()
+				var width := (hit_l.position as Vector3).distance_to(hit_r.position) if seen else 0.0
+				check(seen and width >= MIN_FREE_WIDTH, "%s: %.1f m free at u=%.0f, %.1f m high%s" % [tag, width, u, height, "" if seen else " (a ray hit nothing)"])
+		# The middle line is free from 8 m outside to 8 m inside.
+		var from := mouth + out * 8.0 + Vector3.UP * 1.6
+		var line := _raycast(from, from - out * 16.0)
+		check(line.is_empty(), "%s: nothing blocks the middle line (hit at %s)" % [tag, line.get("position", "-")])
+		# The opening is set into a wall that stands well above its top.
+		var top: float = m.top
+		var wall := _terrain.data.get_height(mouth - out * 4.0) - mouth.y
+		check(wall >= top + 3.0, "%s: the hill stands %.1f m above the floor 4 m inside (opening %.1f m)" % [tag, wall, top])
+		# Earthwork measured at build time: no fill.
+		var holder: Node = m.holder
+		check(float(holder.get_meta(&"fill")) <= MAX_FILL, "%s: %.0f m3 of ground added" % [tag, holder.get_meta(&"fill")])
+		check(float(holder.get_meta(&"max_rise")) <= MAX_RISE, "%s: the ground rises by %.2f m at most" % [tag, holder.get_meta(&"max_rise")])
+	return true
+
+
+## A capsule (0.35 m radius, 1.8 m high) walks at 3 m/s through each threshold on
+## lanes 0.45 m apart, in both directions: it must neither fall under the map nor
+## stop on the way.
+func test_capsule_walks_through_thresholds() -> bool:
+	for entry in ENTRANCES:
+		var m := _mouth(entry[0], entry[1])
+		var mouth: Vector3 = m.position
+		var out: Vector3 = m.out
+		var right := Vector3(-out.z, 0.0, out.x)
+		var lane_limit: float = float(m.half_width) - 0.8
+		for into in [true, false]:
+			var tag := "cave %d end %d, %s" % [entry[0], entry[1], "in" if into else "out"]
+			var from_u := 6.0 if into else -3.0
+			var to_u := -3.0 if into else 6.0
+			var heading := (-out if into else out) * WALK_SPEED
+			var bodies: Array[CharacterBody3D] = []
+			var lanes: Array[float] = []
+			var x := -lane_limit
+			while x <= lane_limit + 0.001:
+				var at := mouth + out * from_u + right * x
+				var ground := _raycast(at + Vector3.UP * 3.0, at + Vector3.DOWN * 4.0)
+				if ground.is_empty():
+					check(false, "%s: no ground under the start of lane %.2f" % [tag, x])
+					x += 0.45
+					continue
+				var body := CharacterBody3D.new()
+				var shape := CollisionShape3D.new()
+				var capsule := CapsuleShape3D.new()
+				capsule.radius = CAPSULE_RADIUS
+				capsule.height = CAPSULE_HEIGHT
+				shape.shape = capsule
+				body.add_child(shape)
+				# Only the world blocks it, not the other lanes.
+				body.collision_layer = 0
+				body.collision_mask = 1
+				body.floor_snap_length = 0.4
+				body.floor_max_angle = deg_to_rad(45.0)
+				tree.root.add_child(body)
+				body.global_position = (ground.position as Vector3) + Vector3.UP * (CAPSULE_HEIGHT * 0.5 + 0.05)
+				bodies.append(body)
+				lanes.append(x)
+				x += 0.45
+			var lowest: Array[float] = []
+			lowest.resize(bodies.size())
+			lowest.fill(INF)
+			var steps := int(ceil((absf(to_u - from_u) / WALK_SPEED) * Engine.physics_ticks_per_second)) + 20
+			for step in steps:
+				await tree.physics_frame
+				for k in bodies.size():
+					var body := bodies[k]
+					body.velocity = Vector3(heading.x, body.velocity.y - 20.0 / Engine.physics_ticks_per_second, heading.z)
+					body.move_and_slide()
+					lowest[k] = minf(lowest[k], body.global_position.y)
+			var fallen := 0
+			var stuck := 0
+			for k in bodies.size():
+				var body := bodies[k]
+				var progress := absf((body.global_position - (mouth + out * from_u + right * lanes[k])).dot(out))
+				if lowest[k] < mouth.y - 1.5:
+					fallen += 1
+				elif progress < absf(to_u - from_u) - 1.0:
+					stuck += 1
+					print("  stuck: %s lane %.2f after %.1f m of %.1f" % [tag, lanes[k], progress, absf(to_u - from_u)])
+				body.queue_free()
+			check_eq(fallen, 0, "%s: no lane falls under the map (%d lanes)" % [tag, bodies.size()])
+			check_eq(stuck, 0, "%s: no lane stops on the way" % tag)
+	return true
+
+
+## Through the ridge cave starting from outside the notches, in both directions.
+func test_path_through_ridge_entrances() -> bool:
+	await _wait_navigation()
+	var a := _mouth(0, 0)
+	var b := _mouth(0, 1)
+	var from := Vector2(a.position.x + a.out.x * 12.0, a.position.z + a.out.z * 12.0)
+	var to := Vector2(b.position.x + b.out.x * 12.0, b.position.z + b.out.z * 12.0)
+	var path := _path(from, to)
+	check(_reaches(path, to), "a path joins the two notches of the ridge cave")
+	check(_underground(path) > 10, "it goes through the tunnel (%d points underground)" % _underground(path))
+	var back := _path(to, from)
+	check(_reaches(back, from), "and back")
+	var g := _mouth(1, 0)
+	var grotto_from := Vector2(g.position.x + g.out.x * 12.0, g.position.z + g.out.z * 12.0)
+	var inside := Vector2(g.position.x - g.out.x * 12.0, g.position.z - g.out.z * 12.0)
+	var in_path := _path(grotto_from, inside, g.position.y)
+	check(_reaches(in_path, inside), "the west grotto is reachable from its notch")
+	return true
+
+
+## Width of the navigation mesh across each opening: the agents need room to
+## pass two abreast (a branch of the old design lost half of it at the threshold).
+func test_navigation_width_at_thresholds() -> bool:
+	await _wait_navigation()
+	var nav_map := _map.get_world_3d().navigation_map
+	for entry in ENTRANCES:
+		var m := _mouth(entry[0], entry[1])
+		var mouth: Vector3 = m.position
+		var out: Vector3 = m.out
+		var right := Vector3(-out.z, 0.0, out.x)
+		var needed := MIN_NAVIGATION_WIDTH
+		for u: float in [3.0, 1.0, 0.0, -1.0, -3.0]:
+			var width := _navigation_width(nav_map, mouth + out * u, right, float(m.half_width) + 3.0)
+			check(width >= needed, "cave %d end %d: %.2f m of navigation mesh at u=%.0f (at least %.2f m)" % [entry[0], entry[1], width, u, needed])
+	return true
+
+
+## Width of the walkable run of navigation mesh containing the center of a
+## lateral line, probed every 0.25 m.
+func _navigation_width(nav_map: RID, center: Vector3, right: Vector3, reach: float) -> float:
+	var walkable := func(x: float) -> bool:
+		var p: Vector3 = center + right * x
+		var ground := _raycast(p + Vector3.UP * 3.0, p + Vector3.DOWN * 4.0)
+		if ground.is_empty():
+			return false
+		var on_ground: Vector3 = ground.position
+		var closest := NavigationServer3D.map_get_closest_point(nav_map, on_ground)
+		return Vector2(closest.x - on_ground.x, closest.z - on_ground.z).length() < 0.2 and absf(closest.y - on_ground.y) < 0.6
+	if not walkable.call(0.0):
+		return 0.0
+	var left := 0.0
+	while left > -reach and walkable.call(left - 0.25):
+		left -= 0.25
+	var rite := 0.0
+	while rite < reach and walkable.call(rite + 0.25):
+		rite += 0.25
+	return rite - left
+
+
+## Floor point, outward direction, half width and top of the opening `end` of a
+## cave, read from the metadata of the entrance node built with the map.
+func _mouth(cave_index: int, end: int) -> Dictionary:
+	var holder := _map.get_node("Caves/Cave%d/Entrance%d" % [cave_index, end])
+	return {
+		"position": holder.get_meta(&"mouth") as Vector3,
+		"out": holder.get_meta(&"out") as Vector3,
+		"half_width": holder.get_meta(&"half_width"),
+		"top": holder.get_meta(&"top"),
+		"holder": holder,
+	}
+
+
 func test_trunks_cut_from_navigation() -> bool:
 	await _wait_navigation()
 	var nav_map := _map.get_world_3d().navigation_map
@@ -392,10 +590,13 @@ func _underground(path: PackedVector3Array) -> int:
 
 
 func _cave_floor_y(cave_index: int) -> float:
+	return _cave_floor_y_at(cave_index, _layout.caves[cave_index].points[0])
+
+
+func _cave_floor_y_at(cave_index: int, p0: Vector3) -> float:
 	var mesh: Mesh = (_map.get_node("Caves/Cave%d" % cave_index) as MeshInstance3D).mesh
 	var floor_arrays := mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = floor_arrays[Mesh.ARRAY_VERTEX]
-	var p0 := _layout.caves[cave_index].points[0]
 	var best := INF
 	var y := 0.0
 	for v in vertices:
