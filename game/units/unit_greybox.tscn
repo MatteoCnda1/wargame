@@ -1,0 +1,50 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://game/units/unit.gd" id="1"]
+[ext_resource type="Script" path="res://game/units/components/locomotion.gd" id="2"]
+[ext_resource type="Script" path="res://game/units/components/health.gd" id="3"]
+[ext_resource type="Script" path="res://game/units/components/stamina.gd" id="4"]
+[ext_resource type="Script" path="res://game/units/components/equipment.gd" id="5"]
+[ext_resource type="Script" path="res://game/units/components/combat_controller.gd" id="6"]
+[ext_resource type="Script" path="res://game/units/components/hitboxes.gd" id="7"]
+[ext_resource type="Script" path="res://game/units/greybox/greybox_visual.gd" id="8"]
+[ext_resource type="Resource" path="res://game/data/units/infantry_stats.tres" id="9"]
+[ext_resource type="Resource" path="res://game/data/combat/arming_sword.tres" id="10"]
+[ext_resource type="Resource" path="res://game/data/combat/round_shield.tres" id="11"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_unit"]
+radius = 0.35
+height = 1.8
+
+[node name="Unit" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 7
+script = ExtResource("1")
+stats = ExtResource("9")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_unit")
+
+[node name="Locomotion" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Stamina" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Equipment" type="Node" parent="."]
+script = ExtResource("5")
+weapon = ExtResource("10")
+shield = ExtResource("11")
+
+[node name="CombatController" type="Node" parent="."]
+script = ExtResource("6")
+
+[node name="Hitboxes" type="Node" parent="."]
+script = ExtResource("7")
+
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("8")

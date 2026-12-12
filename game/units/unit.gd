@@ -97,8 +97,18 @@ func _ready() -> void:
 	if report_setup_errors:
 		for message: String in setup_errors:
 			push_error(message)
+	combat_state_changed.connect(_on_state_for_threats)
 	CombatResolver.ensure(get_tree())
 	set_physics_process(auto_tick)
+
+
+func _exit_tree() -> void:
+	UnitThreats.set_threat(self, false)
+
+
+## Tells the damage zones of the units next to us that a blade is coming (see UnitThreats).
+func _on_state_for_threats(state: CombatState) -> void:
+	UnitThreats.set_threat(self, state == CombatState.WINDUP or state == CombatState.ACTIVE)
 
 
 func _physics_process(_delta: float) -> void:
@@ -267,6 +277,7 @@ func respawn(at: Transform3D) -> void:
 	health.reset()
 	stamina.reset()
 	combat.reset()
+	UnitThreats.set_threat(self, false)
 	locomotion.reset()
 	hitboxes.set_enabled(true)
 	if visual.has_method("reset_visual"):

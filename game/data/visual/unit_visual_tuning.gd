@@ -95,17 +95,23 @@ extends Resource
 @export var lod_manual_interval_ticks: int = 4
 
 @export_group("Hit zones and blade")
-## Zones are only kept up to date while a unit that is winding up or swinging is this close (m).
-@export var hit_zone_alert_radius: float = 4.5
+## Zones are only kept up to date while a unit that is winding up or swinging is close: closer than
+## the reach of its weapon (grip + blade + `hit_zone_arm_reach`) plus `hit_zone_alert_margin` (m),
+## which covers the steps it takes during the swing. `hit_zone_default_reach` for a unit with no weapon.
+@export var hit_zone_arm_reach: float = 0.7
+@export var hit_zone_alert_margin: float = 1.8
+@export var hit_zone_default_reach: float = 2.0
 ## Ticks the zones stay on after the last close threat (a swing may still be in flight).
 @export var hit_zone_hold_ticks: int = 20
 @export var hit_zones: Array[HitZoneData] = []
-## Extra blade poses recorded inside a tick while a swing is ACTIVE (see `blade_samples()`).
-@export_range(1, 8) var blade_sub_samples: int = 3
 
 @export_group("Sockets")
 ## Eye position relative to the Head bone at rest, in model space (+Z is forward in the glTF).
 @export var eye_offset: Vector3 = Vector3(0.0, 0.085, 0.09)
+## The `head` socket (eyes of the first person camera) never goes farther than this from the axis
+## of the unit's capsule, horizontally (m): the camera must not go through a wall the capsule stands
+## against. The Head bone and the head hit zone are not limited.
+@export var eye_max_offset: float = 0.30
 ## Grip in the hand (the socket origin is the pommel; the grip centre sits 0.1 m along the blade): offset from the Hand bone and rotation (Euler degrees) in bone space.
 @export var weapon_offset: Vector3 = Vector3(-0.1, 0.08, 0.03)
 @export var weapon_rotation_degrees: Vector3 = Vector3(0.0, 0.0, -90.0)

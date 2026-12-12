@@ -26,6 +26,7 @@ enum AttackKind { LIGHT, HEAVY }
 const TICK_DELTA: float = 1.0 / 60.0
 const DEFAULT_TUNING: UnitVisualTuning = preload("res://game/data/visual/unit_visual_tuning.tres")
 const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_humanoid.tres")
+const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
 const SWORD_SCENE: PackedScene = preload("res://game/units/visual/greybox_sword.tscn")
 const SHIELD_SCENE: PackedScene = preload("res://game/units/visual/greybox_shield.tscn")
 const HANDS_CLIP: StringName = &"hands_grip"
@@ -39,13 +40,12 @@ enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
 
 @export var tuning: UnitVisualTuning = DEFAULT_TUNING
 @export var ragdoll_profile: RagdollProfile = DEFAULT_RAGDOLL
+@export var gear_profile: DroppedGearProfile = DEFAULT_GEAR
 @export var show_weapon: bool = true
 @export var show_shield: bool = true
 
 ## Simulated ragdolls, oldest first (TECH §2.2: 20 at most, further deaths play the death clip).
 static var _active_ragdolls: Array[UnitVisual] = []
-## Visuals that are winding up or swinging: the hit zones of the units next to them are kept up to date.
-static var _threats: Array[UnitVisual] = []
 static var _marker_cache: Dictionary = {}
 
 var _unit: Object
@@ -68,6 +68,11 @@ var _weapon_socket: Node3D
 var _shield_socket: Node3D
 var _sword: Node3D
 var _shield_node: Node3D
+## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
+var _hand_velocity: Vector3 = Vector3.ZERO
+var _dropped: Array[DroppedGear] = []
+var _weapon_grip: float = SWORD_GRIP
+var _weapon_blade: float = SWORD_BLADE
 
 var _walk_speed: float = 0.0
 var _run_speed: float = 0.0
@@ -105,8 +110,13 @@ var _in_sprint: Variant = null
 var _last_seek: float = 0.0
 var _last_seek_clip: String = ""
 var _blade_from: float = -1.0
-var _blade_samples: Array[Transform3D] = []
+## What weapon_blade_samples() needs: the seek state of the last ACTIVE evaluation and the clip times
+## of the previous and of the current tick (empty state = no samples).
+var _sample_state: StringName = &""
+var _sample_to: float = 0.0
 var _threat_hold: int = 0
+## Physics frame of the last advance_pose(): the visual never steps twice in a frame.
+var _advanced_frame: int = -1
 
 var _dead: bool = false
 var _died: bool = false
@@ -140,7 +150,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_active_ragdolls.erase(self)
-	_threats.erase(self)
+	_set_threat(false)
 
 
 func _build_tree(walk: float, run: float, crouch: float) -> void:
@@ -207,8 +217,10 @@ func _make_socket(socket_name: StringName, bone_name: String, local: Transform3D
 
 ## Puts the sockets on their bones. BoneAttachment3D would follow one frame late, after the
 ## physics tick that reads the blade: the sockets are placed by hand here.
-func _update_sockets() -> void:
+func _update_sockets(elapsed: float = TICK_DELTA) -> void:
+	var hand_before: Vector3 = _weapon_socket.position
 	_place_socket(&"weapon_r")
+	_hand_velocity = (_weapon_socket.position - hand_before) / maxf(elapsed, 0.0001)
 	_place_socket(&"shield_l")
 	if _lod == 0 or _head_stale: # eyes of the camera: LOD 1 and 2 only refresh them on demand
 		_head_stale = false
@@ -220,6 +232,21 @@ func _place_socket(socket_name: StringName) -> void:
 	(_sockets[socket_name] as Node3D).transform = _skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D)
 
 
+## The `head` socket is the eye point of the first person camera, not the head bone: it keeps the
+## height and the heading of the neck but never leaves a cylinder of `eye_max_offset` around the
+## axis of the unit's capsule, whatever the animation does with the upper body (a lunge, a dodge,
+## a fall), so the camera does not go through a wall the capsule stands against. The head bone and
+## the head hit zone stay free. Call after the pivot lean is applied (it moves the skeleton).
+func _stabilize_eyes() -> void:
+	var eyes: Node3D = _sockets[&"head"]
+	var origin: Vector3 = eyes.global_position
+	var axis: Vector3 = global_position
+	var flat := Vector2(origin.x - axis.x, origin.z - axis.z)
+	if flat.length_squared() > tuning.eye_max_offset * tuning.eye_max_offset:
+		flat = flat.limit_length(tuning.eye_max_offset)
+		eyes.global_position = Vector3(axis.x + flat.x, origin.y, axis.z + flat.y)
+
+
 func _update_weapon_socket() -> void:
 	var entry: Array = _socket_bones[&"weapon_r"]
 	_weapon_socket.transform = _skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D)
@@ -227,15 +254,7 @@ func _update_weapon_socket() -> void:
 
 ## Sizes the sword from the weapon data (node transforms: the meshes are shared resources).
 func _set_blade(grip: float, blade: float) -> void:
-	var grip_node := _sword.get_node("Grip") as Node3D
-	grip_node.scale = Vector3(1.0, grip / SWORD_GRIP, 1.0)
-	grip_node.position = Vector3(0.0, grip * 0.5, 0.0)
-	(_sword.get_node("Guard") as Node3D).position = Vector3(0.0, grip, 0.0)
-	var blade_node := _sword.get_node("Blade") as Node3D
-	blade_node.scale = Vector3(1.0, blade / SWORD_BLADE, 1.0)
-	blade_node.position = Vector3(0.0, grip + blade * 0.5, 0.0)
-	_trace_points[0].position = Vector3(0.0, grip, 0.0)
-	_trace_points[1].position = Vector3(0.0, grip + blade, 0.0)
+	DroppedGear.fit_sword(_sword, grip, blade, _trace_points)
 
 
 ## Socket node by name: `weapon_r` (right hand, origin at the pommel), `shield_l` (left forearm),
@@ -250,17 +269,35 @@ func weapon_trace_points() -> Array[Node3D]:
 	return _trace_points
 
 
-## Blade poses recorded inside the last tick, oldest first, the final pose of the tick excluded
-## (that one is `weapon_trace_points()`). World transforms of the `weapon_r` socket; put
-## `blade_local_points()` through them to get the guard and the tip. Empty unless the swing is
-## ACTIVE and the pose was evaluated this tick (LOD 0). Optional for the simulation.
-func blade_samples() -> Array[Transform3D]:
-	return _blade_samples
-
-
-## Guard and tip in the space of the `weapon_r` socket.
-func blade_local_points() -> PackedVector3Array:
-	return PackedVector3Array([_trace_points[0].position, _trace_points[1].position])
+## `count` blades between the pose of the previous tick and the pose of this one, as world positions
+## [guard, tip] x count, oldest first, the final pose excluded (that one is `weapon_trace_points()`).
+## This is the optional interface of the weapon trace (docs/TECH.md §5.1): the swept blade follows the
+## real arc of the clip instead of a straight interpolation. Only while the swing is ACTIVE and the
+## pose was evaluated this tick (animation LOD 0); empty otherwise (the unit then interpolates). The
+## clip is sampled again between the two times and put back, so this costs a few tree evaluations
+## per swinging unit, once per tick.
+func weapon_blade_samples(count: int) -> PackedVector3Array:
+	var samples := PackedVector3Array()
+	if count < 1 or _sample_state == &"" or _blade_from < 0.0 or _blade_from >= _sample_to:
+		return samples
+	var seek: StringName = UnitAnimationTree.seek_path(_sample_state)
+	var guard_local: Vector3 = _sword.transform * _trace_points[0].position
+	var tip_local: Vector3 = _sword.transform * _trace_points[1].position
+	for k: int in range(1, count + 1):
+		_tree.set(seek, lerpf(_blade_from, _sample_to, float(k) / float(count + 1)))
+		_tree.advance(0.0)
+		if _twist.active:
+			_skeleton.advance(0.0)
+		_update_weapon_socket()
+		var world: Transform3D = _weapon_socket.global_transform
+		samples.append(world * guard_local)
+		samples.append(world * tip_local)
+	_tree.set(seek, _sample_to)
+	_tree.advance(0.0)
+	if _twist.active:
+		_skeleton.advance(0.0)
+	_update_weapon_socket()
+	return samples
 
 
 ## Bone name -> hit zone (`Unit.Zone` value).
@@ -350,11 +387,16 @@ func bind_unit(unit: Object) -> void:
 	var equipment: Object = _read(&"equipment") as Object
 	var weapon: Object = equipment.get(&"weapon") as Object if equipment != null else null
 	if weapon != null:
-		_set_blade(float(weapon.get(&"grip_length")), float(weapon.get(&"blade_length")))
+		_weapon_grip = float(weapon.get(&"grip_length"))
+		_weapon_blade = float(weapon.get(&"blade_length"))
+		_set_blade(_weapon_grip, _weapon_blade)
 	create_hitboxes()
 	for node: Node3D in _zones.nodes:
 		node.set(&"unit", unit)
 	_dirty = true
+	# Sockets last, so the first tick already finds them on their bones (not at the unit's feet).
+	_update_sockets()
+	_stabilize_eyes()
 
 
 func unbind() -> void:
@@ -446,15 +488,51 @@ func _on_died(info: Variant = null) -> void:
 		_enter_dead()
 	if _ragdoll == Ragdoll.NONE:
 		_death_impulse = _push_from(info)
+	_drop_gear()
+
+
+## The sword leaves the hand when the unit dies and falls as a rigid body, with the velocity of the
+## blade plus a share of the death push. The shield stays strapped to the forearm: it follows the
+## ragdoll (or the death clip) with its bone. Visual only: nothing here touches the simulation.
+func _drop_gear() -> void:
+	if not show_weapon or not _sword.visible or gear_profile == null:
+		return
+	var parent: Node = _gear_parent()
+	if parent == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_unit_id, 11])
+	var launch: Vector3 = _unit_velocity() + (_skeleton.global_basis * _hand_velocity) * gear_profile.hand_velocity_share \
+			+ _death_impulse / ragdoll_profile.total_mass() * gear_profile.push_velocity_scale
+	var tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.sword_spin
+	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform, _weapon_grip, _weapon_blade, launch, tumble, gear_profile))
+	_sword.visible = false
+
+
+func _gear_parent() -> Node:
+	if _unit is Node and (_unit as Node).get_parent() != null:
+		return (_unit as Node).get_parent()
+	return get_parent()
+
+
+func _release_gear() -> void:
+	for piece: DroppedGear in _dropped:
+		if is_instance_valid(piece):
+			piece.queue_free()
+	_dropped.clear()
+	_sword.visible = show_weapon
 
 
 func _enter_dead() -> void:
 	_corpse = Corpse.DYING
 	_death_ticks = 0
-	_threats.erase(self)
+	_set_threat(false)
 	_threat_hold = 0
 	_zones.set_active(false) # a corpse is not hit again (the simulation also switches the zones off)
 	_dirty = true
+	# The simulation stops ticking a corpse once it has settled: the visual finishes its own death
+	# (clip, ragdoll, freeze) from its physics process.
+	set_physics_process(true)
 
 
 func _info_get(info: Variant, key: StringName) -> Variant:
@@ -513,8 +591,14 @@ func _facing_basis() -> Basis:
 
 func _physics_process(_delta: float) -> void:
 	if _externally_driven:
-		set_physics_process(false)
-		return
+		# Driven by the unit while it lives. A dead body is no longer ticked for long (the unit
+		# settles after `corpse_settle_ticks`), but its ragdoll and its death clip must go on to the
+		# end: the visual steps itself, except in a frame where the unit already did.
+		if not _dead or _corpse == Corpse.DONE or _ragdoll == Ragdoll.FROZEN:
+			set_physics_process(false)
+			return
+		if _advanced_frame == Engine.get_physics_frames():
+			return
 	_step()
 
 
@@ -523,7 +607,8 @@ func _physics_process(_delta: float) -> void:
 func advance_pose() -> void:
 	if not _externally_driven:
 		_externally_driven = true
-		set_physics_process(false)
+		set_physics_process(_dead)
+	_advanced_frame = Engine.get_physics_frames()
 	_step()
 
 
@@ -534,7 +619,7 @@ func _step() -> void:
 		return
 	if _unit == null or not is_instance_valid(_unit):
 		return
-	_blade_samples.clear()
+	_sample_state = &""
 	var combat: int = _combat_state()
 	_track_threat(combat)
 	if _corpse != Corpse.ALIVE:
@@ -542,6 +627,10 @@ func _step() -> void:
 		if _corpse == Corpse.DONE or _ragdoll != Ragdoll.NONE:
 			return
 	if _lod >= 2:
+		# The pose is frozen, but the unit stays hittable next to a blade: its zones wake up where
+		# the frozen pose has them.
+		if _unit != null and not _dead and (not UnitThreats.attackers.is_empty() or _zones.active):
+			_update_zones()
 		return
 	_pending_ticks += 1
 	if _lod == 1 and not _dirty and (_tick + _unit_id) % maxi(tuning.lod_manual_interval_ticks, 1) != 0:
@@ -549,13 +638,15 @@ func _step() -> void:
 	_evaluate(combat)
 
 
+## Registers the bound unit as somebody who can hit the units next to it. The real `Unit` does it
+## itself (whatever its visual); this covers stand-ins of the unit that only the visual sees.
 func _track_threat(combat: int) -> void:
-	var threatening: bool = (combat == CombatState.WINDUP or combat == CombatState.ACTIVE) and not _dead
-	var index: int = _threats.find(self)
-	if threatening and index < 0:
-		_threats.append(self)
-	elif not threatening and index >= 0:
-		_threats.remove_at(index)
+	_set_threat((combat == CombatState.WINDUP or combat == CombatState.ACTIVE) and not _dead)
+
+
+func _set_threat(threatening: bool) -> void:
+	if _unit is Node3D:
+		UnitThreats.set_threat(_unit as Node3D, threatening)
 
 
 ## Reads what the evaluation needs from the unit, once.
@@ -585,12 +676,14 @@ func _evaluate(combat: int) -> void:
 		_enter_state(state, restart)
 	var seek_time: float = _drive_parameters(state, combat, delta)
 	if combat == CombatState.ACTIVE and _lod == 0 and UnitAnimationTree.SEEK_STATES.has(state):
-		_sample_blade(state, seek_time)
+		_sample_state = state
+		_sample_to = seek_time
 	_tree.advance(delta)
 	if _twist.active:
 		_skeleton.advance(0.0) # runs the strafe twist and settles the bone poses
-	_update_sockets()
+	_update_sockets(delta)
 	_apply_shakes(state, combat)
+	_stabilize_eyes()
 	_update_zones()
 
 
@@ -819,21 +912,6 @@ func _markers(clip_name: String, clip: Animation) -> Vector2:
 	return _marker_cache[clip_name]
 
 
-## Intermediate blade poses of an ACTIVE tick: the clip is sampled between the time of the previous
-## tick and the time of this one, so a fast swing does not step through a target.
-func _sample_blade(state: StringName, time: float) -> void:
-	var from: float = _blade_from
-	var samples: int = tuning.blade_sub_samples
-	if from < 0.0 or from >= time:
-		return
-	for k: int in range(1, samples + 1):
-		_tree.set(UnitAnimationTree.seek_path(state), lerpf(from, time, float(k) / float(samples + 1)))
-		_tree.advance(0.0)
-		_update_weapon_socket()
-		_blade_samples.append(_weapon_socket.global_transform)
-	_tree.set(UnitAnimationTree.seek_path(state), time)
-
-
 # ---------------------------------------------------------------- body motion
 
 ## Block impact: the shield jerks back and tilts, the body recoils. Dodge: the body leans.
@@ -858,7 +936,12 @@ func _apply_shakes(state: StringName, combat: int) -> void:
 
 # ---------------------------------------------------------------- hit zones
 
-## The zones follow their bones only while a unit that is winding up or swinging is close.
+## The zones follow their bones only while somebody who can hit this unit is winding up or swinging
+## close to it: closer than the reach of that attacker's weapon plus `hit_zone_alert_margin`
+## (UnitThreats: the attacker needs no UnitVisual). They stay on `hit_zone_hold_ticks` after that.
+## No `force_update_transform()` here: the physics server must see this tick's pose only at the end
+## of the frame, like every other unit, or the order in which units tick would decide who hits whom
+## (docs/TECH.md §5.1, resolver at the end of the tick).
 func _update_zones() -> void:
 	if _zones.nodes.is_empty():
 		return
@@ -866,12 +949,7 @@ func _update_zones() -> void:
 	if _dead:
 		_threat_hold = 0
 	else:
-		var radius_squared: float = tuning.hit_zone_alert_radius * tuning.hit_zone_alert_radius
-		var here: Vector3 = global_position
-		for threat: UnitVisual in _threats:
-			if threat != self and here.distance_squared_to(threat.global_position) < radius_squared:
-				near = true
-				break
+		near = _threat_near()
 	if near:
 		_threat_hold = tuning.hit_zone_hold_ticks
 	elif _threat_hold > 0:
@@ -882,9 +960,20 @@ func _update_zones() -> void:
 			_zones.update()
 		else:
 			_zones.set_active(true)
-		_zones.flush()
 	elif _zones.active:
 		_zones.set_active(false)
+
+
+func _threat_near() -> bool:
+	var here: Vector3 = global_position
+	for threat: Node3D in UnitThreats.attackers:
+		if threat == _unit or not is_instance_valid(threat):
+			continue
+		var reach: float = UnitThreats.reach_of(threat, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach)
+		var radius: float = reach + tuning.hit_zone_alert_margin
+		if here.distance_squared_to(threat.global_position) < radius * radius:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- death and ragdoll
@@ -935,7 +1024,7 @@ func start_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 	_corpse = Corpse.DYING
 	_ragdoll_ticks = 0
 	_rest_ticks = 0
-	_threats.erase(self)
+	_set_threat(false)
 	_zones.set_active(false)
 	_tree.active = false
 	_twist.active = false
@@ -963,6 +1052,54 @@ func _unit_velocity() -> Vector3:
 	return v if v is Vector3 else Vector3.ZERO
 
 
+## Pose of every bone in skeleton space as the simulated bodies hold it. `get_bone_global_pose()`
+## cannot be used while the ragdoll runs: it still returns the pose of the clip, the simulator only
+## changes what is drawn. The bones with a body take the transform of the body (its offset removed);
+## the others (hands, neck, toes, fingers) keep their local pose under their parent.
+func _ragdoll_globals() -> Array[Transform3D]:
+	var count: int = _skeleton.get_bone_count()
+	var globals: Array[Transform3D] = []
+	globals.resize(count)
+	var known := PackedByteArray()
+	known.resize(count)
+	var to_skeleton: Transform3D = _skeleton.global_transform.affine_inverse()
+	for body: PhysicalBone3D in ragdoll_bodies():
+		var bone: int = _skeleton.find_bone(body.bone_name)
+		if bone >= 0:
+			var pose: Transform3D = to_skeleton * body.global_transform * body.body_offset.affine_inverse()
+			pose.basis = pose.basis.orthonormalized()
+			globals[bone] = pose
+			known[bone] = 1
+	var remaining: int = count
+	for bone: int in count:
+		remaining -= known[bone]
+	var guard: int = 0
+	while remaining > 0 and guard < count:
+		guard += 1
+		for bone: int in count:
+			if known[bone] == 1:
+				continue
+			var parent: int = _skeleton.get_bone_parent(bone)
+			if parent < 0:
+				globals[bone] = _skeleton.get_bone_pose(bone)
+			elif known[parent] == 1:
+				globals[bone] = globals[parent] * _skeleton.get_bone_pose(bone)
+			else:
+				continue
+			known[bone] = 1
+			remaining -= 1
+	return globals
+
+
+## Keeps the sockets (shield, eyes) on their bones while the bodies move.
+func _follow_ragdoll_sockets() -> void:
+	var globals: Array[Transform3D] = _ragdoll_globals()
+	for socket_name: StringName in [&"shield_l", &"head", &"weapon_r"]:
+		var entry: Array = _socket_bones[socket_name]
+		(_sockets[socket_name] as Node3D).transform = globals[entry[0]] * (entry[1] as Transform3D)
+	_stabilize_eyes()
+
+
 ## Keeps the ragdoll where it lies, stops simulating it and frees the simulator (a frozen corpse
 ## costs nothing).
 func freeze_ragdoll() -> void:
@@ -970,21 +1107,21 @@ func freeze_ragdoll() -> void:
 		return
 	_ragdoll = Ragdoll.FROZEN
 	_active_ragdolls.erase(self)
-	var count: int = _skeleton.get_bone_count()
-	var globals: Array[Transform3D] = []
-	for bone: int in count:
-		globals.append(_skeleton.get_bone_global_pose(bone))
+	var globals: Array[Transform3D] = _ragdoll_globals()
 	_simulator.physical_bones_stop_simulation()
 	_simulator.queue_free()
 	_simulator = null
 	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	# Bake the lying pose into the bone poses so nothing has to be simulated or evaluated again.
-	for bone: int in count:
+	for bone: int in globals.size():
 		var parent: int = _skeleton.get_bone_parent(bone)
 		var local: Transform3D = globals[bone] if parent < 0 else globals[parent].affine_inverse() * globals[bone]
 		_skeleton.set_bone_pose_position(bone, local.origin)
 		_skeleton.set_bone_pose_rotation(bone, local.basis.orthonormalized().get_rotation_quaternion())
 		_skeleton.set_bone_pose_scale(bone, Vector3.ONE)
+	_update_sockets()
+	_stabilize_eyes()
+	set_physics_process(not _externally_driven)
 
 
 ## Simulated bodies (empty before the ragdoll starts).
@@ -1009,6 +1146,7 @@ func ragdoll_max_speed() -> float:
 func _ragdoll_step() -> void:
 	if _ragdoll != Ragdoll.SIMULATING:
 		return
+	_follow_ragdoll_sockets()
 	_ragdoll_ticks += 1
 	if _ragdoll_ticks >= _ticks(tuning.ragdoll_max_time):
 		freeze_ragdoll()
@@ -1025,12 +1163,12 @@ func _ragdoll_step() -> void:
 
 ## Back to a living pose (the unit respawned): ragdoll stopped, pose reset, zones back.
 func reset_visual() -> void:
+	_release_gear()
 	if _simulator != null:
 		_simulator.physical_bones_stop_simulation()
 		_simulator.queue_free()
 		_simulator = null
 	_active_ragdolls.erase(self)
-	_threats.erase(self)
 	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	_skeleton.reset_bone_poses()
 	_apply_grip()
@@ -1049,7 +1187,9 @@ func reset_visual() -> void:
 	_pivot.position = Vector3.ZERO
 	_pivot.rotation = Vector3.ZERO
 	_pending_ticks = 0
-	_blade_samples.clear()
+	_sample_state = &""
+	_hand_velocity = Vector3.ZERO
+	_advanced_frame = -1
 	_twist.active = _lod == 0
 	_tree.active = _lod < 2
 	_params.clear()
@@ -1060,3 +1200,8 @@ func reset_visual() -> void:
 	_zones.set_active(false, true) # the respawn has just switched every zone on: back to the gating
 	_threat_hold = 0
 	_last_seek_clip = ""
+	_set_threat(false)
+	set_physics_process(not _externally_driven)
+	_head_stale = true
+	_update_sockets()
+	_stabilize_eyes()
