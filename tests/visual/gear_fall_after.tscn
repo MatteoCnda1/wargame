@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://tests/visual/gear_fall_demo.tscn" id="1"]
+
+[node name="GearFallAfter" instance=ExtResource("1")]
+label = "AFTER: the sword falls, the shield follows the arm"

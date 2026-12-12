@@ -7,6 +7,9 @@ extends Node3D
 const VISUAL_SCENE: PackedScene = preload("res://game/units/visual/unit_visual.tscn")
 const DEATH_TICK: int = 70
 
+## Text in the corner of the picture ("BEFORE" / "AFTER" when two takes are put side by side).
+@export var label: String = ""
+
 var _units: Array[FakeUnit] = []
 var _directions: Array[Vector3] = [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-0.3, 0, -1)]
 var _tick: int = 0
@@ -71,9 +74,7 @@ func _ready() -> void:
 	_caption.add_theme_font_size_override("font_size", 34)
 	_caption.add_theme_color_override("font_outline_color", Color.BLACK)
 	_caption.add_theme_constant_override("outline_size", 8)
-	var args := OS.get_cmdline_user_args()
-	if args.has("--label") and args.find("--label") + 1 < args.size():
-		_caption.text = args[args.find("--label") + 1]
+	_caption.text = label
 	layer.add_child(_caption)
 
 
