@@ -13,6 +13,11 @@ var spine_counter: float = 1.0
 
 const SPINE_BONES: PackedStringArray = ["Spine", "Chest", "UpperChest"]
 
+# Bone indices, looked up once (find_bone is a string search).
+var _hips: int = -1
+var _spine: PackedInt32Array = PackedInt32Array()
+var _resolved_for: Skeleton3D
+
 
 func _process_modification() -> void:
 	if absf(twist) < 0.001:
@@ -20,14 +25,21 @@ func _process_modification() -> void:
 	var skeleton: Skeleton3D = get_skeleton()
 	if skeleton == null:
 		return
-	var hips: int = skeleton.find_bone("Hips")
-	if hips < 0:
+	if _resolved_for != skeleton:
+		_resolve(skeleton)
+	if _hips < 0:
 		return
-	var yaw := Quaternion(Vector3.UP, twist)
-	skeleton.set_bone_pose_rotation(hips, yaw * skeleton.get_bone_pose_rotation(hips))
-	var share: float = -twist * spine_counter / float(SPINE_BONES.size())
-	var counter := Quaternion(Vector3.UP, share)
+	skeleton.set_bone_pose_rotation(_hips, Quaternion(Vector3.UP, twist) * skeleton.get_bone_pose_rotation(_hips))
+	var counter := Quaternion(Vector3.UP, -twist * spine_counter / float(SPINE_BONES.size()))
+	for bone: int in _spine:
+		skeleton.set_bone_pose_rotation(bone, counter * skeleton.get_bone_pose_rotation(bone))
+
+
+func _resolve(skeleton: Skeleton3D) -> void:
+	_resolved_for = skeleton
+	_hips = skeleton.find_bone("Hips")
+	_spine = PackedInt32Array()
 	for bone_name: String in SPINE_BONES:
 		var bone: int = skeleton.find_bone(bone_name)
 		if bone >= 0:
-			skeleton.set_bone_pose_rotation(bone, counter * skeleton.get_bone_pose_rotation(bone))
+			_spine.append(bone)

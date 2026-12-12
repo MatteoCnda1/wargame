@@ -2,23 +2,27 @@ class_name FakeUnit
 extends Node3D
 ## Stand-in for the simulation `Unit`: exposes the properties and signals of the contract in
 ## docs/TECH.md §5.1, so UnitVisual can be built, tested and filmed without the simulation.
-## It moves its own position from `velocity` and can run a list of timed steps (see `play()`).
+## It moves its own position from `velocity`, turns itself to `look_yaw` like the real unit, and
+## can run a list of timed steps (see `play()`). Like the real unit it calls the visual's
+## `advance_pose()` at the end of each `simulate_tick()`; `auto_tick` ticks it from physics.
+## Contract conventions: Vector2 directions have forward = +y; forward in the world is -Z.
 
 enum CombatState { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, BLOCK_IMPACT, DODGING, STAGGERED, DEAD }
 enum AttackKind { LIGHT, HEAVY }
 
 signal combat_state_changed(state: int)
 signal attack_started(kind: int, combo_index: int)
+signal attack_upgraded(kind: int)
 signal hit_landed(info: Dictionary)
-signal hit_received(info: Dictionary)
-signal blocked(info: Dictionary)
+signal hit_received(info: Variant)
+signal blocked(info: Variant)
 signal jumped
 signal landed(fall_speed: float)
 signal footstep(foot: int)
 signal health_changed(value: float, max_value: float)
 signal stamina_changed(value: float, max_value: float)
 signal exhausted
-signal died(info: Dictionary)
+signal died(info: Variant)
 ## Emitted when a scripted step starts (label of the step), for the showcase caption.
 signal step_started(label: String)
 signal script_finished
@@ -39,6 +43,13 @@ var dodge_direction: Vector2 = Vector2.ZERO
 var health: float = 100.0
 var stamina: float = 100.0
 var airborne: bool = false
+var auto_tick: bool = true
+var sim_tick: int = 0
+## Optional UnitStats-like object (walk_speed, run_speed, crouch_speed) and equipment.
+var stats: Object
+var equipment: Object
+## The visual that `simulate_tick()` advances (found by name `Visual` when left empty).
+var visual: Node
 
 var _steps: Array[Dictionary] = []
 var _step_index: int = -1
@@ -97,32 +108,51 @@ func _next_step() -> void:
 		airborne = false
 		landed.emit(float(_step.get("fall_speed", 3.0)))
 	if _step.has("hit_from"):
-		var direction: Vector3 = _step["hit_from"]
-		hit_received.emit({"direction": direction, "zone": &"TORSO", "damage": 10.0})
+		hit_received.emit(FakeHitInfo.make(_step["hit_from"], false, _step.get("attacker")))
 	if _step.get("block_hit", false):
-		blocked.emit({"direction": Vector3.FORWARD})
+		var blocked_info: FakeHitInfo = FakeHitInfo.make(Vector3.FORWARD, true, _step.get("attacker"))
+		hit_received.emit(blocked_info) # the real unit emits hit_received for blocked hits too
+		blocked.emit(blocked_info)
 	if _step.get("die", false):
+		# Order of the real unit: health, DEAD, blocked, hit_received, died.
 		health = 0.0
 		set_combat_state(CombatState.DEAD)
-		died.emit({"direction": _step.get("die_direction", Vector3(0.3, 0.1, -1.0)), "zone": &"TORSO"})
+		var info: FakeHitInfo = FakeHitInfo.make(_step.get("die_direction", Vector3(0.3, 0.1, -1.0)), false, _step.get("attacker"))
+		info.lethal = true
+		if _step.get("die_hit", true):
+			hit_received.emit(info)
+		died.emit(info if not _step.get("kill", false) else null)
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if auto_tick:
+		simulate_tick()
+
+
+## One 60 Hz tick: scripted step, movement, then the visual's pose (like Unit.simulate_tick()).
+func simulate_tick() -> void:
+	var delta: float = 1.0 / 60.0
+	rotation.y = look_yaw
 	if _step.is_empty():
 		_apply_velocity(delta)
-		return
-	_step_time += delta
-	var duration: float = maxf(float(_step.get("duration", 1.0)), 0.001)
-	if _step.has("hold_progress"):
-		state_progress = float(_step["hold_progress"])
-	elif _step.get("ramp", true):
-		state_progress = clampf(_step_time / duration, 0.0, 1.0)
-	var move: Vector2 = _step.get("move", Vector2.ZERO)
-	var local := Vector3(move.x, 0.0, -move.y)
-	velocity = Basis(Vector3.UP, look_yaw) * local
-	if _step_time >= duration:
-		_next_step()
-	_apply_velocity(delta)
+	else:
+		_step_time += delta
+		var duration: float = maxf(float(_step.get("duration", 1.0)), 0.001)
+		if _step.has("hold_progress"):
+			state_progress = float(_step["hold_progress"])
+		elif _step.get("ramp", true):
+			state_progress = clampf(_step_time / duration, 0.0, 1.0)
+		var move: Vector2 = _step.get("move", Vector2.ZERO)
+		# Contract: Vector2 (right, forward), forward = +y; forward in the world is -Z.
+		velocity = Basis(Vector3.UP, look_yaw) * Vector3(move.x, 0.0, -move.y)
+		if _step_time >= duration - 0.0001:
+			_next_step()
+		_apply_velocity(delta)
+	sim_tick += 1
+	if visual == null:
+		visual = get_node_or_null("Visual")
+	if visual != null:
+		visual.call("advance_pose")
 
 
 func _apply_velocity(delta: float) -> void:

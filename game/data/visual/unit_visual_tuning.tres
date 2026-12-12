@@ -1,6 +1,70 @@
-[gd_resource type="Resource" script_class="UnitVisualTuning" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitVisualTuning" load_steps=10 format=3]
 
-[ext_resource type="Script" path="res://game/data/visual/unit_visual_tuning.gd" id="1"]
+[ext_resource type="Script" path="res://game/data/visual/unit_visual_tuning.gd" id="1_tuning"]
+[ext_resource type="Script" path="res://game/data/visual/hit_zone_data.gd" id="2_zone"]
+
+[sub_resource type="Resource" id="zone_0"]
+script = ExtResource("2_zone")
+bone = &"Head"
+zone = 0
+shape = 0
+radius = 0.13
+center = Vector3(0, 0.12, 0)
+
+[sub_resource type="Resource" id="zone_1"]
+script = ExtResource("2_zone")
+bone = &"Chest"
+zone = 1
+shape = 2
+size = Vector3(0.42, 0.4, 0.28)
+center = Vector3(0, 0.15, 0)
+
+[sub_resource type="Resource" id="zone_2"]
+script = ExtResource("2_zone")
+bone = &"Hips"
+zone = 1
+shape = 2
+size = Vector3(0.36, 0.36, 0.26)
+center = Vector3(0, 0.11, 0)
+
+[sub_resource type="Resource" id="zone_3"]
+script = ExtResource("2_zone")
+bone = &"LeftUpperArm"
+zone = 2
+shape = 1
+radius = 0.06
+length = 0.55
+
+[sub_resource type="Resource" id="zone_4"]
+script = ExtResource("2_zone")
+bone = &"RightUpperArm"
+zone = 2
+shape = 1
+radius = 0.06
+length = 0.55
+
+[sub_resource type="Resource" id="zone_5"]
+script = ExtResource("2_zone")
+bone = &"LeftUpperLeg"
+zone = 3
+shape = 1
+radius = 0.09
+length = 0.86
+
+[sub_resource type="Resource" id="zone_6"]
+script = ExtResource("2_zone")
+bone = &"RightUpperLeg"
+zone = 3
+shape = 1
+radius = 0.09
+length = 0.86
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("1_tuning")
+xfade_overrides = {
+"Block": 0.1, "Air": 0.06, "Attack": 0.06, "Dodge": 0.05, "Hit": 0.04, "Stunned": 0.08, "Death": 0.12
+}
+pick_xfade_overrides = {
+"Air": 0.1, "Attack": 0.05
+}
+hit_zones = Array[ExtResource("2_zone")]([SubResource("zone_0"), SubResource("zone_1"), SubResource("zone_2"), SubResource("zone_3"), SubResource("zone_4"), SubResource("zone_5"), SubResource("zone_6")])
