@@ -10,6 +10,7 @@ var _next_id: int = 5000
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
+	fx.greybox = true # AI statistics are tuned on the greybox geometry; the mannequin is covered by test_phase2_integration
 	await fx.setup(tree)
 
 
