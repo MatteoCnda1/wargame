@@ -1,0 +1,75 @@
+extends SceneTree
+## Micro-bench of the unit simulation (not a blocking test; to keep for the phase 3 "150 soldiers" bench).
+##   godot --headless --path . --script res://tests/bench/units_bench.gd
+## 150 greybox units, three scenarios: walking, standing, fighting (75 pairs, swords traced against hitboxes).
+## Reports the CPU time of Unit.simulate_tick (all units, per 60 Hz tick) and the engine's own
+## physics-process monitor. Headless: no rendering cost, no animation, no physics-server step time.
+
+const UNIT_COUNT: int = 150
+const WARMUP_TICKS: int = 60
+const MEASURED_TICKS: int = 300
+
+var _root: Node3D
+
+
+func _initialize() -> void:
+	await process_frame
+	print("Units bench: %d greybox units, %d measured ticks per scenario" % [UNIT_COUNT, MEASURED_TICKS])
+	for scenario: String in ["walking", "standing", "fighting"]:
+		await _run_scenario(scenario)
+	quit()
+
+
+func _run_scenario(scenario: String) -> void:
+	_root = Node3D.new()
+	root.add_child(_root)
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1000.0, 1.0, 1000.0)
+	shape.shape = box
+	floor_body.add_child(shape)
+	floor_body.position = Vector3(0.0, -0.5, 0.0)
+	_root.add_child(floor_body)
+	var tough := UnitStats.new()
+	tough.max_health = 1.0e9
+	tough.max_stamina = 1.0e9
+	var units: Array[Unit] = []
+	if scenario == "fighting":
+		for i: int in UNIT_COUNT / 2:
+			var origin := Vector3(float(i % 10) * 6.0 - 30.0, 0.0, float(i / 10) * 8.0)
+			var script := ScriptedController.new()
+			for swing: int in 12:
+				script.attack(10 + swing * 40)
+			units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i * 2, 0, script, 0, true, tough))
+			units.append(UnitSpawner.spawn(_root, origin + Vector3(0.0, 0.0, -1.4), PI, 1001 + i * 2, 1, ScriptedController.new().block(0, true), 0, true, tough))
+	else:
+		for i: int in UNIT_COUNT:
+			var origin := Vector3(float(i % 15) * 3.0 - 21.0, 0.0, float(i / 15) * 3.0)
+			var script := ScriptedController.new()
+			if scenario == "walking":
+				script.move(0, Vector2(0.0, 1.0))
+			units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, null))
+	for i: int in WARMUP_TICKS:
+		await physics_frame
+	Unit.profiling = true
+	Unit.profile_usec = 0
+	Unit.profile_ticks = 0
+	var monitor_sum := 0.0
+	var monitor_max := 0.0
+	var hits: Array[int] = [0]
+	for unit: Unit in units:
+		unit.hit_landed.connect(func(_info: HitInfo) -> void: hits[0] += 1)
+	for i: int in MEASURED_TICKS:
+		await physics_frame
+		var value := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		monitor_sum += value
+		monitor_max = maxf(monitor_max, value)
+	Unit.profiling = false
+	var per_tick_ms := float(Unit.profile_usec) / 1000.0 / float(MEASURED_TICKS)
+	print("  %-9s simulate_tick: %.3f ms per tick for %d units (%.1f us per unit) | engine physics_process monitor: avg %.3f ms, max %.3f ms%s" % [
+		scenario, per_tick_ms, units.size(), per_tick_ms * 1000.0 / float(units.size()), monitor_sum / float(MEASURED_TICKS), monitor_max,
+		(" | %d hits landed" % hits[0]) if scenario == "fighting" else ""])
+	_root.queue_free()
+	await process_frame

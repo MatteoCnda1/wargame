@@ -69,6 +69,13 @@ func tick(cmd: UnitCommand) -> void:
 			accel = stats.acceleration * stats.air_control if target != Vector2.ZERO else 0.0
 		horizontal = horizontal.move_toward(target, accel * Unit.TICK_DELTA)
 
+	# A unit standing still on the floor does not need the physics query every tick: it is only
+	# re-grounded every 8th tick (spread by unit id so the cost is not synchronized).
+	if on_floor and vertical == 0.0 and horizontal == Vector2.ZERO and state != Unit.CombatState.DODGING \
+			and ((unit.sim_tick + unit.unit_id) & 7) != 0:
+		unit.velocity = Vector3.ZERO
+		_air_ticks = 0
+		return
 	unit.velocity = Vector3(horizontal.x, vertical, horizontal.y)
 	unit.move_and_slide()
 	_after_move(vertical)

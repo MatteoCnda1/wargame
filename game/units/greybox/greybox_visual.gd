@@ -37,6 +37,8 @@ const END_POSES: Array[PackedFloat32Array] = [
 const SHIELD_IDLE: PackedFloat32Array = [-0.42, 1.05, -0.22, 55.0]
 const SHIELD_BLOCK: PackedFloat32Array = [-0.08, 1.15, -0.62, 0.0]
 
+const IDLE_BLEND_TICKS: int = 10
+
 const GROUND_ZONES: Array[Dictionary] = [
 	{"name": "head", "zone": Unit.Zone.HEAD, "pos": Vector3(0, 1.62, 0), "sphere": 0.17},
 	{"name": "torso", "zone": Unit.Zone.TORSO, "pos": Vector3(0, 1.15, 0), "box": Vector3(0.56, 0.6, 0.36)},
@@ -69,6 +71,11 @@ var _ticks_in_state: int = 0
 var _crouch_amount: float = 0.0
 var _flash: int = 0
 var _first_person: bool = false
+var _pose_dirty: bool = true
+var _crouch_applied: float = -1.0
+var _body_settled: bool = false
+var _last_velocity: Vector3 = Vector3(INF, INF, INF)
+var _last_yaw: float = INF
 var _ragdoll: bool = false
 var _ragdoll_ticks: int = 0
 var _ragdoll_axis: Vector3 = Vector3.RIGHT
@@ -151,18 +158,32 @@ func reset_visual() -> void:
 	_shield_from = _shield
 	_flash = 0
 	_material.albedo_color = _base_color
+	_pose_dirty = true
+	_body_settled = false
+	_last_velocity = Vector3(INF, INF, INF)
 	_apply_transforms()
 
 
 ## Evaluates the pose for the current state. Called once at the end of every unit tick.
+## Cheap when nothing changes (a standing unit writes no transform at all): 150 units are ticked
+## every 1/60 s.
 func advance_pose() -> void:
 	if unit == null:
 		return
 	_ticks_in_state += 1
-	_update_sword_pose()
-	_update_shield_pose()
+	var state := unit.combat_state
+	var steady := state == Unit.CombatState.IDLE and _ticks_in_state > IDLE_BLEND_TICKS and not _pose_dirty
+	if not steady:
+		_update_sword_pose()
+		_update_shield_pose()
+		_pose_dirty = true
 	_update_body()
-	_apply_transforms()
+	if _pose_dirty:
+		_apply_pose_transforms()
+		_pose_dirty = state != Unit.CombatState.IDLE or _ticks_in_state <= IDLE_BLEND_TICKS
+	if _flash > 0:
+		_flash -= 1
+		_material.albedo_color = _base_color.lerp(Color(1.0, 0.2, 0.15), float(_flash) / 6.0)
 
 
 # --- Pose evaluation ---------------------------------------------------------------------------
@@ -172,7 +193,7 @@ func _update_sword_pose() -> void:
 	var index := _attack_pose_index()
 	match unit.combat_state:
 		Unit.CombatState.IDLE:
-			_pose = _lerp_pose(_pose_from, POSE_IDLE, _smooth(minf(1.0, float(_ticks_in_state) / 10.0)))
+			_pose = _lerp_pose(_pose_from, POSE_IDLE, _smooth(minf(1.0, float(_ticks_in_state) / float(IDLE_BLEND_TICKS))))
 		Unit.CombatState.WINDUP:
 			_pose = _lerp_pose(_pose_from, WINDUP_POSES[index], _smooth(progress))
 		Unit.CombatState.ACTIVE:
@@ -213,6 +234,9 @@ func _update_body() -> void:
 	# Crouch height, eased in 6 ticks.
 	var crouch_target := 1.0 if unit.is_crouching else 0.0
 	_crouch_amount = move_toward(_crouch_amount, crouch_target, 1.0 / 6.0)
+	if _crouch_amount != _crouch_applied:
+		_crouch_applied = _crouch_amount
+		_apply_crouch()
 	if _ragdoll:
 		_ragdoll_ticks += 1
 		var fall := _smooth(minf(1.0, float(_ragdoll_ticks) / 40.0))
@@ -221,10 +245,17 @@ func _update_body() -> void:
 		_body.basis = Basis(local_axis, fall * PI * 0.5)
 		_body.position = Vector3(0.0, unit.stats.radius * fall, 0.0)
 		return
-	var local_velocity := global_transform.basis.inverse() * unit.velocity
+	var state := unit.combat_state
+	var animated := state == Unit.CombatState.DODGING or state == Unit.CombatState.STAGGERED or state == Unit.CombatState.ACTIVE
+	var velocity := unit.velocity
+	if not animated and velocity == _last_velocity and unit.look_yaw == _last_yaw and _crouch_amount == _crouch_applied \
+			and _body_settled:
+		return # same speed, same facing, nothing animated: same lean
+	_last_velocity = velocity
+	_last_yaw = unit.look_yaw
+	var local_velocity := global_transform.basis.inverse() * velocity
 	var lean_x := clampf(local_velocity.z / 6.0, -1.0, 1.0) * 0.10
 	var lean_z := clampf(-local_velocity.x / 6.0, -1.0, 1.0) * 0.08
-	var state := unit.combat_state
 	var progress := unit.state_progress
 	if state == Unit.CombatState.DODGING:
 		var wave := sin(progress * PI) * 0.3
@@ -236,19 +267,27 @@ func _update_body() -> void:
 		lean_x -= 0.12 * sin(progress * PI)
 	_body.rotation = Vector3(lean_x, 0.0, lean_z)
 	_body.position = Vector3(0.0, -0.1 * _crouch_amount, 0.0)
+	_body_settled = true
 
 
-func _apply_transforms() -> void:
+func _apply_pose_transforms() -> void:
 	_weapon_socket.transform = _pose_transform(_pose)
 	_shield_socket.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(_shield[3])), Vector3(_shield[0], _shield[1], _shield[2]))
+
+
+func _apply_crouch() -> void:
 	var crouch_scale := 1.0 - 0.33 * _crouch_amount
 	_head_socket.position = Vector3(0.0, 1.62 * crouch_scale, 0.0)
 	for i: int in _hitboxes.size():
 		var base := _hitboxes[i].position
 		_hitboxes[i].position = Vector3(base.x, _hitbox_base_y[i] * crouch_scale, base.z)
-	if _flash > 0:
-		_flash -= 1
-		_material.albedo_color = _base_color.lerp(Color(1.0, 0.2, 0.15), float(_flash) / 6.0)
+	_body_settled = false
+
+
+func _apply_transforms() -> void:
+	_apply_pose_transforms()
+	_apply_crouch()
+	_crouch_applied = _crouch_amount
 
 
 func _attack_pose_index() -> int:

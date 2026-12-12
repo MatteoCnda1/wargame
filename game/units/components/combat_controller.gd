@@ -289,6 +289,9 @@ func _set_state(new_state: Unit.CombatState) -> void:
 
 
 func _update_progress() -> void:
+	if state == Unit.CombatState.IDLE:
+		state_progress = 0.0
+		return
 	var duration := 0
 	var weapon := unit.equipment.weapon
 	match state:

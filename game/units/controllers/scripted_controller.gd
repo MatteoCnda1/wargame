@@ -12,9 +12,15 @@ const HELD_FIELDS: PackedStringArray = ["move", "look_yaw", "look_pitch", "run",
 var _events: Array[Dictionary] = []
 var _cursor: int = 0
 var _sorted: bool = true
-var _held: Dictionary = {"move": Vector2.ZERO, "look_yaw": 0.0, "look_pitch": 0.0, "run": true,
-		"sprint": false, "crouch": false, "block": false}
 var _initialized: bool = false
+# Held state, as plain members: reading it every tick must stay cheap (150 units).
+var _move: Vector2 = Vector2.ZERO
+var _look_yaw: float = 0.0
+var _look_pitch: float = 0.0
+var _run: bool = true
+var _sprint: bool = false
+var _crouch: bool = false
+var _block: bool = false
 
 
 ## Generic entry: `fields` uses UnitCommand field names (held or pulse).
@@ -68,13 +74,14 @@ func attack(tick: int, hold_ticks: int = 1) -> ScriptedController:
 
 func on_attached(unit: Unit) -> void:
 	if not _initialized:
-		_held["look_yaw"] = unit.look_yaw
-		_held["look_pitch"] = unit.look_pitch
+		_look_yaw = unit.look_yaw
+		_look_pitch = unit.look_pitch
 		_initialized = true
 
 
 func produce(unit: Unit, tick: int) -> UnitCommand:
-	on_attached(unit)
+	if not _initialized:
+		on_attached(unit)
 	if not _sorted:
 		_events.sort_custom(_by_tick)
 		_sorted = true
@@ -85,19 +92,37 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		var on_time := int(event["tick"]) == tick
 		for key: String in fields:
 			if HELD_FIELDS.has(key):
-				_held[key] = fields[key]
+				_set_held(key, fields[key])
 			elif on_time:
 				cmd.set(key, fields[key])
 		_cursor += 1
 	cmd.tick = tick
-	cmd.move = _held["move"]
-	cmd.look_yaw = _held["look_yaw"]
-	cmd.look_pitch = _held["look_pitch"]
-	cmd.run = _held["run"]
-	cmd.sprint = _held["sprint"]
-	cmd.crouch = _held["crouch"]
-	cmd.block = _held["block"]
+	cmd.move = _move
+	cmd.look_yaw = _look_yaw
+	cmd.look_pitch = _look_pitch
+	cmd.run = _run
+	cmd.sprint = _sprint
+	cmd.crouch = _crouch
+	cmd.block = _block
 	return cmd
+
+
+func _set_held(key: String, value: Variant) -> void:
+	match key:
+		"move":
+			_move = value
+		"look_yaw":
+			_look_yaw = value
+		"look_pitch":
+			_look_pitch = value
+		"run":
+			_run = value
+		"sprint":
+			_sprint = value
+		"crouch":
+			_crouch = value
+		"block":
+			_block = value
 
 
 static func _by_tick(a: Dictionary, b: Dictionary) -> bool:
