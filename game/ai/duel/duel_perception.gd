@@ -97,14 +97,15 @@ func update(me: Unit, opp: Unit, tick: int) -> void:
 		bearing = 0.0
 		facing_error = 0.0
 		closing_speed = 0.0
-	opp_weapon = opp.equipment.weapon
 
 	# What the opponent's body shows right now goes into the ring; the brain reads it later.
+	# (The combat component is read directly: the Unit getters are one call deeper.)
+	var combat := opp.combat
 	var write := tick & RING_MASK
-	_ring_state[write] = opp.combat_state
-	_ring_kind[write] = opp.attack_kind
-	_ring_combo[write] = opp.combo_index
-	_ring_progress[write] = opp.state_progress
+	_ring_state[write] = combat.state
+	_ring_kind[write] = combat.attack_kind
+	_ring_combo[write] = combat.combo_index
+	_ring_progress[write] = combat.state_progress
 	var read := (tick - delay) & RING_MASK
 	opp_prev_state = opp_state
 	opp_prev_kind = opp_kind
@@ -125,15 +126,18 @@ func update(me: Unit, opp: Unit, tick: int) -> void:
 	else:
 		held_windup_ticks = 0
 
-	# Breathing and wounds are visible without delay.
-	var stamina_ratio := opp.stamina_value / maxf(1.0, opp.stamina.max_value)
-	if opp.stamina.exhausted or stamina_ratio < 0.2:
-		opp_fatigue = Fatigue.SPENT
-	elif stamina_ratio < 0.5:
-		opp_fatigue = Fatigue.WINDED
-	else:
-		opp_fatigue = Fatigue.FRESH
-	opp_health_ratio = opp.health_value / maxf(1.0, opp.health.max_value)
+	# Breathing and wounds are visible without delay (refreshed every 4th tick: they change slowly).
+	if (tick & 3) == 0 or opp_weapon == null:
+		opp_weapon = opp.equipment.weapon
+		var stamina := opp.stamina
+		var stamina_ratio := stamina.value / maxf(1.0, stamina.max_value)
+		if stamina.exhausted or stamina_ratio < 0.2:
+			opp_fatigue = Fatigue.SPENT
+		elif stamina_ratio < 0.5:
+			opp_fatigue = Fatigue.WINDED
+		else:
+			opp_fatigue = Fatigue.FRESH
+		opp_health_ratio = opp.health.value / maxf(1.0, opp.health.max_value)
 
 
 ## True when the opponent keeps its swing raised: a heavy attack is coming, at a time of its choosing.

@@ -113,6 +113,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - Locomotion : marche, course, sprint avec endurance, saut, accroupi.
 - **Combat V1 épée et bouclier** : attaque légère (3 coups enchaînés), attaque lourde, blocage, esquive, traces d'arme, hitboxes par zone, PV et endurance, dégâts par zone et par armure.
 - Mort avec ragdoll Jolt. Mannequin d'entraînement et adversaire simple.
+  - [x] **Adversaire simple** : `DuelAIController` (perception → décision → action), trois difficultés en `.tres` (`game/data/ai/`), déterministe à la graine, intégré à `duel_greybox.tscn` (F8 : IA ou mannequin, F9 : difficulté) et démo IA contre IA (`tests/duel/duel_ai_vs_ai.tscn`). Voir [TECH.md §5.2](TECH.md#52-ladversaire-simple-du-duel).
 - Sons provisoires (impacts, pas, souffle).
 - **Figer la liste des animations V1** ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
 

@@ -131,7 +131,7 @@ func update(tick: int) -> void:
 	cmd_press = false
 	cmd_release = false
 	cmd_dodge = false
-	var state := me.combat_state
+	var state := me.combat.state
 	if state == Unit.CombatState.STAGGERED or state == Unit.CombatState.DEAD:
 		_cancel_plan()
 		_dodge_at = -1

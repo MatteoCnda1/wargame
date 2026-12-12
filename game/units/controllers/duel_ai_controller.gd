@@ -28,6 +28,9 @@ var action: DuelAction = DuelAction.new()
 var target: Unit
 var commands_produced: int = 0
 
+## Cost of produce() alone, accumulated while Unit.profiling is on (benches).
+static var profile_usec: int = 0
+
 var _unit: Unit
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _forced_target: Unit
@@ -78,6 +81,15 @@ func set_difficulty(new_difficulty: DuelAIDifficulty) -> void:
 
 
 func produce(unit: Unit, tick: int) -> UnitCommand:
+	if Unit.profiling:
+		var started := Time.get_ticks_usec()
+		var profiled := _produce(unit, tick)
+		profile_usec += Time.get_ticks_usec() - started
+		return profiled
+	return _produce(unit, tick)
+
+
+func _produce(unit: Unit, tick: int) -> UnitCommand:
 	commands_produced += 1
 	if unit.is_dead:
 		return action.idle_command(tick, unit.look_yaw)
