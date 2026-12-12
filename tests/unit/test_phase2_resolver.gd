@@ -15,9 +15,13 @@ var _spot: int = 0
 func before_all() -> void:
 	fx = Phase2Fixture.new()
 	await fx.setup(tree)
+	# Several tests here keep two runs of the same duel alive at once, with the same unit ids on
+	# purpose (the order must not depend on the scene tree): the duplicate-id error is silent.
+	Unit.report_setup_errors = false
 
 
 func after_all() -> void:
+	Unit.report_setup_errors = true
 	await fx.teardown()
 
 
@@ -361,4 +365,75 @@ func test_non_finite_balance_data_cannot_reach_the_health_bar() -> bool:
 	unit.health.apply_damage(NAN)
 	check_eq(emitted[0], 0, "and no signal")
 	unit.free()
+	return true
+
+
+func test_a_voluntary_jump_counts_as_airborne_at_once() -> bool:
+	# The attack pressed on the tick right after the jump must wait for the ground, even with the
+	# one tick of grace given to a unit that merely loses the floor.
+	var origin := _origin()
+	var jumper := fx.spawn(origin, 0.0, 600, ScriptedController.new().jump(2).attack(3), 0)
+	var walker := fx.spawn(origin + Vector3(5.0, 0.0, 0.0), 0.0, 601, ScriptedController.new().attack(3), 0)
+	var units: Array[Unit] = [jumper, walker]
+	var jumps: Array[int] = []
+	jumper.jumped.connect(func() -> void: jumps.append(jumper.sim_tick))
+	fx.step(units, 4)
+	check_eq(jumps.size(), 1, "the unit jumped")
+	check(jumper.is_airborne, "airborne on the tick after take-off")
+	check_eq(jumper.combat_state, IDLE, "the attack pressed one tick after the jump does not start")
+	check(walker.combat_state != IDLE, "the same press on the ground does")
+	# A unit that only loses the floor for one tick keeps the grace.
+	var bumped := fx.spawn(origin + Vector3(10.0, 0.0, 0.0), 0.0, 602, null, 0)
+	var more: Array[Unit] = [bumped]
+	fx.step(more, 3)
+	bumped.locomotion._air_ticks = 1
+	check(not bumped.is_airborne, "one tick without ground alone is not airborne")
+	bumped.locomotion._air_ticks = 2
+	check(bumped.is_airborne, "two are")
+	# Landing ends it.
+	for i: int in 120:
+		fx.step(units)
+	check(not jumper.is_airborne, "back on the floor, no longer airborne")
+	for unit: Unit in [jumper, walker, bumped]:
+		unit.free()
+	return true
+
+
+func test_two_live_units_cannot_share_an_id() -> bool:
+	var origin := _origin()
+	var first := fx.spawn(origin, 0.0, 610)
+	var second := fx.spawn(origin + Vector3(3.0, 0.0, 0.0), 0.0, 610)
+	var third := fx.spawn(origin + Vector3(6.0, 0.0, 0.0), 0.0, 611)
+	check_eq(first.setup_errors.size(), 0, "the first unit with an id is fine")
+	check(second.setup_errors.size() == 1 and second.setup_errors[0].contains("unit_id"), "a second live unit with the same id is reported (%s)" % [second.setup_errors])
+	check_eq(third.setup_errors.size(), 0, "another id is fine")
+	first.free()
+	var again := fx.spawn(origin, 0.0, 610)
+	check_eq(again.setup_errors.size(), 0, "the id is free again once its unit is gone")
+	for unit: Unit in [second, third, again]:
+		unit.free()
+	return true
+
+
+func test_a_blow_on_a_freed_unit_does_not_disturb_the_others() -> bool:
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 620, null, 0)
+	var victim := fx.spawn(origin + Vector3(0.0, 0.0, -1.0), PI, 621, null, 1, _stats(100.0))
+	var gone := fx.spawn(origin + Vector3(8.0, 0.0, 0.0), 0.0, 622, null, 1, _stats(100.0))
+	var units: Array[Unit] = [attacker, victim]
+	fx.step(units, 2)
+	var weapon: WeaponData = attacker.equipment.weapon
+	for target: Unit in [gone, victim, gone]:
+		var hit := CombatResolver.PendingHit.new()
+		hit.attacker = attacker
+		hit.target = target
+		hit.zone = Unit.Zone.TORSO
+		hit.weapon = weapon
+		CombatResolver.queue_hit(hit)
+	gone.free()
+	CombatResolver.end_tick()
+	check(victim.health_value < 100.0, "the blow on the live unit is applied")
+	check_eq(CombatResolver.pending_count(), 0, "the queue is empty")
+	attacker.free()
+	victim.free()
 	return true

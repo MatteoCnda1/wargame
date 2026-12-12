@@ -447,6 +447,55 @@ func test_a_wall_next_to_the_pivot_pulls_the_shoulder_back() -> bool:
 	return true
 
 
+func test_the_camera_stays_on_the_open_side_of_a_wall_whatever_way_the_player_looks() -> bool:
+	# A wall 0.30 m to the right of the pivot while the look turns left: the shoulder point and the
+	# arm (which goes backwards, to the right of the unit) must not end behind the wall.
+	for degrees: float in [0.0, 45.0, 60.0, 80.0]:
+		for gap: float in [0.15, 0.30]:
+			var unit := _unit(ScriptedController.new().look(0, deg_to_rad(degrees), 0.0))
+			var units: Array[Unit] = [unit]
+			fx.step(units, 3)
+			var rig := UnitCameraRig.new()
+			rig.target = unit
+			fx.root.add_child(rig)
+			var pivot := unit.global_position + Vector3(0.0, unit.get_socket(&"head").global_position.y - unit.global_position.y + rig.settings.pivot_above_head, 0.0)
+			var wall := _wall(pivot + Vector3(gap + 0.5, 1.0, 0.0), Vector3(1.0, 2.3, 30.0))
+			for i: int in 3:
+				rig._process(0.2)
+				await fx.run_ticks(2)
+			var label := "look %d degrees left, wall at %d cm" % [int(degrees), int(gap * 100.0)]
+			var shoulder_along := rig._arm.global_position.x - pivot.x
+			var camera_along := rig.camera.global_position.x - pivot.x
+			check(shoulder_along < gap - 0.01, "%s: the shoulder point is on the open side (%.2f m)" % [label, shoulder_along])
+			check(camera_along < gap - 0.01, "%s: so is the camera (%.2f m)" % [label, camera_along])
+			wall.free()
+			rig.free()
+			unit.free()
+	return true
+
+
+func test_the_shoulder_offset_shrinks_at_a_limited_speed() -> bool:
+	# A thin trunk beside the pivot: the offset goes down smoothly, not by a metre in one frame.
+	var unit := _unit()
+	var rig := _rig_for(unit, UnitCameraRig.Mode.THIRD_PERSON)
+	rig.set_process(false) # the test sets the frame times
+	rig._process(0.016)
+	var wanted := rig.settings.shoulder_offset
+	var pivot := unit.global_position + Vector3(0.0, unit.get_socket(&"head").global_position.y - unit.global_position.y + rig.settings.pivot_above_head, 0.0)
+	var trunk := _wall(pivot + Vector3(0.6, 1.0, 0.0), Vector3(0.2, 2.3, 0.2))
+	await fx.run_ticks(2)
+	rig._process(0.016)
+	var after_one := absf(rig._arm.global_position.x - pivot.x)
+	check(wanted - after_one <= rig.settings.shoulder_shrink_speed * 0.016 + 0.001, "one frame cuts at most %.2f m (cut %.2f m)" % [rig.settings.shoulder_shrink_speed * 0.016, wanted - after_one])
+	for i: int in 20:
+		rig._process(0.016)
+	check(absf(rig._arm.global_position.x - pivot.x) < wanted - 0.4, "and the offset does end up reduced by the trunk")
+	trunk.free()
+	rig.free()
+	unit.free()
+	return true
+
+
 func test_the_camera_pivot_follows_the_global_position_of_the_head_socket() -> bool:
 	var plain := _unit()
 	var bone := UnitSpawner.GREYBOX_SCENE.instantiate() as Unit

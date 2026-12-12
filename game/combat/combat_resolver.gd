@@ -75,12 +75,14 @@ static func end_tick() -> void:
 		tick += 1
 		return
 	var started_usec := Time.get_ticks_usec() if Unit.profiling else 0
-	var hits := _queue
+	var hits: Array[PendingHit] = []
+	for hit: PendingHit in _queue:
+		# A unit freed since the blow was detected: the comparator only sees live units.
+		if is_instance_valid(hit.attacker) and is_instance_valid(hit.target):
+			hits.append(hit)
 	_queue = []
 	hits.sort_custom(_before)
 	for hit: PendingHit in hits:
-		if not is_instance_valid(hit.attacker) or not is_instance_valid(hit.target):
-			continue
 		var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
 		if info != null:
 			hit.attacker.hit_landed.emit(info)
@@ -100,9 +102,6 @@ static func pending_count() -> int:
 
 
 static func _before(a: PendingHit, b: PendingHit) -> bool:
-	if not is_instance_valid(a.attacker) or not is_instance_valid(b.attacker) \
-			or not is_instance_valid(a.target) or not is_instance_valid(b.target):
-		return a.sequence < b.sequence
 	if a.attacker.unit_id != b.attacker.unit_id:
 		return a.attacker.unit_id < b.attacker.unit_id
 	if a.target.unit_id != b.target.unit_id:

@@ -10,6 +10,9 @@ var is_crouching: bool = false
 var _shape_node: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _air_ticks: int = 0
+## A voluntary jump: airborne from the very tick of the jump (the grace period is only for losing the
+## ground by accident, a step or a bump), until the unit comes down on the floor.
+var _jumping: bool = false
 var _step_distance: float = 0.0
 var _foot: int = 0
 
@@ -28,6 +31,7 @@ func reset() -> void:
 	is_sprinting = false
 	_apply_shape(false)
 	_air_ticks = 0
+	_jumping = false
 	_step_distance = 0.0
 	unit.velocity = Vector3.ZERO
 
@@ -49,6 +53,7 @@ func tick(cmd: UnitCommand) -> void:
 		vertical = sqrt(2.0 * stats.gravity * stats.jump_height)
 		unit.stamina.consume(stats.jump_cost * unit.equipment.stamina_cost_mult())
 		on_floor = false
+		_jumping = true
 		unit.jumped.emit()
 	elif on_floor:
 		vertical = 0.0
@@ -85,7 +90,7 @@ func tick(cmd: UnitCommand) -> void:
 
 ## No ground contact for more than the grace period: attack and dodge wait for the landing.
 func is_airborne() -> bool:
-	return _air_ticks > unit.stats.airborne_grace_ticks
+	return _jumping or _air_ticks > unit.stats.airborne_grace_ticks
 
 
 func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool) -> Vector2:
@@ -114,10 +119,13 @@ func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool)
 
 func _after_move(vertical_before: float) -> void:
 	var on_floor := unit.is_on_floor()
-	if on_floor:
+	if on_floor and _jumping and vertical_before > 0.0:
+		_air_ticks += 1 # still rising: the floor contact of the take-off tick is not a landing
+	elif on_floor:
 		if _air_ticks >= unit.stats.landing_min_air_ticks:
 			unit.landed.emit(maxf(0.0, -vertical_before))
 		_air_ticks = 0
+		_jumping = false
 		var speed := Vector2(unit.velocity.x, unit.velocity.z).length()
 		if speed > 0.5:
 			_step_distance += speed * Unit.TICK_DELTA

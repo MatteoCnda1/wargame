@@ -92,25 +92,63 @@ func _process(delta: float) -> void:
 			height = target.to_local(head.global_position).y
 		origin = base + Vector3(0.0, height + settings.pivot_above_head, 0.0)
 		_arm.position = Vector3(float(settings.shoulder_side) * _shoulder_distance(origin, basis, delta), 0.0, 0.0)
+		_limit_arm(origin, basis)
 	global_transform = Transform3D(basis, origin)
 
 
-## How far to the side the camera can sit: a ray from the pivot to the shoulder shortens the
-## offset next to a wall, before the arm goes back (the arm only checks behind the shoulder).
+## How far to the side the camera can sit: the same sphere as the arm is swept from the pivot to
+## the shoulder (whatever way the player looks), so a wall to the side shortens the offset before
+## the arm goes back (the arm only checks behind the shoulder). A pivot already inside something
+## (a wall closer than the sphere) puts the shoulder on the pivot. The offset shrinks at most
+## `shoulder_shrink_speed` metres per second (a trunk next to the pivot does not make the camera
+## jump) and grows back at `shoulder_return_speed`.
 func _shoulder_distance(pivot: Vector3, basis: Basis, delta: float) -> float:
 	var wanted := settings.shoulder_offset
 	var side := basis.x * float(settings.shoulder_side)
-	var reach := wanted + settings.wall_clearance
-	var query := PhysicsRayQueryParameters3D.create(pivot, pivot + side * reach, settings.collision_mask)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _arm.shape
+	query.transform = Transform3D(Basis.IDENTITY, pivot)
+	query.motion = side * wanted
+	query.collision_mask = settings.collision_mask
+	query.margin = settings.collision_margin
 	var allowed := wanted
-	if not hit.is_empty():
-		allowed = clampf(pivot.distance_to(hit.get("position", pivot) as Vector3) - settings.wall_clearance, 0.0, wanted)
-	if _shoulder < 0.0 or allowed <= _shoulder:
+	if _touches_on_side(space, query, side):
+		allowed = 0.0 # cast_motion ignores what the shape already overlaps
+	else:
+		var fractions := space.cast_motion(query)
+		if fractions.size() == 2:
+			allowed = wanted * fractions[0]
+	if _shoulder < 0.0:
 		_shoulder = allowed
+	elif allowed <= _shoulder:
+		_shoulder = maxf(allowed, _shoulder - settings.shoulder_shrink_speed * delta)
 	else:
 		_shoulder = minf(allowed, _shoulder + settings.shoulder_return_speed * delta)
 	return _shoulder
+
+
+## True when something the sphere already overlaps lies on the `side` of its centre (an obstacle on
+## the other side does not stop the shoulder).
+func _touches_on_side(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D, side: Vector3) -> bool:
+	var contacts := space.collide_shape(query, 8)
+	for i: int in range(0, contacts.size() - 1, 2):
+		if (contacts[i + 1] - query.transform.origin).dot(side) > 0.0:
+			return true
+	return false
+
+
+## The arm is cut by a plain ray as well: when the pivot is already within a sphere radius of a
+## wall the sphere sweep of the spring arm ignores that wall, and the camera would end up behind it.
+func _limit_arm(origin: Vector3, basis: Basis) -> void:
+	var back := basis.z
+	var shoulder := origin + basis.x * float(settings.shoulder_side) * _shoulder
+	var query := PhysicsRayQueryParameters3D.create(shoulder, shoulder + back * (settings.arm_length + settings.collision_radius), settings.collision_mask)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var length := settings.arm_length
+	if not hit.is_empty():
+		length = clampf(shoulder.distance_to(hit.get("position", shoulder) as Vector3) - settings.collision_radius - settings.collision_margin, 0.0, settings.arm_length)
+	_arm.spring_length = length
 
 
 func _look_angles() -> Vector2:

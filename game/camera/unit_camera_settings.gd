@@ -21,9 +21,10 @@ extends Resource
 @export_flags_3d_physics var collision_mask: int = 3
 @export var collision_radius: float = 0.25
 @export var collision_margin: float = 0.05
-## A wall closer than `shoulder_offset` plus this to the pivot (to the side) pulls the shoulder back.
-@export var wall_clearance: float = 0.3
-## How fast the shoulder offset grows back once the wall is gone (metres per second). It shrinks at once.
+## How fast the shoulder offset may shrink next to an obstacle (metres per second): without a limit a
+## thin trunk beside the pivot makes the camera jump a metre in one frame.
+@export var shoulder_shrink_speed: float = 12.0
+## How fast the shoulder offset grows back once the wall is gone (metres per second). It shrinks at `shoulder_shrink_speed`.
 @export var shoulder_return_speed: float = 4.0
 
 @export_group("First person")

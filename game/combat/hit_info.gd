@@ -2,8 +2,9 @@ class_name HitInfo
 extends RefCounted
 ## One resolved hit, carried by the hit_landed / hit_received / blocked / died signals.
 
-## Global simulation tick (CombatResolver.tick) in which the blow was detected: the same number for
-## every unit, whichever order they are processed in. Not the victim's own `sim_tick`.
+## Global simulation tick (CombatResolver.tick) of the round in which the blow was detected and then
+## applied by end_tick(): the same number for every unit, whichever order they are processed in. Not
+## the victim's own `sim_tick`.
 var tick: int = 0
 var attacker: Unit
 var target: Unit

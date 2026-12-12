@@ -17,6 +17,9 @@ const TICK_DELTA: float = 1.0 / 60.0
 ## Setup mistakes (no hitbox, no trace points...) are reported with push_error. Tests that build
 ## broken units on purpose turn this off and read `setup_errors` instead.
 static var report_setup_errors: bool = true
+## unit_id -> instance id of the live unit that owns it: the resolver orders blows by unit_id, so two
+## units sharing one would make the order depend on the scene tree (validate_setup reports it).
+static var _owners: Dictionary = {}
 
 signal combat_state_changed(state: CombatState)
 ## Emitted once per attack, at the press (kind LIGHT, even if the swing later becomes a heavy one).
@@ -93,7 +96,13 @@ func _ready() -> void:
 			controller.attached_unit = self
 			controller.on_attached(self)
 			break
+	var owner_id: int = _owners.get(unit_id, 0)
+	var duplicate: bool = owner_id != 0 and owner_id != get_instance_id() and is_instance_id_valid(owner_id)
+	if not duplicate:
+		_owners[unit_id] = get_instance_id()
 	setup_errors = validate_setup()
+	if duplicate:
+		setup_errors.append("Unit %d: unit_id already used by another live unit (the order of simultaneous blows would depend on the scene tree)." % unit_id)
 	if report_setup_errors:
 		for message: String in setup_errors:
 			push_error(message)
@@ -104,6 +113,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	UnitThreats.set_threat(self, false)
+	if _owners.get(unit_id, 0) == get_instance_id():
+		_owners.erase(unit_id)
 
 
 ## Tells the damage zones of the units next to us that a blade is coming (see UnitThreats).
