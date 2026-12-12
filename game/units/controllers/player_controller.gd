@@ -8,6 +8,8 @@ extends UnitController
 @export var max_pitch_degrees: float = 85.0
 ## Capture the mouse on start (ignored when running headless).
 @export var capture_mouse: bool = true
+## A menu (or a test) sets it: the unit stands still and every held button is released.
+var menu_open: bool = false
 
 var _yaw: float = 0.0
 var _pitch: float = 0.0
@@ -70,7 +72,7 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 	cmd.tick = tick
 	cmd.look_yaw = _yaw
 	cmd.look_pitch = _pitch
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"
+	var captured := not menu_open and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
 	if not captured:
 		# Menu / released mouse (Esc): the unit stands still. A button held at that moment is
 		# released for the unit too, otherwise a light attack would keep charging into a heavy one.

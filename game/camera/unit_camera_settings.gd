@@ -9,13 +9,13 @@ extends Resource
 ## pivot at about 1.9 m: above the head, so the unit's body does not cut the view horizontally.
 @export var pivot_above_head: float = 0.28
 ## Distance behind the pivot.
-@export var arm_length: float = 3.4
+@export var arm_length: float = 3.0
 ## Distance of the pivot to the side. +1 side = right shoulder.
-@export var shoulder_offset: float = 1.05
+@export var shoulder_offset: float = 1.3
 ## +1 = over the right shoulder, -1 = left.
 @export_range(-1, 1, 2) var shoulder_side: int = 1
 ## Extra pitch (degrees, negative = looking down) added to the unit's look pitch.
-@export var pitch_offset_degrees: float = -9.0
+@export var pitch_offset_degrees: float = -14.0
 @export var fov: float = 72.0
 ## Layers the camera cannot go through: 1 `world` and 2 `vegetation`, not the units.
 @export_flags_3d_physics var collision_mask: int = 3
