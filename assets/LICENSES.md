@@ -43,6 +43,9 @@ Chaque asset ou lot d'assets ajouté au dépôt a sa ligne ici (voir `docs/ASSET
 | Dossier | Source | Licence |
 |---|---|---|
 | `.claude/skills/dream-loop/` | [achimala/dream-loop](https://github.com/achimala/dream-loop), commit `9bddb901` (outil de développement, pas livré avec le jeu) | MIT (`.claude/skills/dream-loop/LICENSE`) |
+| `.claude/skills/` sauf `cross-review/`, `dream-loop/` et `godot-gdscript-patterns/` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (outils de développement, pas livrés avec le jeu) | Apache-2.0 (`.claude/skills/LICENSE-awesome-gamedev-agent-skills`, notice dans `.claude/skills/NOTICE-awesome-gamedev-agent-skills`) |
+| `.claude/skills/godot-gdscript-patterns/` | [wshobson/agents](https://github.com/wshobson/agents), `plugins/game-development/skills/godot-gdscript-patterns` (outil de développement, pas livré avec le jeu) | MIT (`.claude/skills/godot-gdscript-patterns/LICENSE`) |
+| `.claude/skills/cross-review/` | Écrit pour ce projet | Celle du projet |
 
 ## Plugins tiers (`addons/`)
 
