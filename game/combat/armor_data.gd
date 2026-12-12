@@ -2,7 +2,12 @@ class_name ArmorData
 extends Resource
 ## Armor balance data. Resistances are indexed by zone: [head, torso, arms, legs].
 
+enum ArmorMaterial { AUTO, CLOTH, MAIL, PLATE }
+
 @export var display_name: String = "Gambeson"
+## What the armor is made of, for the sound of its hits, its rustle and the fall of the body (UnitSoundSet).
+## AUTO classifies it from its resistances.
+@export var material: ArmorMaterial = ArmorMaterial.AUTO
 @export_group("Resistance per damage type and zone [head, torso, arms, legs]")
 @export var resist_slash: PackedFloat32Array = PackedFloat32Array([0.1, 0.1, 0.1, 0.1])
 @export var resist_blunt: PackedFloat32Array = PackedFloat32Array([0.3, 0.3, 0.3, 0.3])

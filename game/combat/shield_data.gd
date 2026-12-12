@@ -2,7 +2,11 @@ class_name ShieldData
 extends Resource
 ## Shield balance data. Durations in physics ticks.
 
+enum ShieldMaterial { WOOD, METAL }
+
 @export var display_name: String = "Round shield"
+## What the shield is made of, for the sound of a blocked hit (UnitSoundSet).
+@export var material: ShieldMaterial = ShieldMaterial.WOOD
 ## Fraction of damage removed by a blocked hit (0.85 = the unit takes 15 %).
 @export_range(0.0, 1.0) var damage_reduction: float = 0.85
 ## Stamina paid per impact, multiplied by the attack multiplier of the incoming hit.

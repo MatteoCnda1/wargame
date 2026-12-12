@@ -5,10 +5,12 @@
 [resource]
 script = ExtResource("1")
 max_voices = PackedInt32Array(14, 10, 20, 12)
+min_voice_age = 0.1
 distance_penalty = 1.0
 local_player_bonus = 100.0
 duck_range = 14.0
 duck_db_hit = -3.0
 duck_db_heavy = -6.0
 duck_hold = 0.25
+duck_attack_rate = 80.0
 duck_release = 0.9

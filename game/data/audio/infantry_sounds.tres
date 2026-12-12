@@ -928,12 +928,3 @@ death = SubResource("role019")
 breath = SubResource("role020")
 impacts = Array[ExtResource("role_script")]([SubResource("role021"), SubResource("role022"), SubResource("role023"), SubResource("role024"), SubResource("role025"), SubResource("role026"), SubResource("role027"), SubResource("role028"), SubResource("role029"), SubResource("role030"), SubResource("role031"), SubResource("role032")])
 fall = Array[ExtResource("role_script")]([SubResource("role033"), SubResource("role034"), SubResource("role035"), SubResource("role036")])
-armor_materials = {
-"res://game/data/combat/gambeson.tres": 1,
-"res://game/data/combat/mail.tres": 2,
-"res://game/data/combat/plate_partial.tres": 3,
-"res://game/data/combat/plate_full.tres": 3
-}
-shield_materials = {
-"res://game/data/combat/round_shield.tres": 0
-}

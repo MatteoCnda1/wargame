@@ -1,11 +1,13 @@
 extends TestSuite
 ## Phase 2: provisional combat sounds. Every signal of a unit starts the right category of sound
-## with the right choice rule, the voice budget holds with 150 units, and every sound resource loads.
+## with the right choice rule, the voice budget holds with 150 units, every sound resource loads,
+## and the prepared files themselves are checked (tight cuts, clean breaths, strikes on time).
 ## Nothing is audible: the tests run headless on the Dummy audio driver.
 
 const SET_PATH := "res://game/data/audio/infantry_sounds.tres"
 const AUDIO_DIR := "res://assets/audio"
 const ORIGIN := Vector3(2400.0, 0.0, 0.0)
+const BREATH_FILES: Array[String] = ["breath_01", "breath_02", "breath_03"]
 
 var fx: Phase2Fixture
 var hub: CombatAudio
@@ -30,6 +32,7 @@ func before_all() -> void:
 
 
 func after_all() -> void:
+	hub = CombatAudio.of(tree)
 	hub.stop_all()
 	await fx.teardown()
 
@@ -103,7 +106,7 @@ func test_bus_layout_has_the_planned_buses() -> bool:
 	for bus: StringName in [&"Ambient", &"Music"]:
 		var index := AudioServer.get_bus_index(bus)
 		check(AudioServer.get_bus_effect_count(index) > 0 and AudioServer.get_bus_effect(index, 0) is AudioEffectAmplify, "%s carries the duck effect" % bus)
-	check(AudioServer.get_bus_effect(0, 0) is AudioEffectLimiter, "Master limits the sum of the battlefield")
+	check(AudioServer.get_bus_effect(0, 0) is AudioEffectHardLimiter, "Master limits the sum of the battlefield (AudioEffectLimiter is deprecated)")
 	return true
 
 
@@ -160,20 +163,63 @@ func _wav_files(dir: String) -> Array[String]:
 func test_armor_and_shield_classes_come_from_the_data() -> bool:
 	var set := sounds
 	check_eq(set.armor_material(null), UnitSoundSet.Covering.FLESH, "no armor = flesh")
-	check_eq(set.armor_material(load("res://game/data/combat/gambeson.tres")), UnitSoundSet.Covering.CLOTH, "gambeson")
-	check_eq(set.armor_material(load("res://game/data/combat/mail.tres")), UnitSoundSet.Covering.MAIL, "mail")
-	check_eq(set.armor_material(load("res://game/data/combat/plate_full.tres")), UnitSoundSet.Covering.PLATE, "full plate")
-	# An armor unknown to the table is classified by its slash resistance.
+	# The material is a field of the armor data, set in each .tres.
+	for entry: Array in [["gambeson", ArmorData.ArmorMaterial.CLOTH, UnitSoundSet.Covering.CLOTH], ["mail", ArmorData.ArmorMaterial.MAIL, UnitSoundSet.Covering.MAIL],
+			["plate_partial", ArmorData.ArmorMaterial.PLATE, UnitSoundSet.Covering.PLATE], ["plate_full", ArmorData.ArmorMaterial.PLATE, UnitSoundSet.Covering.PLATE]]:
+		var armor := load("res://game/data/combat/%s.tres" % entry[0]) as ArmorData
+		check_eq(armor.material, entry[1], "%s declares its material" % entry[0])
+		check_eq(set.armor_material(armor), entry[2], "%s covering" % entry[0])
+	# An armor that declares nothing (AUTO) is classified by its torso slash resistance.
 	var custom := ArmorData.new()
 	custom.resist_slash = PackedFloat32Array([0.5, 0.5, 0.5, 0.5])
+	check_eq(custom.material, ArmorData.ArmorMaterial.AUTO, "a new armor declares nothing")
 	check_eq(set.armor_material(custom), UnitSoundSet.Covering.MAIL, "unlisted armor falls back on its resistance")
+	# The declared material wins over the numbers.
+	custom.material = ArmorData.ArmorMaterial.CLOTH
+	check_eq(set.armor_material(custom), UnitSoundSet.Covering.CLOTH, "a declared material is not reclassified")
+	check_eq(set.hit_material(custom, Unit.Zone.TORSO), UnitSoundSet.Covering.CLOTH, "and a hit never rings above what the armor is made of")
 	check_eq(set.hit_material(load("res://game/data/combat/mail.tres"), Unit.Zone.HEAD), UnitSoundSet.Covering.PLATE, "a helmet rings like plate")
 	check_eq(set.hit_material(load("res://game/data/combat/mail.tres"), Unit.Zone.TORSO), UnitSoundSet.Covering.MAIL, "mail torso")
 	check_eq(set.hit_material(load("res://game/data/combat/gambeson.tres"), Unit.Zone.HEAD), UnitSoundSet.Covering.CLOTH, "no helmet on cloth")
-	check(set.block_role(load("res://game/data/combat/round_shield.tres")) == set.block_wood, "round shield is wood")
-	var metal_set := set.duplicate() as UnitSoundSet
-	metal_set.shield_materials = {"res://game/data/combat/round_shield.tres": UnitSoundSet.ShieldMaterial.METAL}
-	check(metal_set.block_role(load("res://game/data/combat/round_shield.tres")) == metal_set.block_metal, "a metal shield clashes")
+	var round_shield := load("res://game/data/combat/round_shield.tres") as ShieldData
+	check_eq(round_shield.material, ShieldData.ShieldMaterial.WOOD, "the round shield declares wood")
+	check(set.block_role(round_shield) == set.block_wood, "round shield is wood")
+	check(set.block_role(null) == set.block_wood, "no shield: wood")
+	var metal_shield := round_shield.duplicate() as ShieldData
+	metal_shield.material = ShieldData.ShieldMaterial.METAL
+	check(set.block_role(metal_shield) == set.block_metal, "a metal shield clashes")
+	return true
+
+
+func test_the_struck_zone_decides_the_hit_material() -> bool:
+	var set := sounds
+	var partial := load("res://game/data/combat/plate_partial.tres") as ArmorData
+	# Partial plate: plate on the head and torso, only mail-like protection on the arms and legs.
+	check_eq(set.hit_material(partial, Unit.Zone.HEAD), UnitSoundSet.Covering.PLATE, "partial plate, head")
+	check_eq(set.hit_material(partial, Unit.Zone.TORSO), UnitSoundSet.Covering.PLATE, "partial plate, torso")
+	check_eq(set.hit_material(partial, Unit.Zone.ARMS), UnitSoundSet.Covering.MAIL, "partial plate, arms (0.55 slash resistance)")
+	check_eq(set.hit_material(partial, Unit.Zone.LEGS), UnitSoundSet.Covering.MAIL, "partial plate, legs (0.35)")
+	check_eq(set.armor_material(partial), UnitSoundSet.Covering.PLATE, "the outfit as a whole is still plate (its rustle)")
+	var mail := load("res://game/data/combat/mail.tres") as ArmorData
+	check_eq(set.hit_material(mail, Unit.Zone.LEGS), UnitSoundSet.Covering.MAIL, "mail, legs")
+	# A zone the armor does not protect at all sounds like flesh.
+	var vest := ArmorData.new()
+	vest.material = ArmorData.ArmorMaterial.MAIL
+	vest.resist_slash = PackedFloat32Array([0.0, 0.55, 0.0, 0.0])
+	check_eq(set.hit_material(vest, Unit.Zone.TORSO), UnitSoundSet.Covering.MAIL, "vest torso")
+	check_eq(set.hit_material(vest, Unit.Zone.HEAD), UnitSoundSet.Covering.FLESH, "an unprotected head is hit like flesh (no helmet)")
+	check_eq(set.hit_material(vest, Unit.Zone.LEGS), UnitSoundSet.Covering.FLESH, "unprotected legs")
+	# And the unit really plays the sound of the zone it was struck in.
+	_reset()
+	var unit := _unit()
+	unit.equipment.armor = partial
+	unit.hit_received.emit(_hit(unit, Unit.Zone.LEGS, 0))
+	var role: SoundRole = _roles().filter(func(r: SoundRole) -> bool: return r.category == SoundRole.Category.IMPACT)[0]
+	check(role == _sound_set(unit).impact_role(UnitSoundSet.Covering.MAIL, 0), "a blow on the legs of partial plate rings like mail")
+	plays.clear()
+	unit.hit_received.emit(_hit(unit, Unit.Zone.TORSO, 0))
+	role = _roles().filter(func(r: SoundRole) -> bool: return r.category == SoundRole.Category.IMPACT)[0]
+	check(role == _sound_set(unit).impact_role(UnitSoundSet.Covering.PLATE, 0), "and on its torso like plate")
 	return true
 
 
@@ -301,7 +347,9 @@ func test_blocked_hit_plays_the_shield_once() -> bool:
 	unit.hit_received.emit(info)
 	check_eq(plays.size(), 1, "one sound for one blocked hit (no impact, no cry)")
 	check(plays[0]["role"] == set.block_wood, "wooden shield")
-	set.shield_materials = {"res://game/data/combat/round_shield.tres": UnitSoundSet.ShieldMaterial.METAL}
+	var metal_shield := unit.equipment.shield.duplicate() as ShieldData
+	metal_shield.material = ShieldData.ShieldMaterial.METAL
+	unit.equipment.shield = metal_shield
 	plays.clear()
 	unit.blocked.emit(info)
 	check(plays[0]["role"] == set.block_metal, "metal on metal when the shield is metal")
@@ -516,6 +564,8 @@ func test_a_full_pool_steals_the_least_important_sound() -> bool:
 	for i: int in cap:
 		check(hub.request(set.step_grass, ORIGIN + Vector3(float(i), 0.0, 0.0)) != null, "fills the pool %d" % i)
 	check_eq(hub.pool_size(SoundRole.Category.FOOTSTEP), cap, "the pool is at its cap")
+	# Nothing is stolen before it was heard: wait out the minimum age of a voice.
+	hub.clock_offset_msec += int(hub.budget.min_voice_age * 1000.0) + 20
 	var farthest := ORIGIN + Vector3(25.0, 0.0, 0.0)
 	var dropped_before: int = hub.stats[SoundRole.Category.FOOTSTEP]["dropped"]
 	check(hub.request(set.step_grass, farthest) == null, "a farther step than all the playing ones is dropped")
@@ -546,9 +596,421 @@ func test_a_strong_hit_ducks_the_ambience_and_releases() -> bool:
 	# A hit far from the listener does not duck.
 	hub.listener_override = ORIGIN + Vector3(300.0, 0.0, 0.0)
 	attacker.hit_landed.emit(info)
+	# The hub moves the duck in _process, which runs after process_frame: two frames show what it did.
+	await tree.process_frame
 	await tree.process_frame
 	check_eq(hub.duck_level_db(), 0.0, "a far hit leaves the ambience alone")
+	check_eq(amplify.volume_db, 0.0, "and so does the bus")
+	# The same hit near the listener ducks (so the check above could fail).
 	hub.listener_override = ORIGIN
+	attacker.hit_landed.emit(info)
+	await tree.process_frame
+	await tree.process_frame
+	check(hub.duck_level_db() < -1.0, "the same hit, close, does duck")
+	await tree.create_timer(1.6).timeout
+	hub.listener_override = ORIGIN
+	return true
+
+
+func test_a_voice_too_young_is_not_stolen() -> bool:
+	hub.stop_all()
+	hub.listener_override = ORIGIN
+	var set := sounds
+	var cap := hub.cap(SoundRole.Category.FOOTSTEP)
+	for i: int in cap:
+		hub.request(set.step_grass, ORIGIN + Vector3(float(i) + 5.0, 0.0, 0.0))
+	var protected_before: int = hub.stats[SoundRole.Category.FOOTSTEP]["protected"]
+	check(hub.request(set.step_grass, ORIGIN) == null, "a much closer step cannot cut a sound that has just started")
+	check_eq(hub.stats[SoundRole.Category.FOOTSTEP]["protected"] - protected_before, 1, "and the refusal is counted as protected")
+	hub.clock_offset_msec += int(hub.budget.min_voice_age * 1000.0) + 20
+	check(hub.request(set.step_grass, ORIGIN) != null, "once the sounds are old enough it steals")
+	hub.stop_all()
+	return true
+
+
+func test_a_voice_is_silenced_only_by_its_owner() -> bool:
+	hub.stop_all()
+	hub.listener_override = ORIGIN
+	var set := sounds
+	var a := Node.new()
+	var b := Node.new()
+	var cap := hub.cap(SoundRole.Category.VOICE)
+	check(hub.request(set.breath, ORIGIN, 0.0, 1.0, false, 0.0, a) != null, "a breathes")
+	for i: int in cap - 1:
+		hub.request(set.death, ORIGIN + Vector3(float(i), 0.0, 0.0), 0.0, 1.0, false, 0.0, b)
+	check_eq(hub.active_count(SoundRole.Category.VOICE), cap, "the voice pool is full")
+	hub.clock_offset_msec += int(hub.budget.min_voice_age * 1000.0) + 20
+	check(hub.request(set.death, ORIGIN, 0.0, 1.0, false, 0.0, b) != null, "b's cry steals a's breath")
+	hub.stop_owned(a, SoundRole.Category.VOICE)
+	check_eq(hub.active_count(SoundRole.Category.VOICE), cap, "a owns nothing any more: nothing of b is cut")
+	hub.stop_owned(b, SoundRole.Category.VOICE)
+	check_eq(hub.active_count(SoundRole.Category.VOICE), 0, "b's sounds stop with b")
+	a.free()
+	b.free()
+	return true
+
+
+func test_a_dying_unit_cuts_its_breath_and_its_cry() -> bool:
+	_reset()
+	var unit := _unit()
+	var set := _sound_set(unit)
+	unit.hit_received.emit(_hit(unit, Unit.Zone.TORSO, 0))
+	unit.exhausted.emit()
+	check_eq(hub.active_count(SoundRole.Category.VOICE), 2, "a pain cry and a breath are playing")
+	plays.clear()
+	unit.combat.kill()
+	check_eq(hub.active_count(SoundRole.Category.VOICE), 1, "when it dies only the death cry is left")
+	check(_roles().has(set.death), "which is the death cry")
+	check(not _roles().has(set.breath), "no breath after death")
+	return true
+
+
+func test_the_hub_is_found_again_after_it_was_freed() -> bool:
+	_reset()
+	var unit := _unit()
+	var audio := unit.get_node("Audio") as UnitAudio
+	var old := hub
+	check(audio.hub == old, "the unit knows the hub")
+	old.queue_free()
+	check(CombatAudio.of(tree) != old, "a hub queued for deletion is not handed out any more")
+	check(audio.hub != old, "and the unit resolves the new one on demand")
+	hub = CombatAudio.of(tree)
+	await tree.process_frame
+	await tree.process_frame
+	check(not is_instance_valid(old), "the old hub is gone")
+	check(is_instance_valid(hub) and hub.is_inside_tree(), "the new hub is in the tree")
+	check(CombatAudio.of(tree) == hub, "everybody shares it")
+	hub.played.connect(_on_played)
+	hub.listener_override = ORIGIN
+	plays.clear()
+	unit.footstep.emit(0)
+	check_eq(plays.size(), 1, "the unit plays through the new hub, no dead reference")
+	check(audio.hub == hub, "it holds the new hub")
+	return true
+
+
+func test_a_scene_change_silences_the_battlefield() -> bool:
+	hub.stop_all()
+	hub.listener_override = ORIGIN
+	check(hub.request(sounds.step_grass, ORIGIN) != null, "a sound plays")
+	check(hub.active_count(SoundRole.Category.FOOTSTEP) > 0, "it is playing")
+	var scene := PackedScene.new()
+	scene.pack(Node.new())
+	tree.change_scene_to_packed(scene)
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(hub.active_count(SoundRole.Category.FOOTSTEP), 0, "the new scene does not inherit the sounds of the old one")
+	if tree.current_scene != null:
+		tree.current_scene.queue_free()
+		tree.current_scene = null
+	return true
+
+
+# --- Local player, own actions, placement ---------------------------------------------------------------
+
+func test_the_local_player_hears_their_own_voice_louder() -> bool:
+	_reset()
+	var set := sounds
+	var levels: Array[Dictionary] = []
+	for local: bool in [false, true]:
+		var unit := _unit(LocalController.new() if local else null)
+		var own := _sound_set(unit)
+		own.jump_voice_chance = 1.0
+		var level := {}
+		unit.jumped.emit()
+		level["jump"] = _level_of(own.jump_voice)
+		plays.clear()
+		unit.attack_started.emit(Unit.AttackKind.HEAVY, 0)
+		unit.combat.attack_kind = Unit.AttackKind.HEAVY
+		unit.combat_state_changed.emit(Unit.CombatState.ACTIVE)
+		level["effort"] = _level_of(own.effort_heavy)
+		plays.clear()
+		unit.hit_received.emit(_hit(unit, Unit.Zone.TORSO, 0))
+		level["pain"] = _level_of(own.pain)
+		plays.clear()
+		unit.combat.kill()
+		level["death"] = _level_of(own.death)
+		levels.append(level)
+	for kind: String in ["jump", "effort", "pain", "death"]:
+		check_eq(snappedf(float(levels[1][kind]) - float(levels[0][kind]), 0.001), set.local_voice_db, "the local %s voice is %.1f dB louder" % [kind, set.local_voice_db])
+	return true
+
+
+func _impacts() -> Array:
+	return plays.filter(func(p: Dictionary) -> bool: return (p["role"] as SoundRole).category == SoundRole.Category.IMPACT)
+
+
+func _level_of(role: SoundRole) -> float:
+	for play: Dictionary in plays:
+		if play["role"] == role:
+			return play["volume_db"]
+	check(false, "the role was played")
+	return 0.0
+
+
+func test_hits_given_or_taken_by_the_local_player_are_local_and_win_the_pool() -> bool:
+	_reset()
+	var local_unit := _unit(LocalController.new())
+	var victim := _unit()
+	var bystander := _unit()
+	var other := _unit()
+	# Given by the local player.
+	var info := _hit(victim, Unit.Zone.TORSO, 0)
+	info.attacker = local_unit
+	victim.hit_received.emit(info)
+	check(_impacts().size() > 0 and _impacts().all(func(p: Dictionary) -> bool: return p["local"]), "a hit given by the local player is local")
+	plays.clear()
+	victim.blocked.emit(info)
+	check(_impacts().size() > 0 and _impacts().all(func(p: Dictionary) -> bool: return p["local"]), "a parry of the local player's blow is local")
+	# Taken by the local player.
+	plays.clear()
+	local_unit.hit_received.emit(_hit(local_unit, Unit.Zone.TORSO, 0))
+	check(_impacts().size() > 0 and _impacts().all(func(p: Dictionary) -> bool: return p["local"]), "a hit taken by the local player is local")
+	# Neither.
+	plays.clear()
+	var between := _hit(bystander, Unit.Zone.TORSO, 0)
+	between.attacker = other
+	bystander.hit_received.emit(between)
+	check(_impacts().size() > 0 and _impacts().all(func(p: Dictionary) -> bool: return not p["local"]), "a fight between two others is not local")
+	# The flag carries the priority: with the impact pool full of killing blows, only the local hit gets in.
+	hub.stop_all()
+	var cap := hub.cap(SoundRole.Category.IMPACT)
+	for i: int in cap:
+		hub.request(sounds.kill, ORIGIN + Vector3(0.5 * float(i), 0.0, 0.0))
+	hub.clock_offset_msec += int(hub.budget.min_voice_age * 1000.0) + 20
+	var dropped_before: int = hub.stats[SoundRole.Category.IMPACT]["dropped"]
+	plays.clear()
+	bystander.hit_received.emit(between)
+	check_eq(hub.stats[SoundRole.Category.IMPACT]["dropped"] - dropped_before, 1, "an ordinary hit is refused by a full pool of killing blows")
+	plays.clear()
+	victim.hit_received.emit(info)
+	check(plays.size() > 0 and plays[0]["local"], "the local player's hit gets in (+%d priority)" % int(hub.budget.local_player_bonus))
+	return true
+
+
+func test_a_body_does_not_fall_after_the_unit_was_respawned() -> bool:
+	_reset()
+	var unit := _unit()
+	_wear(unit, "plate_full")
+	var set := _sound_set(unit)
+	set.body_fall_delay = 0.1
+	var fall := set.fall_role(UnitSoundSet.Covering.PLATE)
+	unit.combat.kill()
+	unit.respawn(unit.global_transform)
+	await tree.create_timer(0.3).timeout
+	check(not _roles().has(fall), "respawned before the body hit the ground: no fall")
+	# Dies again right after: the fall belongs to the second death only.
+	unit.combat.kill()
+	unit.respawn(unit.global_transform)
+	unit.combat.kill()
+	await tree.create_timer(0.3).timeout
+	check_eq(_roles().filter(func(r: SoundRole) -> bool: return r == fall).size(), 1, "one body, one fall")
+	return true
+
+
+func test_a_held_attack_that_becomes_heavy_shifts_the_gear() -> bool:
+	_reset()
+	var unit := _unit()
+	_wear(unit, "mail")
+	var audio := unit.get_node("Audio") as UnitAudio
+	var set := _sound_set(unit)
+	# A fake signal stands in for versions of the simulation that do not have it.
+	if not unit.has_signal(&"attack_upgraded"):
+		unit.add_user_signal(&"attack_upgraded", [{"name": "kind", "type": TYPE_INT}])
+	audio.connect_optional_signals()
+	audio.connect_optional_signals()
+	unit.emit_signal(&"attack_upgraded", Unit.AttackKind.HEAVY)
+	check_eq(plays.size(), 1, "one rustle, whatever the number of connections")
+	check(plays[0]["role"] == set.rustle_mail, "mail rustles")
+	check(absf(plays[0]["pitch"] - set.upgrade_rustle_pitch) < 0.001, "lower, for the heavy blow")
+	plays.clear()
+	_wear(unit, "")
+	unit.emit_signal(&"attack_upgraded", Unit.AttackKind.HEAVY)
+	check_eq(plays.size(), 0, "no gear, no rustle")
+	_wear(unit, "mail")
+	unit.combat.kill()
+	plays.clear()
+	unit.emit_signal(&"attack_upgraded", Unit.AttackKind.HEAVY)
+	check_eq(plays.size(), 0, "a dead unit makes no sound")
+	return true
+
+
+func test_placement_and_levels_come_from_the_sound_set() -> bool:
+	_reset()
+	var unit := _unit()
+	_wear(unit, "mail")
+	var set := _sound_set(unit)
+	set.head_height = 3.0
+	set.chest_height = 2.0
+	set.weapon_height = 2.5
+	set.fallen_body_height = 0.7
+	set.step_rustle_height = 1.5
+	set.jump_voice_chance = 1.0
+	set.effort_light_chance = 0.0
+	var base := unit.global_position
+	unit.jumped.emit()
+	for play: Dictionary in plays:
+		if play["role"] == set.jump_voice:
+			check(is_equal_approx(play["position"].y - base.y, 3.0), "the voice comes from the head height of the set")
+		elif play["role"] == set.rustle_mail:
+			check(is_equal_approx(play["position"].y - base.y, 2.0), "the rustle from the chest height")
+	plays.clear()
+	unit.combat_state_changed.emit(Unit.CombatState.ACTIVE)
+	check(is_equal_approx(plays[0]["position"].y - base.y, 2.5), "the swing from the weapon height")
+	plays.clear()
+	unit.combat_state_changed.emit(Unit.CombatState.DODGING)
+	var dodge_rustle: float = _level_of(set.rustle_mail)
+	plays.clear()
+	unit.attack_started.emit(Unit.AttackKind.LIGHT, 0)
+	var press_rustle: float = _level_of(set.rustle_mail)
+	check_eq(snappedf(dodge_rustle - press_rustle, 0.001), set.dodge_rustle_db - set.attack_rustle_db, "dodge and attack-press rustle levels are the set's")
+	plays.clear()
+	unit.landed.emit(set.land_min_speed)
+	check_eq(snappedf(_level_of(set.land) - set.land.volume_db, 0.001), set.land_soft_db, "the softest landing is land_soft_db under nominal")
+	plays.clear()
+	unit.footstep.emit(0)
+	unit.footstep.emit(1)
+	for play: Dictionary in plays:
+		if play["role"] == set.rustle_mail:
+			check(is_equal_approx(play["position"].y - base.y, 1.5), "the step rustle at its height")
+	plays.clear()
+	set.body_fall_delay = 0.05
+	unit.combat.kill()
+	await tree.create_timer(0.2).timeout
+	for play: Dictionary in plays:
+		if play["role"] == set.fall_role(UnitSoundSet.Covering.MAIL):
+			check(is_equal_approx(play["position"].y - base.y, 0.7), "the fallen body at its height")
+	return true
+
+
+# --- The real simulation ------------------------------------------------------------------------------
+
+## Two real units: the attacker swings once at tick 2, the opponent stands or blocks, with `health`.
+## Returns what the sound system did, counted by role.
+func _real_duel(health: float, blocks: bool) -> Dictionary:
+	# The units of the previous duel must be gone (queue_free would leave their raised shields in the way).
+	for unit: Unit in _spawned:
+		if is_instance_valid(unit):
+			unit.free()
+	_spawned.clear()
+	_reset()
+	_lane += 1
+	var origin := ORIGIN + Vector3(float(_lane % 10) * 0.8, 0.0, float(_lane / 10) * 0.8)
+	var stats := UnitStats.new()
+	stats.max_health = health
+	var attacker := fx.spawn(origin, 0.0, 4500 + _lane * 2, ScriptedController.new().attack(2), 0)
+	var script := ScriptedController.new().block(0, true) if blocks else ScriptedController.new()
+	var opponent := fx.spawn(origin + Vector3(0.0, 0.0, -1.4), PI, 4501 + _lane * 2, script, 1, stats)
+	_spawned.append(attacker)
+	_spawned.append(opponent)
+	for unit: Unit in [attacker, opponent]:
+		(unit.get_node("Audio") as UnitAudio).sound_set = sounds
+	var seen := {"hit_received": 0, "blocked": 0, "lethal": 0, "died": 0}
+	opponent.hit_received.connect(func(info: HitInfo) -> void:
+		seen["hit_received"] += 1
+		seen["blocked"] += 1 if info.blocked else 0
+		seen["lethal"] += 1 if info.lethal else 0)
+	opponent.died.connect(func(_info: HitInfo) -> void: seen["died"] += 1)
+	plays.clear()
+	var units: Array[Unit] = [attacker, opponent]
+	fx.step(units, 45)
+	var counts := {"impact": 0, "pain": 0, "kill": 0, "death": 0, "block": 0, "seen": seen}
+	for play: Dictionary in plays:
+		var role: SoundRole = play["role"]
+		counts["impact"] += 1 if role.category == SoundRole.Category.IMPACT else 0
+		counts["pain"] += 1 if role == sounds.pain else 0
+		counts["kill"] += 1 if role == sounds.kill else 0
+		counts["death"] += 1 if role == sounds.death else 0
+		counts["block"] += 1 if (role == sounds.block_wood or role == sounds.block_metal) else 0
+	return counts
+
+
+func test_a_duel_in_the_real_simulation_sounds_right_in_the_four_cases() -> bool:
+	# 1. Hit, the victim survives: the impact and a pain cry.
+	var hit := _real_duel(100.0, false)
+	check_eq(hit["seen"]["hit_received"], 1, "case 1: the victim was hit once")
+	check_eq(hit["seen"]["blocked"] + hit["seen"]["lethal"], 0, "case 1: not parried, not lethal")
+	check_eq([hit["impact"], hit["block"], hit["kill"], hit["pain"], hit["death"]], [1, 0, 0, 1, 0], "case 1: one impact, one pain cry, nothing else")
+	# 2. Parried: the shield sound alone.
+	var parried := _real_duel(100.0, true)
+	check_eq(parried["seen"]["hit_received"], 1, "case 2: the parried blow was reported once")
+	check_eq(parried["seen"]["blocked"], 1, "case 2: it was blocked")
+	check_eq([parried["impact"], parried["block"], parried["kill"], parried["pain"], parried["death"]], [1, 1, 0, 0, 0], "case 2: the shield sound only (no armor impact, no cry)")
+	# 3. Lethal: impact + killing thud + death cry, no pain cry.
+	var lethal := _real_duel(10.0, false)
+	check_eq(lethal["seen"]["died"], 1, "case 3: the victim died")
+	check_eq([lethal["impact"], lethal["block"], lethal["kill"], lethal["pain"], lethal["death"]], [2, 0, 1, 0, 1], "case 3: impact + kill thud, death cry, no pain")
+	# 4. Parried but lethal: played once, by the armor impact and the kill thud, no shield sound.
+	var parried_lethal := _real_duel(1.0, true)
+	check_eq(parried_lethal["seen"]["blocked"], 1, "case 4: the blow was blocked")
+	check_eq(parried_lethal["seen"]["died"], 1, "case 4: and still killed")
+	check_eq([parried_lethal["impact"], parried_lethal["block"], parried_lethal["kill"], parried_lethal["pain"], parried_lethal["death"]], [2, 0, 1, 0, 1], "case 4: impact + kill thud, death cry, no shield sound, no pain")
+	return true
+
+
+# --- The prepared files -----------------------------------------------------------------------------------
+
+## 16-bit mono PCM of a WAV file of the project, as floats, and its sample rate.
+func _pcm(path: String) -> Dictionary:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	check(bytes.size() > 44, "%s is readable" % path)
+	var rate := bytes.decode_u32(24)
+	var at := 12
+	var samples := PackedFloat32Array()
+	while at + 8 <= bytes.size():
+		var size := bytes.decode_u32(at + 4)
+		if bytes.slice(at, at + 4).get_string_from_ascii() == "data":
+			for i: int in size / 2:
+				samples.append(float(bytes.decode_s16(at + 8 + i * 2)) / 32768.0)
+			break
+		at += 8 + size + (size & 1)
+	return {"samples": samples, "rate": rate}
+
+
+func _rms_db(samples: PackedFloat32Array, from: int, to: int) -> float:
+	var sum := 0.0
+	for i: int in range(from, mini(to, samples.size())):
+		sum += samples[i] * samples[i]
+	return 10.0 * log(sum / float(maxi(1, to - from)) + 1e-14) / log(10.0)
+
+
+func _loudest_window_db(samples: PackedFloat32Array, window: int) -> float:
+	var loudest := -200.0
+	for from: int in range(0, maxi(1, samples.size() - window), maxi(1, window / 2)):
+		loudest = maxf(loudest, _rms_db(samples, from, from + window))
+	return loudest
+
+
+func test_the_breaths_are_short_and_start_and_end_in_silence() -> bool:
+	for name: String in BREATH_FILES:
+		var pcm := _pcm("%s/voice/%s.wav" % [AUDIO_DIR, name])
+		var samples: PackedFloat32Array = pcm["samples"]
+		var rate: int = pcm["rate"]
+		var peak_window := _loudest_window_db(samples, rate / 20)
+		check(float(samples.size()) / float(rate) < 0.6, "%s is a tight cut, not a second of room tone (%.2f s)" % [name, float(samples.size()) / float(rate)])
+		check(_rms_db(samples, 0, rate / 100) < peak_window - 30.0, "%s starts at least 30 dB under its breath" % name)
+		check(_rms_db(samples, samples.size() - rate / 100, samples.size()) < peak_window - 30.0, "%s ends at least 30 dB under its breath" % name)
+	return true
+
+
+func test_the_metal_parries_strike_at_once() -> bool:
+	for i: int in range(1, 5):
+		var pcm := _pcm("%s/impact/block_metal_%02d.wav" % [AUDIO_DIR, i])
+		var samples: PackedFloat32Array = pcm["samples"]
+		var rate: int = pcm["rate"]
+		var loudest := 0
+		for n: int in samples.size():
+			if absf(samples[n]) > absf(samples[loudest]):
+				loudest = n
+		check(float(loudest) / float(rate) < 0.04, "block_metal_%02d strikes within 40 ms of its start (got %d ms)" % [i, int(1000.0 * float(loudest) / float(rate))])
+	return true
+
+
+func test_the_earth_step_ends_with_a_fade_not_a_cut() -> bool:
+	var pcm := _pcm("%s/step/earth_05.wav" % AUDIO_DIR)
+	var samples: PackedFloat32Array = pcm["samples"]
+	var rate: int = pcm["rate"]
+	check(_rms_db(samples, samples.size() - rate / 100, samples.size()) < _loudest_window_db(samples, rate / 50) - 20.0, "the last 10 ms of earth_05 are 20 dB under its body")
 	return true
 
 
@@ -564,6 +1026,8 @@ func test_150_units_stay_inside_the_voice_budget() -> bool:
 		units.append(unit)
 	var peak := {SoundRole.Category.IMPACT: 0, SoundRole.Category.VOICE: 0, SoundRole.Category.FOOTSTEP: 0, SoundRole.Category.FOLEY: 0}
 	for round_index: int in 20:
+		# A round is a twentieth of a second of battle: sounds get old enough to be stolen as time goes by.
+		hub.clock_offset_msec += 50
 		for i: int in units.size():
 			var unit := units[i]
 			unit.footstep.emit(round_index % 2)

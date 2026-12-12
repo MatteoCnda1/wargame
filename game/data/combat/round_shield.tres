@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "Round shield"
+material = 0
 damage_reduction = 0.85
 stamina_cost_per_impact = 14.0
 block_arc_degrees = 140.0

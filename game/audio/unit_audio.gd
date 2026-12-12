@@ -17,12 +17,19 @@ static var profile_usec: int = 0
 static var profile_calls: int = 0
 
 var unit: Unit
-var hub: CombatAudio
+## The shared hub, found again on demand when the one this unit knew was freed (scene change, teardown).
+var hub: CombatAudio:
+	get:
+		if not is_instance_valid(hub) or hub.is_queued_for_deletion():
+			hub = CombatAudio.of(get_tree())
+		return hub
 var _rng := RandomNumberGenerator.new()
 var _steps: int = 0
 var _last_pain_tick: int = -1000000
 var _breathing: bool = false
 var _breath_timer: float = 0.0
+## Counts the deaths of this unit (respawn included): a body fall belongs to the death that scheduled it.
+var _death_serial: int = 0
 
 
 func _ready() -> void:
@@ -30,13 +37,12 @@ func _ready() -> void:
 	if unit == null or sound_set == null:
 		set_process(false)
 		return
-	hub = CombatAudio.of(get_tree())
+	hub = CombatAudio.of(get_tree())  # (the getter would do it; this makes the hub exist as early as possible)
 	_rng.seed = 7919 + unit.unit_id * 104729
 	unit.footstep.connect(_on_footstep)
 	unit.combat_state_changed.connect(_on_state_changed)
 	unit.attack_started.connect(_on_attack_started)
-	if unit.has_signal(&"attack_upgraded"):
-		unit.connect(&"attack_upgraded", _on_attack_upgraded)
+	connect_optional_signals()
 	unit.hit_landed.connect(_on_hit_landed)
 	unit.hit_received.connect(_on_hit_received)
 	unit.blocked.connect(_on_blocked)
@@ -46,6 +52,12 @@ func _ready() -> void:
 	unit.exhausted.connect(_on_exhausted)
 	unit.died.connect(_on_died)
 	set_process(false)
+
+
+## Signals that only some versions of the simulation have (attack_upgraded). Safe to call again.
+func connect_optional_signals() -> void:
+	if unit.has_signal(&"attack_upgraded") and not unit.is_connected(&"attack_upgraded", _on_attack_upgraded):
+		unit.connect(&"attack_upgraded", _on_attack_upgraded)
 
 
 func is_local() -> bool:
@@ -59,16 +71,16 @@ func is_breathing() -> bool:
 # --- Helpers --------------------------------------------------------------------------------------
 
 func _head() -> Vector3:
-	return unit.global_position + Vector3(0.0, 1.6, 0.0)
+	return unit.global_position + Vector3(0.0, sound_set.head_height, 0.0)
 
 
 func _chest() -> Vector3:
-	return unit.global_position + Vector3(0.0, 1.2, 0.0)
+	return unit.global_position + Vector3(0.0, sound_set.chest_height, 0.0)
 
 
 func _play(role: SoundRole, position: Vector3, volume_db: float = 0.0, pitch: float = 1.0, local: bool = false, bonus: float = 0.0) -> void:
 	if role != null:
-		hub.request(role, position, volume_db, pitch, local, bonus)
+		hub.request(role, position, volume_db, pitch, local, bonus, self)
 
 
 func _material() -> int:
@@ -106,7 +118,7 @@ func _on_footstep(_foot: int) -> void:
 		_steps += 1
 		var rustle := sound_set.rustle_role(_material())
 		if rustle != null and sound_set.rustle_every > 0 and _steps % sound_set.rustle_every == 0 and hub.in_range(rustle, feet):
-			_play(rustle, feet + Vector3.UP, volume, 1.0, local)
+			_play(rustle, feet + Vector3(0.0, sound_set.step_rustle_height, 0.0), volume, 1.0, local)
 	_end(started)
 
 
@@ -135,10 +147,10 @@ func _on_landed(fall_speed: float) -> void:
 	if not unit.is_dead and fall_speed >= sound_set.land_min_speed:
 		var hard := fall_speed >= sound_set.land_hard_speed
 		var role := sound_set.land_hard if hard else sound_set.land
-		# Quieter for a short hop: -9 dB at the minimum speed, nominal at the hard threshold.
+		# Quieter for a short hop: land_soft_db at the minimum speed, nominal at the hard threshold.
 		var amount := clampf((fall_speed - sound_set.land_min_speed) / maxf(0.01, sound_set.land_hard_speed - sound_set.land_min_speed), 0.0, 1.0)
 		var local := is_local()
-		_play(role, unit.global_position, lerpf(-9.0, 0.0, amount) + (sound_set.local_step_db if local else 0.0), 1.0, local)
+		_play(role, unit.global_position, lerpf(sound_set.land_soft_db, 0.0, amount) + (sound_set.local_step_db if local else 0.0), 1.0, local)
 		_play(sound_set.rustle_role(_material()), _chest(), 0.0, 1.0, local)
 	_end(started)
 
@@ -152,7 +164,7 @@ func _on_state_changed(state: Unit.CombatState) -> void:
 			_on_blade_leaves()
 		Unit.CombatState.DODGING:
 			var local := is_local()
-			_play(sound_set.rustle_role(_material()), _chest(), 2.0, 1.0, local)
+			_play(sound_set.rustle_role(_material()), _chest(), sound_set.dodge_rustle_db, 1.0, local)
 			if _rng.randf() < sound_set.effort_light_chance:
 				_play(sound_set.effort_light, _head(), sound_set.local_voice_db if local else 0.0, 1.0, local)
 	_end(started)
@@ -161,7 +173,7 @@ func _on_state_changed(state: Unit.CombatState) -> void:
 func _on_blade_leaves() -> void:
 	var heavy := unit.attack_kind == Unit.AttackKind.HEAVY
 	var local := is_local()
-	_play(sound_set.swing_heavy if heavy else sound_set.swing_light, unit.global_position + Vector3(0.0, 1.3, 0.0), 0.0, 1.0, local)
+	_play(sound_set.swing_heavy if heavy else sound_set.swing_light, unit.global_position + Vector3(0.0, sound_set.weapon_height, 0.0), 0.0, 1.0, local)
 	if heavy:
 		_play(sound_set.effort_heavy, _head(), sound_set.local_voice_db if local else 0.0, 1.0, local)
 	elif _rng.randf() < sound_set.effort_light_chance:
@@ -172,7 +184,7 @@ func _on_blade_leaves() -> void:
 func _on_attack_started(kind: Unit.AttackKind, _combo: int) -> void:
 	var started := _begin()
 	if kind == Unit.AttackKind.LIGHT and not unit.is_dead:
-		_play(sound_set.rustle_role(_material()), _chest(), -2.0, 1.0, is_local())
+		_play(sound_set.rustle_role(_material()), _chest(), sound_set.attack_rustle_db, 1.0, is_local())
 	_end(started)
 
 
@@ -180,7 +192,7 @@ func _on_attack_started(kind: Unit.AttackKind, _combo: int) -> void:
 func _on_attack_upgraded(_kind: Unit.AttackKind) -> void:
 	var started := _begin()
 	if not unit.is_dead:
-		_play(sound_set.rustle_role(_material()), _chest(), 0.0, 0.92, is_local())
+		_play(sound_set.rustle_role(_material()), _chest(), 0.0, sound_set.upgrade_rustle_pitch, is_local())
 	_end(started)
 
 
@@ -223,7 +235,7 @@ func _on_hit_received(info: HitInfo) -> void:
 	var local := is_local() or _is_local_unit(info.attacker)
 	_play(role, info.point, volume, pitch, local)
 	if info.lethal:
-		_play(sound_set.kill, info.point, 0.0, 1.0, local, 30.0)
+		_play(sound_set.kill, info.point, 0.0, 1.0, local, sound_set.kill_priority_bonus)
 	elif not info.blocked and info.damage > 0.0 and info.target == unit:
 		_pain_cry()
 	_end(started)
@@ -245,16 +257,20 @@ func _is_local_unit(other: Unit) -> bool:
 func _on_died(_info: HitInfo) -> void:
 	var started := _begin()
 	_set_breathing(false)
+	# A dying unit stops whatever it was saying (its breath, a pain cry) before the death cry.
+	hub.stop_owned(self, SoundRole.Category.VOICE)
 	var local := is_local()
-	_play(sound_set.death, _head(), sound_set.local_voice_db if local else 0.0, 1.0, local, 20.0)
+	_play(sound_set.death, _head(), sound_set.local_voice_db if local else 0.0, 1.0, local, sound_set.death_priority_bonus)
+	_death_serial += 1
 	var timer := get_tree().create_timer(sound_set.body_fall_delay)
-	timer.timeout.connect(_on_body_falls)
+	timer.timeout.connect(_on_body_falls.bind(_death_serial))
 	_end(started)
 
 
-func _on_body_falls() -> void:
-	if is_inside_tree() and unit.is_dead:
-		_play(sound_set.fall_role(_material()), unit.global_position + Vector3(0.0, 0.3, 0.0), 0.0, 1.0, is_local())
+## The body hits the ground, unless the unit was respawned (or died again) in the meantime.
+func _on_body_falls(serial: int) -> void:
+	if is_inside_tree() and unit.is_dead and serial == _death_serial:
+		_play(sound_set.fall_role(_material()), unit.global_position + Vector3(0.0, sound_set.fallen_body_height, 0.0), 0.0, 1.0, is_local())
 
 
 # --- Stamina: breath ------------------------------------------------------------------------------
@@ -291,7 +307,7 @@ func _process(delta: float) -> void:
 		return
 	_breath_timer -= delta
 	if _breath_timer <= 0.0:
-		_breath_timer += sound_set.breath_interval * _rng.randf_range(0.85, 1.2)
+		_breath_timer += sound_set.breath_interval * _rng.randf_range(sound_set.breath_interval_jitter.x, sound_set.breath_interval_jitter.y)
 		_play_breath()
 
 

@@ -4,7 +4,6 @@ extends Resource
 ## the .tres (game/data/audio/, built by tools/build_sound_set.py) lists the files.
 
 enum Covering { FLESH, CLOTH, MAIL, PLATE }
-enum ShieldMaterial { WOOD, METAL }
 enum Surface { GRASS, EARTH, STONE }
 
 @export_group("Footsteps and gear")
@@ -39,13 +38,12 @@ enum Surface { GRASS, EARTH, STONE }
 @export var breath: SoundRole
 
 @export_group("Choice rules")
-## Armor resource path -> Covering. An armor missing here is classified by its torso slash resistance.
-@export var armor_materials: Dictionary = {}
-@export var mail_resistance: float = 0.4
-@export var plate_resistance: float = 0.6
+## Slash resistance (of the zone struck, or of the torso for the whole outfit) from which an armor
+## sounds like cloth, mail or plate; below cloth_resistance it sounds like bare flesh.
+## The material declared on the ArmorData (ArmorData.material) wins over the classification of the outfit.
 @export var cloth_resistance: float = 0.05
-## Shield resource path -> ShieldMaterial (wood when missing).
-@export var shield_materials: Dictionary = {}
+@export var mail_resistance: float = 0.3
+@export var plate_resistance: float = 0.6
 ## Per Unit.Zone [head, torso, arms, legs]: level (dB) and pitch of a hit.
 @export var zone_volume_db: PackedFloat32Array = PackedFloat32Array([1.0, 0.0, -1.5, -2.0])
 @export var zone_pitch: PackedFloat32Array = PackedFloat32Array([1.08, 1.0, 1.0, 0.94])
@@ -54,6 +52,9 @@ enum Surface { GRASS, EARTH, STONE }
 @export var heavy_hit_db: float = 2.0
 @export var heavy_hit_pitch: float = 0.92
 @export var light_combo_db_step: float = 0.7
+## Extra priority of the killing thud and of the death cry in a crowded voice pool.
+@export var kill_priority_bonus: float = 30.0
+@export var death_priority_bonus: float = 20.0
 
 @export_group("Footsteps")
 @export var default_surface: Surface = Surface.GRASS
@@ -71,11 +72,15 @@ enum Surface { GRASS, EARTH, STONE }
 @export var breath_low_ratio: float = 0.2
 @export var breath_recover_ratio: float = 0.5
 @export var breath_interval: float = 1.25
+## The interval between two breaths is multiplied by a random factor in [min, max].
+@export var breath_interval_jitter: Vector2 = Vector2(0.85, 1.2)
 
 @export_group("Landing and falling")
 ## Landing speed (m/s) from which the hard landing plays.
 @export var land_hard_speed: float = 7.0
 @export var land_min_speed: float = 2.0
+## Level (dB) of a landing at land_min_speed; it rises to 0 at land_hard_speed.
+@export var land_soft_db: float = -9.0
 @export var body_fall_delay: float = 0.35
 
 @export_group("Local player")
@@ -83,6 +88,18 @@ enum Surface { GRASS, EARTH, STONE }
 @export var local_step_db: float = 3.0
 @export var local_breath_db: float = 5.0
 @export var local_voice_db: float = 2.0
+
+@export_group("Gear and body")
+## Height above the feet (m) where each kind of sound is placed.
+@export var head_height: float = 1.6
+@export var chest_height: float = 1.2
+@export var weapon_height: float = 1.3
+@export var fallen_body_height: float = 0.3
+@export var step_rustle_height: float = 1.0
+## Gear shifting (rustle): when a light attack is pressed, when dodging, when a held attack becomes heavy.
+@export var attack_rustle_db: float = -2.0
+@export var dodge_rustle_db: float = 2.0
+@export var upgrade_rustle_pitch: float = 0.92
 
 
 func step_role(surface: int) -> SoundRole:
@@ -114,13 +131,8 @@ func fall_role(material: int) -> SoundRole:
 	return fall[material] if material < fall.size() else null
 
 
-## What covers the unit (armor class) (FLESH without armor).
-func armor_material(armor: ArmorData) -> int:
-	if armor == null:
-		return Covering.FLESH
-	if armor_materials.has(armor.resource_path):
-		return armor_materials[armor.resource_path]
-	var resistance := armor.resistance(Unit.DamageType.SLASH, Unit.Zone.TORSO)
+## Covering class of a slash resistance (FLESH below cloth_resistance).
+func covering_for_resistance(resistance: float) -> int:
 	if resistance >= plate_resistance:
 		return Covering.PLATE
 	if resistance >= mail_resistance:
@@ -130,19 +142,31 @@ func armor_material(armor: ArmorData) -> int:
 	return Covering.FLESH
 
 
-## What the blow actually strikes: the armor, except that a helmet rings like plate.
+## What covers the unit as a whole (rustle, fall of the body): the declared material of the armor,
+## else its torso resistance. FLESH without armor.
+func armor_material(armor: ArmorData) -> int:
+	if armor == null:
+		return Covering.FLESH
+	match armor.material:
+		ArmorData.ArmorMaterial.CLOTH:
+			return Covering.CLOTH
+		ArmorData.ArmorMaterial.MAIL:
+			return Covering.MAIL
+		ArmorData.ArmorMaterial.PLATE:
+			return Covering.PLATE
+	return covering_for_resistance(armor.resistance(Unit.DamageType.SLASH, Unit.Zone.TORSO))
+
+
+## What the blow actually strikes: the covering of the zone (classified by the armor's slash resistance
+## there, never above what the armor is made of), and a helmet rings like plate.
 func hit_material(armor: ArmorData, zone: int) -> int:
-	var material := armor_material(armor)
+	if armor == null:
+		return Covering.FLESH
+	var material := mini(covering_for_resistance(armor.resistance(Unit.DamageType.SLASH, zone)), armor_material(armor))
 	if armored_head_is_plate and zone == Unit.Zone.HEAD and (material == Covering.MAIL or material == Covering.PLATE):
 		return Covering.PLATE
 	return material
 
 
-func shield_material(shield: ShieldData) -> int:
-	if shield != null and shield_materials.has(shield.resource_path):
-		return shield_materials[shield.resource_path]
-	return ShieldMaterial.WOOD
-
-
 func block_role(shield: ShieldData) -> SoundRole:
-	return block_metal if shield_material(shield) == ShieldMaterial.METAL else block_wood
+	return block_metal if shield != null and shield.material == ShieldData.ShieldMaterial.METAL else block_wood
