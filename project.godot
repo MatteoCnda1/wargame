@@ -51,6 +51,10 @@ common/physics_ticks_per_second=60
 
 renderer/rendering_method="forward_plus"
 
+[wargame]
+
+audio/budget="res://game/data/audio/audio_budget.tres"
+
 [input]
 
 move_forward={

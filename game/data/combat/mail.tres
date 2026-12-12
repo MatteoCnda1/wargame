@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "Mail hauberk"
+material = 2
 resist_slash = PackedFloat32Array(0.50, 0.55, 0.45, 0.35)
 resist_blunt = PackedFloat32Array(0.10, 0.15, 0.10, 0.05)
 resist_pierce = PackedFloat32Array(0.25, 0.30, 0.20, 0.15)

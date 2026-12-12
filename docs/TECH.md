@@ -462,6 +462,63 @@ DuelPerception ──▶ DuelDecision ──▶ DuelAction ──▶ UnitCommand
 
 **Coût** (`tests/bench/duel_ai_bench.gd`, headless, 150 `DuelAIController` en 75 duels, 600 ticks mesurés, machine chargée par ailleurs) : les 150 contrôleurs seuls coûtent **3,3 à 3,6 ms par tick de 16,7 ms**, soit 22 à 24 µs par IA, quelle que soit la difficulté. Le `simulate_tick` complet des 150 unités (contrôleurs compris) fait 9 à 10,5 ms, contre 4,4 ms avec des `ScriptedController` (micro-bench de §5.1). Environ 20 % du budget pour la seule décision : trop pour le soldat de la phase 3, qui devra décider à fréquence réduite (perception et décision tous les 3 à 6 ticks, par niveau de détail selon la distance au joueur) ; ici, tout tourne à chaque tick. Les briques `DuelPerception` et `DuelDecision` se prêtent à cette réduction : la perception n'écrit dans son tampon que quelques tableaux typés, la décision ne tire au sort qu'aux événements et toutes les 8 à 14 ticks.
 
+### 5.2 Sons du combat (phase 2, provisoires)
+
+Le son **réagit aux signaux** de l'unité (§5.1) et ne pilote rien. Fichiers : `game/audio/`, données dans `game/data/audio/`, sons dans `assets/audio/` (WAV mono, pipeline : [ASSET_PIPELINE.md §6.1](ASSET_PIPELINE.md)).
+
+```
+Unit ── signaux ──▶ UnitAudio (nœud enfant `Audio`) ── request(rôle, position…) ──▶ CombatAudio (un seul par arbre)
+                       │ lit UnitSoundSet (.tres)                                        │ pools d'AudioStreamPlayer3D, par catégorie
+                       └ aucun chemin de son dans le code                                └ plafond, priorité, distance, ducking
+```
+
+- **`SoundRole`** (Resource) : un type de son. Son flux est un `AudioStreamRandomizer` (tirage sans répétition immédiate, hauteur et volume aléatoires), plus la catégorie, le niveau, la portée, la priorité et la `unit_size`.
+- **`UnitSoundSet`** (Resource, `game/data/audio/infantry_sounds.tres`, généré par `tools/build_sound_set.py`) : tous les rôles et les règles de choix. 36 rôles : 3 surfaces de pas, 3 bruits d'équipement, 2 swings, 12 impacts (chair, gambison, mailles, plaques × tranchant, contondant, perforant), coup mortel, 3 blocages, 4 chutes, 2 réceptions, 6 voix.
+- **`UnitAudio`** (`game/audio/unit_audio.gd`) : un par unité, un `RandomNumberGenerator` à graine `unit_id` pour les tirages de probabilité (le choix des variantes par le randomizer, lui, n'est pas rejouable : le son n'a pas d'effet sur la simulation).
+- **`CombatAudio`** (`game/audio/combat_audio.gd`) : créé à la première demande, enfant de la racine (pas d'autoload : `--script` n'en charge aucun). Il rend les `AudioStreamPlayer3D` à la demande dans des pools bornés et mesure l'écouteur.
+
+**Qui joue quoi** (un coup n'est jamais joué deux fois : c'est **la victime** qui joue tout ce qui le concerne) :
+
+| Signal | Son | Règle de choix |
+|---|---|---|
+| `footstep` | pas + bruit d'équipement un pas sur deux (armure) | surface : méta `surface` du sol sous les pieds (`get_last_slide_collision`), sinon `default_surface` ; sprint +2 dB, accroupi −8 dB |
+| `combat_state_changed(ACTIVE)` | swing léger ou lourd ; cri d'effort (toujours en lourd, 25 % en léger) | au départ de la lame, pas à l'appui (`attack_started` ne joue qu'un frottement de tenue). Esquive (`DODGING`) : frottement + effort possible |
+| `attack_upgraded` (futur) | frottement | connecté seulement si l'unité a ce signal |
+| `hit_received` | impact + cri de douleur (au plus un tous les 48 ticks) | **matériau** = armure portée (table `armor_materials` par chemin de ressource, sinon résistance au tranchant du torse) ; **type de dégât** ; **zone** (tête : +1 dB, plus aigu, et une tête sous mailles ou plaque sonne comme une plaque ; jambes : −2 dB, plus grave) ; lourd : +2 dB, plus grave ; un coup paré non mortel n'est pas rejoué ici ; mortel : plus un bruit sourd |
+| `blocked` | bouclier de bois ou de métal (table `shield_materials`) ; garde cassée : bruit de rupture en plus | un coup mortel paré est joué par `hit_received` |
+| `hit_landed` | rien de sonore : baisse l'ambiance | voir ducking |
+| `died` | cri de mort, puis chute du corps 0,35 s après (selon l'armure) | le souffle s'arrête |
+| `jumped`, `landed(vitesse)` | cri de saut (60 %) et frottement ; réception | réception muette sous 2 m/s, forte à partir de 7 m/s, volume selon la vitesse |
+| `exhausted`, `stamina_changed` | souffle : tout de suite, puis toutes les 1,25 s | commence à `exhausted` ou sous 20 % d'endurance, s'arrête au-dessus de 50 % ou à la mort. `_process` ne tourne que pour une unité essoufflée : les autres ne coûtent rien par image |
+
+Un mort ne fait plus de pas ni de saut (`unit.is_dead`), et `respawn()` lui rend la parole.
+
+**Bus** (`default_bus_layout.tres`) : `Master` (limiteur à −1 dB : la somme du champ de bataille ne sature pas) → `SFX` (impacts, swings, pas, équipement), `Voice` (cris, souffle), `Ambient` et `Music` (prêts pour la phase 6, chacun avec un effet `Amplify` réservé au ducking), `UI`. Les curseurs d'options règleront le volume des bus ; le ducking passe par l'effet, donc ne les gêne pas.
+
+**Ducking** : un `hit_landed` à moins de 14 m de l'écouteur baisse `Ambient` et `Music` de 3 dB, de 6 dB pour un coup lourd ou mortel (jamais plus), tenu 0,25 s puis relâché en 0,9 s. Réglages dans `game/data/audio/audio_budget.tres`.
+
+**Tenir à 150 soldats** (`AudioBudget`, `audio_budget.tres`) :
+- **plafond par catégorie** de sons simultanés : impacts 14, voix 10, pas 20, divers (swings, équipement, chutes) 12, soit **56 lecteurs au plus** dans toute la scène ;
+- **priorité** = priorité du rôle (mort 90, bruit sourd du coup mortel 85, blocage 75 à 80, impact 80, douleur 65, effort 45 à 50, pas 30, équipement 15) − 1 par mètre de distance + 100 si le son concerne **le joueur local** (ses pas, son souffle, les coups qu'il donne ou reçoit). Pool plein : le nouveau son prend la place du son en cours de plus basse priorité, ou est abandonné s'il est le moins important ;
+- **distance de coupure** par rôle (28 m pour un pas, 14 à 18 m pour l'équipement, 40 à 65 m pour les cris et les impacts) : au-delà, rien n'est alloué, et `UnitAudio` teste la portée avant même de demander ;
+- **pool réutilisé** : aucun lecteur créé par son ; un lecteur n'est créé qu'une fois, jusqu'au plafond de sa catégorie ;
+- **format WAV** : démarrer un Ogg coûte environ 300 µs (décodeur), un WAV (importé en QOA) moins de 1 µs ;
+- **voix jeune protégée** : un son joué depuis moins de `AudioBudget.min_voice_age` (100 ms) n'est jamais volé. Sans cela, avec 150 marcheurs, 1 087 pas sur 1 427 lancés étaient volés après environ 70 ms ; avec, aucun pas n'est volé (les pas qui n'ont pas de voix libre sont refusés) ;
+- **réglages hors du code** : hauteurs d'émission, décibels de frottement et de réception, bonus de priorité, variation du souffle (`UnitSoundSet`), vitesse du ducking et âge minimum (`AudioBudget`), chemin du budget (réglage de projet `wargame/audio/budget`).
+
+**Mesure** (`tests/bench/audio_bench.gd`, headless, pilote audio Dummy, 150 unités greybox, 300 ticks, portée à l'écouteur à 10 m) :
+
+| Scénario | Coût des gestionnaires de `UnitAudio` (par tick de 16,7 ms) | dont demandes au hub | Demandes par tick | Lecteurs créés |
+|---|---|---|---|---|
+| 150 unités qui marchent | 0,13 ms | 0,08 ms | 7,5 | 20 |
+| 75 paires qui se battent (blocs et coups) | 0,05 ms | 0,03 ms | 3,4 | 56 |
+
+Le simulate_tick des unités reste à 4 à 5 ms dans les deux cas avec ou sans le nœud `Audio` (l'écart mesuré est dans le bruit). Le mixage lui-même tourne sur le fil audio et est borné par les 56 lecteurs. Avec le pilote Dummy, il n'y a pas de coût matériel : à reconfirmer avec un vrai pilote sur la machine de jeu.
+
+**Écouteur et joueur local** : `UnitCameraRig` crée une `Camera3D` courante, et Godot place l'écouteur sur la caméra courante (pas d'`AudioListener3D` nécessaire). Le test `test_the_listener_follows_the_camera_in_both_views` vérifie, en 1re et en 3e personne, que `CombatAudio.listener_position()` est la position de la caméra. Le joueur local (`controller.is_local_player()`) entend ses pas (+3 dB), son souffle (+5 dB) et ses cris (+2 dB) plus fort ; à la 3e personne la caméra est à 3,2 m, le bonus compense.
+
+**Tests** : `tests/unit/test_phase2_audio.gd` (920 vérifications) : bus, chargement de tous les sons et de toutes les ressources (aucun fichier orphelin ni manquant), classification des armures et boucliers (matériau déclaré dans les données), choix de l'impact par armure, type de dégât et zone touchée, un duel complet dans la vraie simulation (touché, paré, mortel, paré-mortel), voix du joueur local, durée de vie du hub et changement de scène, contrôle des fichiers préparés (souffles propres, parades métal à l'heure), un seul son par coup paré, mort (cri puis chute), swing au passage en `ACTIVE`, saut et réception, souffle lié à l'endurance, mort sans pas, portée, joueur local, écouteur, vol de voix, ducking, et 150 unités sous le plafond.
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.
