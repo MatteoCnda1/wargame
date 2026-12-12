@@ -9,3 +9,4 @@ script = ExtResource("1")
 [node name="Duel" parent="." instance=ExtResource("2")]
 demo = true
 opponent_ai = false
+auto_respawn = false

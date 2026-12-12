@@ -343,22 +343,23 @@ func test_perception_is_late_by_the_reaction_time() -> bool:
 	units.reverse()
 	var real: Array[int] = []
 	var seen: Array[int] = []
+	var delays: Array[int] = []
 	for tick: int in 60:
 		fx.step(units, 1)
 		real.append(attacker.combat_state)
 		seen.append(ai.perception.opp_state)
-	var delay := ai.perception.delay
+		delays.append(ai.perception.delay)
 	var matches := 0
 	var compared := 0
-	for tick: int in range(delay, 60):
+	for tick: int in range(40, 60):
 		compared += 1
-		if seen[tick] == real[tick - delay]:
+		if seen[tick] == real[tick - delays[tick]]:
 			matches += 1
-	check_eq(matches, compared, "the AI sees the opponent's state exactly `delay` (%d) ticks late" % delay)
+	check_eq(matches, compared, "the AI sees the opponent's state exactly `delay` ticks late (delay %d..%d)" % [delays.min(), delays.max()])
 	check(real.has(Unit.CombatState.WINDUP), "the opponent really attacked")
 	var first_real := real.find(Unit.CombatState.WINDUP)
 	var first_seen := seen.find(Unit.CombatState.WINDUP)
-	check_eq(first_seen - first_real, delay, "the windup is noticed after the reaction time")
+	check_eq(first_seen - first_real, delays[first_seen], "the windup is noticed after the reaction time")
 	_free(units)
 	return true
 

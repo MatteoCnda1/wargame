@@ -42,7 +42,7 @@ func build(tick: int, me: Unit, pc: DuelPerception, dec: DuelDecision) -> UnitCo
 		side = 0.0
 		forward = 1.0 if dec.wants_advance(state) else 0.0
 	# Do not walk away from the opponent while turned the wrong way: strafing then is a waste.
-	if absf(pc.bearing) > deg_to_rad(120.0) and forward > 0.0:
+	if absf(pc.bearing) > deg_to_rad(cfg.no_advance_bearing_degrees) and forward > 0.0:
 		forward = 0.0
 	cmd.move = Vector2(side, forward)
 	cmd.run = dec.run

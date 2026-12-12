@@ -42,7 +42,9 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		_swing_count += 1
 		_next_swing = tick + period
 		if heavy_every > 0 and _swing_count % heavy_every == 0:
-			_release_at = tick + 18 + 24 + 2 + heavy_feint_ticks
+			# Held until the heavy attack is raised (hold threshold + its windup), plus the feint.
+			var weapon := unit.equipment.weapon
+			_release_at = tick + weapon.heavy_hold_threshold_ticks + weapon.heavy_windup_ticks + 2 + heavy_feint_ticks
 			_next_swing = tick + period + 45
 		else:
 			_release_at = tick + 1

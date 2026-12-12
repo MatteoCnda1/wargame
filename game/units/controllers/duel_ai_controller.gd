@@ -13,8 +13,6 @@ extends UnitController
 ## unit given to set_target().
 
 const DEFAULT_DIFFICULTY: String = "res://game/data/ai/duel_ai_normal.tres"
-const RETARGET_TICKS: int = 30
-const TARGET_SWITCH_MARGIN: float = 3.0
 
 signal intent_changed(intent: int)
 
@@ -37,13 +35,16 @@ var _forced_target: Unit
 var _last_tick: int = -2
 var _next_retarget: int = 0
 var _last_intent: int = DuelDecision.Intent.NONE
+var _seeded: bool = false
 
 
 func on_attached(unit: Unit) -> void:
 	_unit = unit
 	if difficulty == null:
 		difficulty = load(DEFAULT_DIFFICULTY) as DuelAIDifficulty
-	reseed(rng_seed)
+	if not _seeded: # swapping controllers (F8) must not rewind the generator
+		reseed(rng_seed)
+	perception.apply_difficulty(difficulty)
 	perception.set_delay(difficulty.reaction_ticks)
 	decision.setup(unit, difficulty, _rng, perception)
 	action.setup(difficulty, unit.look_yaw)
@@ -61,6 +62,7 @@ func on_detached(unit: Unit) -> void:
 ## Restarts the random generator. Call before the first tick of a fight.
 func reseed(new_seed: int = 0) -> void:
 	rng_seed = new_seed
+	_seeded = true
 	var effective := new_seed
 	if effective == 0 and _unit != null:
 		effective = hash(Vector2i(_unit.unit_id, 0x5EED))
@@ -75,8 +77,9 @@ func set_target(unit: Unit) -> void:
 func set_difficulty(new_difficulty: DuelAIDifficulty) -> void:
 	difficulty = new_difficulty
 	if _unit != null:
+		perception.apply_difficulty(difficulty)
 		perception.set_delay(difficulty.reaction_ticks)
-		decision.cfg = difficulty
+		decision.apply_difficulty(difficulty)
 		action.cfg = difficulty
 
 
@@ -113,15 +116,22 @@ func _produce(unit: Unit, tick: int) -> UnitCommand:
 
 
 func _restart(unit: Unit, tick: int) -> void:
-	perception.clear_history()
 	perception.set_delay(difficulty.reaction_ticks + _rng.randi_range(-difficulty.reaction_jitter_ticks, difficulty.reaction_jitter_ticks))
-	decision.reset_state(tick)
+	_forget_target_history(tick)
 	action.yaw = unit.look_yaw
 	_next_retarget = tick
 
 
+## A new fight (first tick, respawn, controller swap, new target): nothing seen so far, no plan, and
+## no attack before the reaction time has passed (the opponent has not been looked at yet).
+func _forget_target_history(tick: int) -> void:
+	perception.clear_history()
+	decision.reset_state(tick)
+	decision.hold_attacks_until(tick + perception.delay)
+
+
 func _acquire_target(unit: Unit, tick: int) -> void:
-	_next_retarget = tick + RETARGET_TICKS + (unit.unit_id & 7)
+	_next_retarget = tick + difficulty.retarget_ticks + (unit.unit_id & 7)
 	if _forced_target != null and is_instance_valid(_forced_target) and not _forced_target.is_dead:
 		target = _forced_target
 		return
@@ -138,12 +148,12 @@ func _acquire_target(unit: Unit, tick: int) -> void:
 				continue
 			var distance := unit.global_position.distance_to(other.global_position)
 			# A new target must be clearly closer than the current one (no flip-flop between two).
-			if distance + (TARGET_SWITCH_MARGIN if best == target and best != null else 0.0) < best_distance:
+			if distance + (difficulty.target_switch_margin if best == target and best != null else 0.0) < best_distance:
 				best = other
 				best_distance = distance
 	if best != target:
 		target = best
-		perception.clear_history()
+		_forget_target_history(tick)
 
 
 func intent_name() -> String:
