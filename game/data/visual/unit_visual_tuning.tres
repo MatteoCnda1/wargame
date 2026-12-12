@@ -89,17 +89,17 @@ pick_xfade_overrides = {
 "Air": 0.1,
 "Attack": 0.05
 }
-walk_clip_speed = 1.1
-run_clip_speed = 3.6
-sprint_clip_speed = 4.8
-crouch_clip_speed = 0.85
+walk_clip_speed = 1.05
+run_clip_speed = 5.2
+sprint_clip_speed = 8.0
+crouch_clip_speed = 0.55
 walk_ring_speed = 1.7
 run_ring_speed = 4.2
 crouch_ring_speed = 1.6
 sprint_speed_threshold = 5.0
 min_time_scale = 0.6
 max_time_scale = 1.6
-crouch_max_time_scale = 2.2
+crouch_max_time_scale = 3.0
 idle_speed_threshold = 0.15
 twist_factor = 0.55
 twist_max_degrees = 50.0

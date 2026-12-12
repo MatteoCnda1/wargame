@@ -38,6 +38,7 @@ const END_POSES: Array[PackedFloat32Array] = [
 const SHIELD_IDLE: PackedFloat32Array = [-0.42, 1.05, -0.22, 55.0]
 const SHIELD_BLOCK: PackedFloat32Array = [-0.08, 1.15, -0.62, 0.0]
 
+const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
 const IDLE_BLEND_TICKS: int = 10
 ## The eyes never leave this horizontal distance from the unit's axis, whatever the lean: the first
 ## person camera sits there and the capsule has a radius of 0.35 m.
@@ -87,6 +88,8 @@ var _ragdoll: bool = false
 var _ragdoll_ticks: int = 0
 var _ragdoll_axis: Vector3 = Vector3.RIGHT
 var _ragdoll_push: Vector3 = Vector3.ZERO
+@export var gear_profile: DroppedGearProfile = DEFAULT_GEAR
+var _dropped: Array[DroppedGear] = []
 
 
 func _ready() -> void:
@@ -174,6 +177,12 @@ func set_first_person(enabled: bool) -> void:
 
 
 func reset_visual() -> void:
+	for piece: DroppedGear in _dropped:
+		if is_instance_valid(piece):
+			piece.queue_free()
+	_dropped.clear()
+	_weapon_socket.visible = true
+	_shield_socket.visible = true
 	_ragdoll = false
 	_ragdoll_ticks = 0
 	_body.rotation = Vector3.ZERO
@@ -369,6 +378,34 @@ func _on_hit_received(_info: HitInfo) -> void:
 func _on_died(info: HitInfo) -> void:
 	var push := info.direction if info != null else Vector3.FORWARD
 	start_ragdoll(push)
+	_drop_gear(push)
+
+
+## Purely visual: the sword and the shield have no hand or arm to hang on, so both fall as rigid
+## bodies (DroppedGear) with the speed of the blade and a share of the death push.
+func _drop_gear(push: Vector3) -> void:
+	if gear_profile == null or unit == null or not _weapon_socket.visible:
+		return
+	var parent: Node = unit.get_parent()
+	if parent == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([unit.unit_id, 11])
+	var weapon := unit.equipment.weapon
+	var grip := weapon.grip_length if weapon != null else 0.2
+	var blade := weapon.blade_length if weapon != null else 0.9
+	var hand_now: Vector3 = global_transform * _pose_transform(_pose).origin
+	var hand_before: Vector3 = global_transform * _pose_transform(_pose_previous).origin
+	var launch: Vector3 = unit.velocity + (hand_now - hand_before) * 60.0 * gear_profile.hand_velocity_share \
+			+ Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * 0.5
+	var tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.sword_spin
+	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform, grip, blade, launch, tumble, gear_profile))
+	_weapon_socket.visible = false
+	if gear_profile.drop_shield_without_arm:
+		var shield_launch: Vector3 = unit.velocity + Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * 0.4
+		var shield_tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 0.3), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.shield_spin
+		_dropped.append(DroppedGear.drop_shield(parent, _shield_socket.global_transform, shield_launch, shield_tumble, gear_profile))
+		_shield_socket.visible = false
 
 
 # --- Construction ----------------------------------------------------------------------------

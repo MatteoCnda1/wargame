@@ -14,11 +14,11 @@ extends Resource
 @export var pick_xfade_overrides: Dictionary = {}
 
 @export_group("Locomotion")
-## Ground speed (m/s) that each clip covers at 1x, measured on the feet, to keep them from sliding.
-@export var walk_clip_speed: float = 1.1
-@export var run_clip_speed: float = 3.6
-@export var sprint_clip_speed: float = 4.8
-@export var crouch_clip_speed: float = 0.85
+## Ground speed (m/s) that each clip covers at 1x, measured on the planted feet (tools/measure_clip_speeds.gd), to keep them from sliding.
+@export var walk_clip_speed: float = 1.05
+@export var run_clip_speed: float = 5.2
+@export var sprint_clip_speed: float = 8.0
+@export var crouch_clip_speed: float = 0.55
 ## Speeds of the two rings of the locomotion blend space and of the crouch space (m/s). A bound
 ## unit overrides them with its own UnitStats (walk, run, crouch speed): these are the fallback.
 @export var walk_ring_speed: float = 1.7
@@ -29,7 +29,7 @@ extends Resource
 @export var min_time_scale: float = 0.6
 @export var max_time_scale: float = 1.6
 ## The crouch clip is slow: the unit's crouch speed needs a faster playback.
-@export var crouch_max_time_scale: float = 2.2
+@export var crouch_max_time_scale: float = 3.0
 ## Below this horizontal speed (m/s) the unit counts as standing still.
 @export var idle_speed_threshold: float = 0.15
 
