@@ -411,8 +411,8 @@ func _update_guard() -> void:
 		return
 	if not _stance_on or pc.distance > cfg.threat_distance or pc.facing_error > _behind_arc:
 		return
-	if pc.opp_state == Unit.CombatState.RECOVERY or pc.opp_state == Unit.CombatState.STAGGERED:
-		return # an opening: no time to turtle
+	if _tick < _punish_until:
+		return # an opening is being used: no time to turtle
 	if me.stamina_value < _block_cost(Unit.AttackKind.LIGHT, 0) + 1.0:
 		return # a guard that cannot pay for an impact would break
 	guard = true
