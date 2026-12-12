@@ -127,6 +127,10 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 | 11/12/2026 | Terrain, ~1 370 arbres (3 LOD), herbe GPU, grottes et rochers, RTX 2050, 1080p | 12,9 ms | 14,7 ms | 690 – 1 630 | 1,8 – 3,4 M |
 | 11/12/2026 | Même carte, préréglage **bas**, RTX 2050, 1080p | 7,5 ms | 8,9 ms | 330 – 840 | 0,7 – 1,4 M |
 | 11/12/2026 | Même carte, préréglage **haut**, RTX 2050, 1080p | 23,4 ms | 29,1 ms | 810 – 1 770 | 1,9 – 3,5 M |
+| 12/12/2026 | Même carte (avec la végétation basse), préréglage **bas**, GTX 1650 Super (PC Windows du réseau), 1080p, 2 passes | 7,9 ms | 10,3 – 12,8 ms | 335 – 888 | 0,7 – 1,6 M |
+| 12/12/2026 | Même carte, préréglage **haut**, GTX 1650 Super, 1080p, 2 passes | 22,3 – 22,5 ms | 28,5 – 39,7 ms | 803 – 1 904 | 1,9 – 3,8 M |
+
+**Sous Windows** (PC du réseau, GTX 1650 Super, Ryzen 5 2600) : le projet s'importe en 5 min 25 s et les 125 tests passent en 32 s. Le bench se lance dans la session ouverte par une tâche planifiée (`schtasks /IT`), car un processus lancé par SSH n'a pas de bureau et Vulkan n'y crée pas de fenêtre. La GTX 1650 Super fait jeu égal avec la RTX 2050 du portable en préréglage bas et la dépasse d'environ 9 % en haut. La vue 8 (forêt) a les pires p95 : jusqu'à 39,7 ms en haut lors d'une passe.
 
 **Préréglages graphiques** : une Resource `GraphicsPreset` par niveau (`game/data/graphics/low.tres`, `high.tres`). L'autoload `Graphics` (`game/core/graphics.gd`) l'applique à chaque nœud qui entre dans l'arbre : environnement, soleil, herbe et viewport. Les cartes ne portent donc aucun réglage de qualité.
 - On choisit le préréglage avec `--graphics low|high` (haut par défaut), en attendant le menu d'options.

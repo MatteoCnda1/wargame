@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://ccsrbpcsqhl3s"
+path="res://.godot/imported/Emissive.efkmat-fd22d44921960cfcb60a0e72da9c63d7.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer_samples/Material/Emissive.efkmat"
+dest_files=["res://.godot/imported/Emissive.efkmat-fd22d44921960cfcb60a0e72da9c63d7.res"]
+
+[params]
+
+compress=true
