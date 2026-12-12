@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="DuelAIDifficulty" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ai/duel_ai_difficulty.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Easy"
+reaction_ticks = 26
+reaction_jitter_ticks = 6
+block_chance = 0.2
+dodge_chance = 0.07
+heavy_dodge_multiplier = 1.5
+guard_stance_chance = 0.08
+guard_stance_min_ticks = 30
+guard_stance_max_ticks = 70
+guard_linger_ticks = 18
+dodge_lead_ticks = 7
+dodge_timing_error_ticks = 6
+dodge_sideways_share = 0.5
+aggression = 0.3
+max_chain = 2
+attack_chance_per_decision = 0.22
+attack_cooldown_ticks = 75
+punish_chance = 0.3
+heavy_chance = 0.15
+chain_gap_jitter_ticks = 10
+heavy_hold_jitter_ticks = 0
+chain_after_block_chance = 0.7
+preferred_distance = 2.1
+distance_tolerance = 0.4
+strafe_min_ticks = 60
+strafe_max_ticks = 150
+strafe_pause_chance = 0.3
+retreat_stamina_ratio = 0.1
+resume_stamina_ratio = 0.45
+stamina_reserve = 0.0
+turn_speed_degrees = 170.0
+attack_turn_multiplier = 0.5
+decision_interval_ticks = 14

@@ -9,6 +9,8 @@ var rig: UnitCameraRig
 var _player_label: Label
 var _dummy_label: Label
 var _help: Label
+var _player_ai: Label
+var _dummy_ai: Label
 var _bars: Dictionary = {}
 ## Damage texts of impacts too close to the camera for a world label: one line per hit, stacked.
 const MAX_HIT_LINES: int = 4
@@ -48,6 +50,15 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_hit_box.offset_top = 120
 	_hit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_hit_box)
+	_player_ai = _label(root, Vector2(20, 112))
+	_player_ai.add_theme_font_size_override("font_size", 13)
+	_dummy_ai = _label(root, Vector2(0, 88))
+	_dummy_ai.add_theme_font_size_override("font_size", 13)
+	_dummy_ai.anchor_left = 1.0
+	_dummy_ai.anchor_right = 1.0
+	_dummy_ai.offset_left = -520
+	_dummy_ai.offset_right = -20
+	_dummy_ai.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help = _label(root, Vector2(20, 0))
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
@@ -56,7 +67,7 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_help.visible = show_help
 	_help.text = "WASD / ZQSD  move      Shift  sprint      Space  jump      Ctrl  crouch      Caps Lock  walk/run\n" \
 		+ "Left click  light attack (x3 chain), hold = heavy      Right click  block      Alt + direction  dodge\n" \
-		+ "V  first / third person      F6  cycle dummy armor      F7  dummy blocks      Esc  release mouse"
+		+ "V  first / third person      F6  cycle opponent armor      F7  dummy blocks      F8  AI / dummy      F9  AI difficulty      Esc  release mouse"
 
 
 ## Damage text above the crosshair, for impacts too close to the camera for a world label. Each
@@ -124,15 +135,33 @@ func _bar(parent: Control, pos: Vector2, color: Color) -> ProgressBar:
 func _process(_delta: float) -> void:
 	if player == null or dummy == null:
 		return
-	_player_label.text = "PLAYER  %s%s%s" % [
+	_player_label.text = "%s  %s%s%s" % [_title(player, "PLAYER"),
 		Unit.CombatState.keys()[player.combat_state],
 		"  (heavy)" if player.combat_state in [Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY] and player.attack_kind == Unit.AttackKind.HEAVY
 				else ("  (light %d)" % (player.combo_index + 1) if player.combat_state in [Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY] else ""),
 		"  EXHAUSTED" if player.stamina.exhausted else ""]
 	_set_bar("p_hp", player.health_value, player.health.max_value)
 	_set_bar("p_st", player.stamina_value, player.stamina.max_value)
-	_dummy_label.text = "DUMMY  %s   HP %d" % [Unit.CombatState.keys()[dummy.combat_state], int(ceil(dummy.health_value))]
+	_dummy_label.text = "%s  %s   HP %d" % [_title(dummy, "DUMMY"), Unit.CombatState.keys()[dummy.combat_state], int(ceil(dummy.health_value))]
+	_player_ai.text = _ai_text(player)
+	_dummy_ai.text = _ai_text(dummy)
 	_set_bar("d_hp", dummy.health_value, dummy.health.max_value)
+
+
+## "AI (hard)" for an AI-driven unit, the fallback name otherwise.
+func _title(unit: Unit, fallback: String) -> String:
+	var ai := unit.controller as DuelAIController
+	if ai != null and ai.difficulty != null:
+		return "AI (%s)" % ai.difficulty.display_name.to_lower()
+	return fallback
+
+
+## Debug line of an AI-driven unit: intent, guard, reason, stamina estimate seen by the opponent.
+func _ai_text(unit: Unit) -> String:
+	var ai := unit.controller as DuelAIController
+	if ai == null:
+		return ""
+	return ai.debug_text()
 
 
 func _set_bar(key: String, value: float, max_value: float) -> void:
