@@ -54,6 +54,7 @@ Points à vérifier :
 5. Visuel, si le changement se voit. Captures :
    flock /tmp/wargame-gpu.lock env RESOLUTION=1280x720 tools/render_offscreen.sh run <tour.tscn> 5000 -- --out <dossier> --only <vues> --graphics low|high
    Regarde les images et juge ce que verrait un joueur : défauts, artefacts, raccords.
+6. Windows, si le changement touche au code ou aux assets : `tools/windows_pc.sh sync <branche> && tools/windows_pc.sh tests` (PC Windows du réseau, GTX 1650 Super). Ensuite, si le rendu change : `tools/windows_pc.sh bench low high`.
 
 Contraintes :
 - Jamais de fenêtre sur l'écran de l'utilisateur.
