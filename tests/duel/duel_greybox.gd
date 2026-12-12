@@ -21,6 +21,9 @@ const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 @export var demo: bool = false
 ## The opponent starts under AI control (F8 switches to the training dummy).
 @export var opponent_ai: bool = true
+## Fallen fighters (the player and the opponent) stand up again after RESPAWN_TICKS. Demos that
+## manage their own rounds turn it off.
+@export var auto_respawn: bool = true
 @export_enum("easy", "normal", "hard") var ai_difficulty: int = 1
 
 @onready var player: Unit = $Player
@@ -30,7 +33,12 @@ const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 var _armor_index: int = 0
 var _dummy_dead_ticks: int = 0
 var _dummy_spawn: Transform3D
+var _player_dead_ticks: int = 0
+var _player_spawn: Transform3D
 var _hud: DuelHud
+var _ai_controller: DuelAIController
+var _training_controller: UnitController
+
 var _world_labels: Array[Label3D] = []
 
 
@@ -42,12 +50,11 @@ func hud() -> DuelHud:
 ## The world damage labels still alive (tests).
 func world_labels() -> Array[Label3D]:
 	return _world_labels
-var _ai_controller: DuelAIController
-var _training_controller: UnitController
 
 
 func _ready() -> void:
 	_dummy_spawn = dummy.global_transform
+	_player_spawn = player.global_transform
 	rig.set_target(player)
 	if not demo:
 		player.set_controller(PlayerController.new())
@@ -87,11 +94,18 @@ func _set_opponent_ai(on: bool) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if not auto_respawn:
+		return
 	if dummy.is_dead:
 		_dummy_dead_ticks += 1
 		if _dummy_dead_ticks >= RESPAWN_TICKS:
 			_dummy_dead_ticks = 0
 			dummy.respawn(_dummy_spawn)
+	if player.is_dead:
+		_player_dead_ticks += 1
+		if _player_dead_ticks >= RESPAWN_TICKS:
+			_player_dead_ticks = 0
+			player.respawn(_player_spawn)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

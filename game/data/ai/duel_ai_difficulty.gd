@@ -20,6 +20,16 @@ extends Resource
 ## Ticks between the start of the opponent's ACTIVE phase and the blade reaching the AI.
 ## The AI uses it to time its dodges (learned by playing, like a human would).
 @export var swing_travel_ticks: int = 2
+## A raised swing shown for this many consecutive observations is read as a held (heavy) one.
+@export var held_windup_ticks: int = 3
+## Opponent stamina below this ratio looks exhausted (visible breathing), below the second one winded.
+@export_range(0.0, 1.0) var fatigue_spent_ratio: float = 0.2
+@export_range(0.0, 1.0) var fatigue_winded_ratio: float = 0.5
+## Estimated time to impact of a held swing when the opponent's weapon is unknown.
+@export var held_eta_fallback_ticks: int = 20
+## Target selection: how often it is looked for again, and how much closer a new target must be.
+@export var retarget_ticks: int = 30
+@export var target_switch_margin: float = 3.0
 
 @export_group("Defence")
 ## Chance to block an attack it noticed. Block and dodge are drawn from the same roll: when
@@ -46,6 +56,20 @@ extends Resource
 @export_range(0.0, 1.0) var dodge_sideways_share: float = 0.6
 ## Opponents farther than this are not a threat.
 @export var threat_distance: float = 2.5
+## An attack is "aimed at us" when the opponent faces us within this angle (degrees).
+@export var front_arc_degrees: float = 75.0
+## The AI is "behind" its opponent beyond this angle between the opponent's facing and the line to us.
+@export var behind_arc_degrees: float = 100.0
+## Threat range bonus against a heavy attack (longer blade swing).
+@export var heavy_threat_extra_distance: float = 0.3
+## A dodge ordered more than this many ticks ago and not yet possible is forgotten.
+@export var dodge_late_ticks: int = 14
+## Added to guard_stance_chance while the AI recovers its stamina.
+@export var recovering_guard_bonus: float = 0.3
+## Duration of the window in which an opening is punished.
+@export var punish_window_ticks: int = 36
+## After a dodge, the AI looks for a counter-attack this long after the dodge ends.
+@export var counter_window_extra_ticks: int = 16
 
 @export_group("Offence")
 ## 0 = timid, 1 = relentless. Scales the rate of attacks, the chain length and the heavy attacks.
@@ -71,11 +95,49 @@ extends Resource
 @export_range(0.0, 1.0) var chain_after_block_chance: float = 0.5
 ## An open opponent is punished when closer than this (the AI steps in).
 @export var punish_distance: float = 2.6
+## Attack decisions: chance multiplier = attack_chance_per_decision * (this + aggression) * (1 + openness).
+@export var attack_aggression_base: float = 0.5
+## Chance multiplier when the opponent is attacking and we did not answer (trading blows), or guarding.
+@export var attack_into_attacker_multiplier: float = 0.1
+@export var attack_into_guard_multiplier: float = 0.8
+## Chance to add one more hit to a chain: aggression * scale + base.
+@export var chain_aggression_scale: float = 0.85
+@export var chain_base_chance: float = 0.1
+## An attack may be decided up to preferred_distance + tolerance + this (the AI steps in before swinging).
+@export var attack_start_extra_distance: float = 0.25
+## An attack on an opponent already open is decided up to punish_distance + this.
+@export var punish_attack_extra_distance: float = 0.4
+## How open the opponent looks (added up, then used to raise the chance to attack).
+@export var open_recovery: float = 0.8
+@export var open_stagger: float = 1.2
+@export var open_block_impact: float = 0.5
+@export var open_dodging: float = 0.3
+@export var open_spent: float = 0.4
+@export var open_winded: float = 0.1
+@export var open_behind: float = 0.5
+## A punishing attack may dip this fraction deeper into the stamina reserve.
+@export var punish_reserve_multiplier: float = 0.5
+## A plan that is cancelled leaves this fraction of the usual cooldown.
+@export var cancelled_plan_cooldown_ratio: float = 0.5
+## The cooldown after a plan is drawn within +- this fraction.
+@export_range(0.0, 1.0) var cooldown_jitter: float = 0.3
+## The unit closes in while it is farther than engage_distance * this.
+@export var advance_distance_ratio: float = 0.85
+## A plan is dropped when the opponent is farther than punish_distance + this, or after this many ticks of waiting.
+@export var plan_abandon_extra_distance: float = 0.8
+@export var plan_wait_limit_ticks: int = 30
+## A heavy attack whose upgrade never came is released after threshold + this many ticks.
+@export var heavy_hold_failsafe_ticks: int = 24
+## Chained hits: stamina reserve kept (ratio of stamina_reserve) and extra distance accepted.
+@export var chain_reserve_ratio: float = 0.5
+@export var chain_extra_distance: float = 0.7
 
 @export_group("Spacing")
 @export var preferred_distance: float = 2.0
 ## Half-width of the comfortable band around preferred_distance.
 @export var distance_tolerance: float = 0.35
+## The distance mode (closer / away) ends once within this fraction of the tolerance of the target (hysteresis).
+@export_range(0.0, 1.0) var distance_exit_ratio: float = 0.25
 ## An attack is started only within this distance.
 @export var engage_distance: float = 1.8
 ## Duration of a strafe direction (drawn between the two).
@@ -85,6 +147,14 @@ extends Resource
 @export_range(0.0, 1.0) var strafe_pause_chance: float = 0.2
 ## Farther than this, the AI sprints when it has the stamina.
 @export var sprint_distance: float = 7.0
+## Sprinting needs at least this much stamina (ratio); the AI walks while this close to the comfortable band.
+@export_range(0.0, 1.0) var sprint_min_stamina_ratio: float = 0.6
+@export var run_within_extra_distance: float = 1.5
+## Stuck detection: every N ticks, a unit that wants to move but moved less than this backs off and changes side.
+@export var stuck_check_ticks: int = 40
+@export var stuck_min_move: float = 0.2
+@export var unstick_strafe_ticks: int = 60
+@export var unstick_back_ticks: int = 25
 
 @export_group("Stamina")
 ## Below this fraction of stamina the AI backs off and stops attacking...
@@ -103,6 +173,12 @@ extends Resource
 ## Turn speed multiplier during the windup and the swing of an attack (a committed attack
 ## cannot follow a target that circles).
 @export var attack_turn_multiplier: float = 0.35
+## The AI does not walk toward an opponent that is more than this far from its facing (degrees).
+@export var no_advance_bearing_degrees: float = 120.0
 
 @export_group("Decisions")
 @export var decision_interval_ticks: int = 10
+## Random extra ticks (0..this) between two decisions.
+@export var decision_jitter_ticks: int = 3
+## A calm intent shown after a committed one must last this long to be announced (debug label only).
+@export var intent_debounce_ticks: int = 8

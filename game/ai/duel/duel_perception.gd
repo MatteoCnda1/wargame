@@ -13,7 +13,6 @@ enum Fatigue { FRESH, WINDED, SPENT }
 
 const RING_SIZE: int = 64
 const RING_MASK: int = 63
-const HELD_WINDUP_TICKS: int = 3
 
 # --- Real-time geometry (horizontal plane) ---
 var distance: float = 99.0
@@ -21,8 +20,6 @@ var distance: float = 99.0
 var bearing: float = 0.0
 ## Angle between the direction the opponent faces and the line to the AI (0 = looks at it).
 var facing_error: float = 0.0
-## Speed (m/s) at which the opponent comes toward the AI (negative = moves away).
-var closing_speed: float = 0.0
 
 # --- Delayed animation reading ---
 var opp_state: int = Unit.CombatState.IDLE
@@ -37,15 +34,24 @@ var held_windup_ticks: int = 0
 # --- Events (true for one tick, from the delayed reading) ---
 var ev_attack_begin: bool = false
 var ev_heavy_upgrade: bool = false
+## The windup has been kept raised for `held_needed` observations: a heavy attack is being held.
+var ev_held_windup: bool = false
 var ev_swing_over: bool = false
 var ev_opening: bool = false
 
 # --- Visible condition ---
 var opp_fatigue: int = Fatigue.FRESH
-var opp_health_ratio: float = 1.0
 var opp_weapon: WeaponData
 
 var delay: int = 12
+## Thresholds (from DuelAIDifficulty.apply_to_perception).
+var held_needed: int = 3
+var fatigue_spent_ratio: float = 0.2
+var fatigue_winded_ratio: float = 0.5
+## Number of times a held windup was recognised (statistics, tests).
+var held_detected_count: int = 0
+
+var _delay_goal: int = 12
 
 var _ring_state: PackedInt32Array = PackedInt32Array()
 var _ring_kind: PackedInt32Array = PackedInt32Array()
@@ -76,15 +82,33 @@ func clear_history() -> void:
 	held_windup_ticks = 0
 	ev_attack_begin = false
 	ev_heavy_upgrade = false
+	ev_held_windup = false
 	ev_swing_over = false
 	ev_opening = false
 
 
+## Immediate change of the reaction time (setup, new fight).
 func set_delay(ticks: int) -> void:
 	delay = clampi(ticks, 0, RING_SIZE - 2)
+	_delay_goal = delay
+
+
+## Attention drifts: the reaction time moves by one tick per tick towards its new value, so that
+## the reading of the past never jumps (no event is replayed or skipped).
+func retime(ticks: int) -> void:
+	_delay_goal = clampi(ticks, 0, RING_SIZE - 2)
+
+
+## Takes the thresholds of a difficulty preset.
+func apply_difficulty(difficulty: DuelAIDifficulty) -> void:
+	held_needed = difficulty.held_windup_ticks
+	fatigue_spent_ratio = difficulty.fatigue_spent_ratio
+	fatigue_winded_ratio = difficulty.fatigue_winded_ratio
 
 
 func update(me: Unit, opp: Unit, tick: int) -> void:
+	if delay != _delay_goal:
+		delay += signi(_delay_goal - delay)
 	var off := opp.global_position - me.global_position
 	var flat := Vector2(off.x, off.z)
 	distance = flat.length()
@@ -92,11 +116,9 @@ func update(me: Unit, opp: Unit, tick: int) -> void:
 		var to_opp_yaw := atan2(-off.x, -off.z)
 		bearing = wrapf(to_opp_yaw - me.look_yaw, -PI, PI)
 		facing_error = absf(wrapf(opp.look_yaw - (to_opp_yaw + PI), -PI, PI))
-		closing_speed = -(opp.velocity.x * off.x + opp.velocity.z * off.z) / distance
 	else:
 		bearing = 0.0
 		facing_error = 0.0
-		closing_speed = 0.0
 
 	# What the opponent's body shows right now goes into the ring; the brain reads it later.
 	# (The combat component is read directly: the Unit getters are one call deeper.)
@@ -125,24 +147,26 @@ func update(me: Unit, opp: Unit, tick: int) -> void:
 		held_windup_ticks += 1
 	else:
 		held_windup_ticks = 0
+	ev_held_windup = held_windup_ticks == held_needed
+	if ev_held_windup:
+		held_detected_count += 1
 
 	# Breathing and wounds are visible without delay (refreshed every 4th tick: they change slowly).
 	if (tick & 3) == 0 or opp_weapon == null:
 		opp_weapon = opp.equipment.weapon
 		var stamina := opp.stamina
 		var stamina_ratio := stamina.value / maxf(1.0, stamina.max_value)
-		if stamina.exhausted or stamina_ratio < 0.2:
+		if stamina.exhausted or stamina_ratio < fatigue_spent_ratio:
 			opp_fatigue = Fatigue.SPENT
-		elif stamina_ratio < 0.5:
+		elif stamina_ratio < fatigue_winded_ratio:
 			opp_fatigue = Fatigue.WINDED
 		else:
 			opp_fatigue = Fatigue.FRESH
-		opp_health_ratio = opp.health.value / maxf(1.0, opp.health.max_value)
 
 
 ## True when the opponent keeps its swing raised: a heavy attack is coming, at a time of its choosing.
 func is_held_windup() -> bool:
-	return held_windup_ticks >= HELD_WINDUP_TICKS
+	return held_windup_ticks >= held_needed
 
 
 func opp_is_attacking() -> bool:

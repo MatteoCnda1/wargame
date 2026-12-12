@@ -41,15 +41,6 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	d_hp.anchor_right = 1.0
 	d_hp.offset_left = -300
 	d_hp.offset_right = -20
-	_hit_box = VBoxContainer.new()
-	_hit_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_hit_box.anchor_left = 0.5
-	_hit_box.anchor_right = 0.5
-	_hit_box.offset_left = -150
-	_hit_box.offset_right = 150
-	_hit_box.offset_top = 120
-	_hit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_hit_box)
 	_player_ai = _label(root, Vector2(20, 112))
 	_player_ai.add_theme_font_size_override("font_size", 13)
 	_dummy_ai = _label(root, Vector2(0, 88))
@@ -59,6 +50,15 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_dummy_ai.offset_left = -520
 	_dummy_ai.offset_right = -20
 	_dummy_ai.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hit_box = VBoxContainer.new()
+	_hit_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hit_box.anchor_left = 0.5
+	_hit_box.anchor_right = 0.5
+	_hit_box.offset_left = -150
+	_hit_box.offset_right = 150
+	_hit_box.offset_top = 120
+	_hit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hit_box)
 	_help = _label(root, Vector2(20, 0))
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
