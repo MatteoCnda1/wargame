@@ -183,6 +183,8 @@ Les sons de `assets/audio/` sont produits par script, jamais à la main :
 4. Un **nouveau rôle** (un nouveau type de son) demande en plus un champ dans `UnitSoundSet` et la table `SIMPLE` de `build_sound_set.py` (valeurs de départ : niveau, portée, priorité).
 5. Les matériaux d'une armure ou d'un bouclier se déclarent dans leur `.tres` (`ArmorData.material`, `ShieldData.material`), pas dans le set de sons.
 
+**Scène sonore** : `tools/sound_scene/sound_scene.tscn` joue un duel scripté dans la vraie simulation avec une foule autour, et `SOUND_SCENE_RECORD=<fichier.wav> godot --headless --audio-driver Dummy --path . res://tools/sound_scene/sound_scene.tscn` en enregistre le mixage du Master (42 s en temps réel, rien ne sort sur les haut-parleurs). À refaire après chaque réglage de niveaux, de priorités ou de ducking.
+
 Les niveaux relatifs entre rôles (un pas plus discret qu'un impact, un souffle plus doux qu'un cri) sont dans le `.tres`, pas dans les fichiers : on règle l'équilibre sans toucher aux WAV.
 
 **Limite connue** : les voix n'ont pas été étiquetées à l'oreille. Le rôle de chaque cri (effort, saut, douleur, mort) vient de la description des packs et de la durée et du timbre mesurés. À réécouter et à réaffecter dans `build_recipes()` si un son tombe dans le mauvais rôle.
