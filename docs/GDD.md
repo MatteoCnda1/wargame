@@ -35,7 +35,7 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 
 - **Il incarne le commandant de son armée.** C'est un combattant comme les autres, mieux équipé, avec des compétences de commandement.
 - **Trois vues**, avec une touche pour passer de l'une à l'autre :
-  - **1re personne** : immersion, précision au tir.
+  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue. L'épée et la main restent visibles à droite.
   - **3e personne**, caméra à l'épaule : lisibilité de la mêlée.
   - **Vue tactique** : caméra haute pour donner des ordres au clic. Le temps continue de s'écouler, avec un ralenti en option en solo.
 - **Mouvements** : marcher, courir (consomme de l'endurance), sauter, s'accroupir, ramasser, interagir. Les montures viendront plus tard.
@@ -85,7 +85,7 @@ Chaque classe a 2 ou 3 compétences avec un temps de recharge, et certaines coû
 
 ### 4.5 Mort
 
-Le corps tombe avec une physique de pantin désarticulé (ragdoll). Les corps restent sur le terrain (nombre limité), et les armes tombées peuvent être ramassées. Il y a du sang, mais pas de démembrement pour l'instant (§14).
+La chute dépend du coup mortel : sa direction (de face, de dos, de côté), la zone touchée et sa force choisissent une animation de mort, puis le corps passe en physique de pantin désarticulé (ragdoll) avec la poussée du coup. L'épée échappe à la main et tombe au sol ; le bouclier reste sanglé à l'avant-bras. Rien ne reste suspendu en l'air. Les corps restent sur le terrain (nombre limité), et les armes tombées peuvent être ramassées. Il y a du sang, mais pas de démembrement pour l'instant (§14).
 
 ## 5. Armées et IA
 
