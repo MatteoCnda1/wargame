@@ -9,6 +9,10 @@ Usage (from the project folder):
 Needs ffmpeg and numpy + scipy. The recipe table below is the single source of truth: every
 file under assets/audio/ comes from one entry, and game/data/audio/*.tres lists the same files.
 
+Per layer, before mixing: the silence (or hiss) before the onset is cut (LEAD_TRIM_DB below the
+layer's own peak), so the strike of a layer lands where the recipe says; a layer may also carry
+fades on its cut edges and a spectral noise reduction measured on a noise-only part of its file.
+
 Normalisation: every file is brought to the same loudness (TARGET_LUFS, a K-weighted RMS
 over the active part of the sound, like BS.1770 but without the 400 ms window, which a 0.1 s
 swish cannot fill), unless the peak would pass PEAK_LIMIT_DB: then the peak wins. Relative
@@ -25,6 +29,13 @@ from scipy import signal
 SR = 48000
 TARGET_LUFS = -20.0
 PEAK_LIMIT_DB = -1.0
+# Per layer: samples quieter than this (relative to the layer's peak) at the head are cut, keeping a short pre-roll.
+LEAD_TRIM_DB = -40.0
+LEAD_PREROLL_MS = 4.0
+# Spectral noise reduction (breathing): over-subtraction factor and the gain floor (linear).
+DENOISE_OVERSUB = 5.0
+DENOISE_FLOOR = 0.015
+DENOISE_NFFT = 2048
 OUT_DIR = "assets/audio"
 OUT_RATE = 44100
 
@@ -41,11 +52,18 @@ DEAD = "oga_male_dead_voice/enemy_dead/enemy_dead_"
 BREATH = "oga_breathing_tired/breathing_tired.wav"
 BREAK = "oga_breaking_falling/bfh1_"
 CLASH = "oga_sword_clashes/sword_clash."
+# Breathing Tired: the three breaths and a hiss-only part of the same file (see build_recipes).
+BREATH_CUTS = [(0.12, 0.55), (1.32, 1.70), (2.47, 2.95)]
+BREATH_NOISE = (0.6, 1.3)
+BREATH_NOISE_CHECK = (1.75, 2.40)  # another hiss-only part, to measure what the reduction leaves
 
 
-def L(path: str, gain: float = 0.0, offset_ms: float = 0.0, speed: float = 1.0, seg: tuple | None = None) -> dict:
-    """One layer of a recipe: a file, a gain (dB), a delay, a playback speed, an optional [start, end] in s."""
-    return {"path": path, "gain": gain, "offset": offset_ms, "speed": speed, "seg": seg}
+def L(path: str, gain: float = 0.0, offset_ms: float = 0.0, speed: float = 1.0, seg: tuple | None = None,
+        fade_ms: tuple = (0.0, 0.0), noise: tuple | None = None) -> dict:
+    """One layer of a recipe: a file, a gain (dB), a delay, a playback speed, an optional [start, end] in s,
+    fades (in, out; ms) applied to the cut edges, and an optional [start, end] in s of a noise-only part
+    of the file: it becomes the profile of a spectral noise reduction run on the whole file before the cut."""
+    return {"path": path, "gain": gain, "offset": offset_ms, "speed": speed, "seg": seg, "fade": fade_ms, "noise": noise}
 
 
 def build_recipes() -> dict[str, list[dict]]:
@@ -55,7 +73,9 @@ def build_recipes() -> dict[str, list[dict]]:
     for i in range(5):
         r[f"step/grass_{i + 1:02d}"] = [L(f"{KI}footstep_grass_{i:03d}.ogg")]
     for i, name in enumerate(["L1", "R1", "L2", "R2", "L3", "R3"]):
-        r[f"step/earth_{i + 1:02d}"] = [L(f"{FANT}Sand{name}.flac")]
+        # SandL3 stops in the middle of a grain train (no decay): cut it before the last grains and fade out.
+        seg, fade = ((0.0, 0.22), (0.0, 40.0)) if name == "L3" else (None, (0.0, 0.0))
+        r[f"step/earth_{i + 1:02d}"] = [L(f"{FANT}Sand{name}.flac", seg=seg, fade_ms=fade)]
         r[f"step/stone_{i + 1:02d}"] = [L(f"{FANT}Stone{name}.flac")]
 
     # --- Gear rustle (one per step on armoured units, jumps, landings) -----------------------------
@@ -124,8 +144,10 @@ def build_recipes() -> dict[str, list[dict]]:
         r[f"voice/death_{i + 1:02d}"] = [L(DEATH, seg=seg)]
     for i, num in enumerate([32, 33]):
         r[f"voice/death_{len(death_cuts) + i + 1:02d}"] = [L(f"{DEAD}{num:02d}.wav")]
-    for i, seg in enumerate([(0.0, 1.0), (1.05, 2.1), (2.15, 3.17)]):
-        r[f"voice/breath_{i + 1:02d}"] = [L(BREATH, seg=seg)]
+    # The source is very quiet (peak -23 dBFS) and its three breaths sit 8-13 dB above a stationary hiss
+    # (0.6-1.3 s is hiss only): noise reduction, then a tight cut with 50 ms fades.
+    for i, seg in enumerate(BREATH_CUTS):
+        r[f"voice/breath_{i + 1:02d}"] = [L(BREATH, seg=seg, fade_ms=(50.0, 50.0), noise=BREATH_NOISE)]
     return r
 
 
@@ -162,14 +184,58 @@ def true_peak_db(x: np.ndarray) -> float:
     return 20 * np.log10(np.max(np.abs(signal.resample_poly(x, 4, 1))) + 1e-12)
 
 
+def reduce_noise(x: np.ndarray, noise: np.ndarray) -> np.ndarray:
+    """Spectral subtraction: the mean power spectrum of `noise` (over-subtracted) is removed from every frame."""
+    hop = DENOISE_NFFT // 4
+    _, _, spectrum = signal.stft(x, SR, nperseg=DENOISE_NFFT, noverlap=DENOISE_NFFT - hop)
+    _, _, noise_spectrum = signal.stft(noise, SR, nperseg=DENOISE_NFFT, noverlap=DENOISE_NFFT - hop)
+    profile = np.mean(np.abs(noise_spectrum) ** 2, axis=1)
+    power = np.abs(spectrum) ** 2
+    gain = np.sqrt(np.maximum(1.0 - DENOISE_OVERSUB * profile[:, None] / (power + 1e-20), DENOISE_FLOOR ** 2))
+    gain = signal.convolve2d(gain, np.ones((3, 3)) / 9.0, mode="same", boundary="symm")
+    _, y = signal.istft(spectrum * gain, SR, nperseg=DENOISE_NFFT, noverlap=DENOISE_NFFT - hop)
+    return y[:len(x)]
+
+
+def trim_lead(x: np.ndarray) -> np.ndarray:
+    """Cuts what comes before the onset: the first sample above LEAD_TRIM_DB under the layer's peak."""
+    peak = np.max(np.abs(x))
+    if peak <= 0.0:
+        return x
+    onset = int(np.argmax(np.abs(x) > peak * 10 ** (LEAD_TRIM_DB / 20)))
+    return x[max(0, onset - int(LEAD_PREROLL_MS * SR / 1000)):]
+
+
 def render_layer(raw_dir: str, layer: dict) -> np.ndarray:
     x = decode(source_path(raw_dir, layer["path"]))
+    if layer["noise"] is not None:
+        a, b = layer["noise"]
+        x = reduce_noise(x, x[int(a * SR):int(b * SR)])
     if layer["seg"] is not None:
         a, b = layer["seg"]
-        x = x[int(a * SR):int(b * SR)]
+        x = x[int(a * SR):int(b * SR)].copy()
+    fade_in, fade_out = (int(ms * SR / 1000) for ms in layer["fade"])
+    if fade_in > 0:
+        x[:fade_in] *= np.linspace(0.0, 1.0, fade_in)
+    if fade_out > 0:
+        x[-fade_out:] *= np.linspace(1.0, 0.0, fade_out)
+    x = trim_lead(x)
     if layer["speed"] != 1.0:
         x = signal.resample(x, int(len(x) / layer["speed"]))
     return x * 10 ** (layer["gain"] / 20)
+
+
+def noise_gap_db(raw_dir: str, layer: dict, final: np.ndarray, gain_db: float) -> float:
+    """Level of the loudest 50 ms of `final` over the RMS of a hiss-only part of the source put through the
+    same chain (noise reduction, gain): how far the background sits under the breath."""
+    x = decode(source_path(raw_dir, layer["path"]))
+    a, b = layer["noise"]
+    hiss = reduce_noise(x, x[int(a * SR):int(b * SR)])
+    a, b = BREATH_NOISE_CHECK
+    hiss = hiss[int(a * SR):int(b * SR)] * 10 ** ((layer["gain"] + gain_db) / 20)
+    win = int(0.05 * SR)
+    loudest = max(np.sqrt(np.mean(final[i:i + win] ** 2)) for i in range(0, len(final) - win, win // 2))
+    return 20 * np.log10(loudest / (np.sqrt(np.mean(hiss ** 2)) + 1e-12))
 
 
 def mix(raw_dir: str, layers: list[dict]) -> np.ndarray:
@@ -223,7 +289,10 @@ def main() -> int:
         dest = os.path.join(OUT_DIR, name + ".wav")
         encode_wav(x, dest)
         wanted.add(os.path.normpath(dest))
-        print(f"{name:32s} {len(x) / SR:6.2f} {loudness + gain_db:7.1f} {true_peak_db(x):8.1f}{'  (peak-limited)' if limited else ''}")
+        note = "  (peak-limited)" if limited else ""
+        if layers[0]["noise"] is not None:
+            note += f"  (breath {noise_gap_db(raw_dir, layers[0], x, gain_db):.1f} dB over the residual hiss)"
+        print(f"{name:32s} {len(x) / SR:6.2f} {loudness + gain_db:7.1f} {true_peak_db(x):8.1f}{note}")
     # Remove files that no recipe produces any more (the .import files are cleaned by Godot).
     for folder, _, files in os.walk(OUT_DIR):
         for file in files:
