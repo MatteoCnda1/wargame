@@ -132,6 +132,13 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 
 **Sous Windows** (PC du réseau, GTX 1650 Super, Ryzen 5 2600) : le projet s'importe en 5 min 25 s et les 125 tests passent en 32 s. Le bench se lance dans la session ouverte par une tâche planifiée (`schtasks /IT`), car un processus lancé par SSH n'a pas de bureau et Vulkan n'y crée pas de fenêtre. La GTX 1650 Super fait jeu égal avec la RTX 2050 du portable en préréglage bas et la dépasse d'environ 9 % en haut. La vue 8 (forêt) a les pires p95 : jusqu'à 39,7 ms en haut lors d'une passe.
 
+**Outil** `tools/windows_pc.sh` (hôte `WINDOWS_PC`, par défaut l'alias SSH `pc197`) :
+- `sync <branche>` envoie n'importe quelle branche locale, même non poussée. Les commits absents de GitHub voyagent en bundle git, les objets LFS manquants en une archive tar.
+- `tests` lance l'import puis la suite de tests en headless.
+- `bench [low high]` lance le bench de la carte dans la session ouverte.
+
+Par exemple, la branche des sons passe sous Windows : 1 440 tests sur 1 440, en 57 s.
+
 **Préréglages graphiques** : une Resource `GraphicsPreset` par niveau (`game/data/graphics/low.tres`, `high.tres`). L'autoload `Graphics` (`game/core/graphics.gd`) l'applique à chaque nœud qui entre dans l'arbre : environnement, soleil, herbe et viewport. Les cartes ne portent donc aucun réglage de qualité.
 - On choisit le préréglage avec `--graphics low|high` (haut par défaut), en attendant le menu d'options.
 - `--graphics-set sdfgi=false,ssao=false` change un seul champ, pour mesurer ou déboguer une fonction. Exemple : `RESOLUTION=320x180 tools/render_offscreen.sh run res://tests/bench/battle_01_bench.tscn 100000 -- --graphics high --graphics-set sdfgi=false`.
