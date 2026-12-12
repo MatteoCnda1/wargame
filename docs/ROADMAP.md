@@ -115,7 +115,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - `t3/phase-2-mannequin-unitvisual` : mannequin Quaternius (CC0), AnimationTree de 26 états, sockets, hitboxes et ragdoll de 14 corps. Les 150 visuels coûtent 11 ms de CPU : c'est à optimiser.
 - `t3/battle01-cave-entrances` (phase 1b) : entrées de grottes « fissure naturelle » et « galerie boisée ».
 
-Relecture Fable des grottes : « à fusionner après corrections ». Il n'y a pas de sol de collision au seuil, l'entaille est en remblai et se voit comme une butte, et il reste des trous visibles (détail dans [REVIEWS.md](REVIEWS.md)). La relecture du mannequin a été arrêtée avant sa fin et celle du cœur n'est pas commencée : il faut les relancer avant toute fusion.
+Relecture Fable des grottes : « à fusionner après corrections ». Il n'y a pas de sol de collision au seuil, l'entaille est en remblai et se voit comme une butte, et il reste des trous visibles (détail dans [REVIEWS.md](REVIEWS.md)). Relecture Fable du mannequin : « à fusionner après corrections ». Le nom `UnitHitboxes` est en double avec la branche simulation, les coups ne touchent pas de façon fiable, la direction du coup mortel est perdue, le bouclier n'est pas levé au blocage, les durées des clips ne suivent pas la simulation, et il coûte 8,4 à 13,4 ms pour 150 unités. La relecture du cœur (simulation) n'est pas encore faite. Il faut la faire avant toute fusion.
 
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
