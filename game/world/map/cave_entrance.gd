@@ -31,24 +31,33 @@ var profile := PackedVector2Array()
 ## Map (x, z) -> terrain height, valid once the terrain is final.
 var ground := Callable()
 ## Set by the terrain builder: how far in from the opening the wall reaches
-## (horizontal), and its height above the floor.
+## (horizontal).
 var face_depth := 0.0
-var wall_rise := 0.0
+## How far the opening is set back into the hill from the point where the
+## tunnel path meets the hillside (meters along the path), the path sample at
+## the opening, and the point where the path meets the hillside.
+var recess := 0.0
+var sample := 0
+var daylight := Vector3.ZERO
 
 var _noise := FastNoiseLite.new()
 
 
-func _init(path: CavePath, end_index: int, cave_style: CaveStyle, seed: int, ground_height: Callable) -> void:
+## `recess` is the distance, along the path, from its end to the plane of the
+## opening: the tunnel mesh starts there, the trench leads to it.
+func _init(path: CavePath, end_index: int, cave_style: CaveStyle, seed: int, ground_height: Callable, set_back := 0.0) -> void:
 	style = cave_style
 	end = end_index
 	ground = ground_height
-	mouth = path.mouth(end)
-	var o := path.outward(end)
+	recess = set_back
+	daylight = path.mouth(end)
+	sample = path.recessed_index(end, recess)
+	mouth = path.positions[sample]
+	var o := path.outward_at(sample, end)
 	out = Vector3(o.x, 0.0, o.y)
-	right = CaveEntrance.right_of(path, 0 if end == 0 else path.positions.size() - 1)
-	var last := path.widths.size() - 1
-	half_width = path.widths[0 if end == 0 else last] * 0.5
-	height = path.heights[0 if end == 0 else last]
+	right = CaveEntrance.right_of(path, sample)
+	half_width = path.widths[sample] * 0.5
+	height = path.heights[sample]
 	_noise.seed = seed + end * 7919
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0
@@ -102,6 +111,18 @@ func top_at(x: float) -> float:
 			return y
 		y -= 0.05
 	return 0.0
+
+
+## Lateral position of the outline on one `side` (-1 left, +1 right) at height
+## y: how far the opening reaches on that side (0 when it does not reach y).
+func edge_at(side: float, y: float) -> float:
+	var x := 0.0
+	var found := 0.0
+	while x <= half_width * 1.4:
+		if contains(side * x, y):
+			found = x
+		x += 0.05
+	return found
 
 
 ## Half width of the opening at height y (0 when the outline does not reach it).
@@ -242,5 +263,11 @@ func clamp_to_face(p: Vector3) -> Vector3:
 	if u > limit:
 		return p - out * (u - limit)
 	return p
+
+## `p` moved along the axis onto the face, whether it is inside or outside it.
+func snap_to_face(p: Vector3) -> Vector3:
+	var rel := p - mouth
+	var limit := face_u(rel.dot(right), maxf(rel.y, 0.0))
+	return p + out * (limit - rel.dot(out))
 
 #endregion

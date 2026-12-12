@@ -16,7 +16,9 @@ var _camera := Camera3D.new()
 
 
 func _ready() -> void:
-	add_child(map_scene.instantiate())
+	var map := map_scene.instantiate()
+	add_child(map)
+	_prepare(map)
 	_camera.far = 3000.0
 	add_child(_camera)
 	_camera.make_current()
@@ -35,9 +37,28 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var path := out_dir.path_join("view_%02d.png" % k)
-		get_viewport().get_texture().get_image().save_png(path)
+		var image := get_viewport().get_texture().get_image()
+		_on_view(k, image)
+		image.save_png(path)
 		print("saved ", path)
+	_on_done()
+
+
+## For tours that look at each picture: called with the image of view `index`
+## before it is saved.
+func _on_view(_index: int, _image: Image) -> void:
+	pass
+
+
+## Called after the last view; quits by default.
+func _on_done() -> void:
 	get_tree().quit()
+
+
+## For tours that work out their viewpoints from the map: called once the map
+## is in the tree, before the first viewpoint.
+func _prepare(_map: Node) -> void:
+	pass
 
 
 ## `point` with its Y turned into an altitude when `ground_relative` is set.

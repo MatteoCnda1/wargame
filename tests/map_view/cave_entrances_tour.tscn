@@ -1,10 +1,9 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://tests/map_view/map_tour.gd" id="1_tour"]
+[ext_resource type="Script" path="res://tests/map_view/cave_tour.gd" id="1_tour"]
 [ext_resource type="PackedScene" path="res://maps/battle_01/battle_01.tscn" id="2_map"]
 
 [node name="CaveEntrancesTour" type="Node3D"]
 script = ExtResource("1_tour")
 map_scene = ExtResource("2_map")
-viewpoints = PackedVector3Array(-127.5, 33, -215.6, -120, 29, -247, -127.5, 33, -215.6, -120, 29, -247, -123, 27.7, -237.8, -120, 28.2, -247, -123.3, 56, -217.2, -120, 27, -247, -30.9, 35, -402.4, -52, 31, -378, -45.1, 29.7, -384.8, -52, 30.2, -378, -35.4, 58, -403, -52, 29, -378, -297.6, 32.5, -244.8, -300, 28.5, -277, -300.1, 27.2, -267.3, -300, 27.7, -277, -294.1, 55.5, -247.6, -300, 26.5, -277)
 settle_frames = 60

@@ -161,7 +161,7 @@ style = ExtResource("19_timbered")
 [sub_resource type="Resource" id="grotto_west"]
 script = ExtResource("8_cave")
 points = PackedVector3Array(-300, 0, -277, -303, 0.4, -292, -310, 0.8, -305, -316, 1, -314)
-widths = PackedFloat32Array(5, 4.5, 9, 7)
+widths = PackedFloat32Array(5, 5.6, 9, 7)
 heights = PackedFloat32Array(4, 3.8, 6, 5)
 open_end = false
 approach_length = 20.0

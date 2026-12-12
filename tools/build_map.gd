@@ -17,8 +17,6 @@ const CAVE_FLOOR_MATERIAL := "res://game/world/map/materials/cave_floor.tres"
 const CAVE_SKIN_MATERIAL := "res://game/world/map/materials/cave_skin.tres"
 const CAVE_ROOT_MATERIAL := "res://game/world/map/materials/cave_root.tres"
 const CAVE_TIMBER_MATERIAL := "res://game/world/map/materials/cave_timber.tres"
-## Distance beyond which the ferns of a cave opening are not drawn.
-const CAVE_FERN_RANGE := 90.0
 ## Side of the cells the cave collision is split into, in meters.
 const CAVE_COLLISION_CHUNK := 12.0
 const GRASS_PROCESS_MATERIAL := "res://game/world/vegetation/grass/grass_process.tres"
@@ -343,28 +341,58 @@ func _split_faces(faces: PackedVector3Array, cell: float) -> Array[PackedVector3
 	return result
 
 
-## A styled opening: the rock skin over the terrain wall around it, the rock
-## frame, ferns, roots, shoring and mist.
+## A styled opening: the rock skin over the terrain wall around it, the floor
+## of its threshold (with collision and navigation), the rocks around it,
+## bushes, roots, shoring and mist.
 func _build_entrance(e: CaveEntrance, cave_builder: CaveMeshBuilder, cave: Node3D, generated_dir: String, world: Node, nav_baker: NavChunkBaker) -> void:
-	var gaps := builder_ref.uncovered_corners(e)
+	var gaps := builder_ref.uncovered_points(e)
 	if not gaps.is_empty():
-		print("WARNING: cave %d opening %d: %d cell corners of the terrain cut are not covered by the rock skin: %s" % [e.cave_index, e.end, gaps.size(), gaps])
+		print("WARNING: cave %d opening %d: %d points of the dropped terrain cells are not covered by the rock skin or the threshold floor (x, y, u): %s" % [e.cave_index, e.end, gaps.size(), gaps.slice(0, 12)])
+	var work := builder_ref.earthwork(e)
+	print("cave %d opening %d: set back %.1f m, earthwork fill %.0f m3, cut %.0f m3, highest fill %.2f m" % [
+		e.cave_index, e.end, e.recess, work.fill, work.cut, work.max_rise])
 	var tag := "%d_%d" % [e.cave_index, e.end]
 	var holder := Node3D.new()
 	holder.name = "Entrance%d" % e.end
 	cave.add_child(holder)
 	holder.owner = world
+	# For the tests and the game: where the opening is.
+	holder.set_meta(&"mouth", e.mouth)
+	holder.set_meta(&"out", e.out)
+	holder.set_meta(&"half_width", e.half_width)
+	holder.set_meta(&"top", e.top_height())
+	holder.set_meta(&"recess", e.recess)
+	holder.set_meta(&"daylight", e.daylight)
+	holder.set_meta(&"fill", work.fill)
+	holder.set_meta(&"cut", work.cut)
+	holder.set_meta(&"max_rise", work.max_rise)
 	var portal := MeshInstance3D.new()
 	portal.name = "Portal"
-	portal.mesh = _save_resource(cave_builder.build_portal(e), generated_dir.path_join("cave_%s_portal.res" % tag))
+	var portal_mesh := cave_builder.build_portal(e)
+	portal.mesh = _save_resource(portal_mesh, generated_dir.path_join("cave_%s_portal.res" % tag))
 	portal.set_surface_override_material(0, load(CAVE_SKIN_MATERIAL))
 	portal.set_surface_override_material(1, load(CAVE_FLOOR_MATERIAL))
 	holder.add_child(portal)
 	portal.owner = world
+	# The threshold floor (surface 1) is ground to walk on: collision and
+	# navigation, one-sided like the floor of the tunnel.
+	var threshold := StaticBody3D.new()
+	threshold.name = "ThresholdCollision"
+	holder.add_child(threshold)
+	threshold.owner = world
+	var floor_shape := ConcavePolygonShape3D.new()
+	floor_shape.set_faces(_surface_faces(portal_mesh, 1))
+	floor_shape.backface_collision = false
+	var floor_collision := CollisionShape3D.new()
+	floor_collision.name = "Shape"
+	floor_collision.shape = _save_resource(floor_shape, generated_dir.path_join("cave_%s_threshold_shape.res" % tag))
+	threshold.add_child(floor_collision)
+	floor_collision.owner = world
+	nav_baker.add_faces(_surface_faces(portal_mesh, 1))
 
 	var dressing := CaveEntranceDressing.new(e, builder_ref.layout.seed + e.cave_index * 977)
 	dressing.build()
-	_dress_cave(holder, dressing.rocks, generated_dir, tag, world)
+	_dress_cave(holder, dressing.rocks, generated_dir, tag, world, e.style.rock_lod_bias)
 	for piece in dressing.rocks:
 		nav_baker.add_mesh(load(piece.mesh_path) as Mesh, piece.transform)
 
@@ -386,12 +414,12 @@ func _build_entrance(e: CaveEntrance, cave_builder: CaveMeshBuilder, cave: Node3
 		timber.owner = world
 		nav_baker.add_mesh(dressing.timber.mesh, Transform3D.IDENTITY)
 		for k in dressing.timber.posts.size():
-			var post: Dictionary = dressing.timber.posts[k]
+			var post := dressing.timber.posts[k]
 			var body := StaticBody3D.new()
 			body.name = "Post%dCollision" % k
-			body.transform = post["transform"]
+			body.transform = post.transform
 			var shape := BoxShape3D.new()
-			shape.size = post["size"]
+			shape.size = post.size
 			var collision := CollisionShape3D.new()
 			collision.name = "Shape"
 			collision.shape = shape
@@ -400,40 +428,60 @@ func _build_entrance(e: CaveEntrance, cave_builder: CaveMeshBuilder, cave: Node3
 			body.owner = world
 			collision.owner = world
 
+	_add_plants(holder, dressing.bushes, "Bushes", e.style.vegetation_range, world)
+	_add_plants(holder, dressing.branches, "Branches", e.style.vegetation_range, world)
+
+	var mist := CaveMist.new()
+	mist.name = "Mist"
+	mist.opening = Vector2(e.max_half_width() * 2.0, e.top_height())
+	mist.depth = e.style.mist_depth
+	mist.spill = e.style.mist_spill
+	mist.density = e.style.mist_density
+	mist.color = e.style.mist_color
+	mist.height_share = e.style.mist_height
+	mist.card_strength = e.style.mist_card_strength
+	var z_axis := e.out
+	var x_axis := Vector3.UP.cross(z_axis).normalized()
+	var y_axis := z_axis.cross(x_axis)
+	mist.transform = Transform3D(Basis(x_axis, y_axis, z_axis), e.mouth)
+	holder.add_child(mist)
+	mist.owner = world
+
+
+## One MultiMeshInstance3D per mesh of `groups` (mesh path -> transforms).
+func _add_plants(holder: Node3D, groups: Dictionary[String, Array], prefix: String, range_end: float, world: Node) -> void:
 	var variant := 0
-	for mesh_path in dressing.ferns:
-		var transforms: Array = dressing.ferns[mesh_path]
+	for mesh_path in groups:
+		var transforms: Array = groups[mesh_path]
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.mesh = load(mesh_path) as Mesh
 		multi.instance_count = transforms.size()
 		for k in transforms.size():
 			multi.set_instance_transform(k, transforms[k])
-		var ferns := MultiMeshInstance3D.new()
-		ferns.name = "Ferns%d" % variant
-		ferns.multimesh = multi
-		ferns.visibility_range_end = CAVE_FERN_RANGE
-		holder.add_child(ferns)
-		ferns.owner = world
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "%s%d" % [prefix, variant]
+		instance.multimesh = multi
+		instance.visibility_range_end = range_end
+		holder.add_child(instance)
+		instance.owner = world
 		variant += 1
 
-	var mist := CaveMist.new()
-	mist.name = "Mist"
-	mist.opening = Vector2(e.half_width * 2.0, e.top_height())
-	mist.depth = e.style.mist_depth
-	mist.density = e.style.mist_density
-	mist.color = e.style.mist_color
-	var z_axis := e.out
-	var x_axis := Vector3.UP.cross(z_axis).normalized()
-	var y_axis := z_axis.cross(x_axis)
-	mist.transform = Transform3D(Basis(x_axis, y_axis, z_axis), e.mouth + Vector3.UP * e.top_height() * 0.5)
-	holder.add_child(mist)
-	mist.owner = world
+
+## Triangles of one surface of a mesh, as a flat list of vertices.
+func _surface_faces(mesh: ArrayMesh, surface: int) -> PackedVector3Array:
+	var arrays := mesh.surface_get_arrays(surface)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	for i in indices:
+		faces.append(vertices[i])
+	return faces
 
 
 ## Boulders around the openings of a cave, each with a static convex body (the
 ## scale is baked into the shape: physics bodies must not be scaled).
-func _dress_cave(cave: Node3D, pieces: Array[CaveDressing.Piece], generated_dir: String, tag: String, world: Node) -> void:
+func _dress_cave(cave: Node3D, pieces: Array[CaveDressing.Piece], generated_dir: String, tag: String, world: Node, lod_bias := 1.0) -> void:
 	var holder := Node3D.new()
 	holder.name = "Dressing"
 	cave.add_child(holder)
@@ -445,6 +493,7 @@ func _dress_cave(cave: Node3D, pieces: Array[CaveDressing.Piece], generated_dir:
 		rock.name = "Rock%d" % k
 		rock.mesh = mesh
 		rock.transform = piece.transform
+		rock.lod_bias = lod_bias
 		holder.add_child(rock)
 		rock.owner = world
 		var scale := piece.transform.basis.get_scale().x

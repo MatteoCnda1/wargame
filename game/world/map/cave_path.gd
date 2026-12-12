@@ -66,14 +66,48 @@ func from_mouth(along: float) -> float:
 
 ## Horizontal direction pointing out of the tunnel at the start (0) or end (1).
 func outward(end: int) -> Vector2:
+	return outward_at(0 if end == 0 else positions.size() - 1, end)
+
+
+## Same, at sample `k`: from the sample three meters further in to `k`.
+func outward_at(k: int, end: int) -> Vector2:
 	var n := positions.size()
-	var a := positions[0] if end == 0 else positions[n - 1]
-	var b := positions[mini(3, n - 1)] if end == 0 else positions[maxi(n - 4, 0)]
+	var a := positions[k]
+	var b := positions[mini(k + 3, n - 1)] if end == 0 else positions[maxi(k - 3, 0)]
 	return Vector2(a.x - b.x, a.z - b.z).normalized()
 
 
 func mouth(end: int) -> Vector3:
 	return positions[0] if end == 0 else positions[positions.size() - 1]
+
+
+## Index of the sample closest to a horizontal distance along the tunnel.
+func index_at(along: float) -> int:
+	var a := clampf(along, 0.0, length)
+	var lo := 0
+	var hi := cumulative.size() - 1
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if cumulative[mid] < a:
+			lo = mid + 1
+		else:
+			hi = mid
+	if lo > 0 and absf(cumulative[lo - 1] - a) < absf(cumulative[lo] - a):
+		return lo - 1
+	return lo
+
+
+## Sample of the opening `end` once the opening is set back by `recess` meters
+## into the hill.
+func recessed_index(end: int, recess: float) -> int:
+	return index_at(recess) if end == 0 else index_at(length - recess)
+
+
+## Floor height `steps` samples out of sample `k`, toward the opening `end`
+## (clamped to the ends of the path).
+func floor_toward(k: int, end: int, steps: int) -> float:
+	var i := clampi(k - steps if end == 0 else k + steps, 0, positions.size() - 1)
+	return positions[i].y
 
 
 func _append(p: Vector3, w0: float, w1: float, h0: float, h1: float, t: float) -> void:

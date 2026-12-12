@@ -38,6 +38,15 @@ func add_mesh(mesh: Mesh, transform: Transform3D) -> void:
 	_face_bounds.append(transform * mesh.get_aabb())
 
 
+## Extra geometry already in world space (a flat list of triangle vertices).
+func add_faces(faces: PackedVector3Array) -> void:
+	_faces.append(faces)
+	var box := AABB(faces[0], Vector3.ZERO)
+	for p in faces:
+		box = box.expand(p)
+	_face_bounds.append(box)
+
+
 func set_trunks(trunks: TreeColliderSet) -> void:
 	_trunks = trunks
 
