@@ -113,7 +113,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - Locomotion : marche, course, sprint avec endurance, saut, accroupi.
 - **Combat V1 épée et bouclier** : attaque légère (3 coups enchaînés), attaque lourde, blocage, esquive, traces d'arme, hitboxes par zone, PV et endurance, dégâts par zone et par armure.
 - Mort avec ragdoll Jolt. Mannequin d'entraînement et adversaire simple.
-- Sons provisoires (impacts, pas, souffle).
+- [~] Sons provisoires (impacts, pas, souffle) : **faits, à juger à l'oreille** (12/12/2026). 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.2](TECH.md)). Reste : écoute par l'utilisateur ; la vraie passe audio est en phase 6.
 - **Figer la liste des animations V1** ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
 
 **Critères de fin** : un duel contre un adversaire simple est jouable et lisible en 1re comme en 3e personne ; des tests headless couvrent le calcul des dégâts.

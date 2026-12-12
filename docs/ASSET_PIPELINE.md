@@ -157,8 +157,32 @@ Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_br
 | Sonniss, *GameAudioGDC Bundle* (gratuit, chaque année) | Libre de droits | Gros volume d'effets sonores de qualité pro |
 | OpenGameArt | CC0 ou CC-BY | Musiques et effets |
 
-- **Formats** : `.wav` pour les effets courts, `.ogg` pour la musique et les ambiances.
+- **Formats** : `.wav` mono 16 bits (44,1 kHz) pour tous les effets courts. **Pas d'Ogg pour un effet joué souvent** : démarrer une lecture Ogg Vorbis coûte environ 300 µs de CPU dans Godot (mesuré), contre moins de 1 µs pour un WAV, et 150 soldats lancent plusieurs sons par tick. `.ogg` seulement pour la musique et les ambiances longues.
+- **Licences admises** : CC0 de préférence, CC-BY avec attribution exacte dans `assets/LICENSES.md`. **Refusés** : toute licence NC, le payant, une licence floue (« libre d'usage » sans texte). Sur Freesound, on vérifie la licence **de chaque fichier** et on évite le téléchargement qui demande un compte ; sur OpenGameArt, une page à double licence (par exemple OGA-BY ou CC0) est utilisée sous CC0.
+
 - **Placeholders** dès la phase 2, vraie passe audio en phase 6.
+
+### 6.1 Sons provisoires du combat (phase 2)
+
+Les sons de `assets/audio/` sont produits par script, jamais à la main :
+
+1. `python3 -I tools/fetch_audio_assets.py scratchpad/raw_assets` : télécharge les archives sources (Kenney *Impact Sounds* et *RPG Audio*, huit packs OpenGameArt), vérifie leur SHA-256 et les range dans `scratchpad/raw_assets/audio/<source>/`. Une somme qui change arrête le script : la source a bougé, il faut relire sa licence avant de mettre à jour la somme. Requêtes avec le User-Agent `asset-fetch/1.0`, sans donnée personnelle. Il faut `7z` pour les archives `.7z`.
+2. `python3 -I tools/prepare_audio_assets.py scratchpad/raw_assets` : applique la table de recettes (`build_recipes()`), c'est-à-dire pour chaque son final une ou plusieurs couches (fichier source, gain, retard, vitesse, découpe en secondes), puis :
+   - filtre passe-haut à 70 Hz, coupe le silence, fondu d'entrée de 3 ms et de sortie de 20 ms ;
+   - **normalise** : tous les fichiers à **−20 LUFS** (puissance pondérée K sur la partie active du son, à ±0 près), sauf si la crête vraie dépasserait −1 dBFS : la crête gagne (une quinzaine de pas et de bruits de tissu sortent à −21 à −24 LUFS) ;
+   - écrit un WAV mono par son, et supprime les fichiers qu'aucune recette ne produit plus.
+3. `python3 -I tools/build_sound_set.py` : réécrit `game/data/audio/infantry_sounds.tres` (le `UnitSoundSet`) à partir des fichiers présents : un rôle par préfixe de nom.
+4. `godot --headless --path . --import`.
+
+**Ajouter un son** :
+1. Ajouter la source à `SOURCES` dans `fetch_audio_assets.py` (URL, SHA-256) et vérifier sa licence **page par page** ; une ligne dans `assets/LICENSES.md` (auteur, URL, licence, fichiers concernés, attribution exacte si CC-BY).
+2. Ajouter une recette dans `prepare_audio_assets.py`. Le nom `catégorie/rôle_NN` décide du rôle : par exemple `impact/mail_slash_04` rejoint les coups de lame sur mailles.
+3. Relancer les étapes 2 à 4, puis les tests (`test_phase2_audio.gd` vérifie que chaque fichier de `assets/audio/` est utilisé et que chaque son du `.tres` se charge).
+4. Un **nouveau rôle** (un nouveau type de son) demande en plus un champ dans `UnitSoundSet` et la table `SIMPLE` de `build_sound_set.py` (niveau, portée, priorité).
+
+Les niveaux relatifs entre rôles (un pas plus discret qu'un impact, un souffle plus doux qu'un cri) sont dans le `.tres`, pas dans les fichiers : on règle l'équilibre sans toucher aux WAV.
+
+**Limite connue** : les voix n'ont pas été étiquetées à l'oreille. Le rôle de chaque cri (effort, saut, douleur, mort) vient de la description des packs et de la durée et du timbre mesurés. À réécouter et à réaffecter dans `build_recipes()` si un son tombe dans le mauvais rôle.
 
 ## 7. Registre des licences (`assets/LICENSES.md`)
 
