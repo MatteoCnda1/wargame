@@ -193,3 +193,49 @@ func test_units_collide_on_the_units_layer() -> bool:
 		check_eq(hitbox.collision_mask, 0, "hitboxes detect nothing")
 	unit.free()
 	return true
+
+
+## A ramp that goes down towards -Z at `angle_deg`, whose upper end is at (`start`). The unit
+## spawns on it. The 15 m of height give a long run before the floor.
+func _ramp(start: Vector3, angle_deg: float) -> StaticBody3D:
+	var basis := Basis(Vector3.RIGHT, -deg_to_rad(angle_deg))
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10.0, 1.0, 60.0)
+	shape.shape = box
+	body.add_child(shape)
+	body.transform = Transform3D(basis, start + basis * Vector3(0.0, -0.5, -25.0))
+	fx.root.add_child(body)
+	return body
+
+
+func test_a_sprint_down_a_steep_slope_stays_on_the_ground() -> bool:
+	# At 44 degrees the floor drops 10 cm per tick at the sprint speed: the engine's default snap
+	# distance (0.1 m) lets go of the ground, the unit flies and lands over and over.
+	var results: Dictionary = {}
+	for snap: float in [0.1, 0.3, -1.0]:
+		_lane += 1
+		var start := Vector3(1200.0 + float(_lane) * 14.0, 15.0, 0.0)
+		var ramp := _ramp(start, 44.0)
+		var stats := UnitStats.new()
+		if snap > 0.0:
+			stats.sprint_floor_snap_length = snap
+		var unit := fx.spawn(start + Vector3(0.0, 0.05, 0.0), 0.0, 700 + _lane, ScriptedController.new().move(0, Vector2(0.0, 1.0)).sprint(0, true), 0, stats, false)
+		var landings: Array[int] = [0]
+		unit.landed.connect(func(_speed: float) -> void: landings[0] += 1)
+		var airborne := 0
+		for i: int in 80:
+			await tree.physics_frame
+			if not unit.is_on_floor():
+				airborne += 1
+		results[snap] = [airborne, landings[0], absf(Vector2(unit.velocity.x, unit.velocity.z).length() - 6.2)]
+		unit.free()
+		ramp.free()
+	check(results[0.1][0] > 10, "with the engine default snap length the unit loses the ground (%d ticks airborne)" % results[0.1][0])
+	check_eq(results[0.3][0], 0, "with a 0.3 m sprint snap length it never leaves the slope")
+	check_eq(results[0.3][1], 0, "and never reports a landing")
+	check_eq(results[-1.0][0], 0, "the default of the stats is the 0.3 m one")
+	check(results[-1.0][2] < 0.05, "at full sprint speed all the way down")
+	return true

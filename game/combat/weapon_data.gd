@@ -42,9 +42,19 @@ const KIND_HEAVY: int = 1  ## Same value as Unit.AttackKind.HEAVY (checked by a 
 @export var light_move_mult: float = 0.5
 @export var heavy_move_mult: float = 0.35
 
-@export_group("Geometry (greybox and trace length)")
+@export_group("Geometry (reach and trace length)")
+## Distance from the hand to the guard. The visual places TraceGuard here along the blade axis.
 @export var grip_length: float = 0.2
+## Distance from the guard to the tip (TraceTip). Reach is balance data: the visual follows it.
 @export var blade_length: float = 0.9
+
+@export_group("Fallbacks for incomplete data")
+## Used when a per-combo array is empty, so a half-filled .tres still behaves sensibly.
+@export var fallback_windup_ticks: int = 10
+@export var fallback_active_ticks: int = 6
+@export var fallback_recovery_ticks: int = 16
+@export var fallback_stamina_cost: float = 10.0
+@export var fallback_attack_multiplier: float = 1.0
 
 
 func damage_for_type(damage_type: int) -> float:
@@ -65,29 +75,29 @@ func combo_count() -> int:
 func attack_multiplier(attack_kind: int, combo_index: int) -> float:
 	if attack_kind == KIND_HEAVY:
 		return heavy_damage_mult
-	return _at(light_damage_mult, combo_index, 1.0)
+	return _at(light_damage_mult, combo_index, fallback_attack_multiplier)
 
 
 func windup_ticks(attack_kind: int, combo_index: int) -> int:
 	if attack_kind == KIND_HEAVY:
 		return heavy_windup_ticks
-	return _at_int(light_windup_ticks, combo_index, 10)
+	return _at_int(light_windup_ticks, combo_index, fallback_windup_ticks)
 
 
 func active_ticks(attack_kind: int, combo_index: int) -> int:
 	if attack_kind == KIND_HEAVY:
 		return heavy_active_ticks
-	return _at_int(light_active_ticks, combo_index, 6)
+	return _at_int(light_active_ticks, combo_index, fallback_active_ticks)
 
 
 func recovery_ticks(attack_kind: int, combo_index: int) -> int:
 	if attack_kind == KIND_HEAVY:
 		return heavy_recovery_ticks
-	return _at_int(light_recovery_ticks, combo_index, 16)
+	return _at_int(light_recovery_ticks, combo_index, fallback_recovery_ticks)
 
 
 func stamina_cost(combo_index: int) -> float:
-	return _at(light_stamina_cost, combo_index, 10.0)
+	return _at(light_stamina_cost, combo_index, fallback_stamina_cost)
 
 
 func move_mult(attack_kind: int) -> float:

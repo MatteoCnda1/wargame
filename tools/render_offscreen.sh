@@ -14,6 +14,7 @@
 # (GPU/CPU frame times) by the benchmark scenes.
 #
 # Requires: godot (4.7.2) in PATH, Xvnc (tigervnc-standalone-server).
+# Audio always goes to the Dummy driver: nothing may play on the user's speakers.
 set -euo pipefail
 
 MODE="${1:?mode: capture|run}"

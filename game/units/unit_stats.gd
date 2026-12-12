@@ -49,5 +49,37 @@ extends Resource
 ## A press made while busy is kept this long and used as soon as possible.
 @export var input_buffer_ticks: int = 8
 
+@export_group("Turning during attacks")
+## Maximum turn rate (degrees per second) while winding up and while the blade is active. A unit
+## cannot spin round during a swing: its blade would sweep the space behind it.
+@export var windup_turn_rate_deg: float = 360.0
+@export var active_turn_rate_deg: float = 90.0
+
+@export_group("Airborne rules")
+## False: attack and dodge presses are held back (they stay buffered) until the unit lands.
+@export var attack_in_air: bool = false
+@export var dodge_in_air: bool = false
+## Ticks without ground contact before the unit counts as airborne for the rules above (a bump
+## on a slope or a step does not forbid an attack).
+@export var airborne_grace_ticks: int = 1
+## The `landed` signal needs at least this many ticks in the air.
+@export var landing_min_air_ticks: int = 4
+## Distance (m) the body is glued down to the floor when walking down a slope (CharacterBody3D
+## floor_snap_length): the engine default.
+@export var floor_snap_length: float = 0.1
+## The same while sprinting: at 44 degrees the floor drops 10 cm per tick at the sprint speed, so
+## the default lets go of the ground. A longer snap costs more per move, hence sprint only.
+@export var sprint_floor_snap_length: float = 0.3
+
+@export_group("Movement thresholds")
+## Sprinting needs at least this much forward input (0..1).
+@export var sprint_min_forward: float = 0.3
+## A unit standing still on the floor only re-grounds itself every N ticks.
+@export var idle_ground_check_interval: int = 8
+
+@export_group("Death")
+## A dead unit keeps simulating (gravity, fall animation) this many ticks, then stops completely.
+@export var corpse_settle_ticks: int = 90
+
 @export_group("Footsteps")
 @export var step_length: float = 1.3

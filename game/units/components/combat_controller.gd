@@ -32,16 +32,40 @@ var _stagger_duration: int = 1
 ## State imposed by a hit (BLOCK_IMPACT or STAGGERED), applied at the start of the victim's next
 ## own tick so that its duration does not depend on the order in which units are processed.
 var _reaction: int = -1
+## Instance ids of the units already hit by the current swing (one hit per target and swing).
 var _hit_set: Dictionary = {}
-var _trace_valid: bool = false
-var _prev_guard: Vector3 = Vector3.ZERO
-var _prev_tip: Vector3 = Vector3.ZERO
+
+# Blade of the swing, in world space, as the visual left it at the end of a tick (see capture_blade).
+var _cur_valid: bool = false
+var _cur_guard: Vector3 = Vector3.ZERO
+var _cur_tip: Vector3 = Vector3.ZERO
+## Intermediate blades between the previous tick's pose and the current one, as given by the
+## visual's optional weapon_blade_samples(): [guard, tip] pairs, oldest first. Empty = interpolate.
+var _cur_samples: PackedVector3Array = PackedVector3Array()
+## The blade the last trace ended on (the start of the next one).
+var _swing_valid: bool = false
+var _swing_guard: Vector3 = Vector3.ZERO
+var _swing_tip: Vector3 = Vector3.ZERO
+var _swing_first_trace: bool = false
+var _warned_no_trace: bool = false
+
+# Scratch objects of the trace, reused every tick.
+var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+var _candidates: Dictionary = {}
+var _ray_order: int = 0
+
+const _TIME_EPSILON: float = 0.00001
+const _MIN_RAY_LENGTH_SQ: float = 0.000001
 
 
 func setup(owner_unit: Unit) -> void:
 	unit = owner_unit
 	if rules == null:
 		rules = load("res://game/data/combat/damage_rules.tres") as DamageRules
+	_query.collision_mask = Hitbox.LAYER_VALUE
+	_query.collide_with_areas = true
+	_query.collide_with_bodies = false
+	_query.hit_from_inside = true
 
 
 func reset() -> void:
@@ -60,7 +84,9 @@ func reset() -> void:
 	_pending_dodge_age = -1
 	_reaction = -1
 	_hit_set.clear()
-	_trace_valid = false
+	_cur_valid = false
+	_swing_valid = false
+	_cur_samples = PackedVector3Array()
 	unit.combat_state_changed.emit(state)
 
 
@@ -226,6 +252,8 @@ func _try_start_attack(combo: int) -> bool:
 	if weapon == null:
 		_pending_attack_age = -1
 		return false
+	if unit.is_airborne and not unit.stats.attack_in_air:
+		return false # the press stays buffered: it is used when the unit lands, if soon enough
 	if not unit.stamina.can_spend():
 		_pending_attack_age = -1 # too tired: the press is lost
 		return false
@@ -245,17 +273,27 @@ func _upgrade_to_heavy(weapon: WeaponData) -> void:
 	state_ticks = 0 # the heavy charge restarts from the raised pose of the light windup
 	unit.stamina.consume(weapon.heavy_extra_stamina_cost * unit.equipment.stamina_cost_mult())
 	_update_progress()
-	unit.attack_started.emit(attack_kind, combo_index)
+	unit.attack_upgraded.emit(attack_kind)
 
 
 func _enter_active() -> void:
 	_set_state(Unit.CombatState.ACTIVE)
 	_hit_set.clear()
-	_record_trace_points()
+	# The swing starts from the blade as the previous tick left it.
+	_swing_valid = _cur_valid
+	_swing_guard = _cur_guard
+	_swing_tip = _cur_tip
+	_swing_first_trace = true
+	if not _cur_valid and not _warned_no_trace:
+		_warned_no_trace = true
+		if Unit.report_setup_errors:
+			push_error("Unit %d attacks but its visual gives fewer than 2 weapon_trace_points(): the swing can never hit anything." % unit.unit_id)
 
 
 func _try_pending_dodge() -> bool:
 	if _pending_dodge_age < 0:
+		return false
+	if unit.is_airborne and not unit.stats.dodge_in_air:
 		return false
 	if not unit.stamina.can_spend():
 		_pending_dodge_age = -1
@@ -320,78 +358,165 @@ func _update_progress() -> void:
 
 # --- Weapon traces (TECH 2.3) -----------------------------------------------------------------
 
-func _record_trace_points() -> void:
+## Remembers the blade as the visual left it at the end of this tick. Called by the unit after
+## advance_pose(), only while a swing is being prepared or performed. The trace of the next tick
+## reads these world positions: the pose AND the facing of the previous tick, which is also the
+## state the hitboxes have in the physics server at that moment.
+func capture_blade() -> void:
+	if state != Unit.CombatState.WINDUP and state != Unit.CombatState.ACTIVE:
+		_cur_valid = false
+		return
 	var points := unit.weapon_trace_points()
 	if points.size() < 2:
-		_trace_valid = false
+		_cur_valid = false
 		return
-	_prev_guard = points[0].global_position
-	_prev_tip = points[1].global_position
-	_trace_valid = true
+	_cur_guard = points[0].global_position
+	_cur_tip = points[1].global_position
+	_cur_valid = true
+	_cur_samples = PackedVector3Array()
+	if state == Unit.CombatState.ACTIVE and rules.trace_substeps > 1:
+		_cur_samples = unit.weapon_blade_samples(rules.trace_substeps - 1)
 
 
-## Casts rays from the previous to the current guard and tip, plus along the blade, against the
-## hitboxes layer only. Called at the start of a tick while the state is still ACTIVE, so the
-## swept pose is the one the visual produced at the end of the previous tick.
+## Sweeps the blade from where the last trace ended to where the visual left it. Called at the
+## start of a tick while the state is still ACTIVE. Hits are only queued: the CombatResolver applies
+## them once every unit has traced (docs/TECH.md 2.3, 5.1).
 func _trace_weapon() -> void:
-	var points := unit.weapon_trace_points()
-	if points.size() < 2:
+	if not _cur_valid:
+		_swing_valid = false
 		return
-	var guard := points[0].global_position
-	var tip := points[1].global_position
-	if _trace_valid:
-		var motion := tip - _prev_tip
-		var exclude: Array[RID] = unit.hitboxes.rids().duplicate()
-		var space := unit.get_world_3d().direct_space_state
-		_cast_segment(space, _prev_tip, tip, motion, exclude)
-		_cast_segment(space, _prev_guard, guard, motion, exclude)
-		_cast_segment(space, guard, tip, motion, exclude)
-	_prev_guard = guard
-	_prev_tip = tip
-	_trace_valid = true
+	if _swing_valid:
+		_sweep()
+	_swing_guard = _cur_guard
+	_swing_tip = _cur_tip
+	_swing_valid = true
+	_swing_first_trace = false
 
 
-func _cast_segment(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, motion: Vector3, exclude: Array[RID]) -> void:
-	if from.distance_squared_to(to) < 0.000001:
+## Tests the blade at `substeps + 1` instants (the two ends of the tick plus the intermediate
+## blades), at `trace_points_per_blade` points each: one ray per point and sub-step (its path), and
+## one along every blade. The first thing the blade really crosses wins, not the first ray that
+## reports something.
+func _sweep() -> void:
+	var steps := maxi(1, rules.trace_substeps)
+	var count := maxi(2, rules.trace_points_per_blade)
+	var guards := PackedVector3Array()
+	var tips := PackedVector3Array()
+	guards.resize(steps + 1)
+	tips.resize(steps + 1)
+	guards[0] = _swing_guard
+	tips[0] = _swing_tip
+	guards[steps] = _cur_guard
+	tips[steps] = _cur_tip
+	var provided := _cur_samples.size() >= (steps - 1) * 2
+	for i: int in range(1, steps):
+		if provided:
+			guards[i] = _cur_samples[(i - 1) * 2]
+			tips[i] = _cur_samples[(i - 1) * 2 + 1]
+		else:
+			var blade := interpolate_blade(_swing_guard, _swing_tip, _cur_guard, _cur_tip, float(i) / float(steps))
+			guards[i] = blade[0]
+			tips[i] = blade[1]
+	var space := unit.get_world_3d().direct_space_state
+	_candidates.clear()
+	_ray_order = 0
+	var span := 1.0 / float(steps)
+	for i: int in steps:
+		# The tip leads the blow: its path is offered first, so it wins a tie.
+		for j: int in range(count - 1, -1, -1):
+			var weight := float(j) / float(count - 1)
+			_cast_ray(space, guards[i].lerp(tips[i], weight), guards[i + 1].lerp(tips[i + 1], weight), float(i) * span, span)
+	for i: int in range(0 if _swing_first_trace else 1, steps + 1):
+		_cast_ray(space, guards[i], tips[i], float(i) * span, 0.0)
+	if _candidates.is_empty():
 		return
-	var query := PhysicsRayQueryParameters3D.create(from, to, Hitbox.LAYER_VALUE)
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	query.hit_from_inside = true
-	query.exclude = exclude
-	for attempt: int in 4:
-		var hit := space.intersect_ray(query)
+	var motion := tips[steps] - tips[0]
+	var ids := _candidates.keys()
+	ids.sort()
+	for id: int in ids:
+		var candidate: Array = _candidates[id]
+		var hitbox: Hitbox = candidate[2]
+		_hit_set[id] = true
+		_queue_hit(hitbox, candidate[3] as Vector3, motion)
+
+
+## A blade between two poses: the guard slides, the blade direction turns along the shortest arc.
+## Used when the visual does not provide its own intermediate blades. Returns [guard, tip].
+static func interpolate_blade(guard_a: Vector3, tip_a: Vector3, guard_b: Vector3, tip_b: Vector3, weight: float) -> Array[Vector3]:
+	var guard := guard_a.lerp(guard_b, weight)
+	var axis_a := tip_a - guard_a
+	var axis_b := tip_b - guard_b
+	var length := lerpf(axis_a.length(), axis_b.length(), weight)
+	var direction := axis_a.normalized().slerp(axis_b.normalized(), weight) if axis_a.length_squared() > 0.000001 and axis_b.length_squared() > 0.000001 \
+			else axis_a.lerp(axis_b, weight).normalized()
+	return [guard, guard + direction * length]
+
+
+func _cast_ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, time_start: float, time_span: float) -> void:
+	var length_squared := from.distance_squared_to(to)
+	if length_squared < _MIN_RAY_LENGTH_SQ:
+		return
+	var length := sqrt(length_squared)
+	var order := _ray_order
+	_ray_order += 1
+	_query.from = from
+	_query.to = to
+	var excluded: Array[RID] = unit.hitboxes.rids()
+	var owns_excluded := false
+	for attempt: int in rules.trace_max_targets_per_ray:
+		_query.exclude = excluded
+		var hit := space.intersect_ray(_query)
 		if hit.is_empty():
 			return
+		if not owns_excluded:
+			excluded = excluded.duplicate()
+			owns_excluded = true
 		var hitbox := hit.get("collider") as Hitbox
 		if hitbox == null or hitbox.unit == null:
-			exclude.append(hit.get("rid", RID()))
-			query.exclude = exclude
+			excluded.append(hit.get("rid", RID()))
 			continue
 		var target := hitbox.unit
-		if not _hit_set.has(target.unit_id):
-			_hit_set[target.unit_id] = true
-			_resolve_hit(target, hitbox, hit.get("position", to) as Vector3, motion)
-		# Keep looking along the same ray for other targets behind this one.
-		exclude.append_array(target.hitboxes.rids())
-		query.exclude = exclude
+		var id := target.get_instance_id()
+		if not _hit_set.has(id):
+			var point := hit.get("position", to) as Vector3
+			var time := time_start + from.distance_to(point) / length * time_span
+			_offer(id, time, order, hitbox, point)
+		# Keep looking along the same ray for other units behind this one.
+		excluded.append_array(target.hitboxes.rids())
 
 
-func _resolve_hit(target: Unit, hitbox: Hitbox, point: Vector3, motion: Vector3) -> void:
-	if target.combat.state == Unit.CombatState.DEAD:
+## Keeps, per target, the hitbox the blade reached first (earliest time; the lowest ray order on a tie).
+func _offer(target_id: int, time: float, order: int, hitbox: Hitbox, point: Vector3) -> void:
+	var best: Array = _candidates.get(target_id, [])
+	if best.is_empty() or time < float(best[0]) - _TIME_EPSILON \
+			or (absf(time - float(best[0])) <= _TIME_EPSILON and order < int(best[1])):
+		_candidates[target_id] = [time, order, hitbox, point]
+
+
+func _queue_hit(hitbox: Hitbox, point: Vector3, motion: Vector3) -> void:
+	var target := hitbox.unit
+	if target == null or target.combat.state == Unit.CombatState.DEAD:
 		return
 	var direction := motion.normalized()
 	if direction.length_squared() < 0.5:
 		direction = (target.global_position - unit.global_position).normalized()
-	var info := target.combat.receive_hit(unit, hitbox.zone, point, direction, attack_kind, combo_index, unit.equipment.weapon)
-	if info != null:
-		unit.hit_landed.emit(info)
+	var hit := CombatResolver.PendingHit.new()
+	hit.attacker = unit
+	hit.target = target
+	hit.zone = hitbox.zone
+	hit.point = point
+	hit.direction = direction
+	hit.kind = attack_kind
+	hit.combo = combo_index
+	hit.weapon = unit.equipment.weapon
+	CombatResolver.queue_hit(hit)
 
 
 # --- Receiving hits ----------------------------------------------------------------------------
 
-## Applies a hit on this unit. Returns the resolved HitInfo, or null when nothing landed
-## (dead target, dodge invulnerability).
+## Applies a hit on this unit now. Returns the resolved HitInfo, or null when nothing landed (dead
+## target, dodge invulnerability). The weapon traces do not call this directly: they queue the
+## blow and the CombatResolver applies it at the end of the tick.
 func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 		kind: int, combo: int, weapon: WeaponData) -> HitInfo:
 	if state == Unit.CombatState.DEAD or weapon == null:
@@ -402,7 +527,7 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 	var blocking := _blocks_attacker(attacker, shield)
 	var result := DamageModel.compute(weapon, rules, unit.equipment.armor, shield, kind, combo, zone, blocking)
 	var info := HitInfo.new()
-	info.tick = unit.sim_tick
+	info.tick = CombatResolver.tick
 	info.attacker = attacker
 	info.target = unit
 	info.zone = zone
@@ -418,7 +543,7 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 		unit.stamina.consume(result.block_stamina_cost * unit.equipment.stamina_cost_mult())
 		if unit.stamina.value <= 0.0:
 			info.block_broken = true
-	unit.health.apply_damage(result.damage)
+	info.damage_applied = unit.health.apply_damage(result.damage)
 	info.lethal = not unit.health.is_alive()
 
 	if info.lethal:
@@ -437,7 +562,7 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 
 
 func _blocks_attacker(attacker: Unit, shield: ShieldData) -> bool:
-	if shield == null or not is_blocking():
+	if shield == null or attacker == null or not is_blocking():
 		return false
 	if state == Unit.CombatState.BLOCKING and state_ticks < shield.raise_ticks:
 		return false
@@ -465,6 +590,9 @@ func kill(info: HitInfo = null) -> void:
 	_die(info)
 
 
+## Signal order on a lethal blow (target side): health_changed, combat_state_changed(DEAD), then
+## blocked (when the blow was parried), hit_received and finally died. The attacker's hit_landed
+## follows. A death without a blow (`kill()`) emits health_changed, combat_state_changed(DEAD), died(null).
 func _die(info: HitInfo) -> void:
 	_reaction = -1
 	_clear_combo()
@@ -474,5 +602,7 @@ func _die(info: HitInfo) -> void:
 	unit.hitboxes.set_enabled(false)
 	unit.collision_layer = 0
 	if info != null:
+		if info.blocked:
+			unit.blocked.emit(info)
 		unit.hit_received.emit(info)
 	unit.died.emit(info)

@@ -13,26 +13,32 @@ const TYPE_COUNT: int = 3
 static func compute(weapon: WeaponData, rules: DamageRules, armor: ArmorData, shield: ShieldData,
 		attack_kind: int, combo_index: int, zone: int, blocked: bool) -> DamageResult:
 	var result := DamageResult.new()
-	var attack_mult := weapon.attack_multiplier(attack_kind, combo_index)
-	var zone_mult := rules.zone_multiplier(zone)
+	var attack_mult := _safe(weapon.attack_multiplier(attack_kind, combo_index))
+	var zone_mult := _safe(rules.zone_multiplier(zone))
+	var max_resistance := clampf(_safe(rules.max_resistance), 0.0, 1.0)
 	result.attack_multiplier = attack_mult
 	result.zone_multiplier = zone_mult
 	var total := 0.0
 	var strongest := -1.0
 	for damage_type: int in TYPE_COUNT:
-		var base := weapon.damage_for_type(damage_type)
+		var base := _safe(weapon.damage_for_type(damage_type))
 		if base <= 0.0:
 			continue
 		var resistance := 0.0
 		if armor != null:
-			resistance = clampf(armor.resistance(damage_type, zone), 0.0, rules.max_resistance)
+			resistance = clampf(_safe(armor.resistance(damage_type, zone)), 0.0, max_resistance)
 		total += base * attack_mult * zone_mult * (1.0 - resistance)
 		if base > strongest:
 			strongest = base
 			result.damage_type = damage_type
 	if blocked and shield != null:
 		result.blocked = true
-		total *= 1.0 - shield.damage_reduction
-		result.block_stamina_cost = shield.stamina_cost_per_impact * attack_mult
-	result.damage = total
+		total *= 1.0 - clampf(_safe(shield.damage_reduction), 0.0, 1.0)
+		result.block_stamina_cost = maxf(0.0, _safe(shield.stamina_cost_per_impact * attack_mult))
+	result.damage = maxf(0.0, _safe(total))
 	return result
+
+
+## Balance data comes from .tres files: a NaN or an infinity must never reach the health bar.
+static func _safe(value: float) -> float:
+	return value if is_finite(value) else 0.0

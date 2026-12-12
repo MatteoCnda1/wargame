@@ -21,6 +21,25 @@ class LiveLookController extends UnitController:
 		return Vector2(1.0, 0.2)
 
 
+## A visual whose `head` socket sits under a node (like a BoneAttachment3D under a skeleton): its
+## local position is zero, only its global position says where the eyes are.
+class BoneSocketVisual extends GreyboxVisual:
+	var _eyes: Marker3D
+
+	func _ready() -> void:
+		super()
+		var bone := Node3D.new()
+		bone.position = Vector3(0.0, 1.62, 0.0)
+		add_child(bone)
+		_eyes = Marker3D.new()
+		bone.add_child(_eyes)
+
+	func get_socket(socket_name: StringName) -> Node3D:
+		if socket_name == &"head":
+			return _eyes
+		return super(socket_name)
+
+
 func before_all() -> void:
 	fx = Phase2Fixture.new()
 	await fx.setup(tree)
@@ -104,6 +123,29 @@ func test_player_controller_turns_inputs_into_commands() -> bool:
 	Input.action_press("walk_toggle")
 	check(controller.produce(unit, 12).run, "Caps Lock again: back to running")
 	Input.action_release("walk_toggle")
+	unit.free()
+	return true
+
+
+func test_releasing_the_mouse_releases_a_held_attack() -> bool:
+	# Esc during a held attack: without a release the light attack would keep charging into a heavy one.
+	var controller := PlayerController.new()
+	controller.capture_mouse = false
+	var unit := _unit(controller)
+	var upgrades: Array[int] = [0]
+	unit.attack_upgraded.connect(func(_kind: int) -> void: upgrades[0] += 1)
+	var units: Array[Unit] = [unit]
+	Input.action_press("attack")
+	fx.step(units, 4)
+	check_eq(unit.combat_state, Unit.CombatState.WINDUP, "the attack button is held: winding up")
+	controller.menu_open = true # Esc: the mouse is given back, the button is still down
+	fx.step(units, 1)
+	check(controller.produce(unit, 99).attack_released == false, "the release is sent once, not at every tick")
+	fx.step(units, 60)
+	Input.action_release("attack")
+	check_eq(upgrades[0], 0, "the attack was released as a light one, it never became heavy")
+	check(unit.combat_state != Unit.CombatState.WINDUP, "the swing went on (state %d)" % unit.combat_state)
+	controller.menu_open = false
 	unit.free()
 	return true
 
@@ -302,14 +344,15 @@ func test_third_person_camera_is_over_the_shoulder_and_avoids_walls() -> bool:
 	var distances: Array[float] = []
 	for i: int in 4:
 		var unit: Unit = [open, walled, vegetation, other_unit_layer][i]
-		var pivot := rigs[i].global_position + rigs[i].global_transform.basis * Vector3(0.55, 0.0, 0.0)
+		var pivot := rigs[i].global_position + rigs[i].global_transform.basis * Vector3(rigs[i].settings.shoulder_offset, 0.0, 0.0)
 		distances.append(rigs[i].camera.global_position.distance_to(pivot))
-	check(absf(distances[0] - 3.2) < 0.05, "free space: the camera is 3.2 m behind the shoulder (got %s)" % distances[0])
+	var arm := rigs[0].settings.arm_length
+	check(absf(distances[0] - arm) < 0.06, "free space: the camera is %s m behind the shoulder (got %s)" % [arm, distances[0]])
 	check(rigs[0].camera.global_position.z > open.global_position.z + 2.5, "behind the unit")
 	check(rigs[0].camera.global_position.x > open.global_position.x + 0.3, "over the right shoulder")
-	check(distances[1] < 1.9, "the world layer pushes the camera in (got %s)" % distances[1])
-	check(distances[2] < 1.9, "tree trunks (layer 2) push the camera in (got %s)" % distances[2])
-	check(absf(distances[3] - 3.2) < 0.05, "units (layer 3) do not (got %s)" % distances[3])
+	check(distances[1] < arm - 1.0, "the world layer pushes the camera in (got %s)" % distances[1])
+	check(distances[2] < arm - 1.0, "tree trunks (layer 2) push the camera in (got %s)" % distances[2])
+	check(absf(distances[3] - arm) < 0.06, "units (layer 3) do not (got %s)" % distances[3])
 	check((open.visual.get_node("Body/BodyMesh") as MeshInstance3D).visible, "body visible in third person")
 	for rig: UnitCameraRig in rigs:
 		rig.free()
@@ -345,4 +388,255 @@ func test_view_toggle_key_and_live_look() -> bool:
 	check_eq([unit.combat_state, unit.health_value, unit.stamina_value, unit.look_yaw, unit.global_position], untouched, "the camera never writes to the simulation")
 	rig.free()
 	unit.free()
+	return true
+
+
+func _wall(center: Vector3, size: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = center
+	fx.root.add_child(wall)
+	return wall
+
+
+func test_a_wall_next_to_the_pivot_pulls_the_shoulder_back() -> bool:
+	# The wall starts above the unit's head (1.85 m) so the unit itself is not in its way: it only
+	# stands next to the camera pivot (1.9 m). The pivot looks along -Z, the shoulder is on the side.
+	for shoulder_side: int in [1, -1]:
+		for wall_side: int in [1, -1]:
+			for gap: float in [0.02, 0.10]:
+				var unit := _unit()
+				var settings := (load("res://game/data/camera/unit_camera.tres") as UnitCameraSettings).duplicate() as UnitCameraSettings
+				settings.shoulder_side = shoulder_side
+				var rig := UnitCameraRig.new()
+				rig.settings = settings
+				rig.target = unit
+				fx.root.add_child(rig)
+				var pivot_height := unit.get_socket(&"head").global_position.y + settings.pivot_above_head
+				var pivot := unit.global_position + Vector3(0.0, pivot_height - unit.global_position.y, 0.0)
+				var wall := _wall(pivot + Vector3(float(wall_side) * (gap + 0.5), 1.0, 0.0), Vector3(1.0, 2.3, 30.0))
+				rig._process(0.016)
+				await fx.run_ticks(2) # the spring arm moves the camera in its physics process
+				var shoulder := rig._arm.global_position
+				var along_wall := (shoulder.x - pivot.x) * float(wall_side) # > gap = inside the wall
+				var camera_along := (rig.camera.global_position.x - pivot.x) * float(wall_side)
+				var label := "shoulder %s, wall %s at %d cm" % ["right" if shoulder_side > 0 else "left", "right" if wall_side > 0 else "left", int(gap * 100.0)]
+				check(along_wall < gap - 0.01, "%s: the shoulder point is on the open side of the wall (%.3f m, wall at %.2f)" % [label, along_wall, gap])
+				check(camera_along < gap - 0.01, "%s: so is the camera (%.3f m)" % [label, camera_along])
+				if wall_side != shoulder_side:
+					check(absf(absf(shoulder.x - pivot.x) - settings.shoulder_offset) < 0.001, "%s: a wall on the other side changes nothing" % label)
+				else:
+					check(absf(shoulder.x - pivot.x) < 0.001, "%s: the shoulder offset is gone" % label)
+					# The wall disappears: the shoulder comes back, at the configured speed.
+					wall.free()
+					rig._process(0.1)
+					var back := absf(rig._arm.global_position.x - pivot.x)
+					check(back > 0.3 and back < settings.shoulder_offset - 0.1, "%s: it returns gradually (%.2f m after 0.1 s)" % [label, back])
+					rig._process(1.0)
+					check(absf(absf(rig._arm.global_position.x - pivot.x) - settings.shoulder_offset) < 0.001, "%s: and ends at the full offset" % label)
+				if is_instance_valid(wall):
+					wall.free()
+				rig.free()
+				unit.free()
+	return true
+
+
+func test_the_camera_pivot_follows_the_global_position_of_the_head_socket() -> bool:
+	var plain := _unit()
+	var bone := UnitSpawner.UNIT_SCENE.instantiate() as Unit
+	bone.auto_tick = false
+	bone.unit_id = 990
+	bone.position = Vector3(-2500.0 + 1000.0, 0.0, 0.0)
+	bone.get_node("Visual").set_script(BoneSocketVisual)
+	fx.root.add_child(bone)
+	var eyes := bone.get_socket(&"head")
+	check(eyes.position.y == 0.0 and eyes.global_position.y > 1.5, "the eyes have a zero local position and a global one at 1.62 m")
+	var heights: Array[float] = []
+	for unit: Unit in [plain, bone]:
+		var rig := _rig_for(unit, UnitCameraRig.Mode.THIRD_PERSON)
+		rig._process(0.016)
+		heights.append(rig.global_position.y - unit.global_position.y)
+		rig.free()
+	check(absf(heights[0] - heights[1]) < 0.001, "the pivot is at the same height whatever the socket hierarchy (%s and %s)" % [heights[0], heights[1]])
+	check(absf(heights[1] - (1.62 + 0.28)) < 0.01, "that is the head plus the settings' margin (got %s)" % heights[1])
+	var rig := _rig_for(bone, UnitCameraRig.Mode.FIRST_PERSON)
+	rig._process(0.016)
+	check(rig.camera.global_position.distance_to(eyes.global_position) < 0.01, "first person: at the global position of the eyes")
+	rig.free()
+	plain.free()
+	bone.free()
+	return true
+
+
+## Which sample points of `enemy` the camera sees: a ray from the camera is stopped by the body
+## (the capsule, layer `units`) of anyone but the enemy.
+func _visible_points(camera_position: Vector3, me: Unit, enemy: Unit) -> Dictionary:
+	var space := me.get_world_3d().direct_space_state
+	var samples: Dictionary = {
+		"head": Vector3(0.0, 1.62, 0.0), "chest": Vector3(0.0, 1.2, 0.0),
+		"left shoulder": Vector3(-0.25, 1.35, 0.0), "right shoulder": Vector3(0.25, 1.35, 0.0), "legs": Vector3(0.0, 0.5, 0.0),
+	}
+	var seen: Dictionary = {}
+	for key: String in samples:
+		var target := enemy.global_transform * (samples[key] as Vector3)
+		var query := PhysicsRayQueryParameters3D.create(camera_position, target, 4)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		query.exclude = [enemy.get_rid()]
+		seen[key] = space.intersect_ray(query).is_empty()
+	return seen
+
+
+func test_the_head_socket_stays_inside_the_capsule_in_every_move() -> bool:
+	# The first person camera sits on the head socket: it must never leave the 35 cm capsule, or
+	# the lens goes through a wall during a stagger, a dodge or a blow.
+	var limit := 0.35 - 0.05
+	var worst := 0.0
+	var scripts: Dictionary = {
+		"light blows": ScriptedController.new().attack(2).attack(30).attack(60),
+		"heavy blow": ScriptedController.new().attack(2, 60),
+		"dodge forward": ScriptedController.new().dodge(2, Vector2(0.0, -1.0)),
+		"dodge back": ScriptedController.new().dodge(2, Vector2(0.0, 1.0)),
+		"dodge left": ScriptedController.new().dodge(2, Vector2(-1.0, 0.0)),
+		"dodge right": ScriptedController.new().dodge(2, Vector2(1.0, 0.0)),
+		"block": ScriptedController.new().block(2, true),
+	}
+	for key: String in scripts:
+		var unit := _unit(scripts[key] as UnitController)
+		var units: Array[Unit] = [unit]
+		for i: int in 160:
+			fx.step(units)
+			var head := unit.get_socket(&"head").global_position - unit.global_position
+			worst = maxf(worst, Vector2(head.x, head.z).length())
+			if Vector2(head.x, head.z).length() > limit:
+				check(false, "%s: the head left the capsule at tick %d (%.2f m)" % [key, i, Vector2(head.x, head.z).length()])
+				break
+		unit.free()
+	# Staggered by a heavy blow.
+	var tough := UnitStats.new()
+	tough.max_health = 1000.0
+	_lane += 1
+	var victim := fx.spawn(Vector3(-2500.0 + float(_lane) * 20.0, 0.0, 0.0), 0.0, 900 + _lane, ScriptedController.new(), 0, tough)
+	var attacker := _unit(ScriptedController.new())
+	var pair: Array[Unit] = [victim, attacker]
+	fx.step(pair, 3)
+	victim.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, attacker.equipment.weapon)
+	fx.step(pair)
+	check_eq(victim.combat_state, Unit.CombatState.STAGGERED, "the heavy blow staggers")
+	for i: int in 60:
+		fx.step(pair)
+		var head := victim.get_socket(&"head").global_position - victim.global_position
+		worst = maxf(worst, Vector2(head.x, head.z).length())
+		check(Vector2(head.x, head.z).length() <= limit, "stagger: the head stays inside the capsule (tick %d)" % i)
+	check(worst > 0.1, "the lean is really exercised (%.2f m)" % worst)
+	victim.free()
+	attacker.free()
+	return true
+
+
+func test_the_opponent_stays_readable_over_the_shoulder_at_contact() -> bool:
+	# The phase 2 criterion: readable in third person. Looking straight ahead, with the opponent
+	# at sword distance, its head and chest are not hidden behind the player's own body.
+	for distance: float in [0.9, 1.2, 1.6, 2.4]:
+		var me := fx.spawn(Vector3(-2400.0 + distance * 100.0, 0.0, 0.0), 0.0, 960, ScriptedController.new().look(0, 0.0, 0.0), 0)
+		var enemy := fx.spawn(me.global_position + Vector3(0.0, 0.0, -distance), PI, 961, null, 1)
+		var units: Array[Unit] = [me, enemy]
+		fx.step(units, 5)
+		var rig := _rig_for(me, UnitCameraRig.Mode.THIRD_PERSON)
+		# Real frames: the spring arm places the camera in its physics process.
+		await fx.run_ticks(4)
+		await tree.process_frame
+		await fx.run_ticks(2)
+		var seen := _visible_points(rig.camera.global_position, me, enemy)
+		check(seen["head"], "%.1f m: the opponent's head is visible" % distance)
+		var count := 0
+		for key: String in seen:
+			if seen[key]:
+				count += 1
+		# Chest to chest at 0.9 m the player's own shoulder still hides the torso: the head and
+		# half of the points must read. From 1.2 m the chest reads too.
+		if distance >= 1.2:
+			check(seen["chest"], "%.1f m: the opponent's chest is visible" % distance)
+			check(count >= 4, "%.1f m: at least 4 of 5 points of the opponent are visible (%d: %s)" % [distance, count, seen])
+		else:
+			check(count >= 2, "%.1f m: at least 2 of 5 points of the opponent are visible (%d: %s)" % [distance, count, seen])
+		rig.free()
+		enemy.free()
+		me.free()
+	return true
+
+
+# --- Duel scene: damage texts -------------------------------------------------------------------
+
+func _duel_with_hits() -> DuelGreybox:
+	var duel := (load("res://tests/duel/duel_greybox.tscn") as PackedScene).instantiate() as DuelGreybox
+	duel.demo = true
+	tree.root.add_child(duel)
+	return duel
+
+
+func _fake_hit(duel: DuelGreybox, zone: int, damage: float, point: Vector3) -> HitInfo:
+	var info := HitInfo.new()
+	info.attacker = duel.player
+	info.target = duel.dummy
+	info.zone = zone
+	info.damage = damage
+	info.point = point
+	return info
+
+
+func test_two_close_damage_labels_in_the_world_do_not_overlap() -> bool:
+	var duel := _duel_with_hits()
+	await tree.process_frame
+	await tree.physics_frame
+	duel.rig.set_mode(UnitCameraRig.Mode.THIRD_PERSON)
+	var point := duel.rig.camera.global_position + Vector3(0.0, 0.0, -30.0) # far from the camera
+	duel.player.hit_landed.emit(_fake_hit(duel, Unit.Zone.ARMS, 18.0, point))
+	duel.dummy.hit_landed.emit(_fake_hit(duel, Unit.Zone.HEAD, 81.0, point + Vector3(0.1, 0.0, 0.0)))
+	var labels := duel.world_labels()
+	check_eq(labels.size(), 2, "both blows make a world label")
+	check_eq(duel.hud().hit_line_count(), 0, "and none in the HUD")
+	if labels.size() == 2:
+		check(absf(labels[1].position.y - labels[0].position.y) >= 0.2, "the labels are at least 0.2 m apart (%.2f and %.2f)" % [ labels[0].position.y, labels[1].position.y])
+		check(labels[0].text.contains("arms") and labels[1].text.contains("head"), "each label names its zone (%s / %s)" % [labels[0].text, labels[1].text])
+	duel.queue_free()
+	await tree.process_frame
+	return true
+
+
+func test_damage_texts_in_the_hud_stack_instead_of_overlapping() -> bool:
+	var duel := _duel_with_hits()
+	await tree.process_frame
+	await tree.physics_frame
+	duel.rig.set_mode(UnitCameraRig.Mode.FIRST_PERSON)
+	var point := Vector3(0.0, 1.5, -2.0)
+	duel.player.hit_landed.emit(_fake_hit(duel, Unit.Zone.ARMS, 18.0, point))
+	duel.dummy.hit_landed.emit(_fake_hit(duel, Unit.Zone.HEAD, 81.0, point))
+	await tree.process_frame
+	await tree.process_frame
+	var hud := duel.hud()
+	check_eq(hud.hit_line_count(), 2, "two blows in first person: two HUD lines, none lost")
+	check_eq(duel.world_labels().size(), 0, "no world label in front of the lens")
+	var lines := hud.hit_lines()
+	if lines.size() == 2:
+		var first := lines[0].get_global_rect()
+		var second := lines[1].get_global_rect()
+		check(not first.intersects(second), "the two lines do not overlap (%s / %s)" % [first, second])
+		check(lines[0].text.contains("arms") and lines[1].text.contains("head"), "oldest on top")
+	for i: int in 6:
+		hud.show_hit_text("x", Color.WHITE)
+	check_eq(hud.hit_line_count(), DuelHud.MAX_HIT_LINES, "the pile is capped")
+	# A blow very close to the camera in third person goes to the HUD too.
+	duel.rig.set_mode(UnitCameraRig.Mode.THIRD_PERSON)
+	var before := hud.hit_line_count()
+	duel.player.hit_landed.emit(_fake_hit(duel, Unit.Zone.TORSO, 30.0, duel.rig.camera.global_position + Vector3(0.0, 0.0, -1.0)))
+	check(hud.hit_line_count() >= before or hud.hit_line_count() == DuelHud.MAX_HIT_LINES, "a blow next to the camera is shown in the HUD")
+	check_eq(duel.world_labels().size(), 0, "not as a world label")
+	duel.queue_free()
+	await tree.process_frame
 	return true

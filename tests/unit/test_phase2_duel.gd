@@ -121,12 +121,17 @@ func _zone_mult(zone: int) -> float:
 func test_the_same_duel_stepped_by_hand_matches_itself() -> bool:
 	var runs: Array = []
 	for repetition: int in 2:
+		var first_tick := CombatResolver.tick
 		var origin := Vector3(2300.0 + 100.0 * float(repetition), 0.0, 0.0)
 		var fighter := fx.spawn(origin, 0.0, 800, ScriptedController.new().attack(2).attack(28).attack(54), 0, _tough_stats())
 		var opponent := fx.spawn(origin + Vector3(0.0, 0.0, -1.4), PI, 801, ScriptedController.new().block(40, true), 1, _tough_stats())
 		var units: Array[Unit] = [fighter, opponent]
 		var log: Array = []
-		fighter.hit_landed.connect(func(info: HitInfo) -> void: log.append(info.to_array()))
+		# HitInfo.tick is the global simulation tick: made relative to the start of this run.
+		fighter.hit_landed.connect(func(info: HitInfo) -> void:
+			var entry := info.to_array()
+			entry[0] = int(entry[0]) - first_tick
+			log.append(entry))
 		for i: int in 150:
 			fx.step(units)
 			log.append([fighter.combat_state, opponent.combat_state, opponent.health_value, opponent.stamina_value])

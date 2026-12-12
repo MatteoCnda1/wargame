@@ -12,7 +12,8 @@ var _ticks_since_use: int = 1000000
 
 func setup(owner_unit: Unit) -> void:
 	unit = owner_unit
-	max_value = unit.stats.max_stamina
+	max_value = unit.stats.max_stamina if is_finite(unit.stats.max_stamina) else 100.0
+	max_value = maxf(1.0, max_value)
 	value = max_value
 
 
@@ -22,7 +23,7 @@ func can_spend() -> bool:
 
 
 func consume(amount: float) -> void:
-	if amount <= 0.0:
+	if not is_finite(amount) or amount <= 0.0:
 		return
 	value = maxf(0.0, value - amount)
 	_ticks_since_use = 0
@@ -42,7 +43,8 @@ func tick() -> void:
 		var combat_state := unit.combat.state
 		if unit.equipment.shield != null and (combat_state == Unit.CombatState.BLOCKING or combat_state == Unit.CombatState.BLOCK_IMPACT):
 			mult *= unit.equipment.shield.stamina_regen_mult
-		value = minf(max_value, value + stats.stamina_regen_per_second * Unit.TICK_DELTA * mult)
+		var gain := maxf(0.0, stats.stamina_regen_per_second * Unit.TICK_DELTA * mult)
+		value = minf(max_value, value + (gain if is_finite(gain) else 0.0))
 		unit.stamina_changed.emit(value, max_value)
 	if exhausted and value >= stats.exhaustion_recover_threshold:
 		exhausted = false

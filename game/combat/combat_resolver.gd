@@ -1,0 +1,122 @@
+class_name CombatResolver
+extends Node
+## End-of-tick resolution of weapon hits, so the result never depends on the order in which units
+## are processed (the scene tree order, or later the order in which armies were created).
+##
+## A tick has two phases:
+##  1. detection: every unit ticks. While its blade is ACTIVE it traces the swept blade against the
+##     hitboxes as they were at the end of the previous tick and queues what it touched here. Nothing
+##     about any victim changes in this phase, so a unit that ticks later sees exactly what a unit
+##     that ticks first saw;
+##  2. resolution: once every unit has ticked, `end_tick()` applies the queue in a stable order
+##     (attacker `unit_id`, target `unit_id`, instance ids, detection sequence): damage, stamina,
+##     reactions and signals. Two units striking each other in the same tick both land their blow,
+##     and both can die.
+##
+## Who calls `end_tick()`:
+##  - the game: this node, created on demand under the tree root, with the latest physics priority,
+##    runs after every unit of the physics frame;
+##  - hand-stepped tests: Phase2Fixture.step() after the last unit of the round;
+##  - fallback for code that steps units by hand without calling it: a unit that ticks a second
+##    time before `end_tick()` was called starts a new round, so the previous one is closed first
+##    (hits resolve one round late at worst).
+
+## A blow detected in the detection phase, waiting for the resolution phase.
+class PendingHit extends RefCounted:
+	var attacker: Unit
+	var target: Unit
+	var zone: int = 0
+	var point: Vector3 = Vector3.ZERO
+	var direction: Vector3 = Vector3.FORWARD
+	var kind: int = 0
+	var combo: int = 0
+	var weapon: WeaponData
+	var sequence: int = 0
+
+
+## Global simulation tick: the number of rounds closed so far. `HitInfo.tick` carries it.
+static var tick: int = 0
+## Microseconds spent in end_tick() while Unit.profiling is on (benches).
+static var profile_usec: int = 0
+
+static var _queue: Array[PendingHit] = []
+static var _sequence: int = 0
+static var _node: CombatResolver
+
+
+## Makes sure the physics-frame driver exists in `scene_tree`. Called by every unit on entering the tree.
+static func ensure(scene_tree: SceneTree) -> void:
+	if _node != null and is_instance_valid(_node):
+		return
+	_node = CombatResolver.new()
+	_node.name = "CombatResolver"
+	# Larger = later: after every unit (priority 0) of the same physics frame.
+	_node.process_physics_priority = 1000000
+	scene_tree.root.add_child.call_deferred(_node)
+
+
+## Called at the start of every unit tick (fallback round detection, see the header).
+static func begin_unit_tick(unit: Unit) -> void:
+	# One integer per unit instead of a set: this runs for every unit, every tick.
+	if unit.round_seen == tick:
+		end_tick()
+	unit.round_seen = tick
+
+
+static func queue_hit(hit: PendingHit) -> void:
+	_sequence += 1
+	hit.sequence = _sequence
+	_queue.append(hit)
+
+
+## Closes the current round: resolves the queued hits and moves the global tick forward.
+static func end_tick() -> void:
+	if _queue.is_empty():
+		tick += 1
+		return
+	var started_usec := Time.get_ticks_usec() if Unit.profiling else 0
+	var hits := _queue
+	_queue = []
+	hits.sort_custom(_before)
+	for hit: PendingHit in hits:
+		if not is_instance_valid(hit.attacker) or not is_instance_valid(hit.target):
+			continue
+		var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
+		if info != null:
+			hit.attacker.hit_landed.emit(info)
+	tick += 1
+	if Unit.profiling:
+		profile_usec += Time.get_ticks_usec() - started_usec
+
+
+## Forgets everything pending (tests that free their units between scenarios).
+static func reset() -> void:
+	_queue.clear()
+	tick += 1 # every unit counts as not yet ticked in the new round
+
+
+static func pending_count() -> int:
+	return _queue.size()
+
+
+static func _before(a: PendingHit, b: PendingHit) -> bool:
+	if not is_instance_valid(a.attacker) or not is_instance_valid(b.attacker) \
+			or not is_instance_valid(a.target) or not is_instance_valid(b.target):
+		return a.sequence < b.sequence
+	if a.attacker.unit_id != b.attacker.unit_id:
+		return a.attacker.unit_id < b.attacker.unit_id
+	if a.target.unit_id != b.target.unit_id:
+		return a.target.unit_id < b.target.unit_id
+	var attacker_a := a.attacker.get_instance_id()
+	var attacker_b := b.attacker.get_instance_id()
+	if attacker_a != attacker_b:
+		return attacker_a < attacker_b
+	var target_a := a.target.get_instance_id()
+	var target_b := b.target.get_instance_id()
+	if target_a != target_b:
+		return target_a < target_b
+	return a.sequence < b.sequence
+
+
+func _physics_process(_delta: float) -> void:
+	end_tick()

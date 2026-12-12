@@ -4,6 +4,8 @@ extends SceneTree
 ## Runs every test_* method of every res://tests/unit/test_*.gd suite (TestSuite subclasses),
 ## with optional before_all() / after_all() hooks around each suite.
 ## Exit code is 1 if any check failed or any test did not finish.
+## Optional filter: `... --script res://tests/run_tests.gd -- phase2_combat` runs only the suites
+## whose file name contains one of the given words.
 
 const SUITES_DIR := "res://tests/unit"
 
@@ -12,8 +14,11 @@ func _initialize() -> void:
 	await process_frame
 	var total_passed := 0
 	var total_failed := 0
+	var filters: Array = Array(OS.get_cmdline_user_args())
 	for file: String in DirAccess.get_files_at(SUITES_DIR):
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
+			continue
+		if not filters.is_empty() and not filters.any(func(word: String) -> bool: return file.contains(word)):
 			continue
 		var script := load(SUITES_DIR.path_join(file)) as GDScript
 		var suite := script.new() as TestSuite

@@ -14,9 +14,16 @@ enum DamageType { SLASH, BLUNT, PIERCE }
 const TICK_RATE: int = 60
 const TICK_DELTA: float = 1.0 / 60.0
 
+## Setup mistakes (no hitbox, no trace points...) are reported with push_error. Tests that build
+## broken units on purpose turn this off and read `setup_errors` instead.
+static var report_setup_errors: bool = true
+
 signal combat_state_changed(state: CombatState)
-## Emitted at the press, and again when a light attack is upgraded to a heavy one.
+## Emitted once per attack, at the press (kind LIGHT, even if the swing later becomes a heavy one).
 signal attack_started(kind: AttackKind, combo_index: int)
+## A held light attack became a heavy one (kind is always HEAVY). The state stays WINDUP: no
+## combat_state_changed. `attack_kind` is already HEAVY, `combo_index` 0, `state_progress` restarts.
+signal attack_upgraded(kind: AttackKind)
 signal hit_landed(info: HitInfo)
 signal hit_received(info: HitInfo)
 signal blocked(info: HitInfo)
@@ -41,8 +48,17 @@ signal controller_changed(controller: UnitController)
 var look_yaw: float = 0.0
 var look_pitch: float = 0.0
 var sim_tick: int = 0
+## Global round (CombatResolver.tick) in which this unit last ticked: lets the resolver notice a second tick before end_tick().
+var round_seen: int = -1
 var last_command: UnitCommand = UnitCommand.new()
 var controller: UnitController
+## Problems found when the unit was built (see validate_setup). Empty = the visual is complete.
+var setup_errors: PackedStringArray = PackedStringArray()
+## True once a dead unit has stopped simulating for good (respawn() wakes it up).
+var is_settled: bool = false
+
+var _dead_ticks: int = 0
+var _idle_command: UnitCommand = UnitCommand.new()
 
 @onready var locomotion: UnitLocomotion = $Locomotion
 @onready var health: UnitHealth = $Health
@@ -74,8 +90,14 @@ func _ready() -> void:
 	for child: Node in get_children():
 		if child is UnitController:
 			controller = child as UnitController
+			controller.attached_unit = self
 			controller.on_attached(self)
 			break
+	setup_errors = validate_setup()
+	if report_setup_errors:
+		for message: String in setup_errors:
+			push_error(message)
+	CombatResolver.ensure(get_tree())
 	set_physics_process(auto_tick)
 
 
@@ -117,6 +139,12 @@ var is_dead: bool:
 	get:
 		return combat.state == CombatState.DEAD
 
+## No ground contact for more than `stats.airborne_grace_ticks` ticks: attack and dodge are held
+## back (unless `stats.attack_in_air` / `dodge_in_air`).
+var is_airborne: bool:
+	get:
+		return locomotion.is_airborne()
+
 var health_value: float:
 	get:
 		return health.value
@@ -128,29 +156,67 @@ var stamina_value: float:
 
 # --- Simulation --------------------------------------------------------------------------------
 
-## One 60 Hz tick: command -> state machine -> movement -> stamina -> pose.
+## One 60 Hz tick: command -> state machine -> movement -> stamina -> pose. Weapon hits found by
+## the blade trace are only queued: the CombatResolver applies them once every unit has ticked.
 func simulate_tick() -> void:
 	var started_usec := Time.get_ticks_usec() if profiling else 0
-	var cmd := _fetch_command()
-	last_command = cmd
-	if combat.state != CombatState.DEAD:
-		look_yaw = cmd.look_yaw
+	CombatResolver.begin_unit_tick(self)
+	if combat.state == CombatState.DEAD:
+		_tick_dead()
+	else:
+		var cmd := _fetch_command()
+		last_command = cmd
+		_turn_towards(cmd.look_yaw)
 		look_pitch = cmd.look_pitch
 		rotation.y = look_yaw
-	combat.tick(cmd)
-	locomotion.tick(cmd)
-	stamina.tick()
-	if visual.has_method("advance_pose"):
-		visual.call("advance_pose")
+		combat.tick(cmd)
+		locomotion.tick(cmd)
+		stamina.tick()
+		if visual.has_method("advance_pose"):
+			visual.call("advance_pose")
+		combat.capture_blade()
 	sim_tick += 1
 	if profiling:
 		profile_usec += Time.get_ticks_usec() - started_usec
 		profile_ticks += 1
 
 
+## A corpse falls to the ground and plays its fall; once it has lain down (`corpse_settle_ticks`,
+## on the floor, not moving) it stops simulating altogether. Its controller is never asked, its
+## stamina never regenerates (no more stamina_changed).
+func _tick_dead() -> void:
+	_dead_ticks += 1
+	locomotion.tick(_idle_command)
+	if visual.has_method("advance_pose"):
+		visual.call("advance_pose")
+	if _dead_ticks >= stats.corpse_settle_ticks and is_on_floor() and velocity.length_squared() < 0.0001:
+		is_settled = true
+		set_physics_process(false)
+
+
+## The body turns to the commanded yaw, at most `max_turn` per tick during a swing's windup and
+## active phases (UnitStats): a unit cannot spin round mid-blow.
+func _turn_towards(wanted_yaw: float) -> void:
+	var rate_deg := -1.0
+	match combat.state:
+		CombatState.WINDUP:
+			rate_deg = stats.windup_turn_rate_deg
+		CombatState.ACTIVE:
+			rate_deg = stats.active_turn_rate_deg
+	if rate_deg < 0.0:
+		look_yaw = wanted_yaw
+		return
+	var step := deg_to_rad(rate_deg) * TICK_DELTA
+	var difference := angle_difference(look_yaw, wanted_yaw)
+	if absf(difference) <= step:
+		look_yaw = wanted_yaw
+	else:
+		look_yaw += signf(difference) * step
+
+
 func _fetch_command() -> UnitCommand:
 	var cmd: UnitCommand = null
-	if controller != null and combat.state != CombatState.DEAD:
+	if controller != null:
 		cmd = controller.produce(self, sim_tick)
 	if cmd == null:
 		cmd = UnitCommand.new()
@@ -163,13 +229,18 @@ func _fetch_command() -> UnitCommand:
 
 
 ## Replaces the controller. The old one is detached (and returned) but not freed. Inputs held
-## by the previous controller are released; nothing else about the unit changes.
+## by the previous controller are released; nothing else about the unit changes. A controller that
+## still drives another unit is detached from it first (a controller drives one unit at a time).
 func set_controller(new_controller: UnitController) -> UnitController:
 	var old := controller
 	if old == new_controller:
 		return old
+	if new_controller != null and new_controller.attached_unit != null \
+			and is_instance_valid(new_controller.attached_unit) and new_controller.attached_unit != self:
+		new_controller.attached_unit.set_controller(null)
 	if old != null:
 		old.on_detached(self)
+		old.attached_unit = null
 		if old.get_parent() == self:
 			remove_child(old)
 	controller = new_controller
@@ -178,6 +249,7 @@ func set_controller(new_controller: UnitController) -> UnitController:
 		if new_controller.get_parent() == null:
 			new_controller.name = "Controller"
 			add_child(new_controller)
+		new_controller.attached_unit = self
 		new_controller.on_attached(self)
 	controller_changed.emit(new_controller)
 	return old
@@ -189,6 +261,9 @@ func respawn(at: Transform3D) -> void:
 	look_yaw = rotation.y
 	look_pitch = 0.0
 	collision_layer = 4
+	_dead_ticks = 0
+	is_settled = false
+	set_physics_process(auto_tick)
 	health.reset()
 	stamina.reset()
 	combat.reset()
@@ -200,19 +275,59 @@ func respawn(at: Transform3D) -> void:
 
 # --- Presentation interface (calls into the visual) -------------------------------------------
 
+## The visual's socket (`weapon_r`, `shield_l`, `head`...), or null (also when there is no visual).
 func get_socket(socket_name: StringName) -> Node3D:
+	if visual == null or not visual.has_method("get_socket"):
+		return null
 	return visual.call("get_socket", socket_name) as Node3D
 
 
 ## [guard, tip] of the blade, followed by the weapon traces.
 func weapon_trace_points() -> Array[Node3D]:
 	var points: Array[Node3D] = []
-	if visual.has_method("weapon_trace_points"):
+	if visual != null and visual.has_method("weapon_trace_points"):
 		var raw: Array = visual.call("weapon_trace_points")
 		for item: Variant in raw:
 			points.append(item as Node3D)
 	return points
 
 
+## Optional visual interface: `count` blades between the previous tick's pose and the current one,
+## as world positions [guard, tip] x count, oldest first. Empty when the visual has none (the
+## unit then interpolates the blade itself).
+func weapon_blade_samples(count: int) -> PackedVector3Array:
+	if visual != null and visual.has_method("weapon_blade_samples"):
+		return visual.call("weapon_blade_samples", count) as PackedVector3Array
+	return PackedVector3Array()
+
+
 func get_look_direction() -> Vector3:
 	return Basis.from_euler(Vector3(look_pitch, look_yaw, 0.0)) * Vector3.FORWARD
+
+
+## What is wrong with the unit as built: a unit that cannot be hit or cannot hit anything is
+## otherwise silent. Checked once at the end of _ready (and callable by tests).
+func validate_setup() -> PackedStringArray:
+	var errors := PackedStringArray()
+	var who := "Unit %d" % unit_id
+	if visual == null:
+		errors.append("%s has no Visual node: no hitbox, no sockets, no weapon." % who)
+		return errors
+	if not visual.has_method("get_socket"):
+		errors.append("%s: the Visual must implement get_socket(name) (docs/TECH.md 5.1)." % who)
+	elif get_socket(&"head") == null:
+		errors.append("%s: the Visual has no `head` socket (the first person camera needs it)." % who)
+	if hitboxes.hitboxes.is_empty():
+		errors.append("%s has no Hitbox: it cannot be hit. The Visual must create Hitbox nodes (zone = Unit.Zone) before bind_unit returns." % who)
+	else:
+		for zone: int in Zone.size():
+			var covered := false
+			for hitbox: Hitbox in hitboxes.hitboxes:
+				if hitbox.zone == zone:
+					covered = true
+					break
+			if not covered:
+				errors.append("%s has no Hitbox for the zone %s." % [who, Zone.keys()[zone]])
+	if equipment.weapon != null and weapon_trace_points().size() < 2:
+		errors.append("%s has a weapon but its Visual gives fewer than 2 weapon_trace_points(): it can never hit anything." % who)
+	return errors
