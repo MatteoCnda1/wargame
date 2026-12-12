@@ -6,14 +6,14 @@ extends SceneTree
 ## Reports the CPU time of Unit.simulate_tick (all units, per 60 Hz tick) and the engine's own
 ## physics-process monitor. Headless: no rendering cost, no animation, no physics-server step time.
 ## With scenario names after `--` only those run (`standing`, `walking`, `formation`, `blocks`,
-## `fighting`, `corpses`), and `mannequin` runs them on the real unit scene (UnitVisual).
+## `fighting`, `corpses`, `mixed`), and `mannequin` runs them on the real unit scene (UnitVisual).
 ## The combat resolver (end-of-tick hit resolution) runs inside the physics frame but outside
 ## Unit.simulate_tick: its cost is reported apart when it exists ("resolver" column).
 
 const UNIT_COUNT: int = 150
 const WARMUP_TICKS: int = 60
 const MEASURED_TICKS: int = 300
-const ALL_SCENARIOS: Array[String] = ["standing", "walking", "formation", "blocks", "fighting", "corpses"]
+const ALL_SCENARIOS: Array[String] = ["standing", "walking", "formation", "blocks", "fighting", "corpses", "mixed"]
 
 var _root: Node3D
 ## The greybox unit by default (simulation cost only); `mannequin` after `--` uses the real unit scene.
@@ -75,7 +75,7 @@ func _run_scenario(scenario: String) -> void:
 		scenario, per_tick_ms, units.size(), per_tick_ms * 1000.0 / float(units.size()),
 		(" | resolver %.3f ms" % resolver_ms) if resolver_ms >= 0.0 else "",
 		monitor_sum / float(MEASURED_TICKS), monitor_max,
-		(" | %d hits landed" % hits[0]) if scenario == "fighting" else ""])
+		(" | %d hits landed" % hits[0]) if scenario == "fighting" or scenario == "mixed" else ""])
 	_root.queue_free()
 	await process_frame
 
@@ -87,7 +87,7 @@ func _spawn_unit(parent: Node, position: Vector3, yaw: float, unit_id: int, army
 func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
 	var units: Array[Unit] = []
 	match scenario:
-		"fighting":
+		"fighting", "mixed":
 			for i: int in UNIT_COUNT / 2:
 				var origin := Vector3(float(i % 10) * 6.0 - 30.0, 0.0, float(i / 10) * 8.0)
 				var script := ScriptedController.new()
@@ -124,6 +124,13 @@ func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
 				if scenario == "walking":
 					script.move(0, Vector2(0.0, 1.0))
 				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, null))
+	if scenario == "mixed":
+		# The "150 soldiers" mix of the mannequin: 30 units evaluated every tick (LOD 0), 70 every few ticks
+		# (LOD 1), 50 frozen (LOD 2); the fights go on around them.
+		for i: int in units.size():
+			var visual: Node = units[i].visual
+			if visual.has_method(&"set_animation_lod"):
+				visual.call(&"set_animation_lod", 0 if i < 30 else (1 if i < 100 else 2))
 	return units
 
 

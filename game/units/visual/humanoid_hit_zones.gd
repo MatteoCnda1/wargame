@@ -4,17 +4,13 @@ extends RefCounted
 ## the bones of the humanoid skeleton (shapes and bones: UnitVisualTuning.hit_zones).
 ##
 ## The simulation's weapon traces (docs/TECH.md §5.1) look for nodes of the class `Hitbox` under
-## the unit (`Hitboxes.collect()`), set their `unit`, and read their `zone`. When the project has
-## no such class yet, StandaloneHitbox (same members) is used.
+## the unit (`Hitboxes.collect()`), set their `unit`, and read their `zone`.
 ##
 ## Moving a physics area every tick is the costly part of a crowd, so the zones are only
 ## switched on and kept up to date while someone close is winding up or swinging a weapon
 ## (UnitVisual decides). Switched off, a zone is on no collision layer.
 
 const LAYER_HITBOXES: int = 8
-const STANDALONE: Script = preload("res://game/units/visual/standalone_hitbox.gd")
-
-static var _hitbox_script: Script
 
 var nodes: Array[Node3D] = []
 var active: bool = false
@@ -22,17 +18,6 @@ var active: bool = false
 var _skeleton: Skeleton3D
 var _bones: PackedInt32Array = PackedInt32Array()
 var _zone_by_bone: Dictionary = {}
-
-
-## Global class `Hitbox` of the simulation if the project has it, else the stand-in.
-static func hitbox_script() -> Script:
-	if _hitbox_script == null:
-		_hitbox_script = STANDALONE
-		for entry: Dictionary in ProjectSettings.get_global_class_list():
-			if entry["class"] == &"Hitbox":
-				_hitbox_script = load(entry["path"]) as Script
-				break
-	return _hitbox_script
 
 
 ## Bone name -> zone (Unit.Zone value) for a zone table.
@@ -51,10 +36,10 @@ func build(skeleton: Skeleton3D, zones: Array[HitZoneData], unit: Object = null)
 		if bone < 0:
 			push_warning("HumanoidHitZones: bone %s missing" % data.bone)
 			continue
-		var area: Area3D = hitbox_script().new()
+		var area := Hitbox.new()
 		area.name = "HZ_%s" % data.bone
 		area.set(&"zone", data.zone)
-		area.set(&"unit", unit)
+		area.set(&"unit", unit) # a stand-in of the unit (tests) is not a `Unit`: the zone then has none
 		area.set_meta(&"bone", data.bone)
 		area.collision_layer = 0 # off until a threat is close
 		var collision := CollisionShape3D.new()
