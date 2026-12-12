@@ -24,6 +24,7 @@ var _hud: DuelHud
 
 func _ready() -> void:
 	_dummy_spawn = dummy.global_transform
+	rig.set_target(player)
 	if not demo:
 		player.set_controller(PlayerController.new())
 	_hud = DuelHud.new()

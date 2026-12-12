@@ -71,4 +71,3 @@ face_target = NodePath("../../Player")
 
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("4")
-target = NodePath("../Player")
