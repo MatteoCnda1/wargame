@@ -18,6 +18,14 @@ extends SceneTree
 ##    WINDUP / ACTIVE / RECOVERY combat states of the simulation onto these three parts, so the
 ##    weapon data (not the clip) decides how long each lasts.
 ##
+##  - "designed": a melee swing authored as a path of the hand (the pommel of the sword) and of the blade
+##    through a few keys, in the unit's frame (x right, y up, z forward, metres): the arm is solved
+##    with a two-bone IK, the torso twists and leans, the hips lunge, the rest of the body is the
+##    guard pose. The mocap arcs of the source clips go where the clip wants (blows 2 and 3 hit the
+##    legs, the head was never reached); a designed arc goes where the blow is meant to land:
+##    blow 1 right to left at the torso, blow 2 back-hand left to right at chest height, blow 3 and the
+##    heavy blow from above down to the head and the shoulder. Same markers as "attack".
+##
 ## Tracks are trimmed to what the game uses: no Root motion (the simulation moves the unit), no
 ## scale tracks (constant), no finger tracks (the hands hold a fixed grip, clip "hands_grip"),
 ## position only on the Hips. 150 units evaluate these clips every tick, so every track costs.
@@ -48,20 +56,30 @@ const CLIPS: Dictionary = {
 	"jump_start": {"src": "u1", "clip": "Jump_Start", "from": 0.10, "to": 0.55},
 	"jump_fall": {"src": "u1", "clip": "Jump", "loop": true},
 	"jump_land": {"src": "u1", "clip": "Jump_Land"},
-	# --- Sword swings. Arc = [from, to] seconds of the source clip where the blade crosses the
-	# front of the unit; `pose_from` = where the windup starts; `windup`/`recovery` in seconds of
-	# clip time (only their proportions matter at run time).
-	"attack_light_1": {"attack": {"src": "u2", "clip": "Sword_Regular_Combo", "arc": [1.117, 1.30],
-			"windup": 0.30, "recovery": 0.55, "uniform": 0.85}},
-	"attack_light_2": {"attack": {"src": "u2", "clip": "Sword_Regular_B", "arc": [0.233, 0.30],
-			"windup": 0.30, "recovery": 0.55, "uniform": 0.85}},
-	"attack_light_3": {"attack": {"src": "u2", "clip": "Sword_Regular_Combo", "arc": [1.52, 1.64],
-			"windup": 0.40, "recovery": 0.70, "uniform": 0.85}},
+	# --- Sword swings, designed (see above). Per key: `hand` = pommel of the sword (unit frame),
+	# `yaw` (+ = right) and `pitch` (+ = up) of the blade, `face` = which way the flat of the blade
+	# looks (up: a slash, right: a chop), `twist` (torso yaw, + = right), `lean` (torso pitch, + = forward)
+	# in degrees, `lunge` (hips forward, metres). Timing: `windup` / `recovery` in seconds of clip time
+	# (only their proportions matter at run time: the weapon data sets the real durations).
+	# tools/measure_hit_grid.gd prints which zone each blow crosses.
+	"attack_light_1": {"designed": {"windup": 0.30, "recovery": 0.55, "keys": [
+			{"hand": Vector3(0.45, 1.15, 0.20), "yaw": 75.0, "pitch": 5.0, "face": "up", "twist": 35.0, "lean": 0.0, "lunge": 0.0},
+			{"hand": Vector3(0.15, 1.10, 0.55), "yaw": 0.0, "pitch": -3.0, "face": "up", "twist": 0.0, "lean": 8.0, "lunge": 0.22},
+			{"hand": Vector3(-0.30, 1.10, 0.35), "yaw": -75.0, "pitch": 5.0, "face": "up", "twist": -35.0, "lean": 8.0, "lunge": 0.25}]}},
+	"attack_light_2": {"designed": {"windup": 0.30, "recovery": 0.55, "keys": [
+			{"hand": Vector3(-0.30, 1.35, 0.35), "yaw": -75.0, "pitch": 8.0, "face": "up", "twist": -35.0, "lean": 0.0, "lunge": 0.0},
+			{"hand": Vector3(0.10, 1.35, 0.55), "yaw": 0.0, "pitch": 0.0, "face": "up", "twist": 0.0, "lean": 8.0, "lunge": 0.22},
+			{"hand": Vector3(0.45, 1.35, 0.20), "yaw": 75.0, "pitch": 8.0, "face": "up", "twist": 35.0, "lean": 8.0, "lunge": 0.25}]}},
+	"attack_light_3": {"designed": {"windup": 0.40, "recovery": 0.70, "keys": [
+			{"hand": Vector3(0.08, 1.90, 0.05), "yaw": 0.0, "pitch": 60.0, "face": "right", "twist": 0.0, "lean": -8.0, "lunge": 0.0},
+			{"hand": Vector3(0.08, 1.70, 0.45), "yaw": 0.0, "pitch": 0.0, "face": "right", "twist": 0.0, "lean": 8.0, "lunge": 0.12},
+			{"hand": Vector3(0.08, 1.45, 0.60), "yaw": 0.0, "pitch": -30.0, "face": "right", "twist": 0.0, "lean": 20.0, "lunge": 0.25}]}},
 	# The heavy attack starts from the raised pose of the first light attack (the simulation
 	# starts every swing as a light one and upgrades it to heavy while the button is held).
-	"attack_heavy": {"attack": {"src": "u1", "clip": "Sword_Attack", "arc": [0.367, 0.50],
-			"pose_from": {"src": "u2", "clip": "Sword_Regular_Combo", "time": 1.117},
-			"windup": 0.50, "recovery": 0.70, "uniform": 0.85}},
+	"attack_heavy": {"designed": {"windup": 0.50, "recovery": 0.70, "pose_from": "attack_light_1", "keys": [
+			{"hand": Vector3(0.15, 2.05, -0.10), "yaw": 0.0, "pitch": 75.0, "face": "right", "twist": 0.0, "lean": -15.0, "lunge": 0.0},
+			{"hand": Vector3(0.08, 1.75, 0.40), "yaw": 0.0, "pitch": 5.0, "face": "right", "twist": 0.0, "lean": 10.0, "lunge": 0.2},
+			{"hand": Vector3(0.08, 1.40, 0.65), "yaw": 0.0, "pitch": -40.0, "face": "right", "twist": 0.0, "lean": 25.0, "lunge": 0.35}]}},
 	"block_hold": {"src": "u2", "clip": "Idle_Shield", "loop": true},
 	"shield_bash": {"src": "u2", "clip": "Shield_OneShot"},
 	# --- Dodge: a quick step (the GDD asks for a step aside or back, not a roll).
@@ -94,7 +112,9 @@ func _init() -> void:
 	for out_name: String in CLIPS:
 		var spec: Dictionary = CLIPS[out_name]
 		var anim: Animation
-		if spec.has("attack"):
+		if spec.has("designed"):
+			anim = _build_designed(out_name, spec["designed"])
+		elif spec.has("attack"):
 			anim = _build_attack(spec["attack"])
 		else:
 			anim = _clean(_source(spec["src"], spec["clip"]))
@@ -295,6 +315,203 @@ func _build_attack(spec: Dictionary) -> Animation:
 	out.add_marker(&"windup_end", windup)
 	out.add_marker(&"active_end", windup + duration)
 	return out
+
+
+# ------------------------------------------------------------------ designed swings
+
+const STRIKE_FRAMES: int = 24
+const COLLAR_SHARE: float = 0.6
+const COLLAR_MAX_DEGREES: float = 35.0
+const SPINE_CHAIN: PackedStringArray = ["Spine", "Chest", "UpperChest"]
+var _designed_poses: Dictionary = {}
+
+
+func _build_designed(clip_name: String, spec: Dictionary) -> Animation:
+	var idle_anim: Animation = _clean(_source("u1", "Sword_Idle"))
+	var idle_pose: Dictionary = _pose_of(idle_anim, 0.0)
+	var keys: Array = spec["keys"]
+	# Strike frames 0..STRIKE_FRAMES: the pose of the skeleton, as {[track path, type]: value}.
+	var frames: Array[Dictionary] = []
+	for f in range(0, STRIKE_FRAMES + 1):
+		frames.append(_design_pose(idle_anim, keys, float(f) / float(STRIKE_FRAMES), f == 0 or f == STRIKE_FRAMES))
+	var start_pose: Dictionary = idle_pose
+	if spec.has("pose_from"):
+		start_pose = _designed_poses[spec["pose_from"]]
+	_designed_poses[clip_name] = frames[0]
+	var windup: float = spec["windup"]
+	var recovery: float = spec["recovery"]
+	# Even blade speed over the strike: 6 ticks of the simulation, 1/60 s each.
+	var duration: float = float(STRIKE_FRAMES) / 60.0
+	var out := Animation.new()
+	out.length = windup + duration + recovery
+	out.loop_mode = Animation.LOOP_NONE
+	for i in idle_anim.get_track_count():
+		var type: int = idle_anim.track_get_type(i)
+		var key: Array = [str(idle_anim.track_get_path(i)), type]
+		var t: int = out.add_track(type)
+		out.track_set_path(t, idle_anim.track_get_path(i))
+		out.track_set_interpolation_type(t, Animation.INTERPOLATION_LINEAR)
+		var cocked: Variant = frames[0][key]
+		var arc_end: Variant = frames[STRIKE_FRAMES][key]
+		var from_value: Variant = start_pose.get(key, cocked)
+		var guard_value: Variant = idle_pose[key]
+		var steps: int = maxi(2, int(ceil(windup / KEY_STEP_POSE)))
+		for s in steps + 1:
+			var u: float = float(s) / float(steps)
+			out.track_insert_key(t, u * windup, _lerp_value(from_value, cocked, _smooth(u)))
+		for f in range(1, STRIKE_FRAMES + 1):
+			out.track_insert_key(t, windup + float(f) / 60.0, frames[f][key])
+		var rsteps: int = maxi(2, int(ceil(recovery / KEY_STEP_POSE)))
+		for s in range(1, rsteps + 1):
+			var u: float = float(s) / float(rsteps)
+			out.track_insert_key(t, windup + duration + u * recovery, _lerp_value(arc_end, guard_value, _smooth(u)))
+	out.add_marker(&"windup_end", windup)
+	out.add_marker(&"active_end", windup + duration)
+	var tip_a: Vector3 = _designed_tip(idle_anim, keys, 0.0)
+	var tip_b: Vector3 = _designed_tip(idle_anim, keys, 1.0)
+	print("   designed: tip %s -> %s, reach errors %s" % [tip_a, tip_b, _reach_errors])
+	_reach_errors.clear()
+	return out
+
+
+var _reach_errors: PackedStringArray = PackedStringArray()
+
+
+func _designed_tip(idle_anim: Animation, keys: Array, u: float) -> Vector3:
+	_design_pose(idle_anim, keys, u, false)
+	var p: Vector3 = _skeleton.get_bone_global_pose(_hand_bone) * _grip * TIP_LOCAL
+	return Vector3(snappedf(-p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01))
+
+
+## Interpolated key at `u` (0..1) over the list of keys: {hand, yaw, pitch, twist, lean, lunge, face}.
+func _design_key(keys: Array, u: float) -> Dictionary:
+	var scaled: float = clampf(u, 0.0, 1.0) * float(keys.size() - 1)
+	var index: int = mini(int(floor(scaled)), keys.size() - 2)
+	var w: float = scaled - float(index)
+	var a: Dictionary = keys[index]
+	var b: Dictionary = keys[index + 1]
+	return {
+		"hand": (a["hand"] as Vector3).lerp(b["hand"] as Vector3, w),
+		"yaw": lerpf(a["yaw"], b["yaw"], w), "pitch": lerpf(a["pitch"], b["pitch"], w),
+		"twist": lerpf(a["twist"], b["twist"], w), "lean": lerpf(a["lean"], b["lean"], w),
+		"lunge": lerpf(a["lunge"], b["lunge"], w),
+		"face": a["face"] if w < 0.5 else b["face"],
+	}
+
+
+## Poses the skeleton for the key at `u` (guard pose + torso + hips + the arm solved to the hand
+## target) and returns every track value as {[track path, type]: value}.
+func _design_pose(idle_anim: Animation, keys: Array, u: float, record: bool) -> Dictionary:
+	var k: Dictionary = _design_key(keys, u)
+	_pose_skeleton(idle_anim, 0.0)
+	var hips: int = _skeleton.find_bone("Hips")
+	_skeleton.set_bone_pose_position(hips, _skeleton.get_bone_pose_position(hips) + Vector3(0.0, 0.0, float(k["lunge"])))
+	# Torso: the twist (about the model's vertical, + = to the right = -X) and the lean (forward = +Z)
+	# are shared by the spine bones, each turning about its own origin.
+	var share: float = 1.0 / float(SPINE_CHAIN.size())
+	for bone_name: String in SPINE_CHAIN:
+		var bone: int = _skeleton.find_bone(bone_name)
+		var turn := Basis(Vector3.UP, -deg_to_rad(float(k["twist"])) * share) * Basis(Vector3.RIGHT, deg_to_rad(float(k["lean"])) * share)
+		var parent: int = _skeleton.get_bone_parent(bone)
+		var parent_basis: Basis = _skeleton.get_bone_global_pose(parent).basis
+		var global_basis: Basis = _skeleton.get_bone_global_pose(bone).basis
+		_skeleton.set_bone_pose_rotation(bone, (parent_basis.inverse() * turn * global_basis).orthonormalized().get_rotation_quaternion())
+	# Hand: orientation from the blade direction and the flat, position from the pommel.
+	var yaw: float = deg_to_rad(float(k["yaw"]))
+	var pitch: float = deg_to_rad(float(k["pitch"]))
+	var blade_unit := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) # right, up, forward
+	var flat_unit: Vector3 = Vector3.UP if k["face"] == "up" else Vector3.RIGHT
+	var blade: Vector3 = _unit_to_model(blade_unit).normalized()
+	var flat: Vector3 = _unit_to_model(flat_unit)
+	flat = (flat - blade * flat.dot(blade)).normalized()
+	var socket_basis := Basis(blade.cross(flat), blade, flat) # X = Y x Z: a right-handed frame, blade along +Y
+	var hand_basis: Basis = socket_basis * _grip.basis.inverse()
+	var pommel: Vector3 = _unit_to_model(k["hand"] as Vector3)
+	var wrist: Vector3 = pommel - hand_basis * _grip.origin
+	_reach(wrist, hand_basis)
+	var pose: Dictionary = {}
+	for i in idle_anim.get_track_count():
+		var bone_index: int = _skeleton.find_bone(str(idle_anim.track_get_path(i)).get_slice(":", 1))
+		if idle_anim.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			pose[[str(idle_anim.track_get_path(i)), Animation.TYPE_ROTATION_3D]] = _skeleton.get_bone_pose_rotation(bone_index)
+		else:
+			pose[[str(idle_anim.track_get_path(i)), idle_anim.track_get_type(i)]] = _skeleton.get_bone_pose_position(bone_index)
+	return pose
+
+
+## Unit frame (x right, y up, z forward) to model space (the model faces +Z and its right is -X).
+static func _unit_to_model(v: Vector3) -> Vector3:
+	return Vector3(-v.x, v.y, v.z)
+
+
+func _pose_skeleton(anim: Animation, time: float) -> void:
+	_skeleton.reset_bone_poses()
+	for i in anim.get_track_count():
+		var bone: int = _skeleton.find_bone(str(anim.track_get_path(i)).get_slice(":", 1))
+		if bone < 0:
+			continue
+		match anim.track_get_type(i):
+			Animation.TYPE_ROTATION_3D: _skeleton.set_bone_pose_rotation(bone, anim.rotation_track_interpolate(i, time))
+			Animation.TYPE_POSITION_3D: _skeleton.set_bone_pose_position(bone, anim.position_track_interpolate(i, time))
+	_skeleton.force_update_all_bone_transforms()
+
+
+## Puts the wrist of the posed skeleton at `target` (model space) with the hand at `hand_basis`:
+## two-bone solve of the arm, the elbow staying on the side it was. A target out of reach is
+## clamped (and noted in _reach_errors).
+func _reach(target: Vector3, hand_basis: Basis) -> void:
+	var upper: int = _skeleton.find_bone("RightUpperArm")
+	var lower: int = _skeleton.find_bone("RightLowerArm")
+	var hand: int = _hand_bone
+	# The collar bone gives the shoulder part of the way (at most 35 degrees): the blade reaches farther.
+	var collar: int = _skeleton.find_bone("RightShoulder")
+	var collar_pose: Transform3D = _skeleton.get_bone_global_pose(collar)
+	var to_arm: Vector3 = _skeleton.get_bone_global_pose(upper).origin - collar_pose.origin
+	var to_aim: Vector3 = target - collar_pose.origin
+	var share: Quaternion = Quaternion.IDENTITY.slerp(_swing(to_arm.normalized(), to_aim.normalized()), COLLAR_SHARE)
+	var angle: float = share.get_angle()
+	if angle > deg_to_rad(COLLAR_MAX_DEGREES):
+		share = Quaternion.IDENTITY.slerp(share, deg_to_rad(COLLAR_MAX_DEGREES) / angle)
+	var collar_parent: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(collar)).basis
+	_skeleton.set_bone_pose_rotation(collar, (collar_parent.inverse() * Basis(share) * collar_pose.basis).orthonormalized().get_rotation_quaternion())
+	_skeleton.force_update_all_bone_transforms()
+	var shoulder: Transform3D = _skeleton.get_bone_global_pose(upper)
+	var elbow_pose: Transform3D = _skeleton.get_bone_global_pose(lower)
+	var wrist_pose: Transform3D = _skeleton.get_bone_global_pose(hand)
+	var s: Vector3 = shoulder.origin
+	var e: Vector3 = elbow_pose.origin
+	var w: Vector3 = wrist_pose.origin
+	var l1: float = s.distance_to(e)
+	var l2: float = e.distance_to(w)
+	var to_target: Vector3 = target - s
+	var max_reach: float = l1 + l2 - 0.002
+	if to_target.length() > max_reach:
+		_reach_errors.append("%.2f>%.2f" % [to_target.length(), max_reach])
+	var d: float = clampf(to_target.length(), 0.05, max_reach)
+	var direction: Vector3 = to_target.normalized()
+	var a: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h: float = sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var pole: Vector3 = (e - s) - direction * (e - s).dot(direction)
+	pole = pole.normalized() if pole.length() > 0.0001 else Vector3.DOWN
+	var new_elbow: Vector3 = s + direction * a + pole * h
+	var new_wrist: Vector3 = s + direction * d
+	var swing_upper := Basis(_swing((e - s).normalized(), (new_elbow - s).normalized()))
+	var upper_basis: Basis = swing_upper * shoulder.basis
+	var swing_lower := Basis(_swing((swing_upper * (w - e)).normalized(), (new_wrist - new_elbow).normalized()))
+	var lower_basis: Basis = swing_lower * (swing_upper * elbow_pose.basis)
+	var parent_basis: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(upper)).basis
+	_skeleton.set_bone_pose_rotation(upper, (parent_basis.inverse() * upper_basis).orthonormalized().get_rotation_quaternion())
+	_skeleton.set_bone_pose_rotation(lower, (upper_basis.inverse() * lower_basis).orthonormalized().get_rotation_quaternion())
+	_skeleton.set_bone_pose_rotation(hand, (lower_basis.inverse() * hand_basis).orthonormalized().get_rotation_quaternion())
+	_skeleton.force_update_all_bone_transforms()
+
+
+static func _swing(from: Vector3, to: Vector3) -> Quaternion:
+	if from.dot(to) > 0.99999:
+		return Quaternion.IDENTITY
+	if from.dot(to) < -0.99999:
+		return Quaternion(from.cross(Vector3.UP).normalized() if absf(from.y) < 0.9 else Vector3.RIGHT, PI)
+	return Quaternion(from, to)
 
 
 ## Table [clip time] sampled finely, as the cumulative share of the tip's travelled length mixed
