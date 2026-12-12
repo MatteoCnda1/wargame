@@ -3,9 +3,10 @@ extends Node3D
 ## sprint, crouch, jump, three light attacks, heavy attack, block, dodges, hits, stun, death.
 ##
 ## Film it:   tools/render_offscreen.sh capture res://tests/visual/unit_visual_showcase.tscn <dir> <frames> 30
-## Stills:    tools/render_offscreen.sh run res://tests/visual/unit_visual_showcase.tscn 100000 -- --shots <dir>
+## Stills:    tools/render_offscreen.sh run res://tests/visual/unit_visual_showcase.tscn 100000 --fixed-fps 60 -- --shots <dir>
+##            (--fixed-fps 60 gives one physics tick per rendered frame: no duplicated or skipped stills)
 ##            (one PNG per step, taken at 60 % of the step; optional --only a,b to filter by label prefix,
-##             --cam front|side|back to change the view)
+##             --cam front|side|back|close|fps to change the view; default is a 3/4 view)
 ## `--burst N` takes a still every N physics ticks instead (a sequence of the filtered steps).
 ## `--only a,b` keeps only the steps whose label starts with a or b (short runs).
 ## `--tune "name=Vector3(0,0,-90);other=1.5"` overrides fields of the UnitVisualTuning.
@@ -29,6 +30,8 @@ var _step_clock: float = 0.0
 var _shot_taken: bool = true
 var _shot_counter: int = 0
 var _frame_after_end: int = 0
+var _warmup: int = 0
+var _camera_snapped: bool = false
 
 
 func _ready() -> void:
@@ -44,8 +47,11 @@ func _ready() -> void:
 		i += 2
 	_build_world()
 	_unit = FakeUnit.new()
+	_unit.stats = FakeStats.new()
+	_unit.equipment = FakeEquipment.new()
 	add_child(_unit)
 	_visual = VISUAL_SCENE.instantiate()
+	_visual.name = "Visual" # FakeUnit.simulate_tick() advances the pose of its child `Visual`
 	if _tune != "":
 		var tuning: UnitVisualTuning = _visual.tuning.duplicate()
 		for pair: String in _tune.split(";"):
@@ -53,10 +59,13 @@ func _ready() -> void:
 			tuning.set(kv[0], str_to_var(kv[1]))
 		_visual.tuning = tuning
 	_unit.add_child(_visual)
-	_visual.bind(_unit)
+	_visual.bind_unit(_unit)
+	if _cam_mode == "fps":
+		_visual.set_first_person(true)
 	_unit.step_started.connect(_on_step_started)
 	_unit.script_finished.connect(_on_finished)
-	_unit.play(_filtered(_steps()))
+	# A few frames of warm-up (the viewport is black at first), then the script starts.
+	_warmup = 12
 
 
 func _build_world() -> void:
@@ -120,33 +129,41 @@ func _steps() -> Array[Dictionary]:
 	steps.append({"label": "jump start", "duration": 0.35, "jump": true, "move": Vector2(0, 2.0)})
 	steps.append({"label": "jump fall", "duration": 0.5, "move": Vector2(0, 2.0)})
 	steps.append({"label": "jump land", "duration": 0.5, "land": true})
-	# Light combo (windup, active, recovery per hit).
+	# Light combo with the arming sword timings: windup [10, 10, 14], active [6, 6, 7], recovery [16, 16, 34] ticks.
+	var windups: Array[float] = [10.0, 10.0, 14.0]
+	var actives: Array[float] = [6.0, 6.0, 7.0]
+	var recoveries: Array[float] = [16.0, 16.0, 34.0]
 	for combo in 3:
-		steps.append({"label": "light %d windup" % (combo + 1), "duration": 0.30, "state": S.WINDUP, "kind": 0, "combo": combo})
-		steps.append({"label": "light %d active" % (combo + 1), "duration": 0.15, "state": S.ACTIVE, "kind": 0, "combo": combo})
-		steps.append({"label": "light %d recovery" % (combo + 1), "duration": 0.40, "state": S.RECOVERY, "kind": 0, "combo": combo})
+		steps.append({"label": "light %d windup" % (combo + 1), "duration": windups[combo] / 60.0, "state": S.WINDUP, "kind": 0, "combo": combo})
+		steps.append({"label": "light %d active" % (combo + 1), "duration": actives[combo] / 60.0, "state": S.ACTIVE, "kind": 0, "combo": combo})
+		steps.append({"label": "light %d recovery" % (combo + 1), "duration": recoveries[combo] / 60.0, "state": S.RECOVERY, "kind": 0, "combo": combo})
 	steps.append({"label": "idle", "duration": 0.5})
-	steps.append({"label": "heavy charge", "duration": 0.7, "state": S.WINDUP, "kind": 1})
+	# Heavy: starts as a light windup (held), then upgraded: 24 ticks of charge, hold, 9 active, 40 recovery.
+	steps.append({"label": "heavy windup light", "duration": 0.3, "state": S.WINDUP, "kind": 0, "combo": 0, "hold_progress": 1.0})
+	steps.append({"label": "heavy charge", "duration": 24.0 / 60.0, "state": S.WINDUP, "kind": 1, "upgrade": true})
 	steps.append({"label": "heavy hold", "duration": 0.5, "state": S.WINDUP, "kind": 1, "hold_progress": 1.0})
-	steps.append({"label": "heavy active", "duration": 0.20, "state": S.ACTIVE, "kind": 1})
-	steps.append({"label": "heavy recovery", "duration": 0.6, "state": S.RECOVERY, "kind": 1})
+	steps.append({"label": "heavy active", "duration": 9.0 / 60.0, "state": S.ACTIVE, "kind": 1})
+	steps.append({"label": "heavy recovery", "duration": 40.0 / 60.0, "state": S.RECOVERY, "kind": 1})
 	steps.append({"label": "idle", "duration": 0.4})
-	steps.append({"label": "block", "duration": 1.2, "state": S.BLOCKING, "ramp": false})
-	steps.append({"label": "block impact", "duration": 0.35, "state": S.BLOCK_IMPACT, "block_hit": true})
-	steps.append({"label": "block", "duration": 0.6, "state": S.BLOCKING, "ramp": false})
+	# Block: 6 ticks to raise, hold, impact (8 ticks), hold.
+	steps.append({"label": "block raise", "duration": 6.0 / 60.0, "state": S.BLOCKING})
+	steps.append({"label": "block hold", "duration": 1.0, "state": S.BLOCKING, "hold_progress": 1.0})
+	steps.append({"label": "block impact", "duration": 8.0 / 60.0, "state": S.BLOCK_IMPACT, "block_hit": true})
+	steps.append({"label": "block hold", "duration": 0.6, "state": S.BLOCKING, "hold_progress": 1.0})
 	steps.append({"label": "idle", "duration": 0.4})
-	var dodges: Array = [["forward", Vector2(0, -1), Vector2(0, 5.0)], ["back", Vector2(0, 1), Vector2(0, -5.0)],
-		["left", Vector2(-1, 0), Vector2(-5.0, 0)], ["right", Vector2(1, 0), Vector2(5.0, 0)]]
+	# Dodges last 20 ticks. Vector2 is (right, forward) with forward = +y.
+	var dodges: Array = [["forward", Vector2(0, 1), Vector2(0, 8.0)], ["back", Vector2(0, -1), Vector2(0, -8.0)],
+		["left", Vector2(-1, 0), Vector2(-8.0, 0)], ["right", Vector2(1, 0), Vector2(8.0, 0)]]
 	for entry: Array in dodges:
-		steps.append({"label": "dodge %s" % entry[0], "duration": 0.7, "state": S.DODGING, "dodge": entry[1], "move": entry[2]})
+		steps.append({"label": "dodge %s" % entry[0], "duration": 20.0 / 60.0, "state": S.DODGING, "dodge": entry[1], "move": entry[2]})
 		steps.append({"label": "idle", "duration": 0.5})
 	var hits: Array = [["front", Vector3(0, 0, 1)], ["back", Vector3(0, 0, -1)], ["left", Vector3(1, 0, 0)], ["right", Vector3(-1, 0, 0)]]
 	for entry: Array in hits:
 		steps.append({"label": "hit %s" % entry[0], "duration": 0.7, "hit_from": entry[1]})
-	steps.append({"label": "stunned", "duration": 1.1, "state": S.STAGGERED})
+	steps.append({"label": "stunned", "duration": 0.8, "state": S.STAGGERED})
 	steps.append({"label": "idle", "duration": 0.4})
 	steps.append({"label": "death", "duration": 3.0, "die": true, "die_direction": Vector3(0.4, 0.2, -1.0)})
-	steps.append({"label": "ragdoll rest", "duration": 2.0, "state": S.DEAD})
+	steps.append({"label": "ragdoll rest", "duration": 2.0, "state": S.DEAD, "hold_progress": 1.0})
 	return steps
 
 
@@ -176,6 +193,11 @@ func _on_finished() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _warmup > 0:
+		_warmup -= 1
+		if _warmup == 0:
+			_unit.play(_filtered(_steps()))
+		return
 	_step_clock += delta
 	_burst_tick += 1
 	if _shots_dir != "" and _burst > 0 and _burst_tick % _burst == 0:
@@ -209,8 +231,12 @@ func _process(delta: float) -> void:
 			target = _unit.global_position + Vector3(0, 1.2, 0)
 			offset = Vector3(1.4, 0.2, -2.0)
 		"side": offset = Vector3(4.2, 0.6, 0.0)
+		"front": offset = Vector3(0.4, 0.5, -4.4)
 		"back": offset = Vector3(1.2, 1.0, 4.0)
 		_: offset = Vector3(2.4, 0.9, -3.6)
 	var wanted: Vector3 = target + offset
+	if not _camera_snapped:
+		_camera_snapped = true
+		_camera.global_position = wanted
 	_camera.global_position = _camera.global_position.lerp(wanted, clampf(delta * 6.0, 0.0, 1.0))
 	_camera.look_at(target)

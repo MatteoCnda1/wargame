@@ -2,6 +2,7 @@ extends Node3D
 ## Contact sheet of animation clips: each row is one clip sampled at 6 times.
 ## Dev tool, run through tools/render_offscreen.sh (never on the user's screen):
 ##   tools/render_offscreen.sh run res://tools/preview/anim_sheet.tscn 8 -- --clips u1:Walk,u2:Sword_Block --out /tmp/x --yaw 35
+## The raw sources (u1/u2) are not in Git: run tools/fetch_animation_assets.py first, then import (docs/ASSET_PIPELINE.md section 4).
 ## Clip names are "<source>:<clip>" with source u1/u2 (raw sources) or "v1" (the built library).
 
 const MANNEQUIN: PackedScene = preload("res://assets/models/characters/mannequin/mannequin.glb")

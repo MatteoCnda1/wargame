@@ -107,6 +107,8 @@ func _next_step() -> void:
 	if _step.get("land", false):
 		airborne = false
 		landed.emit(float(_step.get("fall_speed", 3.0)))
+	if _step.get("upgrade", false):
+		attack_upgraded.emit(attack_kind)
 	if _step.has("hit_from"):
 		hit_received.emit(FakeHitInfo.make(_step["hit_from"], false, _step.get("attacker")))
 	if _step.get("block_hit", false):

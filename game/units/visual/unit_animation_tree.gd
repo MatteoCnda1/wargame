@@ -214,7 +214,7 @@ static func _locomotion_space(walk: float, run: float) -> AnimationNodeBlendSpac
 	space.min_space = Vector2(-run, -run)
 	space.max_space = Vector2(run, run)
 	space.snap = Vector2(0.1, 0.1)
-	space.add_blend_point(_animation("idle_armed"), Vector2.ZERO, -1, &"idle")
+	space.add_blend_point(_animation("idle"), Vector2.ZERO, -1, &"idle")
 	for ring: Array in [["walk", walk], ["run", run]]:
 		for i in 8:
 			var angle: float = i * TAU / 8.0
