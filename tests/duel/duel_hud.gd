@@ -10,8 +10,10 @@ var _player_label: Label
 var _dummy_label: Label
 var _help: Label
 var _bars: Dictionary = {}
-var _hit_label: Label
-var _hit_tween: Tween
+## Damage texts of impacts too close to the camera for a world label: one line per hit, stacked.
+const MAX_HIT_LINES: int = 4
+const HIT_LINE_SECONDS: float = 1.0
+var _hit_box: VBoxContainer
 
 
 func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_help: bool) -> void:
@@ -37,16 +39,15 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	d_hp.anchor_right = 1.0
 	d_hp.offset_left = -300
 	d_hp.offset_right = -20
-	_hit_label = _label(root, Vector2(0, 0))
-	_hit_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_hit_label.anchor_left = 0.5
-	_hit_label.anchor_right = 0.5
-	_hit_label.offset_left = -150
-	_hit_label.offset_right = 150
-	_hit_label.offset_top = 120
-	_hit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hit_label.add_theme_font_size_override("font_size", 30)
-	_hit_label.modulate.a = 0.0
+	_hit_box = VBoxContainer.new()
+	_hit_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hit_box.anchor_left = 0.5
+	_hit_box.anchor_right = 0.5
+	_hit_box.offset_left = -150
+	_hit_box.offset_right = 150
+	_hit_box.offset_top = 120
+	_hit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hit_box)
 	_help = _label(root, Vector2(20, 0))
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
@@ -58,14 +59,43 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 		+ "V  first / third person      F6  cycle dummy armor      F7  dummy blocks      Esc  release mouse"
 
 
-## Damage text above the crosshair, for impacts too close to the camera for a world label.
+## Damage text above the crosshair, for impacts too close to the camera for a world label. Each
+## hit gets its own line under the previous ones (at most MAX_HIT_LINES: the oldest goes first), so
+## two close blows never print on top of each other.
 func show_hit_text(text: String, color: Color) -> void:
-	_hit_label.text = text
-	_hit_label.modulate = color
-	if _hit_tween != null:
-		_hit_tween.kill()
-	_hit_tween = create_tween()
-	_hit_tween.tween_property(_hit_label, "modulate:a", 0.0, 0.7).set_delay(0.3)
+	var line := Label.new()
+	line.text = text
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_color_override("font_color", color)
+	line.add_theme_color_override("font_outline_color", Color.BLACK)
+	line.add_theme_constant_override("outline_size", 6)
+	line.add_theme_font_size_override("font_size", 30)
+	_hit_box.add_child(line)
+	while _hit_box.get_child_count() > MAX_HIT_LINES:
+		var oldest := _hit_box.get_child(0)
+		_hit_box.remove_child(oldest)
+		oldest.queue_free()
+	var tween := line.create_tween()
+	tween.tween_property(line, "modulate:a", 0.0, 0.7).set_delay(HIT_LINE_SECONDS - 0.7)
+	tween.tween_callback(line.queue_free)
+
+
+## Number of damage lines currently shown (tests).
+func hit_line_count() -> int:
+	var count := 0
+	for child: Node in _hit_box.get_children():
+		if not child.is_queued_for_deletion():
+			count += 1
+	return count
+
+
+## The damage lines, top to bottom (tests).
+func hit_lines() -> Array[Label]:
+	var lines: Array[Label] = []
+	for child: Node in _hit_box.get_children():
+		if not child.is_queued_for_deletion():
+			lines.append(child as Label)
+	return lines
 
 
 func _label(parent: Control, pos: Vector2) -> Label:

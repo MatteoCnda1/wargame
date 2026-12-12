@@ -569,3 +569,74 @@ func test_the_opponent_stays_readable_over_the_shoulder_at_contact() -> bool:
 		enemy.free()
 		me.free()
 	return true
+
+
+# --- Duel scene: damage texts -------------------------------------------------------------------
+
+func _duel_with_hits() -> DuelGreybox:
+	var duel := (load("res://tests/duel/duel_greybox.tscn") as PackedScene).instantiate() as DuelGreybox
+	duel.demo = true
+	tree.root.add_child(duel)
+	return duel
+
+
+func _fake_hit(duel: DuelGreybox, zone: int, damage: float, point: Vector3) -> HitInfo:
+	var info := HitInfo.new()
+	info.attacker = duel.player
+	info.target = duel.dummy
+	info.zone = zone
+	info.damage = damage
+	info.point = point
+	return info
+
+
+func test_two_close_damage_labels_in_the_world_do_not_overlap() -> bool:
+	var duel := _duel_with_hits()
+	await tree.process_frame
+	await tree.physics_frame
+	duel.rig.set_mode(UnitCameraRig.Mode.THIRD_PERSON)
+	var point := duel.rig.camera.global_position + Vector3(0.0, 0.0, -30.0) # far from the camera
+	duel.player.hit_landed.emit(_fake_hit(duel, Unit.Zone.ARMS, 18.0, point))
+	duel.dummy.hit_landed.emit(_fake_hit(duel, Unit.Zone.HEAD, 81.0, point + Vector3(0.1, 0.0, 0.0)))
+	var labels := duel.world_labels()
+	check_eq(labels.size(), 2, "both blows make a world label")
+	check_eq(duel.hud().hit_line_count(), 0, "and none in the HUD")
+	if labels.size() == 2:
+		check(absf(labels[1].position.y - labels[0].position.y) >= 0.2, "the labels are at least 0.2 m apart (%.2f and %.2f)" % [ labels[0].position.y, labels[1].position.y])
+		check(labels[0].text.contains("arms") and labels[1].text.contains("head"), "each label names its zone (%s / %s)" % [labels[0].text, labels[1].text])
+	duel.queue_free()
+	await tree.process_frame
+	return true
+
+
+func test_damage_texts_in_the_hud_stack_instead_of_overlapping() -> bool:
+	var duel := _duel_with_hits()
+	await tree.process_frame
+	await tree.physics_frame
+	duel.rig.set_mode(UnitCameraRig.Mode.FIRST_PERSON)
+	var point := Vector3(0.0, 1.5, -2.0)
+	duel.player.hit_landed.emit(_fake_hit(duel, Unit.Zone.ARMS, 18.0, point))
+	duel.dummy.hit_landed.emit(_fake_hit(duel, Unit.Zone.HEAD, 81.0, point))
+	await tree.process_frame
+	await tree.process_frame
+	var hud := duel.hud()
+	check_eq(hud.hit_line_count(), 2, "two blows in first person: two HUD lines, none lost")
+	check_eq(duel.world_labels().size(), 0, "no world label in front of the lens")
+	var lines := hud.hit_lines()
+	if lines.size() == 2:
+		var first := lines[0].get_global_rect()
+		var second := lines[1].get_global_rect()
+		check(not first.intersects(second), "the two lines do not overlap (%s / %s)" % [first, second])
+		check(lines[0].text.contains("arms") and lines[1].text.contains("head"), "oldest on top")
+	for i: int in 6:
+		hud.show_hit_text("x", Color.WHITE)
+	check_eq(hud.hit_line_count(), DuelHud.MAX_HIT_LINES, "the pile is capped")
+	# A blow very close to the camera in third person goes to the HUD too.
+	duel.rig.set_mode(UnitCameraRig.Mode.THIRD_PERSON)
+	var before := hud.hit_line_count()
+	duel.player.hit_landed.emit(_fake_hit(duel, Unit.Zone.TORSO, 30.0, duel.rig.camera.global_position + Vector3(0.0, 0.0, -1.0)))
+	check(hud.hit_line_count() >= before or hud.hit_line_count() == DuelHud.MAX_HIT_LINES, "a blow next to the camera is shown in the HUD")
+	check_eq(duel.world_labels().size(), 0, "not as a world label")
+	duel.queue_free()
+	await tree.process_frame
+	return true

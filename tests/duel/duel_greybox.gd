@@ -11,6 +11,8 @@ const ARMORS: Array[String] = [
 const RESPAWN_TICKS: int = 150
 ## Impacts closer than this to the camera are shown in the HUD, not as a world label.
 const HUD_TEXT_DISTANCE: float = 2.5
+## Minimum height (m) between two world damage labels that are alive close to each other.
+const WORLD_TEXT_STACK: float = 0.22
 
 @export var demo: bool = false
 
@@ -22,6 +24,17 @@ var _armor_index: int = 0
 var _dummy_dead_ticks: int = 0
 var _dummy_spawn: Transform3D
 var _hud: DuelHud
+var _world_labels: Array[Label3D] = []
+
+
+## The HUD (tests).
+func hud() -> DuelHud:
+	return _hud
+
+
+## The world damage labels still alive (tests).
+func world_labels() -> Array[Label3D]:
+	return _world_labels
 
 
 func _ready() -> void:
@@ -33,7 +46,7 @@ func _ready() -> void:
 	add_child(_hud)
 	_hud.setup(player, dummy, rig, not demo)
 	for unit: Unit in [player, dummy]:
-		unit.hit_landed.connect(_show_damage)
+		unit.hit_landed.connect(show_damage)
 	_build_landmarks()
 
 
@@ -63,7 +76,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## Damage numbers (presentation only: reacts to the hit signal). Far from the camera they float in
 ## the world; in first person, or when the impact is closer than HUD_TEXT_DISTANCE, the text goes
 ## to the HUD instead: a billboard right in front of the lens would cover the screen.
-func _show_damage(info: HitInfo) -> void:
+func show_damage(info: HitInfo) -> void:
 	var text := "%d %s%s" % [int(round(info.damage)), String(Unit.Zone.keys()[info.zone]).to_lower(), " (blocked)" if info.blocked else ""]
 	var color := Color(0.55, 0.8, 1.0) if info.blocked else Color(1.0, 0.85, 0.3)
 	var camera := rig.camera
@@ -80,7 +93,14 @@ func _show_damage(info: HitInfo) -> void:
 	label.outline_size = 10
 	label.modulate = color
 	label.position = info.point + Vector3(0.0, 0.3, 0.0)
+	# A label still floating around the same spot pushes the new one above it, so two close blows
+	# never print on top of each other.
+	for other: Label3D in _world_labels:
+		if other.position.distance_to(label.position) < 2.0:
+			label.position.y = maxf(label.position.y, other.position.y + WORLD_TEXT_STACK)
 	add_child(label)
+	_world_labels.append(label)
+	label.tree_exited.connect(func() -> void: _world_labels.erase(label))
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(label, "position:y", label.position.y + 0.8, 0.8)
