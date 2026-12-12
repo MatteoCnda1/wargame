@@ -362,6 +362,76 @@ DuelPerception ──▶ DuelDecision ──▶ DuelAction ──▶ UnitCommand
 
 **Coût** (`tests/bench/duel_ai_bench.gd`, headless, 150 `DuelAIController` en 75 duels, 600 ticks mesurés, machine chargée par ailleurs) : les 150 contrôleurs seuls coûtent **3,3 à 3,6 ms par tick de 16,7 ms**, soit 22 à 24 µs par IA, quelle que soit la difficulté. Le `simulate_tick` complet des 150 unités (contrôleurs compris) fait 9 à 10,5 ms, contre 4,4 ms avec des `ScriptedController` (micro-bench de §5.1). Environ 20 % du budget pour la seule décision : trop pour le soldat de la phase 3, qui devra décider à fréquence réduite (perception et décision tous les 3 à 6 ticks, par niveau de détail selon la distance au joueur) ; ici, tout tourne à chaque tick. Les briques `DuelPerception` et `DuelDecision` se prêtent à cette réduction : la perception n'écrit dans son tampon que quelques tableaux typés, la décision ne tire au sort qu'aux événements et toutes les 8 à 14 ticks.
 
+### 5.2 Présentation : `UnitVisual` (phase 2)
+
+`game/units/visual/unit_visual.tscn` : le mannequin provisoire (Quaternius, CC0), son `AnimationTree`, ses points d'attache, ses zones de dégâts et son ragdoll. Il **lit** l'unité (propriétés et signaux du §5.1) et n'écrit jamais dedans. Il se teste avec `tests/visual/fake_unit.gd`, qui imite le §5.1 (`simulate_tick()` finit par `advance_pose()`, comme `Unit`).
+
+**Ce que `Unit` appelle** (par `has_method`, un nom faux échoue en silence : ils sont tous couverts par `test_phase2_visual.gd`) :
+
+| Appel | Quand | Effet |
+|---|---|---|
+| `bind_unit(unit)` | `Unit._ready`, avant `hitboxes.collect()` | connecte les signaux, lit `unit.stats` (vitesses des anneaux de marche) et `unit.equipment.weapon` (longueur de lame), **crée les zones de dégâts** (nœuds `Hitbox`) avant de retourner |
+| `advance_pose()` | fin de `Unit.simulate_tick()`, à chaque tick | évalue l'état, avance l'`AnimationTree` et le squelette, place les sockets, les points de trace et les zones |
+| `get_socket(nom)` | caméras, armes | `weapon_r`, `shield_l`, `head`, `weapon_guard`, `weapon_tip` |
+| `weapon_trace_points()` | traces d'arme | `[garde, pointe]`, à jour dès que `advance_pose()` a rendu la main |
+| `set_first_person(bool)` | caméra | cache la tête seule (voir plus bas) |
+| `reset_visual()` | `Unit.respawn()`, après `hitboxes.set_enabled(true)` | arrête le ragdoll, remet la pose, l'état et les zones |
+| `start_ragdoll(impulsion)` | optionnel | la mort le fait elle-même sur `died` |
+
+Autres : `hitbox_bones()` (os → `Unit.Zone` en entier : `HEAD`=0, `TORSO`=1, `ARMS`=2, `LEGS`=3), `blade_samples()` et `blade_local_points()` (optionnels, voir plus bas), `unbind()`, `set_animation_lod(0, 1 ou 2)`, `current_state()`, `freeze_ragdoll()`. `UnitVisual` ne nomme jamais la classe `Unit` (elle n'existe pas dans la branche de présentation) : les zones passent par la classe globale `Hitbox` si elle existe, sinon par `StandaloneHitbox` (`standalone_hitbox.gd`, mêmes membres, **à supprimer à l'intégration**).
+
+**Conventions alignées sur la simulation** :
+- `Vector2` des directions (`dodge_direction`) : (droite, avant), **avant = +y**. Pas de direction = esquive en arrière.
+- Le modèle regarde vers +Z dans le glTF ; le nœud `Model` est tourné de 180° pour regarder vers -Z. **C'est `Unit` qui s'oriente** (`rotation.y = look_yaw`) : le visuel ne recalcule pas le cap.
+- `state_progress` est lu tel quel (1,0 au dernier tick). Le blocage, l'impact, l'esquive et l'étourdissement ne suivent donc **jamais** un chronomètre du visuel, seulement les durées de la simulation (`ShieldData.raise_ticks`/`impact_ticks`, `dodge_ticks`, durée d'étourdissement).
+- Attaque lourde : commence comme une attaque légère (`attack_started(LIGHT, n)`, préparation tenue), puis `attack_upgraded(HEAVY)` à T+18 ; `state_progress` repart de 1/24, le maintien dure jusqu'à T+101. Le clip lourd part de la pose haute du premier coup léger : pas de fouet. Si la simulation réémet plutôt un second `attack_started`, le visuel lit `attack_kind` et se comporte de la même façon.
+- Mort : `health_changed(0)`, `combat_state_changed(DEAD)`, `blocked` (si paré), `hit_received(info)`, `died(info)`. **Le ragdoll part sur `died`**, jamais sur `DEAD` seul ; `hit_received` et `died` mettent à jour la poussée tant que le ragdoll n'est pas parti (la direction du coup fatal n'est plus perdue). `died(null)` (`kill()`) : pas de poussée, le corps s'effondre.
+- `HitInfo.direction` est le sens de déplacement de la lame. La poussée du ragdoll garde au moins `ragdoll_min_horizontal` de composante horizontale (un coup vertical pousserait le corps dans le sol) ; presque vertical, on pousse à l'opposé de l'attaquant.
+- `hit_received` arrive aussi pour les coups parés (`info.blocked`) : pas de tressaillement, c'est `BLOCK_IMPACT` qui joue. Un second coup pendant une réaction relance le clip.
+
+**Géométrie de l'arme** : `WeaponData` fait foi. Le socket `weapon_r` a son origine au pommeau ; la garde est à `grip_length`, la pointe à `grip_length + blade_length` (1,10 m pour l'épée d'armes : 0,2 + 0,9), lus au `bind_unit`. La scène `greybox_sword.tscn` est modélisée pour cette arme et redimensionnée par les transformations des nœuds (les maillages sont partagés).
+
+**Coups au corps à corps : ce que le visuel garantit.** La simulation trace au début du tick, tant que l'état est `ACTIVE`, trois rayons (pointe précédente → pointe, garde précédente → garde, garde → pointe) avec les poses de la fin du tick précédent. Le visuel est réglé pour que ces traces touchent un mannequin immobile à 1,0-1,5 m pour les quatre attaques (`test_every_attack_hits_a_mannequin_...` rejoue l'algorithme de la simulation) :
+- chaque clip d'attaque a deux marqueurs, `windup_end` et `active_end` (dans la bibliothèque, posés par `tools/build_animation_library.gd`) ; `WINDUP` joue de 0 à `windup_end`, `ACTIVE` de `windup_end` à `active_end`, `RECOVERY` du reste à la fin, au rythme de `state_progress` (lu en `ticks`, pas en secondes) ;
+- l'arc actif est recomposé dans le constructeur à vitesse de pointe presque constante (0,5 à 0,85 m par tick) ;
+- optionnel : **`blade_samples() -> Array[Transform3D]`** donne `blade_sub_samples` (3) poses intermédiaires du socket `weapon_r` entre la fin du tick précédent et la fin de celui-ci, hors pose finale (c'est `weapon_trace_points()`), pendant `ACTIVE` seulement et au niveau de détail 0. `blade_local_points()` donne la garde et la pointe dans le repère du socket. La simulation peut chaîner les rayons garde/pointe sur ces poses : mesuré sur la grille 1,0-1,5 m, 24 touches sur 24 avec échantillons, 22 sur 24 sans ;
+- au niveau de détail 1, la lame avance d'un tick sur 4 (décalé par `unit_id`) et n'a pas d'échantillons ; au niveau 2 elle ne bouge pas. **Règle pour la phase 3** : une unité dont l'arme est active ou qui est à portée d'une arme doit être au niveau 0 (à décider côté résolution des bots).
+
+**Zones de dégâts** (`humanoid_hit_zones.gd`, nœuds `Hitbox`, couche 4) : 7 formes sur les os (tête, thorax, bassin, bras hauts, cuisses ; `hit_zones` dans `unit_visual_tuning.tres`), des enfants du squelette. Elles ne sont **actives que près d'une arme qui se prépare** : tant qu'une unité à moins de `hit_zone_alert_radius` (4,5 m) est en `WINDUP` ou `ACTIVE`, la zone est sur la couche 4 et suit son os à chaque tick, puis `hit_zone_hold_ticks` (20) après. Sinon elle est sur aucune couche. Une unité morte n'a plus de zones. **À ne pas supposer côté simulation** : « les zones sont sur la couche 4 au repos » ; `Hitboxes.set_enabled(true)` au respawn est accepté (`reset_visual()` les remet sous ce régime juste après). Une flèche ou un autre projectile devra réveiller les zones de la même façon (phase 3).
+
+**Squelette** : profil humanoïde de Godot (`GeneralSkeleton`). Les doigts ne sont pas animés : la prise de l'épée et du bouclier est posée une fois (clip `hands_grip`). Les clips n'ont ni piste d'échelle ni piste de doigts (23 à 35 pistes au lieu de 105 à 141).
+
+**`AnimationTree`** : mode **manuel**, avancé par `advance_pose()` (le squelette aussi) : la lame est où le dernier tick l'a laissée, **sans latence** (la pose de la fin du tick N est lue par la trace du début du tick N+1 ; l'ancienne version, en mode physique, avait un tick de retard et non trois). Sans `advance_pose()` appelé de l'extérieur, le visuel se fait avancer lui-même à chaque `_physics_process` (vitrine, outils). Les sockets sont placés à la main à chaque tick : `BoneAttachment3D` suit une frame trop tard.
+
+Une machine à **11 états** (`unit_animation_tree.gd`, graphe construit une fois par jeu de vitesses et partagé) : `Locomotion`, `Crouch`, `Sprint`, `Block`, `Air`, `Attack`, `Dodge`, `Hit`, `Stunned`, `Death`, `ShieldBash`. `Air`, `Attack`, `Dodge` et `Hit` choisissent leur clip par un `AnimationNodeTransition` (`Pick`) ; les noms d'états de la liste V1 (`Attack2`, `HitLeft`, `DodgeRight`...) restent les noms logiques de `current_state()` (table `LOGICAL`). Un graphe à 24 états et 552 transitions coûtait la moitié du tick : la machine parcourt toutes ses transitions à chaque tick.
+- `Locomotion` : blend space 2D (repos relâché, 8 directions en marche et en course, position = vitesse locale droite/avant en m/s). **Les anneaux viennent de `UnitStats`** (marche, course, accroupi) lus au `bind_unit` ; ils valent ceux du `.tres` sans stats. Le repos est le clip `idle` (relâché), pas la garde : les yeux restent à 1,60 m quand on s'arrête (la garde les baissait de 20 cm).
+- `Block` : la locomotion plus un mélange du haut du corps vers la garde au bouclier (`Raise/blend_amount` = `state_progress` pendant la montée de 6 ticks, puis 1). Les jambes continuent leur cycle. À l'impact (`BLOCK_IMPACT`) le bouclier recule et s'incline, le corps recule un peu (`block_shake_*`).
+- `Dodge` : une esquive de 20 ticks est un **pas**, pas une roulade : le clip suit `state_progress`, le bassin se tourne vers le côté (`dodge_twist_degrees`) et le corps penche (`dodge_lean_degrees`).
+- `Stunned` : clip positionné par `state_progress`.
+- Marche en 8 directions avec une seule marche avant : le clip avant sert aux directions avant et latérales, joué à l'envers à l'arrière ; `StrafeTwistModifier` tourne le bassin vers la direction du déplacement. Vitesses de référence des clips (`*_clip_speed`) : marche 1,1 ; course 3,6 ; sprint 4,8 ; accroupi 0,85 m/s.
+
+**1re personne** : `set_first_person(true)` réduit l'os `Head` à `first_person_head_scale` (le maillage entier du mannequin ne se coupe pas par surface) ; les bras, le torse et l'arme restent visibles et l'arme reste dans le champ. Le socket `head` est accroché à l'os `Neck` pour ne pas suivre la tête réduite.
+
+**Ragdoll** (`unit_ragdoll.gd`, profil `ragdoll_humanoid.tres`) : `PhysicalBoneSimulator3D` avec 14 corps, joints 6DOF à limites angulaires (genoux et coudes : charnières). Couche 5 `ragdoll`, masque 1 `world`. 20 ragdolls actifs au plus (`max_active_ragdolls`) ; **au-delà, la mort joue le clip `death`** puis le corps n'est plus évalué (il ne reste plus debout figé). Un ragdoll immobile depuis `ragdoll_freeze_after` (6 s) ou vieux de `ragdoll_max_time` (14 s) est figé : la pose couchée est écrite dans le squelette et le simulateur est libéré. Le compte à rebours de la mort tourne même au niveau de détail 2. `reset_visual()` défait tout.
+
+**Mesure** (150 `UnitVisual` dans le moteur, headless, `--fixed-fps 60`, ms par tick réel, meilleur de 4 passes sur une machine chargée ; `tests/bench/unit_visual_bench.gd`) :
+
+| Configuration | Avant | Après | Cible |
+|---|---|---|---|
+| 150 au repos, niveau 0 | 8,6 | 7,0 | |
+| 150 en course, niveau 0 | 8,0 | 8,3 | 5 |
+| 150 en course, niveau 0, **toutes** les zones suivies | 13,3 | 9,5 | |
+| mélange 30 niveau 0 + 70 niveau 1 + 50 niveau 2, avec zones | 7,1 | 3,7 | 4 |
+
+Le coût d'un tick se partage entre l'`AnimationTree` (environ 19 µs par unité), la logique d'état en GDScript (environ 15 µs), les sockets et les zones. La cible niveau 0 à 5 ms n'est pas atteinte (8,3 ms) ; elle n'a de sens que pour une foule entière au niveau 0, ce qui n'arrivera pas. Le bench « 150 soldats » reste à faire en phase 3.
+
+**Hypothèses de lecture à confirmer à l'intégration** :
+1. `Unit._ready` appelle `bind_unit` **avant** `hitboxes.collect()` (c'est le cas) et ne pose pas `set_active(true)` sur les zones en dehors du respawn.
+2. `is_sprinting` existe sur `Unit` (le visuel l'utilise ; sinon il lit la vitesse).
+3. Les valeurs de `combat_state` et `attack_kind` sont comparées comme des entiers dans l'ordre du §5.1 (`IDLE`=0 … `DEAD`=8 ; `LIGHT`=0, `HEAVY`=1).
+4. L'intégration remplace le nœud `Visual` de `unit.tscn` par `unit_visual.tscn` : les tests de la simulation qui lisent des nœuds du visuel greybox (`Body`, `torso`...) ou supposent les zones toujours sur la couche 4 sont à réécrire.
+5. La fusion avec la branche de la simulation a un conflit trivial dans `project.godot` (noms des couches 3, 4 et 5 : garder les trois).
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.

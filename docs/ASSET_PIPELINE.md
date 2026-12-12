@@ -128,19 +128,42 @@ Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_br
   - **Machine** : il tourne sur le PC maison (Python 3.11, PyTorch, GPU).
   - **Licence des poids** pré-entraînés (Hugging Face `VAST-AI/UniRig`) : à vérifier avant le premier usage.
 - **Sources gratuites** :
-  - **Quaternius**, *Universal Animation Library* (CC0).
+  - **Quaternius**, *Universal Animation Library* 1 et 2 (CC0) : **retenues en phase 2** (voir la liste ci-dessous).
   - **Mixamo** : gratuit avec un compte Adobe, libre de droits, mais en simple maintenance. On récupère ce qu'il faut tôt.
   - **Animation faite main dans Blender** pour les attaques spécifiques.
-- **Liste des animations V1**, à figer en phase 2 :
+- **Retargeting réalisé en phase 2** : le mannequin provisoire et les animations des deux bibliothèques Quaternius sont rattachés au profil `SkeletonProfileHumanoid` de Godot par une `BoneMap` (un squelette `GeneralSkeleton`, des pistes `%GeneralSkeleton:<Os du profil>`). Un nouveau squelette (Mixamo, soldat MPFB2 de la phase 4) n'a besoin que de sa propre `BoneMap` et des mêmes options d'import : ses animations joueront sur le même profil, et celles de la bibliothèque joueront sur lui.
+- **Commandes** (depuis le dossier du projet, voir `tools/`) :
+  1. `python3 -I tools/fetch_animation_assets.py <dossier_temporaire>` : télécharge les deux archives CC0 (miroir OpenGameArt), **vérifie leur SHA-256** (épinglé dans le script), les extrait sans suivre de chemin suspect, puis **copie elle-même** `ual1.glb`, `ual2.glb` dans `assets/animations/source/` et `mannequin.glb` dans `assets/models/characters/mannequin/` (le mannequin est celui de la bibliothèque 2, sans ses animations à l'import).
+  2. `assets/animations/source/` est **hors dépôt** (`.gitignore`) : les sources brutes se retéléchargent à volonté. Restent dans Git (LFS) : `mannequin.glb` et `humanoid_v1.res`, qui suffisent à jouer le jeu. L'historique ancien contient encore les deux `.glb` bruts ; les purger (réécriture d'historique) est une décision du propriétaire du dépôt.
+  3. `godot --headless --path . --import`, puis `godot --headless --path . --script res://tools/setup_mannequin_import.gd` (écrit les `BoneMap` et les options d'import), puis `godot --headless --path . --import` de nouveau.
+  4. `godot --headless --path . --script res://tools/build_animation_library.gd` : assemble `assets/animations/humanoid_v1.res` (découpe, enchaînement de clips, suppression du mouvement du `Root`). Le tableau `CLIPS` du script est la liste ci-dessous.
+  5. Aperçu d'un clip, sans fenêtre : `tools/render_offscreen.sh run res://tools/preview/anim_sheet.tscn 20 -- --clips u1:Walk,v1:attack_light_1 --out <dossier>`.
+- **Liste des animations V1 (figée le 12/12/2026)**. Source : Quaternius, *Universal Animation Library* 1 (**UAL1**) et 2 (**UAL2**), versions *Standard*, licence **CC0** (vérifiée dans `License.txt` des archives et sur les pages quaternius.com / OpenGameArt). Les noms de clips ci-dessous sont ceux de `humanoid_v1.res`. **Couverte** = la source fait ce qu'on veut ; **approchée** = on prend la plus proche, avec le repli indiqué ; **manquante** = rien de convenable, solution notée.
 
-| Catégorie | Animations |
-|---|---|
-| Locomotion | Repos, marche dans 8 directions, course, sprint, accroupi (repos et marche), saut (départ, chute, réception) |
-| Épée et bouclier | 3 attaques légères enchaînées, attaque lourde (charge puis frappe), blocage (entrée, maintien, impact), esquive dans 4 directions, coup de bouclier |
-| Arc | Encocher, bander, maintenir, tirer |
-| Arbalète | Viser, tirer, recharger |
-| Réactions | Touché (avant, arrière, côtés), étourdi, mort (ensuite le ragdoll prend le relais) |
-| Divers | Ramasser, ouvrir un coffre, gestes d'ordre (en avant, halte, repli), cri de ralliement |
+| Catégorie | Animation (clip) | Source (fichier, clip, licence) | État et repli |
+|---|---|---|---|
+| Locomotion | Repos (`idle`, `idle_armed`) | UAL1 `Idle_Loop`, `Sword_Idle` (CC0) | Couverte. Le repos armé est la garde de combat. |
+| Locomotion | Marche, 8 directions (`walk`) | UAL1 `Walk_Loop` (CC0) | **Approchée** : seule la marche avant existe. Arrière = clip joué à l'envers. Côtés et diagonales = marche avant avec torsion du bassin (`StrafeTwistModifier`) et blend space 2D. Manquantes : vrais pas chassés. Solution : Mixamo ou Blender en phase 4. |
+| Locomotion | Course, 8 directions (`run`) | UAL1 `Jog_Fwd_Loop` (CC0) | **Approchée**, même repli que la marche. |
+| Locomotion | Sprint (`sprint`) | UAL1 `Sprint_Loop` (CC0) | Couverte (avant seulement ; torsion du bassin pour les côtés). |
+| Locomotion | Accroupi : repos, marche (`crouch_idle`, `crouch_walk`) | UAL1 `Crouch_Idle_Loop`, `Crouch_Fwd_Loop` (CC0) | Couverte pour l'avant ; autres directions par torsion du bassin. |
+| Locomotion | Saut : départ, chute, réception (`jump_start`, `jump_fall`, `jump_land`) | UAL1 `Jump_Start` (tranche 0,10 à 0,55 s), `Jump_Loop`, `Jump_Land` (CC0) | Couverte. |
+| Épée et bouclier | Attaque légère 1, 2, 3 (`attack_light_1..3`) | UAL2 `Sword_Regular_A` + `A_Rec`, `Sword_Regular_B` + `B_Rec`, `Sword_Regular_C` (CC0) | Couverte. Mouvements amples d'arts martiaux, épée en main ; la durée vient de l'arme (voir TECH §5.2). |
+| Épée et bouclier | Attaque lourde : charge, maintien, frappe (`attack_heavy`) | UAL1 `Sword_Attack` (CC0) | **Approchée** : un seul clip, découpé en temps (charge 0 à 0,30 s, maintien = pose figée à 0,30 s, frappe 0,30 à 1,53 s). Pas de maintien animé (tremblement). |
+| Épée et bouclier | Blocage : entrée, maintien, impact (`block_enter`, `block_hold`, `block_impact`) | UAL2 `Sword_Block` (0 à 0,40 s ; 0,25 à 0,80 s), `Idle_Shield_Loop` (CC0) | **Approchée** : l'impact est un tressaillement du clip d'entrée, pas un clip propre. |
+| Épée et bouclier | Esquive, 4 directions (`dodge_roll`) | UAL1 `Roll` (CC0) | **Approchée** : une seule roulade, tournée vers la direction voulue. `Sword_Dash_RM` et `Shield_Dash_RM` (UAL2) existent mais ne servent pas. Manquants : pas de côté et saut arrière. |
+| Épée et bouclier | Coup de bouclier (`shield_bash`) | UAL2 `Shield_OneShot` (CC0) | Couverte. Prête dans l'`AnimationTree`, mais aucune commande ne la déclenche encore (compétence de l'épéiste, phase 5). |
+| Arc | Encocher, bander, maintenir, tirer | — | **Manquante** (phase 5). Ni UAL1 ni UAL2 n'ont d'animation d'arc. Solution : Mixamo (arc) ou Blender (Rigify). |
+| Arbalète | Viser, tirer, recharger | UAL1 `Pistol_Aim_Neutral/Up/Down`, `Pistol_Shoot`, `Pistol_Reload` (CC0) | **Approchée**, non importée en phase 2 : les clips pistolet servent de base provisoire. Solution : Mixamo (phase 5). |
+| Réactions | Touché devant (`hit_front`), à la tête (`hit_head`) | UAL1 `Hit_Chest`, `Hit_Head` (CC0) | Couverte. |
+| Réactions | Touché derrière (`hit_back`) | UAL2 `Hit_Knockback` (0 à 0,22 s) (CC0) | **Approchée** : début du clip de projection (le corps se plie en avant). |
+| Réactions | Touché sur les côtés | UAL1 `Hit_Head` (CC0) | **Approchée** : même clip pour la gauche et la droite. Manquants : vrais clips latéraux. |
+| Réactions | Étourdi (`stunned`) | UAL2 `Idle_Shield_Break` (CC0) | **Approchée** : titube bouclier en avant. |
+| Réactions | Mort (`death`), puis ragdoll | UAL1 `Death01` (CC0) | Couverte : 0,45 s de chute, puis `start_ragdoll` (réglage `death_ragdoll_delay`). |
+| Divers | Ramasser (`pickup`) | UAL1 `PickUp_Table` (CC0) | Couverte (importée, pas encore utilisée). |
+| Divers | Ouvrir un coffre (`chest_open`) | UAL2 `Chest_Open` (CC0) | Couverte (importée, pas encore utilisée). |
+| Divers | Geste d'ordre (`order_call`) | UAL2 `Idle_Rail_Call` (CC0) | **Approchée** : un seul geste d'appel. **Manquants** : en avant, halte, repli. |
+| Divers | Cri de ralliement | — | **Manquante** : solution provisoire, `order_call`. |
 
 ## 5. Effets visuels (Effekseer)
 
