@@ -48,6 +48,8 @@ signal controller_changed(controller: UnitController)
 var look_yaw: float = 0.0
 var look_pitch: float = 0.0
 var sim_tick: int = 0
+## Global round (CombatResolver.tick) in which this unit last ticked: lets the resolver notice a second tick before end_tick().
+var round_seen: int = -1
 var last_command: UnitCommand = UnitCommand.new()
 var controller: UnitController
 ## Problems found when the unit was built (see validate_setup). Empty = the visual is complete.

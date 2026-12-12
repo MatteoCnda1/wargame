@@ -492,6 +492,53 @@ func _visible_points(camera_position: Vector3, me: Unit, enemy: Unit) -> Diction
 	return seen
 
 
+func test_the_head_socket_stays_inside_the_capsule_in_every_move() -> bool:
+	# The first person camera sits on the head socket: it must never leave the 35 cm capsule, or
+	# the lens goes through a wall during a stagger, a dodge or a blow.
+	var limit := 0.35 - 0.05
+	var worst := 0.0
+	var scripts: Dictionary = {
+		"light blows": ScriptedController.new().attack(2).attack(30).attack(60),
+		"heavy blow": ScriptedController.new().attack(2, 60),
+		"dodge forward": ScriptedController.new().dodge(2, Vector2(0.0, -1.0)),
+		"dodge back": ScriptedController.new().dodge(2, Vector2(0.0, 1.0)),
+		"dodge left": ScriptedController.new().dodge(2, Vector2(-1.0, 0.0)),
+		"dodge right": ScriptedController.new().dodge(2, Vector2(1.0, 0.0)),
+		"block": ScriptedController.new().block(2, true),
+	}
+	for key: String in scripts:
+		var unit := _unit(scripts[key] as UnitController)
+		var units: Array[Unit] = [unit]
+		for i: int in 160:
+			fx.step(units)
+			var head := unit.get_socket(&"head").global_position - unit.global_position
+			worst = maxf(worst, Vector2(head.x, head.z).length())
+			if Vector2(head.x, head.z).length() > limit:
+				check(false, "%s: the head left the capsule at tick %d (%.2f m)" % [key, i, Vector2(head.x, head.z).length()])
+				break
+		unit.free()
+	# Staggered by a heavy blow.
+	var tough := UnitStats.new()
+	tough.max_health = 1000.0
+	_lane += 1
+	var victim := fx.spawn(Vector3(-2500.0 + float(_lane) * 20.0, 0.0, 0.0), 0.0, 900 + _lane, ScriptedController.new(), 0, tough)
+	var attacker := _unit(ScriptedController.new())
+	var pair: Array[Unit] = [victim, attacker]
+	fx.step(pair, 3)
+	victim.combat.receive_hit(attacker, Unit.Zone.TORSO, Vector3.ZERO, Vector3.FORWARD, Unit.AttackKind.HEAVY, 0, attacker.equipment.weapon)
+	fx.step(pair)
+	check_eq(victim.combat_state, Unit.CombatState.STAGGERED, "the heavy blow staggers")
+	for i: int in 60:
+		fx.step(pair)
+		var head := victim.get_socket(&"head").global_position - victim.global_position
+		worst = maxf(worst, Vector2(head.x, head.z).length())
+		check(Vector2(head.x, head.z).length() <= limit, "stagger: the head stays inside the capsule (tick %d)" % i)
+	check(worst > 0.1, "the lean is really exercised (%.2f m)" % worst)
+	victim.free()
+	attacker.free()
+	return true
+
+
 func test_the_opponent_stays_readable_over_the_shoulder_at_contact() -> bool:
 	# The phase 2 criterion: readable in third person. Looking straight ahead, with the opponent
 	# at sword distance, its head and chest are not hidden behind the player's own body.

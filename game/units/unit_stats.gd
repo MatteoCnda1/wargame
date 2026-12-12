@@ -65,8 +65,11 @@ extends Resource
 ## The `landed` signal needs at least this many ticks in the air.
 @export var landing_min_air_ticks: int = 4
 ## Distance (m) the body is glued down to the floor when walking down a slope (CharacterBody3D
-## floor_snap_length). A fast sprint down a steep slope needs more than the engine default of 0.1.
-@export var floor_snap_length: float = 0.3
+## floor_snap_length): the engine default.
+@export var floor_snap_length: float = 0.1
+## The same while sprinting: at 44 degrees the floor drops 10 cm per tick at the sprint speed, so
+## the default lets go of the ground. A longer snap costs more per move, hence sprint only.
+@export var sprint_floor_snap_length: float = 0.3
 
 @export_group("Movement thresholds")
 ## Sprinting needs at least this much forward input (0..1).

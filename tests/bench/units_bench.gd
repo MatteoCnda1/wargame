@@ -53,6 +53,7 @@ func _run_scenario(scenario: String) -> void:
 	Unit.profiling = true
 	Unit.profile_usec = 0
 	Unit.profile_ticks = 0
+	_reset_resolver_profile()
 	var monitor_sum := 0.0
 	var monitor_max := 0.0
 	var hits: Array[int] = [0]
@@ -125,3 +126,8 @@ func _resolver_ms() -> float:
 	if script == null:
 		return -1.0
 	return float(script.get("profile_usec")) / 1000.0 / float(MEASURED_TICKS)
+
+
+func _reset_resolver_profile() -> void:
+	if ResourceLoader.exists("res://game/combat/combat_resolver.gd"):
+		(load("res://game/combat/combat_resolver.gd") as GDScript).set("profile_usec", 0)

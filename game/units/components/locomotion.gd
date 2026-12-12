@@ -78,6 +78,7 @@ func tick(cmd: UnitCommand) -> void:
 		_air_ticks = 0
 		return
 	unit.velocity = Vector3(horizontal.x, vertical, horizontal.y)
+	unit.floor_snap_length = stats.sprint_floor_snap_length if is_sprinting else stats.floor_snap_length
 	unit.move_and_slide()
 	_after_move(vertical)
 

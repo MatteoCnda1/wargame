@@ -40,7 +40,6 @@ static var tick: int = 0
 static var profile_usec: int = 0
 
 static var _queue: Array[PendingHit] = []
-static var _ticked: Dictionary = {}
 static var _sequence: int = 0
 static var _node: CombatResolver
 
@@ -58,10 +57,10 @@ static func ensure(scene_tree: SceneTree) -> void:
 
 ## Called at the start of every unit tick (fallback round detection, see the header).
 static func begin_unit_tick(unit: Unit) -> void:
-	var id := unit.get_instance_id()
-	if _ticked.has(id):
+	# One integer per unit instead of a set: this runs for every unit, every tick.
+	if unit.round_seen == tick:
 		end_tick()
-	_ticked[id] = true
+	unit.round_seen = tick
 
 
 static func queue_hit(hit: PendingHit) -> void:
@@ -72,7 +71,6 @@ static func queue_hit(hit: PendingHit) -> void:
 
 ## Closes the current round: resolves the queued hits and moves the global tick forward.
 static func end_tick() -> void:
-	_ticked.clear()
 	if _queue.is_empty():
 		tick += 1
 		return
@@ -94,7 +92,7 @@ static func end_tick() -> void:
 ## Forgets everything pending (tests that free their units between scenarios).
 static func reset() -> void:
 	_queue.clear()
-	_ticked.clear()
+	tick += 1 # every unit counts as not yet ticked in the new round
 
 
 static func pending_count() -> int:

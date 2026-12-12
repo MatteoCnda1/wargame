@@ -10,6 +10,8 @@ var _player_label: Label
 var _dummy_label: Label
 var _help: Label
 var _bars: Dictionary = {}
+var _hit_label: Label
+var _hit_tween: Tween
 
 
 func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_help: bool) -> void:
@@ -35,6 +37,16 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	d_hp.anchor_right = 1.0
 	d_hp.offset_left = -300
 	d_hp.offset_right = -20
+	_hit_label = _label(root, Vector2(0, 0))
+	_hit_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hit_label.anchor_left = 0.5
+	_hit_label.anchor_right = 0.5
+	_hit_label.offset_left = -150
+	_hit_label.offset_right = 150
+	_hit_label.offset_top = 120
+	_hit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hit_label.add_theme_font_size_override("font_size", 30)
+	_hit_label.modulate.a = 0.0
 	_help = _label(root, Vector2(20, 0))
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
@@ -44,6 +56,16 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_help.text = "WASD / ZQSD  move      Shift  sprint      Space  jump      Ctrl  crouch      Caps Lock  walk/run\n" \
 		+ "Left click  light attack (x3 chain), hold = heavy      Right click  block      Alt + direction  dodge\n" \
 		+ "V  first / third person      F6  cycle dummy armor      F7  dummy blocks      Esc  release mouse"
+
+
+## Damage text above the crosshair, for impacts too close to the camera for a world label.
+func show_hit_text(text: String, color: Color) -> void:
+	_hit_label.text = text
+	_hit_label.modulate = color
+	if _hit_tween != null:
+		_hit_tween.kill()
+	_hit_tween = create_tween()
+	_hit_tween.tween_property(_hit_label, "modulate:a", 0.0, 0.7).set_delay(0.3)
 
 
 func _label(parent: Control, pos: Vector2) -> Label:

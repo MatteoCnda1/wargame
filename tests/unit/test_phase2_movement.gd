@@ -221,7 +221,7 @@ func test_a_sprint_down_a_steep_slope_stays_on_the_ground() -> bool:
 		var ramp := _ramp(start, 44.0)
 		var stats := UnitStats.new()
 		if snap > 0.0:
-			stats.floor_snap_length = snap
+			stats.sprint_floor_snap_length = snap
 		var unit := fx.spawn(start + Vector3(0.0, 0.05, 0.0), 0.0, 700 + _lane, ScriptedController.new().move(0, Vector2(0.0, 1.0)).sprint(0, true), 0, stats, false)
 		var landings: Array[int] = [0]
 		unit.landed.connect(func(_speed: float) -> void: landings[0] += 1)
@@ -234,7 +234,7 @@ func test_a_sprint_down_a_steep_slope_stays_on_the_ground() -> bool:
 		unit.free()
 		ramp.free()
 	check(results[0.1][0] > 10, "with the engine default snap length the unit loses the ground (%d ticks airborne)" % results[0.1][0])
-	check_eq(results[0.3][0], 0, "with a 0.3 m snap length it never leaves the slope")
+	check_eq(results[0.3][0], 0, "with a 0.3 m sprint snap length it never leaves the slope")
 	check_eq(results[0.3][1], 0, "and never reports a landing")
 	check_eq(results[-1.0][0], 0, "the default of the stats is the 0.3 m one")
 	check(results[-1.0][2] < 0.05, "at full sprint speed all the way down")
