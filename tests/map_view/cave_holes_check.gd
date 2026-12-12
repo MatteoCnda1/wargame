@@ -12,6 +12,7 @@ const MAGENTA := Color(1.0, 0.0, 1.0)
 ## Grass blades make the skyline ragged: magenta this close under the highest
 ## non-magenta pixel of a column (in pixels) is not counted.
 const SKYLINE_BAND := 30
+const SKY_REACH := 6
 ## Views per opening: out of the opening along its axis, to its right, height
 ## above the ground, height aimed at (the middle of the opening when absent).
 const VIEWS := "2.5,0,1.7,1.2;4,-2.5,1.4,1.5;4,2.5,1.4,1.5;7,0,1.7,2;7,-4,1.7,2;7,4,1.7,2;12,0,1.7,2"
@@ -29,6 +30,7 @@ var _views_per_opening := 1
 
 func _prepare(map: Node) -> void:
 	ground_relative = true
+	aim_absolute = true
 	for name in _arg("--hide", "").split(",", false):
 		for node in map.find_children(name + "*", "Node3D", true, false):
 			(node as Node3D).visible = false
@@ -48,7 +50,7 @@ func _prepare(map: Node) -> void:
 			for view in _arg("--views", VIEWS).split(";", false):
 				var v := view.split_floats(",")
 				var at := mouth + out * v[0] + side * v[1]
-				points.append_array([Vector3(at.x, v[2], at.z), Vector3(mouth.x, v[3], mouth.z)])
+				points.append_array([Vector3(at.x, v[2], at.z), Vector3(mouth.x, mouth.y + v[3], mouth.z)])
 	viewpoints = points
 	# Flat background, nothing that changes a pixel's color.
 	for world_env in map.find_children("*", "WorldEnvironment", true, false):
@@ -153,9 +155,19 @@ static func count_holes(image: Image) -> PackedVector2Array:
 			if magenta[p] == 0:
 				if first_rock < 0:
 					first_rock = y
-			elif first_rock >= 0 and y - first_rock > SKYLINE_BAND and sky[p] == 0:
+			elif first_rock >= 0 and y - first_rock > SKYLINE_BAND and sky[p] == 0 and not _near_sky(sky, w, h, x, y):
 				holes.append(Vector2(x, y))
 	return holes
+
+
+## True when a pixel of the sky lies within SKY_REACH pixels (blades of grass
+## on the skyline close the sky around a gap of a pixel or two).
+static func _near_sky(sky: PackedByteArray, w: int, h: int, x: int, y: int) -> bool:
+	for yy in range(maxi(y - SKY_REACH, 0), mini(y + SKY_REACH, h - 1) + 1):
+		for xx in range(maxi(x - SKY_REACH, 0), mini(x + SKY_REACH, w - 1) + 1):
+			if sky[yy * w + xx] == 1:
+				return true
+	return false
 
 
 ## Debug (--paint 1): skin red, threshold floor green, tunnel floor blue, tunnel

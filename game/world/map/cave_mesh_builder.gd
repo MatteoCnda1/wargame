@@ -28,7 +28,7 @@ const OCCLUSION_START := 1.0
 const OCCLUSION_END := 14.0
 ## How far the inner edge of the rock skin overlaps the rim of the tunnel
 ## (meters), and the stand-off it takes there.
-const SKIN_OVERLAP := 0.16
+const SKIN_OVERLAP := 0.2
 ## Number of cells across the threshold floor laid in front of a styled opening.
 const THRESHOLD_COLUMNS := 8
 

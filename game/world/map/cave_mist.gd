@@ -37,7 +37,7 @@ func _ready() -> void:
 	# A little light of its own, so that it stays pale deep inside, where no
 	# sun or sky reaches it.
 	material.emission = color * 0.25
-	material.edge_fade = 0.25
+	material.edge_fade = 0.9
 	_fog.material = material
 	_fog.position = Vector3(0.0, fog_height * 0.5, (spill - depth) * 0.5)
 	add_child(_fog)

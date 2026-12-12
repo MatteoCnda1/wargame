@@ -9,6 +9,10 @@ extends Node3D
 ## the terrain collision) instead of an absolute altitude: close views stay at eye
 ## level whatever the relief.
 @export var ground_relative := false
+## When set, the aimed points (the second of each pair) are absolute altitudes
+## even if `ground_relative` is: a point inside a hill has the hill surface, not
+## its own floor, under it.
+@export var aim_absolute := false
 ## Frames to wait at each viewpoint so terrain LODs and shadows settle.
 @export var settle_frames := 45
 
@@ -32,7 +36,7 @@ func _ready() -> void:
 	for k in viewpoints.size() / 2:
 		if not only.is_empty() and not (str(k) in only.split(",")):
 			continue
-		_camera.look_at_from_position(_resolve(viewpoints[k * 2]), _resolve(viewpoints[k * 2 + 1]))
+		_camera.look_at_from_position(_resolve(viewpoints[k * 2]), viewpoints[k * 2 + 1] if aim_absolute else _resolve(viewpoints[k * 2 + 1]))
 		for f in settle_frames:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
