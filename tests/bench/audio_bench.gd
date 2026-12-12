@@ -17,14 +17,17 @@ func _initialize() -> void:
 	await process_frame
 	var hub := CombatAudio.of(self)
 	await process_frame
+	# MIN_VOICE_AGE=0 shows what the pool did before the protection of young voices (default: the budget's).
+	if OS.get_environment("MIN_VOICE_AGE") != "":
+		hub.budget.min_voice_age = float(OS.get_environment("MIN_VOICE_AGE"))
 	print("Audio bench: %d units, %d measured ticks per run, audio driver %s" % [UNIT_COUNT, MEASURED_TICKS, AudioServer.get_driver_name() if AudioServer.has_method("get_driver_name") else "?"])
 	for scenario: String in ["walking", "fighting"]:
 		var without: Dictionary = await _run(scenario, false, hub)
 		var with: Dictionary = await _run(scenario, true, hub)
 		var overhead: float = with["tick_ms"] - without["tick_ms"]
-		print("  %-9s simulate_tick %.3f ms without sound, %.3f ms with (+%.3f ms per tick) | handlers alone %.3f ms (%d calls/tick), hub.request %.3f ms (%.1f requests/tick) | %d sounds played, %d dropped, %d stolen, %d players" % [
+		print("  %-9s simulate_tick %.3f ms without sound, %.3f ms with (+%.3f ms per tick) | handlers alone %.3f ms (%d calls/tick), hub.request %.3f ms (%.1f requests/tick) | %d sounds played, %d dropped, %d stolen, %d players | footsteps: %d started, %d stolen, %d dropped" % [
 			scenario, without["tick_ms"], with["tick_ms"], overhead, with["handler_ms"], with["calls"], with["request_ms"], with["requests"],
-			with["played"], with["dropped"], with["stolen"], hub.total_players()])
+			with["played"], with["dropped"], with["stolen"], hub.total_players(), with["steps_played"], with["steps_stolen"], with["steps_dropped"]])
 	quit()
 
 
@@ -88,6 +91,9 @@ func _run(scenario: String, with_audio: bool, hub: CombatAudio) -> Dictionary:
 		"request_ms": float(hub.request_usec) / 1000.0 / float(MEASURED_TICKS),
 		"requests": float(hub.request_count) / float(MEASURED_TICKS),
 		"played": 0, "dropped": 0, "stolen": 0,
+		"steps_played": hub.stats[SoundRole.Category.FOOTSTEP]["played"],
+		"steps_stolen": hub.stats[SoundRole.Category.FOOTSTEP]["stolen"],
+		"steps_dropped": hub.stats[SoundRole.Category.FOOTSTEP]["dropped"],
 	}
 	for counters: Dictionary in hub.stats:
 		result["played"] += counters["played"]
