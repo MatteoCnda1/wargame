@@ -64,7 +64,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## the world; in first person, or when the impact is closer than HUD_TEXT_DISTANCE, the text goes
 ## to the HUD instead: a billboard right in front of the lens would cover the screen.
 func _show_damage(info: HitInfo) -> void:
-	var text := "%d%s" % [int(round(info.damage)), " (blocked)" if info.blocked else ""]
+	var text := "%d %s%s" % [int(round(info.damage)), String(Unit.Zone.keys()[info.zone]).to_lower(), " (blocked)" if info.blocked else ""]
 	var color := Color(0.55, 0.8, 1.0) if info.blocked else Color(1.0, 0.85, 0.3)
 	var camera := rig.camera
 	var close := camera != null and camera.global_position.distance_to(info.point) < HUD_TEXT_DISTANCE
