@@ -7,6 +7,8 @@ extends UnitController
 
 @export var period: int = 50
 @export var heavy_every: int = 0
+## A heavy swing is held this many ticks longer than needed: a feint (the AI must not dodge too early).
+@export var heavy_feint_ticks: int = 0
 @export var swing_distance: float = 1.55
 @export var hold_distance: float = 1.3
 
@@ -40,7 +42,7 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		_swing_count += 1
 		_next_swing = tick + period
 		if heavy_every > 0 and _swing_count % heavy_every == 0:
-			_release_at = tick + 18 + 24 + 2
+			_release_at = tick + 18 + 24 + 2 + heavy_feint_ticks
 			_next_swing = tick + period + 45
 		else:
 			_release_at = tick + 1

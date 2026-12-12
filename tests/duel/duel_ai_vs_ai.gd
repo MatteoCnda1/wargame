@@ -10,6 +10,9 @@ const SPAWN_B: Vector3 = Vector3(0.0, 0.0, -4.0)
 
 @export_enum("easy", "normal", "hard") var difficulty_a: int = 2
 @export_enum("easy", "normal", "hard") var difficulty_b: int = 1
+## Replaces the second AI by a relentless attacker (light swings, every 4th a held heavy feint):
+## shows how the first AI answers attacks, dodges and feints (see duel_ai_showcase.tscn).
+@export var scripted_attacker: bool = false
 @export var base_seed: int = 7
 ## Radians per second around the fighters (0 = fixed side view).
 @export var orbit_speed: float = 0.1
@@ -37,9 +40,23 @@ func _ready() -> void:
 		controller.rng_seed = base_seed * 100 + i
 		_controllers.append(controller)
 	duel.player.set_controller(_controllers[0])
-	var old := duel.dummy.set_controller(_controllers[1])
+	var second: UnitController = _controllers[1]
+	if scripted_attacker:
+		var attacker := DuelAttackLoopController.new()
+		attacker.period = 55
+		attacker.heavy_every = 4
+		attacker.heavy_feint_ticks = 26
+		attacker.target = duel.player
+		second = attacker
+		for unit: Unit in _fighters:
+			unit.health.max_value = 1.0e6
+			unit.health.reset()
+	var old := duel.dummy.set_controller(second)
 	if old != null:
 		old.free()
+	if scripted_attacker:
+		_controllers[1].free()
+		_controllers.remove_at(1)
 	camera = Camera3D.new()
 	camera.fov = 58.0
 	camera.far = 400.0
@@ -49,6 +66,8 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if scripted_attacker:
+		return
 	if _fighters[0].is_dead or _fighters[1].is_dead:
 		_dead_ticks += 1
 		if _dead_ticks >= RESET_PAUSE_TICKS:
@@ -62,7 +81,7 @@ func _next_round() -> void:
 	_dead_ticks = 0
 	_fighters[0].respawn(Transform3D(Basis.IDENTITY, SPAWN_A))
 	_fighters[1].respawn(Transform3D(Basis(Vector3.UP, PI), SPAWN_B))
-	for i: int in 2:
+	for i: int in _controllers.size():
 		_controllers[i].reseed(base_seed * 100 + i + _round * 17)
 	print("Round ", _round + 1)
 
