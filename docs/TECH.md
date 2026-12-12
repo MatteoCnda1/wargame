@@ -336,20 +336,22 @@ Un mort ne fait plus de pas ni de saut (`unit.is_dead`), et `respawn()` lui rend
 - **priorité** = priorité du rôle (mort 90, bruit sourd du coup mortel 85, blocage 75 à 80, impact 80, douleur 65, effort 45 à 50, pas 30, équipement 15) − 1 par mètre de distance + 100 si le son concerne **le joueur local** (ses pas, son souffle, les coups qu'il donne ou reçoit). Pool plein : le nouveau son prend la place du son en cours de plus basse priorité, ou est abandonné s'il est le moins important ;
 - **distance de coupure** par rôle (28 m pour un pas, 14 à 18 m pour l'équipement, 40 à 65 m pour les cris et les impacts) : au-delà, rien n'est alloué, et `UnitAudio` teste la portée avant même de demander ;
 - **pool réutilisé** : aucun lecteur créé par son ; un lecteur n'est créé qu'une fois, jusqu'au plafond de sa catégorie ;
-- **format WAV** : démarrer un Ogg coûte environ 300 µs (décodeur), un WAV moins de 1 µs.
+- **format WAV** : démarrer un Ogg coûte environ 300 µs (décodeur), un WAV (importé en QOA) moins de 1 µs ;
+- **voix jeune protégée** : un son joué depuis moins de `AudioBudget.min_voice_age` (100 ms) n'est jamais volé. Sans cela, avec 150 marcheurs, 1 087 pas sur 1 427 lancés étaient volés après environ 70 ms ; avec, aucun pas n'est volé (les pas qui n'ont pas de voix libre sont refusés) ;
+- **réglages hors du code** : hauteurs d'émission, décibels de frottement et de réception, bonus de priorité, variation du souffle (`UnitSoundSet`), vitesse du ducking et âge minimum (`AudioBudget`), chemin du budget (réglage de projet `wargame/audio/budget`).
 
 **Mesure** (`tests/bench/audio_bench.gd`, headless, pilote audio Dummy, 150 unités greybox, 300 ticks, portée à l'écouteur à 10 m) :
 
 | Scénario | Coût des gestionnaires de `UnitAudio` (par tick de 16,7 ms) | dont demandes au hub | Demandes par tick | Lecteurs créés |
 |---|---|---|---|---|
-| 150 unités qui marchent | 0,14 ms | 0,09 ms | 7,5 | 20 |
+| 150 unités qui marchent | 0,13 ms | 0,08 ms | 7,5 | 20 |
 | 75 paires qui se battent (blocs et coups) | 0,05 ms | 0,03 ms | 3,4 | 56 |
 
 Le simulate_tick des unités reste à 4 à 5 ms dans les deux cas avec ou sans le nœud `Audio` (l'écart mesuré est dans le bruit). Le mixage lui-même tourne sur le fil audio et est borné par les 56 lecteurs. Avec le pilote Dummy, il n'y a pas de coût matériel : à reconfirmer avec un vrai pilote sur la machine de jeu.
 
 **Écouteur et joueur local** : `UnitCameraRig` crée une `Camera3D` courante, et Godot place l'écouteur sur la caméra courante (pas d'`AudioListener3D` nécessaire). Le test `test_the_listener_follows_the_camera_in_both_views` vérifie, en 1re et en 3e personne, que `CombatAudio.listener_position()` est la position de la caméra. Le joueur local (`controller.is_local_player()`) entend ses pas (+3 dB), son souffle (+5 dB) et ses cris (+2 dB) plus fort ; à la 3e personne la caméra est à 3,2 m, le bonus compense.
 
-**Tests** : `tests/unit/test_phase2_audio.gd` (817 vérifications) : bus, chargement de tous les sons et de toutes les ressources (aucun fichier orphelin ni manquant), classification des armures et boucliers, choix de l'impact par armure, type de dégât et zone, un seul son par coup paré, mort (cri puis chute), swing au passage en `ACTIVE`, saut et réception, souffle lié à l'endurance, mort sans pas, portée, joueur local, écouteur, vol de voix, ducking, et 150 unités sous le plafond.
+**Tests** : `tests/unit/test_phase2_audio.gd` (920 vérifications) : bus, chargement de tous les sons et de toutes les ressources (aucun fichier orphelin ni manquant), classification des armures et boucliers (matériau déclaré dans les données), choix de l'impact par armure, type de dégât et zone touchée, un duel complet dans la vraie simulation (touché, paré, mortel, paré-mortel), voix du joueur local, durée de vie du hub et changement de scène, contrôle des fichiers préparés (souffles propres, parades métal à l'heure), un seul son par coup paré, mort (cri puis chute), swing au passage en `ACTIVE`, saut et réception, souffle lié à l'endurance, mort sans pas, portée, joueur local, écouteur, vol de voix, ducking, et 150 unités sous le plafond.
 
 ## 6. Outils de développement
 
