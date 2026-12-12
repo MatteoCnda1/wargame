@@ -40,7 +40,7 @@ On ne change pas de version en cours de phase. Toute montée de version se déci
 
 ### 2.3 Coups au corps à corps
 
-- **Traces d'arme** : pendant la fenêtre active d'une attaque, on lance des rayons entre la position précédente et la position actuelle de la lame (de la garde à la pointe).
+- **Traces d'arme** : pendant la fenêtre active d'une attaque, la lame (de la garde à la pointe) est balayée entre sa position du tick précédent et sa position actuelle : plusieurs lames intermédiaires (`trace_substeps`) et plusieurs points le long de chaque lame (`trace_points_per_blade`). Le plus précoce des croisements gagne la zone (voir §5.1, « Traces d'arme »).
 - **Hitboxes par zone** (tête, torse, bras, jambes), attachées aux os du squelette.
 - Plus précis que de simples zones de collision, et indispensable pour le futur combat directionnel.
 
@@ -196,81 +196,147 @@ wargame/
 
 ## 5. Architecture d'une unité
 
-La même scène sert au joueur et aux bots. Seul le contrôleur change, ce qui permet de reprendre un soldat à la mort.
+La même scène (`game/units/unit.tscn`) sert au joueur et aux bots. Seul le contrôleur change, ce qui permet de reprendre un soldat à la mort.
 
 ```
-Unit (CharacterBody3D)
-├── Controller         PlayerController ou AIController (interchangeables)
-├── Locomotion         déplacement, sprint, saut, accroupi
+Unit (CharacterBody3D, couche 3 `units`)            game/units/unit.gd
+├── CollisionShape3D   capsule 0,35 × 1,8 m (1,2 m accroupi)
+├── Controller         PlayerController, DummyController, ScriptedController… (interchangeables)
+├── Locomotion         marche, course, sprint, saut, accroupi, pas d'esquive
 ├── Health, Stamina
-├── Equipment          arme, bouclier, armure (Resources)
-├── CombatController   états attaque / bloc / esquive, traces d'arme
-├── Hitboxes           tête, torse, bras, jambes (attachées aux os)
-└── Visual             modèle + AnimationTree (présentation uniquement)
+├── Equipment          WeaponData, ShieldData, ArmorData (Resources)
+├── CombatController   machine à états, traces d'arme (mise en file des coups), réception des coups
+├── Hitboxes           registre des `Hitbox` (Area3D, couche 4) de l'unité
+└── Visual             GreyboxVisual (provisoire) puis UnitVisual : présentation uniquement
 ```
+
+Fichiers : `game/units/` (`unit.gd`, `unit_stats.gd`, `components/`, `controllers/`, `greybox/`), `game/combat/` (données et calcul des dégâts, `HitInfo`, `Hitbox`, `CombatResolver`), `game/core/commands/unit_command.gd`, `game/camera/unit_camera_rig.gd` et `unit_camera_settings.gd`. Les `.tres` sont dans `game/data/combat/` et `game/data/units/`.
 
 **Flux d'une action** :
 
 ```
-Controller → Command → Unit (tick physique) → signaux → Visual / VFX / Audio / UI / Faveur
+Controller → UnitCommand → Unit.simulate_tick() → signaux → Visual / VFX / Audio / UI / Faveur
 ```
+
+**Un tick** (`Unit.simulate_tick()`, appelé par `_physics_process` à 60 Hz ; les durées sont comptées en ticks). Une unité morte n'exécute que `_tick_dead()` (chute, pose), puis cesse de s'exécuter une fois couchée. Une unité vivante :
+1. le contrôleur produit la commande (`produce(unit, tick)`), l'unité la nettoie (`sanitize`) et y inscrit `tick` et `unit_id` ;
+2. `look_yaw` va vers le cap demandé (vitesse de rotation limitée en `WINDUP` et `ACTIVE`, `UnitStats`), `look_pitch` est recopié, le corps est orienté ;
+3. `CombatController.tick` : trace d'arme (si l'état est `ACTIVE` : les coups trouvés sont **mis en file**, pas appliqués), lecture des appuis, machine à états ;
+4. `Locomotion.tick` : accroupi, saut, vitesse, `move_and_slide` ;
+5. `Stamina.tick` : régénération et fin d'épuisement ;
+6. `visual.advance_pose()` si le visuel le propose ;
+7. `CombatController.capture_blade()` : la lame (garde, pointe, et les lames intermédiaires que le visuel fournit) telle qu'elle est à la fin de ce tick, pour la trace du tick suivant.
+
+**Fin de tick** : une fois **toutes** les unités passées, `CombatResolver.end_tick()` applique les coups en file dans un ordre stable (trié par `unit_id` de l'attaquant, `unit_id` de la cible, identifiants d'instance des deux, puis numéro d'arrivée), émet `hit_landed` et incrémente le tick global (`CombatResolver.tick`). Trois déclencheurs : le nœud `CombatResolver` (priorité de physique 1 000 000, donc après toutes les unités de l'image), `Phase2Fixture.step()` après chaque tour dans les tests, et un filet de sécurité : une unité qui s'exécute une seconde fois avant que `end_tick()` ait été appelé ouvre un nouveau tour et vide l'ancien.
+
+**Déterminisme** : un même script de commandes, joué deux fois, donne exactement les mêmes états, coups et dégâts (testé, duel de 460 ticks). **L'ordre des unités dans l'arbre ne décide plus d'un échange simultané** : la détection (toutes les unités tracent contre les hitboxes telles qu'elles étaient à la fin du tick précédent) est séparée de l'application (`end_tick`, ordre trié). Deux coups mortels simultanés tuent les deux unités ; les tests inversent l'ordre de l'arbre et l'ordre des ticks et comparent les signaux. La **réaction** de la victime (`BLOCK_IMPACT`, `STAGGERED`) est appliquée au début de son tick suivant. `HitInfo.tick` est le tick **global** (le tour de l'`end_tick` qui a appliqué le coup). Pour la phase 10 (réseau), `CombatResolver` est le point d'entrée d'un gestionnaire de tick global : il suffira de lui donner l'horloge du serveur.
+
+**Tests sans temps réel** : une unité créée avec `auto_tick = false` n'avance que si on appelle `simulate_tick()`. Les tests de la machine à états et de l'endurance font ainsi des milliers de ticks en quelques millisecondes (`tests/unit/phase2_fixture.gd`). Les déplacements et les duels complets passent par de vraies images physiques.
 
 ### 5.1 Contrat de la phase 2 : simulation et présentation
 
-Ce contrat fixe ce qui passe entre la simulation (`Unit` et ses composants) et la présentation (`UnitVisual`, caméras, sons). Les deux côtés se construisent en parallèle et se branchent à la fin de la phase.
+Ce contrat fixe ce qui passe entre la simulation (`Unit` et ses composants) et la présentation (`UnitVisual`, caméras, sons). Les deux côtés se construisent en parallèle et se branchent à la fin de la phase. Les points marqués **(amendé)** ont été précisés ou modifiés à l'implémentation de la simulation.
+
+**Énumérations** **(amendé)** : toutes sont dans `Unit` : `Unit.CombatState`, `Unit.AttackKind` (`LIGHT`, `HEAVY`), `Unit.Zone` (`HEAD`, `TORSO`, `ARMS`, `LEGS`, dans cet ordre : c'est l'ordre des tableaux de `ArmorData` et `DamageRules`) et `Unit.DamageType` (`SLASH`, `BLUNT`, `PIERCE`).
 
 **Commande par tick** : `UnitCommand` (`game/core/commands/`), un objet de données produit par le contrôleur à chaque tick physique, puis appliqué par l'unité. C'est la forme qu'on enverra sur le réseau. Il contient :
 - `tick`, `unit_id` ;
-- `move: Vector2` : direction voulue dans le repère du regard, longueur au plus 1 ;
-- `look_yaw`, `look_pitch` : en radians, dans le repère du monde ;
-- `run`, `sprint`, `crouch` : touches maintenues ;
-- `jump`, `attack_pressed`, `attack_released`, `block`, `dodge` : appuis du tick, sauf `block` qui est maintenu ;
-- `dodge_direction: Vector2`.
+- `move: Vector2` : direction voulue dans le repère du regard (**x = droite, y = avant**), longueur au plus 1 ;
+- `look_yaw`, `look_pitch` : en radians, dans le repère du monde (yaw 0 = vers −Z, positif = vers la gauche ; pitch positif = vers le haut) ;
+- `run`, `sprint`, `crouch` : états maintenus. **(amendé)** `run` vaut `true` par défaut : c'est l'allure de base ; `false` = marche (Verr. Maj bascule). `sprint` ne fonctionne que vers l'avant, avec de l'endurance ;
+- `jump`, `attack_pressed`, `attack_released`, `block`, `dodge` : `block` est maintenu, les autres sont des impulsions d'un tick ;
+- `dodge_direction: Vector2` : ramenée par l'unité à l'une des 4 directions (aucune direction = pas en arrière).
 
-Les ordres d'escouade (phase 3) seront d'autres commandes, à part.
+L'unité relâche les entrées maintenues d'un contrôleur quand on le remplace (`attack_released` implicite). Un contrôleur ne pilote qu'une unité à la fois **(amendé)** : `set_controller` le détache de l'unité qui l'avait (`UnitController.attached_unit`) avant de le donner à la nouvelle. Les ordres d'escouade (phase 3) seront d'autres commandes, à part.
 
-**Contrôleurs** : `UnitController.produce(unit, tick) -> UnitCommand`.
-- `PlayerController` lit les actions de l'InputMap (touches physiques, §11 du GDD).
-- `DummyController` ne fait rien, ou bloque.
+**Contrôleurs** **(amendé)** : `UnitController` est un `Node`, enfant `Controller` de l'unité. `produce(unit, tick) -> UnitCommand`, `on_attached(unit)`, `on_detached(unit)`. On le change avec `Unit.set_controller(c)`, qui rend l'ancien (non libéré) et émet `controller_changed`.
+- `PlayerController` lit les actions de l'InputMap (touches physiques, §11 du GDD) et la souris (`look_yaw`/`look_pitch`). Quand la souris est libérée (Échap) pendant qu'un coup est tenu, le relâchement est envoyé (sinon le coup devenait lourd) ; le clic qui recapture la souris n'est pas une attaque. Actions : `move_forward`, `move_back`, `move_left`, `move_right`, `attack`, `block`, `dodge`, `sprint`, `jump`, `crouch`, `walk_toggle`, `toggle_view`.
+- `DummyController` : immobile, `block` réglable, `face_target` optionnel.
+- `ScriptedController` rejoue des commandes datées par tick de l'unité (`move(tick, v)`, `attack(tick, maintien)`, `dodge(tick, dir)`…), pour les tests et les démos.
 - L'IA de la phase 3 sera un autre contrôleur.
-- Changer de contrôleur ne change rien d'autre à l'unité.
+- `is_local_player()` et `live_look()` servent aux caméras (voir plus bas).
 
 **État lu par la présentation** : propriétés publiques de `Unit`, en lecture seule pour la présentation.
-- Identité et mouvement : `unit_id`, `player_id`, `army_id`, `velocity`, `is_on_floor()`, `is_crouching`, `look_yaw`, `look_pitch`.
-- Combat : `combat_state` (enum `CombatState` : `IDLE`, `WINDUP`, `ACTIVE`, `RECOVERY`, `BLOCKING`, `BLOCK_IMPACT`, `DODGING`, `STAGGERED`, `DEAD`), `attack_kind` (`LIGHT` ou `HEAVY`), `combo_index` (0, 1 ou 2), `state_progress` (0 à 1 dans l'état courant), `dodge_direction`.
-- Ressources : `health`, `stamina`.
+- Identité et mouvement : `unit_id`, `player_id`, `army_id`, `velocity`, `is_on_floor()`, `is_crouching`, `is_sprinting`, `look_yaw`, `look_pitch`, `sim_tick`, `last_command`.
+- Combat : `combat_state`, `attack_kind`, `combo_index` (0, 1 ou 2 ; 0 pour une lourde), `state_progress`, `dodge_direction`, `is_dead`. **(amendé)** `is_airborne` (propriété : plus de `airborne_grace_ticks` sans contact avec le sol), `is_settled` (cadavre couché, plus simulé), `setup_errors` (voir « Vérification du montage »).
+- Ressources : `health_value`, `stamina_value` (et `health.max_value`, `stamina.max_value`, `stamina.exhausted`).
+
+**Durée des états et `state_progress`** **(amendé)** : un état de durée D est observé à la fin d'exactement D ticks. `state_progress` vaut `(ticks écoulés + 1) / D` : il vaut 1/D au premier tick et **exactement 1,0 au dernier**. États sans durée fixe : `IDLE` (progress 0), `BLOCKING` (monte jusqu'à 1,0 en `raise_ticks`, puis reste à 1,0), `WINDUP` d'une attaque tenue (reste à 1,0 en attendant le relâchement), `DEAD` (1,0). **Attaque lourde (amendé)** : une attaque légère tenue au-delà du seuil devient lourde. `attack_started(LIGHT, i)` n'est émis qu'**une fois**, à l'appui. Au tick du seuil, dans cet ordre : `attack_kind` passe à `HEAVY` et `combo_index` à 0 ; l'endurance du supplément est dépensée (`stamina_changed`) ; `state_ticks` repart de 0 (donc `state_progress` vaut 1/D du `WINDUP` lourd à la fin de ce tick, depuis la pose levée du `WINDUP` léger) ; puis `attack_upgraded(HEAVY)` est émis. `combat_state` reste `WINDUP` : aucun `combat_state_changed`. Un combattant épuisé ne charge pas : le coup part en léger.
 
 **Signaux de `Unit`** :
-- `combat_state_changed(state)` ;
-- `attack_started(kind, combo_index)` ;
-- `hit_landed(info)` et `hit_received(info)`, où `info` est un `HitInfo` : attaquant, cible, zone, type de dégât, dégâts, point, direction, bloqué ou non ;
-- `blocked(info)` ;
-- `jumped`, `landed(fall_speed)`, `footstep(foot)` ;
+- `combat_state_changed(state)` (émis aussi quand un état est ré-entré, par exemple un second `BLOCK_IMPACT`) ;
+- `attack_started(kind, combo_index)`, une seule fois par attaque ;
+- `attack_upgraded(kind)` **(nouveau)** : l'attaque légère tenue devient lourde (voir ci-dessus) ;
+- `hit_landed(info)` et `hit_received(info)`, où `info` est un `HitInfo` : `tick` (**tick global** `CombatResolver.tick`, le même pour tous les coups d'un tour), `attacker`, `target`, `zone`, `damage_type`, `damage`, `point`, `direction`, `blocked`, `attack_kind`, `combo_index`, et **(amendé)** `block_broken` (garde cassée par ce coup) et `lethal` ;
+- `blocked(info)` (le coup a été paré, garde cassée ou non, **y compris un coup mortel paré**) ;
+- `jumped`, `landed(fall_speed)`, `footstep(foot)` (0 ou 1, en alternance) ;
 - `health_changed(value, max)`, `stamina_changed(value, max)`, `exhausted` ;
-- `died(info)`.
+- `died(info)` (`info` est nul pour une mort sans coup, `Unit.combat.kill()`) ;
+- `controller_changed(controller)`.
 
-**Ce que la présentation fournit** (`UnitVisual`, `game/units/visual/`) :
-- `get_socket(name) -> Node3D`, avec au moins `weapon_r` (main droite), `shield_l` (avant-bras gauche) et `head` (yeux, pour la caméra à la 1re personne) ;
-- `weapon_trace_points() -> Array[Node3D]` : garde et pointe de la lame, suivis par les traces d'arme ;
-- `hitbox_bones() -> Dictionary` : nom d'os → zone (`HEAD`, `TORSO`, `ARMS`, `LEGS`) ;
-- `start_ragdoll(impulse: Vector3)`.
+**Ce que la présentation fournit** **(amendé)** (`UnitVisual`, `game/units/visual/`) : le visuel est le nœud enfant **`Visual`** de la scène `Unit`. Signatures exactes :
+- `bind_unit(unit: Unit) -> void` : **obligatoire**, appelé une fois dans le `_ready` de l'unité. Le visuel s'abonne aux signaux, lit l'état, et **crée ses nœuds `Hitbox` avant de rendre la main** (champ `zone` de type `Unit.Zone`, au moins une par zone). L'unité les collecte juste après : il n'y a pas d'autre voie (l'ancienne alternative « ou `Hitboxes` les construira » est supprimée) ;
+- `get_socket(socket_name: StringName) -> Node3D` : **obligatoire**. Au moins `weapon_r` (main droite), `shield_l` (avant-bras gauche) et `head` (yeux) ;
+- `weapon_trace_points() -> Array[Node3D]` : **obligatoire**, **[garde, pointe]** de la lame. Après `advance_pose()`, ces points reflètent l'état du tick : un visuel qui avancerait seul dans son `_physics_process` ne convient pas aux tests pas à pas ;
+- `advance_pose() -> void` : appelé à la fin de chaque tick de l'unité. Le `GreyboxVisual` y calcule sa pose ; le vrai visuel peut y appeler `AnimationTree.advance(delta)` ;
+- `set_first_person(enabled: bool) -> void` : la caméra le demande pour cacher le corps (pas les bras ni l'arme) ;
+- `reset_visual() -> void` : appelé après `Unit.respawn()` ; **arrête le ragdoll** et remet la pose ;
+- `start_ragdoll(impulse: Vector3) -> void` : le visuel le lance lui-même sur `died` (jamais sur l'état `DEAD`) ;
+- `weapon_blade_samples(count: int) -> PackedVector3Array` : **optionnel**. `count` lames entre la pose du tick précédent et celle-ci, en positions du monde, [garde, pointe] × `count`, de la plus ancienne à la plus récente (suivant la vraie trajectoire de l'animation). Sans cette méthode, l'unité interpole elle-même la lame (rotation de la direction) ;
+- `hitbox_bones() -> Dictionary` : nom d'os → zone, pour la documentation et les outils.
 
-L'`AnimationTree` tourne en mode physique (`callback_mode_process = PHYSICS`), pour que la lame soit au même endroit à chaque tick, quelle que soit l'image affichée.
+**Orientation** : l'unité oriente le corps (`rotation.y = look_yaw`) ; le visuel ne réapplique jamais le cap. **Durée** : le visuel lit `Unit.state_progress`, jamais son propre chronomètre. **Allonge** : la portée est une donnée d'équilibrage ; `WeaponData` (`grip_length`, `blade_length`) fait foi et le visuel place `TraceGuard` et `TraceTip` à partir de ces deux valeurs. L'`AnimationTree` tourne en mode physique (`callback_mode_process = PHYSICS`), pour que la lame soit au même endroit à chaque tick.
+
+**Vérification du montage** : à la fin de son `_ready`, l'unité vérifie (`validate_setup()`, résultat dans `setup_errors`, `push_error` si `Unit.report_setup_errors`) : un `Visual` avec `get_socket`, un socket `head`, au moins une `Hitbox` par zone, et deux points de trace si l'unité a une arme. Sans cela, une unité sans hitbox ou sans points de trace ne serait signalée par rien. Une attaque qui se déclenche sans lame valide le signale aussi, une fois.
+
+**Ordre des signaux de la mort** **(amendé)** (coup mortel, tous émis par la victime sauf `hit_landed`) : `stamina_changed` (si le coup est paré), `health_changed`, `combat_state_changed(DEAD)`, `blocked(info)` (si paré), `hit_received(info)`, `died(info)`, puis `hit_landed(info)` chez l'attaquant. Le ragdoll démarre sur `died`, jamais sur `DEAD`. `Unit.combat.kill()` : `health_changed`, `combat_state_changed(DEAD)`, `died(null)`.
+
+**Hitboxes** **(amendé)** : une `Hitbox` (`game/combat/hitbox.gd`) est une `Area3D` sur la couche 4 (aucun masque), avec `unit` et `zone`. `Hitboxes.collect()` enregistre tous les `Hitbox` situés sous l'unité, une fois le visuel lié. Le `GreyboxVisual` les crée lui-même (tête, torse, deux bras, jambes) sur la capsule. Le vrai visuel fournira les siens sous des `BoneAttachment3D`, dans `bind_unit`. Une hitbox accroupie n'est pas redimensionnée (Jolt refuse les échelles) : le greybox abaisse ses positions.
+
+**Traces d'arme** **(amendé)** : le balayage est dense. À la fin de chaque tick passé en `WINDUP` ou `ACTIVE`, `capture_blade()` garde la lame (garde, pointe, et en `ACTIVE` les lames intermédiaires du visuel). **La trace se fait au début du tick** (avant la machine à états, l'état est encore `ACTIVE`) : pendant `ACTIVE`, la lame est balayée entre la capture précédente et la nouvelle : `trace_substeps` (4) lames, chacune avec `trace_points_per_blade` (5) points de la garde à la pointe, un rayon par point et par instant, plus un rayon le long de la lame à chaque instant. Les rayons visent la seule couche 4, avec `hit_from_inside`, en excluant les hitboxes de l'attaquant (`trace_max_targets_per_ray` cibles derrière la première, `DamageRules`). Chaque candidat porte son instant : **la zone retenue est la plus précoce réellement traversée** (à égalité, le point le plus proche de la pointe). Une cible n'est touchée qu'une fois par coup (`_hit_set` indexé par le `get_instance_id()` de l'unité touchée). Les coups trouvés sont **mis en file** puis appliqués en fin de tick (voir §5, « Fin de tick »). Les positions viennent du visuel *tel qu'il est à la fin du tick précédent* (pose et cap du tick précédent) : un décalage constant d'un tick, identique pour tous ; le texte et le code concordent. Les hitboxes sont lues à l'état du serveur physique à ce moment, c'est-à-dire à la fin du tick précédent pour toutes les unités (les tests qui font avancer les unités à la main passent par `Phase2Fixture.step()`, qui publie les transformations après chaque tour).
 
 **Couches de collision** :
-- 3 = `units` : capsules des unités ;
-- 4 = `hitboxes` : zones de dégâts.
+- 3 = `units` (valeur 4) : capsules des unités, qui entrent en collision avec les couches 1, 2 et 3 ;
+- 4 = `hitboxes` (valeur 8) : zones de dégâts.
 
 Les traces d'arme ne visent que la couche 4.
 
-**Données** (`game/data/`) :
-- `UnitStats` : vitesses, saut, PV, endurance, régénération, coûts.
-- `WeaponData` : dégâts par type, multiplicateurs léger/lourd, durées de préparation, d'action et de récupération, fenêtre d'enchaînement, coûts en endurance, portée.
-- `ShieldData` : réduction au blocage, coût en endurance par impact.
-- `ArmorData` : résistance par type de dégât et par zone, pénalités de vitesse et d'endurance.
-- `DamageRules` : multiplicateurs de zone.
+**Caméras** **(amendé)** : `UnitCameraRig` (`game/camera/`) ne fait que lire. Ses réglages sont dans `UnitCameraSettings` (`game/data/camera/unit_camera.tres`). 3e personne à l'épaule : le pivot est à `pivot_above_head` (0,28 m) **au-dessus de la tête** (≈ 1,9 m), la caméra est inclinée vers le bas (`pitch_offset_degrees` −14°), sur un bras de 3 m (`SpringArm3D` contre les couches 1 et 2, pas contre les unités), avec un décalage d'épaule de 1,3 m. Un rayon latéral du pivot vers l'épaule raccourcit le décalage près d'un mur (retour progressif, `shoulder_return_speed`). Ces valeurs viennent d'un balayage mesuré : à 0,9 m, 1,2 m, 1,6 m et 2,4 m de l'adversaire, sa tête est visible partout, son torse dès 1,2 m (les anciennes valeurs cachaient tout l'adversaire au contact). 1re personne au socket `head`, touche V (`toggle_view`). La caméra n'utilise que la **position globale** des sockets (`target.to_local(head.global_position).y` pour la hauteur du pivot : plus de 0,12 en dur). Piste pour la **latence du joueur local** : `look_yaw` n'est échantillonné qu'à 60 Hz. Pour le joueur local, la caméra lit donc `controller.live_look()` (angles de la souris au dernier événement) au lieu de `unit.look_yaw` ; la simulation, elle, garde la valeur du tick. Pour que la position suive aussi sans saccade à plus de 60 images par seconde, la caméra utilise `get_global_transform_interpolated()` ; il restera à activer `physics/common/physics_interpolation` dans le projet à l'intégration (non fait ici : cela touche tous les nœuds du jeu). Remarque : le `SpringArm3D` ne place la caméra que dans son propre tick de physique : les tests lisent `camera.global_position` après de vraies images.
 
-**Dégâts** = base de l'arme (type) × multiplicateur d'attaque × multiplicateur de zone × (1 − résistance de l'armure pour ce type et cette zone). Le calcul est une fonction pure `DamageModel.compute(...)`, testée en headless. Le blocage réduit puis coûte de l'endurance ; à zéro d'endurance, le blocage casse et l'unité est étourdie (`STAGGERED`).
+**Données** (`game/data/`) : les scripts sont dans `game/combat/` et `game/units/unit_stats.gd`, les `.tres` dans `game/data/combat/` (`arming_sword`, `round_shield`, `gambeson`, `mail`, `plate_partial`, `plate_full`, `damage_rules`) et `game/data/units/infantry_stats.tres`.
+- `UnitStats` : vitesses, saut, PV, endurance, régénération (et son délai), seuil de fin d'épuisement, coûts, esquive, tampon d'entrées. **(amendé)** Aussi : vitesses de rotation en `WINDUP` (360°/s) et `ACTIVE` (90°/s), `attack_in_air` / `dodge_in_air` (faux : on n'attaque ni n'esquive en l'air), `airborne_grace_ticks`, `landing_min_air_ticks`, `floor_snap_length` et `sprint_floor_snap_length`, `sprint_min_forward`, `idle_ground_check_interval`, `corpse_settle_ticks`.
+- `WeaponData` (valeurs de repli `fallback_*` pour une arme absente) : dégâts par type (tranchant, contondant, perforant), multiplicateurs léger (par coup du combo) et lourd, durées de préparation, d'action et de récupération (par coup), fenêtre d'enchaînement, seuil et durées de l'attaque lourde, coûts en endurance, ralentissement pendant l'attaque, longueur de lame.
+- `ShieldData` : réduction au blocage, coût en endurance par impact (× multiplicateur de l'attaque), angle de protection, temps de levée, durée de l'impact, ralentissement, régénération.
+- `ArmorData` : résistance par type de dégât et par zone, pénalités de vitesse et d'endurance.
+- `DamageRules` : multiplicateurs de zone, plafond de résistance, étourdissements, et le balayage (`trace_substeps`, `trace_points_per_blade`, `trace_max_targets_per_ray`).
+- `UnitCameraSettings` : toute la caméra (pivot, bras, épaule, inclinaison, champ de vision, collision, 1re personne).
+
+Les valeurs non finies ou hors bornes sont refusées (`is_finite`, `maxf(0, …)`) dans `DamageModel`, `Health` et `Stamina`.
+
+`HitInfo.damage` est le dégât calculé ; `HitInfo.damage_applied` est la vie réellement perdue (plafonnée à la vie restante).
+
+**Dégâts** = Σ sur les types de dégât de (base de l'arme pour ce type × multiplicateur d'attaque × multiplicateur de zone × (1 − résistance de l'armure pour ce type et cette zone)), puis × (1 − réduction du bouclier) si le coup est paré. Le calcul est une fonction pure `DamageModel.compute(...)`, testée en headless. Un coup est paré si le bouclier est levé (`raise_ticks`) et si l'attaquant est dans l'angle de protection. Le blocage réduit puis coûte de l'endurance ; à zéro d'endurance, la garde casse et l'unité est étourdie (`STAGGERED`, 60 ticks). Un coup lourd non paré étourdit aussi (36 ticks), sauf une unité en pleine esquive. Les attaques et les esquives sont refusées en l'air. L'esquive donne des images d'invulnérabilité (ticks 3 à 12 de l'esquive). À zéro d'endurance l'unité est **épuisée** : ni sprint, ni attaque, ni saut, ni esquive tant que l'endurance n'est pas remontée à 25.
+
+**Mesure** (micro-bench `tests/bench/units_bench.gd`, headless, RTX non utilisée) : 150 unités greybox, temps CPU de `Unit.simulate_tick` pour toutes les unités par tick de 16,7 ms, six scénarios (`-- scenario` pour n'en lancer qu'un). Après les corrections de la revue (deux séries, comparées au commit `4a0a3bf` sur la même machine) : à l'arrêt 2,9–3,0 ms (avant 2,4–2,8), en marche 5,0–5,4 (avant 4,9–5,3), en formation serrée 5,6–5,8 (avant 5,0–5,3), deux blocs qui se heurtent 5,2–5,6 (avant 4,7–5,1), en combat 4,8–5,4 (avant 4,3), cadavres 0,2 (avant 2,4–2,7 : une unité morte et couchée ne s'exécute plus). Le balayage dense coûte donc environ +10 à +25 % en combat ; le résolveur de fin de tick coûte 0,03 ms. Le plus gros poste reste `move_and_slide` (environ 1,9 ms pour 150 unités en marche) : la distance d'adhérence plus longue (0,3 m) n'est donc appliquée qu'au sprint (la garder en permanence ajoutait 1,5 ms en marche). Les unités immobiles au sol ne l'appellent qu'un tick sur huit. Pistes pour la phase 3 : niveaux de détail du tick selon la distance au joueur, et C++ si le profiler le justifie.
+
+#### Changements depuis 4a0a3bf
+
+Suite à la relecture de `4a0a3bf` (Claude Fable 5.2). Ce qui change pour les branches qui travaillent en parallèle (mannequin animé, adversaire du duel, sons) :
+
+- **Nouveau signal** `Unit.attack_upgraded(kind)` ; `attack_started` n'est plus émis une seconde fois au passage en lourde.
+- **`blocked(info)` est aussi émis pour un coup mortel paré**, avant `hit_received` et `died` (ordre complet ci-dessus).
+- **`HitInfo.tick` est le tick global** (`CombatResolver.tick`), plus le tick de l'attaquant ; **nouveau champ** `HitInfo.damage_applied`.
+- **Résolution des coups en fin de tick** : `CombatResolver` (nouveau, `game/combat/`). Les coups des traces sont mis en file et appliqués dans un ordre stable une fois toutes les unités passées ; `hit_landed` arrive donc après les ticks de toutes les unités. Les tests qui font avancer les unités à la main doivent appeler `CombatResolver.end_tick()` après chaque tour (`Phase2Fixture.step()` le fait).
+- **Le visuel crée ses `Hitbox` dans `bind_unit`** (zone de type `Unit.Zone`) ; `get_socket`, `weapon_trace_points` et `bind_unit` sont obligatoires ; `weapon_blade_samples(count)` est une nouvelle interface optionnelle ; `reset_visual()` arrête le ragdoll.
+- **Montage vérifié** : `Unit.validate_setup()`, `Unit.setup_errors`, `Unit.report_setup_errors` (`push_error` pour une unité sans `Hitbox` ou avec moins de 2 points de trace).
+- **Nouvelles propriétés de `Unit`** : `is_airborne`, `is_settled`, `round_seen` (interne au résolveur).
+- **`UnitController.attached_unit`** ; `set_controller` détache le contrôleur de l'unité précédente.
+- **Morts** : une unité morte ne demande plus rien à son contrôleur, ne régénère plus d'endurance (plus de `stamina_changed`) et cesse de s'exécuter une fois couchée (`corpse_settle_ticks`) ; `respawn()` la réveille.
+- **Règles** : on ne peut ni attaquer ni esquiver en l'air (réglable dans `UnitStats`), la rotation est limitée en `WINDUP` et `ACTIVE`, un coup lourd n'étourdit pas une unité qui esquive.
+- **Greybox** : la 3e attaque légère est un coup vertical centré (l'ancien passait à droite de la tête de 17 cm) ; la tête ne sort plus de la capsule pendant une esquive ou un étourdissement.
+- **Caméra** : `UnitCameraSettings` (`.tres`), pivot au-dessus de la tête, inclinaison vers le bas, épaule plus large, rayon latéral contre les murs, positions globales des sockets uniquement.
+- **Joueur** : le relâchement de la souris envoie le relâchement d'une attaque tenue.
+- **Données** : nouveaux champs de `UnitStats`, `DamageRules` et `WeaponData` (voir « Données »). `floor_snap_length` vaut 0,1 m (défaut du moteur) et 0,3 m au sprint.
 
 ## 6. Outils de développement
 
@@ -283,7 +349,7 @@ Les traces d'arme ne visent que la couche 4.
 | Tests de logique et de configuration | `godot --headless --path . --script res://tests/run_tests.gd`. Lance chaque méthode `test_*` des suites `tests/unit/test_*.gd` (sous-classes de `TestSuite`) ; code de sortie 1 en cas d'échec. |
 | Captures d'images | `tools/render_offscreen.sh capture <scène> <dossier>` : écran X virtuel (Xvnc) rendu par le vrai GPU NVIDIA, images en PNG via le Movie Maker de Godot |
 | Lancement de vérification | `tools/render_offscreen.sh run <scène> [images]`, puis chercher `SCRIPT ERROR` / `ERROR` dans le log |
-| Mesure de performance | Dans le moteur (temps GPU et CPU par image). Le FPS sur l'écran virtuel est plafonné par la copie vers Xvnc et ne sert pas de mesure. Bench de la carte : voir §3 ; bench « 150 soldats » en phase 3. |
+| Mesure de performance | Dans le moteur (temps GPU et CPU par image). Le FPS sur l'écran virtuel est plafonné par la copie vers Xvnc et ne sert pas de mesure. Bench de la carte : voir §3 ; micro-bench des unités (`godot --headless --path . --script res://tests/bench/units_bench.gd`) : voir §5.1 ; bench « 150 soldats » en phase 3. |
 | Versionnage | Git + Git LFS pour les binaires (`.png`, `.exr`, `.glb`, `.ogg`, `.wav`, `.res`, `.so`, `.dll`, Effekseer…) |
 
 **Serveur MCP Godot** (`hi-godot/godot-ai`) : **reporté**. Il fonctionne avec un éditeur headless (`GODOT_AI_ALLOW_HEADLESS=1`), mais demande uv, environ 67 paquets Python et une connexion authentifiée générée par l'éditeur. La ligne de commande couvre déjà nos besoins (fichiers de scènes, tests, captures). On le réévaluera si on a besoin de manipuler l'éditeur en direct.

@@ -1,0 +1,35 @@
+class_name HitInfo
+extends RefCounted
+## One resolved hit, carried by the hit_landed / hit_received / blocked / died signals.
+
+## Global simulation tick (CombatResolver.tick) in which the blow was detected: the same number for
+## every unit, whichever order they are processed in. Not the victim's own `sim_tick`.
+var tick: int = 0
+var attacker: Unit
+var target: Unit
+## Unit.Zone value.
+var zone: int = 0
+## Unit.DamageType value (dominant type of the weapon).
+var damage_type: int = 0
+## Damage computed by the model for this blow (after armor and shield), before the health floor.
+## A 60-damage head blow on a unit with 10 HP left has damage 60.
+var damage: float = 0.0
+## Health the target really lost: `damage` capped by the health it had left. Use this for scoring
+## (Favor, sponsors), never `damage`.
+var damage_applied: float = 0.0
+## World position of the impact.
+var point: Vector3 = Vector3.ZERO
+## Direction of the blow (normalized, from the attacker's weapon).
+var direction: Vector3 = Vector3.FORWARD
+var blocked: bool = false
+## The block was broken by this hit (stamina ran out): the target is staggered.
+var block_broken: bool = false
+var attack_kind: int = 0
+var combo_index: int = 0
+var lethal: bool = false
+
+
+## Flat representation for logs and determinism checks.
+func to_array() -> Array:
+	return [tick, attacker.unit_id if attacker != null else -1, target.unit_id if target != null else -1,
+		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal]
