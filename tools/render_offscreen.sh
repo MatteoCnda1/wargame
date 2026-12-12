@@ -71,14 +71,14 @@ case "$MODE" in
 		FRAMES="${4:-60}"
 		FPS="${5:-30}"
 		mkdir -p "$OUT_DIR"
-		godot --path "$PROJECT_DIR" --resolution "$RESOLUTION" \
+		godot --path "$PROJECT_DIR" --resolution "$RESOLUTION" --audio-driver Dummy \
 			--write-movie "$OUT_DIR/frame.png" --fixed-fps "$FPS" --quit-after "$FRAMES" "$SCENE"
 		;;
 	run)
 		FRAMES="${3:-300}"
 		shift $(( $# < 3 ? $# : 3 ))
 		# Xvnc emulates V-Sync at ~1 Hz: without --disable-vsync each frame takes a second.
-		godot --path "$PROJECT_DIR" --resolution "$RESOLUTION" --disable-vsync --quit-after "$FRAMES" "$SCENE" "$@"
+		godot --path "$PROJECT_DIR" --resolution "$RESOLUTION" --audio-driver Dummy --disable-vsync --quit-after "$FRAMES" "$SCENE" "$@"
 		;;
 	*)
 		echo "Unknown mode: $MODE (capture|run)" >&2
