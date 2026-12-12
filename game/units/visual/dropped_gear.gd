@@ -24,6 +24,9 @@ var profile: DroppedGearProfile
 var _age: float = 0.0
 var _asleep_for: float = 0.0
 var _settled: bool = false
+var _is_sword: bool = false
+var _speed_before: float = 0.0
+var _rings: int = 0
 
 
 ## Pieces of gear alive in the world (tests).
@@ -63,7 +66,9 @@ static func drop_sword(parent: Node, socket_transform: Transform3D, grip: float,
 	shape.size = Vector3(gear_profile.sword_box_width, length, gear_profile.sword_box_thickness)
 	# The body sits at the middle of the sword (its centre of mass).
 	var at := Transform3D(socket_transform.basis, socket_transform * Vector3(0.0, length * 0.5, 0.0))
-	return _spawn(parent, "DroppedSword", sword, shape, at, gear_profile.sword_mass, velocity, angular_velocity, gear_profile)
+	var piece := _spawn(parent, "DroppedSword", sword, shape, at, gear_profile.sword_mass, velocity, angular_velocity, gear_profile)
+	piece._is_sword = true
+	return piece
 
 
 ## A shield leaving the arm. `shield_transform` is the world transform of the shield node.
@@ -86,6 +91,9 @@ static func _spawn(parent: Node, piece_name: String, model: Node3D, shape: Shape
 	piece.mass = mass_value
 	piece.continuous_cd = true
 	piece.can_sleep = true
+	piece.contact_monitor = true
+	piece.max_contacts_reported = 2
+	piece.body_entered.connect(piece._on_body_entered)
 	piece.linear_damp = gear_profile.linear_damp
 	piece.angular_damp = gear_profile.angular_damp
 	var material := PhysicsMaterial.new()
@@ -124,9 +132,24 @@ func _physics_process(delta: float) -> void:
 	if _settled:
 		return
 	_age += delta
+	_speed_before = linear_velocity.length() if not sleeping else 0.0
 	_asleep_for = _asleep_for + delta if sleeping else 0.0
 	if _asleep_for >= profile.settle_seconds or _age >= profile.max_seconds:
 		_settle()
+
+
+## The piece hits the ground: a quiet clink, scaled by how hard it came down. The speed is the one
+## of the previous physics step (the body has already been stopped when the signal arrives).
+func _on_body_entered(_body: Node) -> void:
+	if profile.sounds == null or _rings >= profile.sound_max_per_piece or _speed_before < profile.sound_min_speed:
+		return
+	var role: SoundRole = profile.sounds.block_metal if _is_sword else profile.sounds.block_wood
+	if role == null or not is_inside_tree():
+		return
+	_rings += 1
+	var strength := clampf(_speed_before / maxf(profile.sound_full_speed, 0.1), 0.05, 1.0)
+	var base_db := profile.sword_sound_db if _is_sword else profile.shield_sound_db
+	CombatAudio.of(get_tree()).request(role, global_position, base_db + linear_to_db(strength))
 
 
 ## Freezes the piece where it lies: no more simulation, no more collision.

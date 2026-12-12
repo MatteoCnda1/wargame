@@ -235,6 +235,45 @@ func test_the_sword_falls_to_the_ground_and_nothing_floats() -> bool:
 	return true
 
 
+var _gear_plays: Array[Dictionary] = []
+
+
+func _on_gear_played(role: SoundRole, _position: Vector3, volume_db: float, _pitch: float, _local: bool) -> void:
+	_gear_plays.append({"role": role, "db": volume_db})
+
+
+func test_a_sword_hitting_the_ground_rings_quietly_with_an_existing_sound() -> bool:
+	var hub := CombatAudio.of(tree)
+	await tree.process_frame
+	hub.played.connect(_on_gear_played)
+	var profile := load("res://game/data/visual/dropped_gear.tres") as DroppedGearProfile
+	check(profile.sounds != null, "the gear profile points at the sound set of the fighters")
+	for greybox: bool in [false, true]:
+		var label := "greybox" if greybox else "mannequin"
+		_gear_plays.clear()
+		var victim := _gear_of(greybox)
+		_lane += 1
+		var attacker := fx.spawn(victim.global_position + Vector3(0.0, 0.0, 1.0), 0.0, 800 + _lane, null, 1, null, false)
+		hub.listener_override = victim.global_position
+		await fx.run_ticks(3)
+		_gear_plays.clear()
+		_kill(victim, attacker, Vector3.FORWARD)
+		await fx.run_ticks(240)
+		var rings := 0
+		for entry: Dictionary in _gear_plays:
+			if entry["role"] == profile.sounds.block_metal and (entry["db"] as float) <= profile.sword_sound_db + profile.sounds.block_metal.volume_db + 0.01:
+				rings += 1
+		check(rings >= 1, "%s: the sword clinks when it lands (%d plays)" % [label, rings])
+		check(rings <= profile.sound_max_per_piece, "%s: it rings at most %d times (%d)" % [label, profile.sound_max_per_piece, rings])
+		attacker.free()
+		victim.free()
+		await fx.run_ticks(2)
+	hub.played.disconnect(_on_gear_played)
+	hub.listener_override = null
+	hub.stop_all()
+	return true
+
+
 func test_respawn_puts_the_gear_back_and_frees_the_fallen_pieces() -> bool:
 	for greybox: bool in [false, true]:
 		var label := "greybox" if greybox else "mannequin"

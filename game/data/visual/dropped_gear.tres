@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="DroppedGearProfile" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="DroppedGearProfile" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/data/visual/dropped_gear_profile.gd" id="1_profile"]
+[ext_resource type="Resource" path="res://game/data/audio/infantry_sounds.tres" id="2_sounds"]
 
 [resource]
 script = ExtResource("1_profile")
+sounds = ExtResource("2_sounds")

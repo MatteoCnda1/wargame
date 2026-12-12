@@ -36,3 +36,15 @@ extends Resource
 ## The piece is frozen where it lies after sleeping this long (s), or after `max_seconds` anyway.
 @export var settle_seconds: float = 0.5
 @export var max_seconds: float = 6.0
+
+@export_group("Sound")
+## The sounds of the fighters; a piece of gear hitting the ground reuses two of its roles (a blade
+## rings like a blocked blow on metal, a shield like one on wood), very quietly. No new asset.
+@export var sounds: UnitSoundSet
+@export var sword_sound_db: float = -15.0
+@export var shield_sound_db: float = -13.0
+## Impact speed (m/s) below which a piece makes no sound; at `sound_full_speed` it plays at its nominal level.
+@export var sound_min_speed: float = 1.2
+@export var sound_full_speed: float = 5.0
+## A piece rings at most this many times (it bounces a little before it lies still).
+@export var sound_max_per_piece: int = 2
