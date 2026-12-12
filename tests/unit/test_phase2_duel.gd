@@ -8,9 +8,12 @@ var _lane: int = 0
 func before_all() -> void:
 	fx = Phase2Fixture.new()
 	await fx.setup(tree)
+	# Two runs of the same duel live side by side with the same unit ids (determinism is checked on it).
+	Unit.report_setup_errors = false
 
 
 func after_all() -> void:
+	Unit.report_setup_errors = true
 	await fx.teardown()
 
 

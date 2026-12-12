@@ -14,6 +14,7 @@ const DEAD := Unit.CombatState.DEAD
 
 var fx: Phase2Fixture
 var _lane: int = 0
+var _attackers_made: int = 0
 
 
 func before_all() -> void:
@@ -483,7 +484,8 @@ func _blocker(stats: UnitStats = null) -> Unit:
 ## An attacker standing `angle_deg` away from the blocker's facing (0 = in front, 180 = behind).
 func _attacker_at(blocker: Unit, angle_deg: float) -> Unit:
 	var offset := Vector3(sin(deg_to_rad(angle_deg)), 0.0, cos(deg_to_rad(angle_deg))) * 3.0
-	var attacker := fx.spawn(blocker.global_position + offset, 0.0, 700 + _lane * 10 + int(angle_deg) % 10, null, 0)
+	var attacker := fx.spawn(blocker.global_position + offset, 0.0, 7000 + _attackers_made, null, 0)
+	_attackers_made += 1
 	var units: Array[Unit] = [attacker]
 	fx.step(units, 2)
 	return attacker
