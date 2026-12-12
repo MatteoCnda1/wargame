@@ -28,6 +28,13 @@ func _initialize() -> void:
 		print("  %-9s simulate_tick %.3f ms without sound, %.3f ms with (+%.3f ms per tick) | handlers alone %.3f ms (%d calls/tick), hub.request %.3f ms (%.1f requests/tick) | %d sounds played, %d dropped, %d stolen, %d players | footsteps: %d started, %d stolen, %d dropped" % [
 			scenario, without["tick_ms"], with["tick_ms"], overhead, with["handler_ms"], with["calls"], with["request_ms"], with["requests"],
 			with["played"], with["dropped"], with["stolen"], hub.total_players(), with["steps_played"], with["steps_stolen"], with["steps_dropped"]])
+	# Free the hub (and its players, which hold the streams and playbacks) before quitting, else the
+	# engine reports them as leaked objects at exit.
+	hub.stop_all()
+	hub.queue_free()
+	await process_frame
+	# The audio server drops the playbacks of freed players at its next mix: give it a few.
+	await create_timer(0.5).timeout
 	quit()
 
 

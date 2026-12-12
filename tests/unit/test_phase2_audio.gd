@@ -695,7 +695,9 @@ func test_a_scene_change_silences_the_battlefield() -> bool:
 	check(hub.request(sounds.step_grass, ORIGIN) != null, "a sound plays")
 	check(hub.active_count(SoundRole.Category.FOOTSTEP) > 0, "it is playing")
 	var scene := PackedScene.new()
-	scene.pack(Node.new())
+	var template := Node.new()
+	scene.pack(template)
+	template.free()
 	tree.change_scene_to_packed(scene)
 	await tree.process_frame
 	await tree.process_frame
