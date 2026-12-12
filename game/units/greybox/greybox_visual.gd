@@ -404,7 +404,7 @@ func _drop_gear(push: Vector3) -> void:
 	if gear_profile.drop_shield_without_arm:
 		var shield_launch: Vector3 = unit.velocity + Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * 0.4
 		var shield_tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 0.3), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.shield_spin
-		_dropped.append(DroppedGear.drop_shield(parent, _shield_socket.global_transform, shield_launch, shield_tumble, gear_profile))
+		_dropped.append(DroppedGear.drop_shield(parent, _shield_socket.global_transform, shield_launch, shield_tumble, gear_profile, Vector2(0.55, 0.7)))
 		_shield_socket.visible = false
 
 

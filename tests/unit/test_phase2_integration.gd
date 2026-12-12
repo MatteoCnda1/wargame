@@ -286,3 +286,114 @@ func test_the_pool_of_fallen_gear_is_capped() -> bool:
 		victim.free()
 	await fx.run_ticks(2)
 	return true
+
+
+# --- First person: the shield and the sword in front of the camera -------------------------------
+
+## A mannequin Unit carrying `shield` under a first person rig, ticking by itself.
+func _first_person(shield: ShieldData, script: ScriptedController) -> Array:
+	var unit: Unit = UnitSpawner.UNIT_SCENE.instantiate()
+	unit.unit_id = 820 + _lane
+	_lane += 1
+	unit.position = _origin()
+	if shield != null:
+		(unit.get_node("Equipment") as UnitEquipment).shield = shield
+	fx.root.add_child(unit)
+	unit.set_controller(script)
+	var rig := UnitCameraRig.new()
+	rig.target = unit
+	rig.mode = UnitCameraRig.Mode.FIRST_PERSON
+	fx.root.add_child(rig)
+	return [unit, rig]
+
+
+func _shield_polygon(unit: Unit) -> Array[Vector3]:
+	var face: Transform3D = (unit.get_socket(&"shield_l").get_child(0) as Node3D).global_transform
+	var polygon: Array[Vector3] = []
+	for i: int in 64:
+		var angle := TAU * float(i) / 64.0
+		polygon.append(face * Vector3(cos(angle) * 0.5, sin(angle) * 0.5, 0.0))
+	return polygon
+
+
+func test_first_person_shield_sits_low_left_at_rest_and_covers_the_view_in_parry() -> bool:
+	var cover := ScreenCover.new(16.0 / 9.0)
+	var shield := load("res://game/data/combat/round_shield.tres") as ShieldData
+	var pair := _first_person(shield, ScriptedController.new().look(0, 0.0).block(80, true).block(200, false))
+	var unit: Unit = pair[0]
+	var rig: UnitCameraRig = pair[1]
+	await fx.run_ticks(60)
+	rig._process(0.0)
+	var rest := cover.fraction(_shield_polygon(unit), rig.camera)
+	var rest_centre := cover.project([(unit.get_socket(&"shield_l").get_child(0) as Node3D).global_position], rig.camera)[0]
+	var hand := cover.project([unit.visual.get_skeleton().global_transform * unit.visual.get_skeleton().get_bone_global_pose(unit.visual.get_skeleton().find_bone("RightHand")).origin], rig.camera)[0]
+	var tip := cover.project([unit.weapon_trace_points()[1].global_position], rig.camera)
+	await fx.run_ticks(80)
+	rig._process(0.0)
+	var parry := cover.fraction(_shield_polygon(unit), rig.camera)
+	check(rest > 0.08 and rest < 0.25, "at rest the shield covers %.1f %% of the screen (8 to 25 %%)" % (rest * 100.0))
+	check(rest_centre.x < -0.2 and rest_centre.y < -0.2, "at rest it sits low on the left (%s)" % rest_centre)
+	check(parry > 0.30 and parry < 0.65, "in parry it covers %.1f %% (30 to 65 %%)" % (parry * 100.0))
+	check(parry > rest * 1.8, "raised, it hides much more than at rest")
+	check(absf(hand.x) <= 1.0 and absf(hand.y) <= 1.0 and hand.x > 0.2, "the sword hand is on screen, on the right (%s)" % hand)
+	check(not tip.is_empty() and tip[0].x > 0.0 and absf(tip[0].y) < 1.0, "and the sword reaches into the view, on the right (%s)" % [tip])
+	rig.free()
+	unit.free()
+	return true
+
+
+func test_a_bigger_shield_covers_more_of_the_first_person_view() -> bool:
+	var cover := ScreenCover.new(16.0 / 9.0)
+	var fractions: Array[float] = []
+	for size: float in [0.45, 0.66, 0.9]:
+		var shield := (load("res://game/data/combat/round_shield.tres") as ShieldData).duplicate() as ShieldData
+		shield.width = size
+		shield.height = size
+		var pair := _first_person(shield, ScriptedController.new().look(0, 0.0).block(40, true))
+		var unit: Unit = pair[0]
+		var rig: UnitCameraRig = pair[1]
+		await fx.run_ticks(100)
+		rig._process(0.0)
+		fractions.append(cover.fraction(_shield_polygon(unit), rig.camera))
+		rig.free()
+		unit.free()
+	check(fractions[0] < fractions[1] and fractions[1] < fractions[2], "the shield hides more as it grows (%s)" % [fractions])
+	return true
+
+
+func test_first_person_arms_hand_back_to_the_animation_outside_it() -> bool:
+	var shield := load("res://game/data/combat/round_shield.tres") as ShieldData
+	var pair := _first_person(shield, ScriptedController.new().look(0, 0.0))
+	var unit: Unit = pair[0]
+	var rig: UnitCameraRig = pair[1]
+	await fx.run_ticks(40)
+	var skeleton := (unit.visual as UnitVisual).get_skeleton()
+	var forearm: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+	var in_view := unit.get_socket(&"shield_l").global_position
+	rig.set_mode(UnitCameraRig.Mode.THIRD_PERSON)
+	await fx.run_ticks(40)
+	var third := unit.get_socket(&"shield_l").global_position
+	var forearm_third: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+	check(third.distance_to(forearm_third) < 0.35, "third person: the shield is on the forearm again (%.2f m)" % third.distance_to(forearm_third))
+	check(in_view.distance_to(forearm) > 0.0, "first person: the shield is in the view's place")
+	rig.free()
+	unit.free()
+	return true
+
+
+func test_a_first_person_attacker_still_hits_at_sword_distance() -> bool:
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 830, ScriptedController.new().attack(30).attack(62).attack(94), 0, _stats(1.0e9), false)
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.2), PI, 831, DummyController.new(), 1, _stats(1.0e9), false)
+	var rig := UnitCameraRig.new()
+	rig.target = attacker
+	rig.mode = UnitCameraRig.Mode.FIRST_PERSON
+	fx.root.add_child(rig)
+	var zones: Array[int] = []
+	attacker.hit_landed.connect(func(info: HitInfo) -> void: zones.append(info.zone))
+	await fx.run_ticks(200)
+	check(zones.size() >= 3, "the three blows of a first person fighter land (%d)" % zones.size())
+	rig.free()
+	attacker.free()
+	target.free()
+	return true

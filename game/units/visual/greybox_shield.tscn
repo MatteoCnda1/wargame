@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [sub_resource type="StandardMaterial3D" id="wood"]
 albedo_color = Color(0.45, 0.3, 0.16, 1)
@@ -9,27 +9,42 @@ albedo_color = Color(0.55, 0.56, 0.6, 1)
 metallic = 0.7
 roughness = 0.4
 
-[sub_resource type="BoxMesh" id="face_mesh"]
+[sub_resource type="CylinderMesh" id="face_mesh"]
 material = SubResource("wood")
-size = Vector3(0.42, 0.56, 0.03)
+top_radius = 0.48
+bottom_radius = 0.48
+height = 0.03
+radial_segments = 40
+rings = 1
 
 [sub_resource type="CylinderMesh" id="boss_mesh"]
 material = SubResource("metal")
-top_radius = 0.06
-bottom_radius = 0.07
+top_radius = 0.09
+bottom_radius = 0.1
 height = 0.05
+radial_segments = 24
+rings = 1
 
-[sub_resource type="BoxMesh" id="rim_mesh"]
-material = SubResource("metal")
-size = Vector3(0.44, 0.58, 0.012)
+[sub_resource type="StandardMaterial3D" id="leather"]
+albedo_color = Color(0.28, 0.2, 0.13, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="rim_mesh"]
+material = SubResource("leather")
+top_radius = 0.5
+bottom_radius = 0.5
+height = 0.012
+radial_segments = 40
+rings = 1
 
 [node name="GreyboxShield" type="Node3D"]
 
 [node name="Rim" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.012)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.012)
 mesh = SubResource("rim_mesh")
 
 [node name="Face" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
 mesh = SubResource("face_mesh")
 
 [node name="Boss" type="MeshInstance3D" parent="."]

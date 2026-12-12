@@ -53,7 +53,7 @@ func _init() -> void:
 			visual.set_animation_lod(0 if i < 30 else (1 if i < 100 else 2))
 		if config == "run_all_hb":
 			visual.tuning = visual.tuning.duplicate()
-			visual.tuning.hit_zone_alert_radius = 1.0e6
+			visual.tuning.hit_zone_alert_margin = 1.0e6 # every zone tracks any threat
 		if running:
 			unit.velocity = Vector3(0, 0, -4.0)
 	if config == "run_all_hb":

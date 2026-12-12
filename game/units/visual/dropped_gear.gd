@@ -68,10 +68,11 @@ static func drop_sword(parent: Node, socket_transform: Transform3D, grip: float,
 
 ## A shield leaving the arm. `shield_transform` is the world transform of the shield node.
 static func drop_shield(parent: Node, shield_transform: Transform3D, velocity: Vector3,
-		angular_velocity: Vector3, gear_profile: DroppedGearProfile) -> DroppedGear:
-	var shield: Node3D = SHIELD_SCENE.instantiate()
+		angular_velocity: Vector3, gear_profile: DroppedGearProfile, size: Vector2 = Vector2(0.66, 0.66)) -> DroppedGear:
+	var shield: Node3D = SHIELD_SCENE.instantiate() # a disc of 1 m across, scaled to the size of the shield
+	shield.scale = Vector3(size.x, size.y, 1.0)
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.44, 0.58, 0.04)
+	shape.size = Vector3(size.x, size.y, 0.04)
 	return _spawn(parent, "DroppedShield", shield, shape, shield_transform, gear_profile.shield_mass, velocity, angular_velocity, gear_profile)
 
 

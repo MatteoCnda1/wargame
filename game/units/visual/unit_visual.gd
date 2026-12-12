@@ -27,6 +27,7 @@ const TICK_DELTA: float = 1.0 / 60.0
 const DEFAULT_TUNING: UnitVisualTuning = preload("res://game/data/visual/unit_visual_tuning.tres")
 const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_humanoid.tres")
 const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
+const DEFAULT_VIEW: FirstPersonView = preload("res://game/data/visual/first_person_view.tres")
 const SWORD_SCENE: PackedScene = preload("res://game/units/visual/greybox_sword.tscn")
 const SHIELD_SCENE: PackedScene = preload("res://game/units/visual/greybox_shield.tscn")
 const HANDS_CLIP: StringName = &"hands_grip"
@@ -41,6 +42,8 @@ enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
 @export var tuning: UnitVisualTuning = DEFAULT_TUNING
 @export var ragdoll_profile: RagdollProfile = DEFAULT_RAGDOLL
 @export var gear_profile: DroppedGearProfile = DEFAULT_GEAR
+## Where the shield and the sword sit in front of the camera in first person.
+@export var first_person_view: FirstPersonView = DEFAULT_VIEW
 @export var show_weapon: bool = true
 @export var show_shield: bool = true
 
@@ -71,6 +74,7 @@ var _shield_node: Node3D
 ## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
 var _hand_velocity: Vector3 = Vector3.ZERO
 var _dropped: Array[DroppedGear] = []
+var _shield_size: Vector2 = Vector2(0.66, 0.66)
 var _weapon_grip: float = SWORD_GRIP
 var _weapon_blade: float = SWORD_BLADE
 
@@ -100,6 +104,13 @@ var _head_stale: bool = true
 # Unit inputs of the current evaluation, read once per tick.
 var _in_velocity: Vector3 = Vector3.ZERO
 var _in_yaw: float = 0.0
+var _in_pitch: float = 0.0
+## First person arms: how much of the right arm, of the left arm and of the shield raise (0..1) the
+## view pose has taken over from the animation.
+var _fp_right: float = 0.0
+var _fp_left: float = 0.0
+var _fp_block: float = 0.0
+var _fp_shield: Transform3D = Transform3D.IDENTITY
 var _in_progress: float = 0.0
 var _in_kind: int = 0
 var _in_combo: int = 0
@@ -201,6 +212,7 @@ func _build_sockets() -> void:
 	_shield_socket = _make_socket(&"shield_l", "LeftLowerArm", Transform3D(Basis.from_euler(tuning.shield_rotation_degrees * PI / 180.0), tuning.shield_offset))
 	_shield_node = SHIELD_SCENE.instantiate()
 	_shield_node.visible = show_shield
+	_shield_node.scale = Vector3(_shield_size.x, _shield_size.y, 1.0)
 	_shield_socket.add_child(_shield_node)
 	# Eyes: first person camera anchor, on the Neck bone (the Head bone is scaled down in first
 	# person). The offset is given in model space from the Head bone at rest.
@@ -258,6 +270,13 @@ func _update_weapon_socket() -> void:
 
 
 ## Sizes the sword from the weapon data (node transforms: the meshes are shared resources).
+## Sizes the shield from its data (the shield model is a disc of 1 m).
+func _set_shield(width: float, height: float) -> void:
+	if width > 0.0 and height > 0.0:
+		_shield_size = Vector2(width, height)
+		_shield_node.scale = Vector3(width, height, 1.0)
+
+
 func _set_blade(grip: float, blade: float) -> void:
 	DroppedGear.fit_sword(_sword, grip, blade, _trace_points)
 
@@ -397,6 +416,9 @@ func bind_unit(unit: Object) -> void:
 		_weapon_grip = float(weapon.get(&"grip_length"))
 		_weapon_blade = float(weapon.get(&"blade_length"))
 		_set_blade(_weapon_grip, _weapon_blade)
+	var shield: Object = equipment.get(&"shield") as Object if equipment != null else null
+	if shield != null:
+		_set_shield(float(shield.get(&"width")), float(shield.get(&"height")))
 	create_hitboxes()
 	for node: Node3D in _zones.nodes:
 		node.set(&"unit", unit)
@@ -531,6 +553,9 @@ func _release_gear() -> void:
 
 
 func _enter_dead() -> void:
+	_fp_right = 0.0
+	_fp_left = 0.0
+	_fp_block = 0.0
 	_corpse = Corpse.DYING
 	_death_ticks = 0
 	_set_threat(false)
@@ -669,6 +694,7 @@ func _pull() -> void:
 	_in_velocity = v if v is Vector3 else Vector3.ZERO
 	_in_velocity.y = 0.0
 	_in_yaw = float(u.get(&"look_yaw"))
+	_in_pitch = float(u.get(&"look_pitch"))
 	_in_progress = float(u.get(&"state_progress"))
 	_in_kind = int(u.get(&"attack_kind"))
 	_in_combo = int(u.get(&"combo_index"))
@@ -694,7 +720,10 @@ func _evaluate(combat: int) -> void:
 	_tree.advance(delta)
 	if _twist.active:
 		_skeleton.advance(0.0) # runs the strafe twist and settles the bone poses
+	var view_active: bool = _drive_first_person(combat, delta)
 	_update_sockets(delta)
+	if view_active:
+		_place_first_person_shield()
 	_apply_shakes(state, combat)
 	_stabilize_eyes()
 	_update_zones()
@@ -923,6 +952,74 @@ func _markers(clip_name: String, clip: Animation) -> Vector2:
 		var active: float = clip.get_marker_time(&"active_end") if clip.has_marker(&"active_end") else clip.length * 0.6
 		_marker_cache[clip_name] = Vector2(windup, active)
 	return _marker_cache[clip_name]
+
+
+# ---------------------------------------------------------------- first person arms
+
+## First person: the arms are not the animation's but the view's. The sword hand and the shield hand
+## go to the places of the FirstPersonView (rest, parry) in front of the camera: the shield low on the
+## left of the screen, raised in the middle in parry, the sword and its hand low on the right. During
+## an attack the right arm is the animation's again (the blow keeps its authored path), then goes
+## back to the view's. Returns true when the view holds the shield this tick.
+func _drive_first_person(combat: int, delta: float) -> bool:
+	var view: FirstPersonView = first_person_view
+	var active: bool = _first_person and not _dead and view != null and _lod == 0
+	var holding: bool = combat == CombatState.BLOCKING or combat == CombatState.BLOCK_IMPACT
+	var right_target: float = 1.0 if active and (combat == CombatState.IDLE or holding) else 0.0
+	var left_target: float = 1.0 if active and combat != CombatState.DODGING and combat != CombatState.STAGGERED else 0.0
+	var block_target: float = 1.0 if active and holding else 0.0
+	if view == null:
+		return false
+	_fp_right = move_toward(_fp_right, right_target, delta / maxf(view.blend_in_seconds if right_target > _fp_right else view.blend_out_seconds, 0.001))
+	_fp_left = move_toward(_fp_left, left_target, delta / maxf(view.blend_in_seconds if left_target > _fp_left else view.blend_out_seconds, 0.001))
+	_fp_block = move_toward(_fp_block, block_target, delta / maxf(view.parry_raise_seconds if block_target > _fp_block else view.parry_lower_seconds, 0.001))
+	if _fp_right <= 0.001 and _fp_left <= 0.001:
+		return false
+	var view_basis := Basis.from_euler(Vector3(_in_pitch, _in_yaw, 0.0))
+	var head_entry: Array = _socket_bones[&"head"]
+	var eyes: Vector3 = _skeleton.global_transform * ((_skeleton.get_bone_global_pose(head_entry[0]) * (head_entry[1] as Transform3D)).origin)
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	if _fp_right > 0.001:
+		var tilt: Vector3 = view.sword_rest_tilt_degrees.lerp(view.sword_parry_tilt_degrees, _fp_block) * PI / 180.0
+		var pommel: Vector3 = eyes + view_basis * view.sword_rest_position.lerp(view.sword_parry_position, _fp_block)
+		var socket_local: Transform3D = (_socket_bones[&"weapon_r"] as Array)[1]
+		var hand_basis: Basis = view_basis * Basis.from_euler(tilt) * socket_local.basis.inverse()
+		_pose_arm("Right", pommel - hand_basis * socket_local.origin, hand_basis, 1.0, view_basis, _fp_right, to_model)
+	if _fp_left > 0.001:
+		_fp_shield = _first_person_shield_transform(view_basis, eyes)
+		var hand_target: Vector3 = _fp_shield.origin + view_basis * view.shield_hand_offset
+		var left_hand: int = _skeleton.find_bone("LeftHand")
+		var hand_basis: Basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(left_hand).basis
+		_pose_arm("Left", hand_target, hand_basis, -1.0, view_basis, _fp_left, to_model)
+	return _fp_left > 0.001
+
+
+func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transform3D:
+	var view: FirstPersonView = first_person_view
+	var tilt: Vector3 = view.shield_rest_tilt_degrees.lerp(view.shield_parry_tilt_degrees, _fp_block) * PI / 180.0
+	var facing := Basis(Vector3.UP, PI) # the front of the shield (+Z of its model) looks away from the player
+	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * view.shield_rest_position.lerp(view.shield_parry_position, _fp_block))
+
+
+## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
+func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D) -> void:
+	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
+	var animated: Array[Quaternion] = []
+	for bone: int in bones:
+		animated.append(_skeleton.get_bone_pose_rotation(bone))
+	var view: FirstPersonView = first_person_view
+	var hint: Vector3 = view_basis * Vector3(view.elbow_hint.x * mirror, view.elbow_hint.y, view.elbow_hint.z)
+	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint, view.collar_share, view.collar_max_degrees)
+	if weight < 0.999:
+		for i: int in bones.size():
+			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
+		_skeleton.force_update_all_bone_transforms()
+
+
+## The shield socket follows the view pose (mixed with the forearm's while the arm is handed over).
+func _place_first_person_shield() -> void:
+	var bone_pose: Transform3D = _shield_socket.global_transform
+	_shield_socket.global_transform = bone_pose.interpolate_with(_fp_shield, _fp_left)
 
 
 # ---------------------------------------------------------------- body motion
@@ -1202,6 +1299,9 @@ func reset_visual() -> void:
 	_pending_ticks = 0
 	_sample_state = &""
 	_hand_velocity = Vector3.ZERO
+	_fp_right = 0.0
+	_fp_left = 0.0
+	_fp_block = 0.0
 	_advanced_frame = -1
 	_twist.active = _lod == 0
 	_tree.active = _lod < 2

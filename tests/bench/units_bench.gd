@@ -6,7 +6,7 @@ extends SceneTree
 ## Reports the CPU time of Unit.simulate_tick (all units, per 60 Hz tick) and the engine's own
 ## physics-process monitor. Headless: no rendering cost, no animation, no physics-server step time.
 ## With scenario names after `--` only those run (`standing`, `walking`, `formation`, `blocks`,
-## `fighting`, `corpses`).
+## `fighting`, `corpses`), and `mannequin` runs them on the real unit scene (UnitVisual).
 ## The combat resolver (end-of-tick hit resolution) runs inside the physics frame but outside
 ## Unit.simulate_tick: its cost is reported apart when it exists ("resolver" column).
 
@@ -16,6 +16,8 @@ const MEASURED_TICKS: int = 300
 const ALL_SCENARIOS: Array[String] = ["standing", "walking", "formation", "blocks", "fighting", "corpses"]
 
 var _root: Node3D
+## The greybox unit by default (simulation cost only); `mannequin` after `--` uses the real unit scene.
+var _scene: PackedScene = UnitSpawner.GREYBOX_SCENE
 
 
 func _initialize() -> void:
@@ -24,9 +26,11 @@ func _initialize() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if ALL_SCENARIOS.has(arg):
 			wanted.append(arg)
+		elif arg == "mannequin":
+			_scene = UnitSpawner.UNIT_SCENE
 	if wanted.is_empty():
 		wanted = ALL_SCENARIOS
-	print("Units bench: %d greybox units, %d measured ticks per scenario" % [UNIT_COUNT, MEASURED_TICKS])
+	print("Units bench: %d %s units, %d measured ticks per scenario" % [UNIT_COUNT, "mannequin" if _scene == UnitSpawner.UNIT_SCENE else "greybox", MEASURED_TICKS])
 	for scenario: String in wanted:
 		await _run_scenario(scenario)
 	quit()
@@ -76,6 +80,10 @@ func _run_scenario(scenario: String) -> void:
 	await process_frame
 
 
+func _spawn_unit(parent: Node, position: Vector3, yaw: float, unit_id: int, army_id: int, controller: UnitController, player_id: int, auto_tick: bool, stats: UnitStats) -> Unit:
+	return UnitSpawner.spawn(parent, position, yaw, unit_id, army_id, controller, player_id, auto_tick, stats, _scene)
+
+
 func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
 	var units: Array[Unit] = []
 	match scenario:
@@ -85,13 +93,13 @@ func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
 				var script := ScriptedController.new()
 				for swing: int in 12:
 					script.attack(10 + swing * 40)
-				units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i * 2, 0, script, 0, true, tough))
-				units.append(UnitSpawner.spawn(_root, origin + Vector3(0.0, 0.0, -1.4), PI, 1001 + i * 2, 1, ScriptedController.new().block(0, true), 0, true, tough))
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i * 2, 0, script, 0, true, tough))
+				units.append(_spawn_unit(_root, origin + Vector3(0.0, 0.0, -1.4), PI, 1001 + i * 2, 1, ScriptedController.new().block(0, true), 0, true, tough))
 		"formation":
 			# Touching capsules (0.75 m apart), all walking the same way: the physics pushes constantly.
 			for i: int in UNIT_COUNT:
 				var origin := Vector3(float(i % 15) * 0.75 - 5.0, 0.0, float(i / 15) * 0.75)
-				units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i, 0, ScriptedController.new().move(0, Vector2(0.0, 1.0)), 0, true, null))
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, 0, ScriptedController.new().move(0, Vector2(0.0, 1.0)), 0, true, null))
 		"blocks":
 			# Two blocks of 75 walking into each other (they meet around the 60th tick and then shove).
 			for i: int in UNIT_COUNT:
@@ -102,11 +110,11 @@ func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
 				var origin := Vector3(column, 0.0, -10.0 - row if block == 0 else 10.0 + row)
 				var yaw := 0.0 if block == 0 else PI
 				var direction := Vector2(0.0, 1.0)
-				units.append(UnitSpawner.spawn(_root, origin, yaw, 1000 + i, block, ScriptedController.new().move(0, direction), 0, true, null))
+				units.append(_spawn_unit(_root, origin, yaw, 1000 + i, block, ScriptedController.new().move(0, direction), 0, true, null))
 		"corpses":
 			for i: int in UNIT_COUNT:
 				var origin := Vector3(float(i % 15) * 3.0 - 21.0, 0.0, float(i / 15) * 3.0)
-				units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i, i % 2, ScriptedController.new(), 0, true, null))
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, i % 2, ScriptedController.new(), 0, true, null))
 			for unit: Unit in units:
 				unit.combat.kill()
 		_:
@@ -115,7 +123,7 @@ func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
 				var script := ScriptedController.new()
 				if scenario == "walking":
 					script.move(0, Vector2(0.0, 1.0))
-				units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, null))
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, null))
 	return units
 
 
