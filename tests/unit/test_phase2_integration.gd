@@ -606,14 +606,13 @@ func test_the_hit_zones_are_the_same_in_first_and_third_person() -> bool:
 			awake_ticks += 1
 			var a: Transform3D = third.global_transform.affine_inverse() * zones_third[i].global_transform
 			var b: Transform3D = first.global_transform.affine_inverse() * zones_first[i].global_transform
-			worst = maxf(worst, a.origin.distance_to(b.origin) + a.basis.get_rotation_quaternion().angle_to(b.basis.get_rotation_quaternion()))
+			var axes := maxf(a.basis.x.distance_to(b.basis.x), maxf(a.basis.y.distance_to(b.basis.y), a.basis.z.distance_to(b.basis.z)))
+			worst = maxf(worst, a.origin.distance_to(b.origin) + axes)
 	check(awake_ticks > 200, "the zones were awake for a good part of the fight (%d zone-ticks)" % awake_ticks)
 	check_eq(layers_differ, 0, "the same zones sleep and wake in both camera modes")
-	# The measure has a noise floor near 0.001 (single precision at ~1 km from the origin, and the angle
-	# between two almost equal quaternions goes through an acos): it read 0.0010 once the duels moved by
-	# one test slot, with either guard. A zone that followed the first person arms would be off by
-	# centimetres and degrees, far above 0.005.
-	check(worst < 0.005, "every awake zone is in the same place in first and third person (worst %.4f)" % worst)
+	# Position gap plus the largest gap between the axes of the two bases. (Quaternion.angle_to was used
+	# before: its acos near 1 in single precision reads ~0.001 rad even for a quaternion and itself.)
+	check(worst < 0.001, "every awake zone is in the same place in first and third person (worst %.5f)" % worst)
 	for unit: Unit in units:
 		unit.free()
 	return true
