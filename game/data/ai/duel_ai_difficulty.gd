@@ -198,6 +198,8 @@ extends Resource
 @export_range(0.0, 1.0) var arrow_guard_chance: float = 0.85
 ## The shield stays up this long after the last arrow went by.
 @export var arrow_guard_hold_ticks: int = 20
+## A gap of more than this many ticks without an arrow in the air makes the next one a new volley (a new draw of the chance).
+@export var arrow_volley_gap_ticks: int = 6
 ## Against a shooter farther than this it closes in (running), below it the normal duel takes over.
 @export var close_in_distance: float = 3.2
 ## It runs while the shooter is farther than this (and has the stamina), else it walks with the shield up.

@@ -27,6 +27,13 @@ extends Resource
 @export var strike_yaw_degrees: float = 30.0
 @export var strike_pitch_degrees: float = 38.0
 
+@export_group("Slung on the back (a bow or a crossbow in the hands)")
+## The shield hangs on the back, its outer face behind: it still stops an arrow that reaches it from either side, but it is
+## no obstacle on the ground (UnitContacts ignores it) and is not a guard.
+@export var slung_position: Vector3 = Vector3(0.0, 1.12, -0.24)
+@export var slung_yaw_degrees: float = 180.0
+@export var slung_pitch_degrees: float = 0.0
+
 @export_group("Solid")
 ## Thickness of the shield with its boss and rim (metres). Half of it is on each side of the face.
 @export var thickness: float = 0.06

@@ -38,6 +38,7 @@ var _last_tick: int = -2
 var _next_retarget: int = 0
 var _last_intent: int = DuelDecision.Intent.NONE
 var _seeded: bool = false
+var _near_arrows: PackedInt32Array = PackedInt32Array()
 var _arrow_since: int = -1
 var _arrow_last: int = -1
 var _arrow_covers: bool = false
@@ -149,7 +150,7 @@ func _close_in_command(unit: Unit, tick: int) -> UnitCommand:
 func _cover_from_arrows(unit: Unit, tick: int, cmd: UnitCommand) -> void:
 	var threatened := _arrow_incoming(unit)
 	if threatened:
-		if _arrow_since < 0 or tick - _arrow_last > 6:
+		if _arrow_since < 0 or tick - _arrow_last > difficulty.arrow_volley_gap_ticks:
 			_arrow_since = tick # a new volley
 			_arrow_covers = _rng.randf() < difficulty.arrow_guard_chance
 		_arrow_last = tick
@@ -164,16 +165,18 @@ func _cover_from_arrows(unit: Unit, tick: int, cmd: UnitCommand) -> void:
 
 
 func _arrow_incoming(unit: Unit) -> bool:
-	var count: int = ProjectileSystem.seen_positions.size()
-	if count == 0:
+	if ProjectileSystem.seen_positions.is_empty():
 		return false
-	var chest: Vector3 = unit.global_position + Vector3(0.0, 1.2, 0.0)
+	var chest: Vector3 = unit.global_position + Vector3(0.0, ProjectileSystem.rules.chest_height, 0.0)
+	ProjectileSystem.seen_near(chest, _near_arrows)
+	if _near_arrows.is_empty():
+		return false
 	var facing := Vector2(-sin(unit.look_yaw), -cos(unit.look_yaw))
 	var cos_arc: float = cos(deg_to_rad(difficulty.arrow_front_arc_degrees))
-	var horizon: float = float(difficulty.arrow_horizon_ticks) * Unit.TICK_DELTA
+	var horizon: float = float(mini(difficulty.arrow_horizon_ticks, ProjectileSystem.rules.seen_horizon_ticks)) * Unit.TICK_DELTA
 	var gravity: float = ProjectileSystem.rules.gravity
 	var radius_squared: float = difficulty.arrow_threat_radius * difficulty.arrow_threat_radius
-	for i: int in count:
+	for i: int in _near_arrows:
 		if ProjectileSystem.seen_armies[i] == unit.army_id:
 			continue
 		var velocity: Vector3 = ProjectileSystem.seen_velocities[i]

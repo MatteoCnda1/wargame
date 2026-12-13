@@ -31,6 +31,14 @@ extends Resource
 @export_range(0.3, 1.0) var release_tension: float = 0.95
 ## Extra ticks held at full draw before the release: 0 to this, drawn.
 @export var extra_hold_max_ticks: int = 10
+## Height above the feet of the point aimed at (the chest).
+@export var aim_height: float = 1.25
+## The firing solution (lead and elevation, an iteration of the ballistics) is worked out again every this many ticks, staggered
+## by the number of the unit: between two the last one is used. It changes slowly, and a volley of fifty archers does not
+## work fifty of them in the same tick.
+@export_range(1, 30) var solution_interval_ticks: int = 6
+## Ticks of rest after a draw is let go because the archer must back off or walk in.
+@export var abort_pause_ticks: int = 20
 ## It aims down the sights (the aim button) beyond this distance.
 @export var aim_min_distance: float = 14.0
 

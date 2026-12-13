@@ -13,6 +13,8 @@ var unit: Unit
 var stance: ShieldStance = DEFAULT_STANCE
 ## False without a shield: nothing but the capsule is solid then.
 var has_shield: bool = false
+## The shield hangs on the back (a bow or a crossbow in the hands): arrows still stop on it, the ground does not feel it.
+var slung: bool = false
 ## Centre of the shield face in the frame of the unit (x right, y up, z forward), and the way it looks (degrees).
 var position: Vector3 = Vector3.ZERO
 var yaw_degrees: float = 0.0
@@ -35,15 +37,21 @@ func setup(owner_unit: Unit) -> void:
 ## Puts the shield back in the carried position (spawn, respawn).
 func reset() -> void:
 	_refresh()
-	position = stance.carry_position
-	yaw_degrees = stance.carry_yaw_degrees
-	pitch_degrees = stance.carry_pitch_degrees
+	if slung:
+		position = stance.slung_position
+		yaw_degrees = stance.slung_yaw_degrees
+		pitch_degrees = stance.slung_pitch_degrees
+	else:
+		position = stance.carry_position
+		yaw_degrees = stance.carry_yaw_degrees
+		pitch_degrees = stance.carry_pitch_degrees
 
 
 ## Reads the shield the unit carries now (a test or a pickup may change it).
 func _refresh() -> void:
 	_shield = unit.equipment.shield
-	has_shield = _shield != null and unit.equipment.slot == 0
+	has_shield = _shield != null
+	slung = has_shield and unit.equipment.slot != 0
 	_aimed_state = -1 # the pose has to be worked out again
 	stance = _shield.stance if has_shield and _shield.stance != null else DEFAULT_STANCE
 	if has_shield:
@@ -53,7 +61,7 @@ func _refresh() -> void:
 
 ## Moves the shield one step towards the pose of the current combat state. Called at the end of the tick of the unit.
 func update() -> void:
-	if unit.equipment.shield != _shield or has_shield != (_shield != null and unit.equipment.slot == 0):
+	if unit.equipment.shield != _shield or slung != (_shield != null and unit.equipment.slot != 0):
 		_refresh()
 	if not has_shield:
 		return
@@ -76,6 +84,11 @@ func _aim() -> void:
 	var where: Vector3 = stance.carry_position
 	var yaw: float = stance.carry_yaw_degrees
 	var pitch: float = stance.carry_pitch_degrees
+	if slung:
+		_aim_position = stance.slung_position
+		_aim_yaw = stance.slung_yaw_degrees
+		_aim_pitch = stance.slung_pitch_degrees
+		return
 	match unit.combat.state:
 		Unit.CombatState.BLOCKING:
 			where = stance.raised_position
@@ -117,3 +130,8 @@ func footprint(out: PackedFloat32Array) -> void:
 ## An upper bound of the half depth of the footprint (the tilt of the disc adds at most `tilt_depth_share` of the half height).
 func max_half_depth() -> float:
 	return stance.thickness * 0.5 + stance.tilt_depth_share * half_height
+
+
+## Whether the shield is an obstacle for the other bodies on the ground (carried or raised, not slung on the back).
+func blocks_movement() -> bool:
+	return has_shield and not slung

@@ -77,6 +77,8 @@ var _weapon_socket: Node3D
 var _shield_socket: Node3D
 var _sword: Node3D
 var _shield_node: Node3D
+var _shield_slung: bool = false
+var _shield_arm_entry: Array = []
 ## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
 var _hand_velocity: Vector3 = Vector3.ZERO
 var _dropped: Array[DroppedGear] = []
@@ -265,6 +267,7 @@ func _build_sockets() -> void:
 	_shield_node.visible = show_shield
 	_shield_node.scale = Vector3(_shield_size.x, _shield_size.y, 1.0)
 	_shield_socket.add_child(_shield_node)
+	_shield_arm_entry = _socket_bones[&"shield_l"]
 	# Eyes: first person camera anchor, on the Neck bone (the Head bone is scaled down in first
 	# person). The offset is given in model space from the Head bone at rest.
 	var neck: int = _skeleton.find_bone("Neck")
@@ -1379,12 +1382,36 @@ func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: fl
 	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint)
 
 
-## The sword and the shield are shown only while the sword slot is in the hands (the bow and the crossbow have their own models).
+## The sword is shown only while the sword slot is in the hands (the bow and the crossbow have their own models). The
+## shield stays on the unit: on the forearm with the sword, slung on the back with a bow or a crossbow.
 func set_melee_gear_visible(on: bool) -> void:
 	if _sword != null:
 		_sword.visible = on and show_weapon
-	if _shield_node != null:
-		_shield_node.visible = on and show_shield
+	_set_shield_slung(not on)
+
+
+## Moves the shield between the forearm and the back (the `shield_l` socket changes bone: everything that hangs on it, the
+## arrows stuck in the shield, follows). The pose of the back is the one of ShieldStance in the frame of the unit, put on the
+## upper chest bone at rest.
+func _set_shield_slung(on: bool) -> void:
+	if _shield_node == null:
+		return
+	_shield_node.visible = show_shield
+	if on == _shield_slung:
+		return
+	_shield_slung = on
+	if not on:
+		_socket_bones[&"shield_l"] = _shield_arm_entry
+		return
+	var bone: int = _skeleton.find_bone("UpperChest")
+	if bone < 0:
+		return
+	var stance: ShieldStance = _unit.solid.stance if _unit != null else (load("res://game/data/combat/shield_stance.tres") as ShieldStance)
+	# The model of the shield shows its front (the boss) towards +Z: turned by the yaw of the stance, plus half a turn.
+	var unit_pose := Transform3D(Basis(Vector3.UP, deg_to_rad(stance.slung_yaw_degrees) + PI),
+			Vector3(stance.slung_position.x, stance.slung_position.y, -stance.slung_position.z))
+	var to_skeleton: Transform3D = _skeleton.global_transform.affine_inverse() * global_transform
+	_socket_bones[&"shield_l"] = [bone, _skeleton.get_bone_global_rest(bone).affine_inverse() * to_skeleton * unit_pose]
 
 
 ## The shield socket follows the view pose (mixed with the forearm's while the arm is handed over).

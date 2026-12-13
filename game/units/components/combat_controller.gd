@@ -647,7 +647,9 @@ func receive_projectile(shot: ProjectileSystem.Shot, shooter: Unit, zone: int, p
 func receive_shield_projectile(shot: ProjectileSystem.Shot, point: Vector3, direction: Vector3) -> void:
 	if state == Unit.CombatState.DEAD:
 		return
-	unit.stamina.consume(shot.data.shield_stamina_cost * unit.equipment.stamina_cost_mult())
+	# The shield stops the arrow wherever it is touched, raised, carried or slung; only a guard pays stamina for it.
+	if is_blocking():
+		unit.stamina.consume(shot.data.shield_stamina_cost * unit.equipment.stamina_cost_mult())
 	var info := HitInfo.new()
 	info.tick = CombatResolver.tick
 	info.target = unit
@@ -760,6 +762,7 @@ func _die(info: HitInfo) -> void:
 	_set_state(Unit.CombatState.DEAD)
 	unit.hitboxes.set_enabled(false)
 	unit.collision_layer = 0
+	unit.ranged.on_died() # a drawn bow or a winch in progress is let go (and the sounds that go with them stop)
 	if info != null:
 		if info.blocked:
 			unit.blocked.emit(info)

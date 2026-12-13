@@ -157,6 +157,7 @@ func _find_ranged() -> UnitRanged:
 
 
 func _exit_tree() -> void:
+	ProjectileSystem.release_host(self)
 	UnitThreats.set_threat(self, false)
 	UnitContacts.unregister(self)
 	if _owners.get(unit_id, 0) == get_instance_id():

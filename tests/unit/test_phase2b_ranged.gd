@@ -477,7 +477,8 @@ func test_a_raised_shield_stops_the_arrow_and_holds_it() -> bool:
 		units[1].global_position -= Vector3(1.0, 0.0, 0.0)
 	# The enemy cannot pull it out of a living shield; the bearer can, and gets the arrow back.
 	units[0].ranged.reset()
-	check_eq(ProjectileSystem.pick_up(units[0]), 0, "an enemy does not take it back from a living hostile")
+	units[0].global_position = units[1].global_position + Vector3(0.0, 0.0, -1.0) # right next to the bearer, within reach
+	check_eq(ProjectileSystem.pick_up(units[0]), 0, "an enemy standing next to him does not take it back from a living hostile")
 	var held := units[1].ranged.ammo_count(&"arrow")
 	check_eq(ProjectileSystem.pick_up(units[1]), 1, "its bearer pulls it out")
 	check_eq(units[1].ranged.ammo_count(&"arrow"), held + 1, "and the arrow is in the quiver")
@@ -637,7 +638,7 @@ func test_no_guard_and_no_sword_with_a_bow_in_the_hands() -> bool:
 	fx.step(units, 60)
 	check(not shooter.combat.is_blocking(), "no guard with a bow")
 	check_eq(shooter.combat_state, Unit.CombatState.IDLE, "still idle (a click draws the string, it does not swing a sword)")
-	check(not shooter.solid.has_shield, "no shield in the simulation")
+	check(shooter.solid.slung and not shooter.solid.blocks_movement(), "the shield hangs on the back: it stops arrows but is no obstacle on the ground")
 	_free(units)
 	return true
 

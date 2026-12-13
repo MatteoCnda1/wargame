@@ -122,14 +122,14 @@ func allows_sprint() -> bool:
 func move_mult() -> float:
 	var data := unit.equipment.active_ranged()
 	if data == null:
-		return 1.0 if state != State.SWAPPING else 0.7
+		return 1.0 if state != State.SWAPPING else _rules.swap_move_mult
 	match state:
 		State.DRAWING, State.HELD:
 			return data.move_mult_drawing * (data.move_mult_aiming if is_aiming else 1.0)
 		State.RELOADING, State.NOCKING:
 			return data.move_mult_reloading
 		State.SWAPPING:
-			return 0.7
+			return _rules.swap_move_mult
 	return data.move_mult_aiming if is_aiming else data.move_mult_ready
 
 
@@ -304,6 +304,10 @@ func _interrupt(show_signal: bool) -> void:
 # --- Bow --------------------------------------------------------------------------------------------------
 
 func _tick_bow(data: RangedWeaponData, cmd: UnitCommand) -> void:
+	if cmd.jump and (state == State.DRAWING or state == State.HELD):
+		# A jump takes the hands off the string like a dodge does: the draw is let down, the arrow stays nocked.
+		_interrupt(true)
+		return
 	match state:
 		State.READY:
 			if _press_age >= 0 and _attack_held:
@@ -536,7 +540,7 @@ func _fire(data: RangedWeaponData, drawn_tension: float) -> void:
 	var query := PhysicsRayQueryParameters3D.create(eye, muzzle, _rules.world_mask)
 	var wall := space.intersect_ray(query)
 	if not wall.is_empty():
-		muzzle = (wall.get("position") as Vector3) - direction * 0.03
+		muzzle = (wall.get("position") as Vector3) - direction * _rules.muzzle_wall_clearance
 	var index := shot_count
 	shot_count += 1
 	ammo_count(projectile.ammo_id)
@@ -616,6 +620,7 @@ func _tick_swap() -> void:
 
 ## The unit died: nothing is drawn any more.
 func on_died() -> void:
+	_interrupt(true) # the creak of the string or the winch stops with the unit (draw_cancelled / reload_interrupted)
 	tension = 0.0
 	hold_ticks = 0
 	is_aiming = false

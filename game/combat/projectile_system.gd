@@ -39,6 +39,8 @@ class Shot extends RefCounted:
 	var origin: Vector3 = Vector3.ZERO
 	var age: int = 0
 	var tension: float = 1.0
+	## A unit the arrow went through (it was dodging): never hit again by this arrow.
+	var ignore_unit_id: int = -1
 	## The position and velocity at the start of the round: what a view interpolates from.
 	var previous: Vector3 = Vector3.ZERO
 
@@ -79,12 +81,16 @@ class Contact extends RefCounted:
 ## What the presentation (view, sounds, effects) listens to. The simulation never reads them.
 class Events extends RefCounted:
 	signal launched(shot: Shot)
+	## The arrow reached a unit that was dodging: it flies on.
+	signal dodged(shot: Shot, unit: Unit)
 	## The air was full (`max_in_flight`): this shot was not loosed after all, its ammunition goes back.
 	signal refused(shot: Shot)
 	## A projectile reached something: `contact.fate`, `info` is the HitInfo (null on the world or on a shield).
 	signal impact(contact: Contact, info: HitInfo)
 	signal stuck_added(stuck: Stuck)
 	signal stuck_removed(stuck: Stuck)
+	## A stuck projectile changed host (its unit was freed): it now stays where it was in the world.
+	signal stuck_moved(stuck: Stuck)
 	signal picked_up(stuck: Stuck, unit: Unit)
 	## A projectile left the air without sticking (fell off the map, flew too long).
 	signal expired(shot: Shot)
@@ -103,6 +109,10 @@ static var seen_positions: PackedVector3Array = PackedVector3Array()
 static var seen_velocities: PackedVector3Array = PackedVector3Array()
 static var seen_armies: PackedInt32Array = PackedInt32Array()
 static var seen_owners: PackedInt32Array = PackedInt32Array()
+## Cell key -> indices (into seen_*) of the projectiles whose path of the next `seen_horizon_ticks` crosses the cell.
+static var _seen_grid: Dictionary = {}
+static var _seen_stamp: PackedInt32Array = PackedInt32Array()
+static var _seen_query: int = 0
 
 static var _pending: Array[Shot] = []
 static var _pickups: Array[Unit] = []
@@ -143,6 +153,8 @@ static func reset() -> void:
 	seen_velocities = PackedVector3Array()
 	seen_armies = PackedInt32Array()
 	seen_owners = PackedInt32Array()
+	_seen_grid.clear()
+	_seen_stamp = PackedInt32Array()
 
 
 static func in_flight_count() -> int:
@@ -267,10 +279,10 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		# The units: the hit volumes of the simulation (HitVolumes), the nearest one wins.
 		var body_unit: Unit = null
 		var body_hit: Array = []
-		for unit: Unit in _units_near_segment(from, to, 1.6):
+		for unit: Unit in _units_near_segment(from, to, rules.unit_reach):
 			if unit.is_dead or not _near_unit(unit, from, to):
 				continue
-			if unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks:
+			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
 				continue
 			var found := HitVolumes.first_hit(unit, from, to)
 			if found.is_empty():
@@ -289,10 +301,10 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		# Solid shields (the simulation's, never the drawn pose).
 		var shield_unit: Unit = null
 		var shield_fraction: float = best
-		for unit: Unit in _units_near_segment(from, to, 1.6):
+		for unit: Unit in _units_near_segment(from, to, rules.unit_reach):
 			if not unit.solid.has_shield or unit.is_dead:
 				continue
-			if unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks:
+			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
 				continue
 			var t := shield_hit_fraction(unit, from, to, rules.shield_margin)
 			if t >= 0.0 and (t < shield_fraction or (t == shield_fraction and shield_unit != null and unit.unit_id < shield_unit.unit_id)):
@@ -399,18 +411,18 @@ static func _units_near_segment(from: Vector3, to: Vector3, reach: float) -> Arr
 	return result
 
 
-## Cheap rejection before the volumes: the segment must pass within 1.3 m of the unit's axis (horizontally) and
-## overlap its height.
+## Cheap rejection before the volumes (ProjectileRules.near_unit_*): the segment must pass near the unit's axis
+## (horizontally) and overlap its height.
 static func _near_unit(unit: Unit, from: Vector3, to: Vector3) -> bool:
 	var position := unit.global_position
-	if minf(from.y, to.y) > position.y + 2.2 or maxf(from.y, to.y) < position.y - 0.3:
+	if minf(from.y, to.y) > position.y + rules.near_unit_above or maxf(from.y, to.y) < position.y - rules.near_unit_below:
 		return false
 	var flat_from := Vector2(from.x - position.x, from.z - position.z)
 	var flat_to := Vector2(to.x - position.x, to.z - position.z)
 	var segment := flat_to - flat_from
 	var length_squared := segment.length_squared()
 	var t := 0.0 if length_squared < 0.000001 else clampf(-flat_from.dot(segment) / length_squared, 0.0, 1.0)
-	return (flat_from + segment * t).length_squared() <= 1.69
+	return (flat_from + segment * t).length_squared() <= rules.near_unit_radius * rules.near_unit_radius
 
 
 # --- Impacts -----------------------------------------------------------------------------------------------
@@ -428,7 +440,18 @@ static func _apply_contacts() -> void:
 				if shooter != null and not is_instance_valid(shooter):
 					shooter = null
 				info = target.combat.receive_projectile(shot, shooter, contact.zone, contact.point, contact.direction, contact.speed)
-				_stick(contact, HostKind.BODY)
+				if info == null and target.combat.is_invulnerable():
+					# A dodge: the arrow goes on through the place where the unit was, and never hits it again.
+					landed.erase(shot.uid)
+					shot.position = contact.point
+					shot.ignore_unit_id = target.unit_id
+					events.dodged.emit(shot, target)
+					continue
+				if info == null:
+					_drop_at_feet(contact) # too slow to hurt: it falls where it struck
+					_stick(contact, HostKind.WORLD)
+				else:
+					_stick(contact, HostKind.BODY)
 			Fate.SHIELD:
 				contact.unit.combat.receive_shield_projectile(shot, contact.point, contact.direction)
 				_stick(contact, HostKind.SHIELD)
@@ -448,6 +471,17 @@ static func _apply_contacts() -> void:
 	flying = alive
 	for shot: Shot in fell:
 		events.expired.emit(shot)
+
+
+## A projectile too slow to wound lets itself fall: the contact is moved down to the ground under the point it struck.
+static func _drop_at_feet(contact: Contact) -> void:
+	var space := _scene_tree.root.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(contact.point, contact.point + Vector3.DOWN * rules.drop_search_distance, rules.world_mask)
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		contact.point = hit.get("position", contact.point)
+	var flat := Vector3(contact.direction.x, 0.0, contact.direction.z) * rules.drop_forward_share
+	contact.direction = (flat + Vector3.DOWN).normalized()
 
 
 static func _stick(contact: Contact, host_kind: int) -> void:
@@ -512,6 +546,20 @@ static func stuck_pose(item: Stuck) -> Array[Vector3]:
 	return [item.position, item.direction]
 
 
+## A unit leaves the tree (freed, removed): what is stuck in it stays where it is in the world instead of jumping to the
+## origin with the frame of a unit that no longer exists. Called by Unit._exit_tree while its transform is still valid.
+static func release_host(unit: Unit) -> void:
+	for item: Stuck in stuck:
+		if item.host_unit != unit:
+			continue
+		var pose := stuck_pose(item)
+		item.host_kind = HostKind.WORLD
+		item.host_unit = null
+		item.position = pose[0]
+		item.direction = pose[1]
+		events.stuck_moved.emit(item)
+
+
 # --- Pick up -----------------------------------------------------------------------------------------------
 
 static func _resolve_pickups() -> void:
@@ -524,7 +572,7 @@ static func _resolve_pickups() -> void:
 
 ## Takes back, for `unit`, the stuck projectiles within reach that its quiver has room for. Returns how many.
 static func pick_up(unit: Unit) -> int:
-	var chest: Vector3 = unit.global_position + Vector3(0.0, 1.2, 0.0)
+	var chest: Vector3 = unit.global_position + Vector3(0.0, rules.chest_height, 0.0)
 	var candidates: Array = []
 	for item: Stuck in stuck:
 		if not can_pick_up(unit, item):
@@ -569,9 +617,47 @@ static func _publish_seen() -> void:
 	seen_velocities.resize(count)
 	seen_armies.resize(count)
 	seen_owners.resize(count)
+	_seen_grid.clear()
+	if _seen_stamp.size() < count:
+		_seen_stamp.resize(count)
+	var cell: float = maxf(rules.seen_cell, 1.0)
+	var horizon: float = float(rules.seen_horizon_ticks) * Unit.TICK_DELTA
 	for i: int in count:
 		var shot: Shot = flying[i]
 		seen_positions[i] = shot.position
 		seen_velocities[i] = shot.velocity
 		seen_armies[i] = shot.owner_army_id
 		seen_owners[i] = shot.owner_unit_id
+		# The flat path over the horizon, one sample every quarter of a cell: the cells it crosses.
+		var flat := Vector2(shot.velocity.x, shot.velocity.z) * horizon
+		var steps: int = clampi(ceili(flat.length() / (cell * 0.25)), 1, 64)
+		var last_key: int = -1
+		for step: int in steps + 1:
+			var along: float = float(step) / float(steps)
+			var key := _cell_key(floori((shot.position.x + flat.x * along) / cell), floori((shot.position.z + flat.y * along) / cell))
+			if key == last_key:
+				continue
+			last_key = key
+			var bucket: PackedInt32Array = _seen_grid.get(key, PackedInt32Array())
+			bucket.append(i)
+			_seen_grid[key] = bucket
+
+
+## Writes into `out` the indices (into seen_*) of the projectiles whose path of the next `seen_horizon_ticks` crosses the
+## cell of `position` or one next to it. Few of them: an AI that scans the whole air for every unit pays for what does not
+## concern it. The result is the same for every unit of a round (the state at the end of the previous round).
+static func seen_near(position: Vector3, out: PackedInt32Array) -> void:
+	out.clear()
+	if _seen_grid.is_empty():
+		return
+	_seen_query += 1
+	var cell: float = maxf(rules.seen_cell, 1.0)
+	var cx: int = floori(position.x / cell)
+	var cz: int = floori(position.z / cell)
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var bucket: PackedInt32Array = _seen_grid.get(_cell_key(cx + dx, cz + dz), PackedInt32Array())
+			for index: int in bucket:
+				if _seen_stamp[index] != _seen_query:
+					_seen_stamp[index] = _seen_query
+					out.append(index)

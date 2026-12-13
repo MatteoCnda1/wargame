@@ -176,7 +176,7 @@ static func _fill(body: Body, unit: Unit) -> void:
 	body.ready = false
 	body.dirty = true
 	var solid := unit.solid
-	body.has_shield = solid.has_shield
+	body.has_shield = solid.blocks_movement()
 	if body.has_shield:
 		var offset_x := solid.position.x
 		var offset_z := solid.position.z

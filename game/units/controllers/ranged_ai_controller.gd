@@ -45,6 +45,7 @@ var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _wanted_yaw: float = 0.0
 var _wanted_pitch: float = 0.0
+var _solution_known: bool = false
 var _error: Vector2 = Vector2.ZERO
 var _cycle: Cycle = Cycle.WAIT
 var _cycle_ticks: int = 0
@@ -124,6 +125,7 @@ func _restart(unit: Unit) -> void:
 	_pitch = unit.look_pitch
 	_history.clear()
 	_history_ticks.clear()
+	_solution_known = false
 	_cycle = Cycle.WAIT
 	_cycle_ticks = 0
 	_pause_left = 0
@@ -157,6 +159,7 @@ func _acquire_target(unit: Unit, tick: int) -> void:
 		target = best
 		_history.clear()
 		_history_ticks.clear()
+		_solution_known = false
 		_cycle = Cycle.WAIT
 
 
@@ -235,12 +238,12 @@ func _act(unit: Unit, tick: int, cmd: UnitCommand) -> void:
 	var direction := _bearing_to(unit, _observed)
 	match intent:
 		Intent.RETREAT:
-			_abort_cycle_if_idle(unit)
+			_abort_cycle_if_idle(unit, cmd)
 			cmd.move = Vector2(0.0, -cfg.retreat_speed)
 			cmd.run = cfg.retreat_speed > 0.9
 			_turn_towards(unit, cmd, direction, 0.0)
 		Intent.APPROACH:
-			_abort_cycle_if_idle(unit)
+			_abort_cycle_if_idle(unit, cmd)
 			cmd.move = Vector2(0.0, 1.0)
 			cmd.run = true
 			_turn_towards(unit, cmd, direction, 0.0)
@@ -252,14 +255,16 @@ func _shoot(unit: Unit, tick: int, cmd: UnitCommand, data: RangedWeaponData) -> 
 	var cfg := difficulty
 	var ranged := unit.ranged
 	# Where to aim: lead the target, add the sights' pitch back out (the unit adds it itself), add the error of this shot.
-	var speed := data.speed_at(cfg.release_tension if not data.is_crossbow() else 1.0)
-	var k := data.projectile.drag_k(ProjectileSystem.rules.air_density)
-	var muzzle := ranged.muzzle_point(data, _yaw, _pitch)
-	var chest := _observed + Vector3(0.0, 1.25, 0.0)
-	var solution := Ballistics.lead_solution(muzzle, chest, _velocity, speed, k, ProjectileSystem.rules.gravity, cfg.lead_factor)
-	var zero := ranged.zeroing_pitch(data, speed)
-	_wanted_yaw = solution.x
-	_wanted_pitch = solution.y - zero
+	# The solution is worked out every `solution_interval_ticks` (staggered by the unit number), not every tick.
+	if not _solution_known or (tick + unit.unit_id) % difficulty.solution_interval_ticks == 0:
+		var speed := data.speed_at(cfg.release_tension if not data.is_crossbow() else 1.0)
+		var k := data.projectile.drag_k(ProjectileSystem.rules.air_density)
+		var muzzle := ranged.muzzle_point(data, _yaw, _pitch)
+		var chest := _observed + Vector3(0.0, cfg.aim_height, 0.0)
+		var solution := Ballistics.lead_solution(muzzle, chest, _velocity, speed, k, ProjectileSystem.rules.gravity, cfg.lead_factor)
+		_wanted_yaw = solution.x
+		_wanted_pitch = solution.y - ranged.zeroing_pitch(data, speed)
+		_solution_known = true
 	if _cycle == Cycle.WAIT or _cycle == Cycle.PAUSE:
 		_error = Vector2.ZERO
 	var yaw_goal := _wanted_yaw + _error.x
@@ -318,10 +323,11 @@ func _abort_cycle() -> void:
 
 
 ## While backing off or walking in, a draw already started is let go (a release shorter than the minimum shoots nothing).
-func _abort_cycle_if_idle(unit: Unit) -> void:
+func _abort_cycle_if_idle(unit: Unit, cmd: UnitCommand) -> void:
 	if _cycle == Cycle.DRAWING and unit.ranged.state != UnitRanged.State.READY:
+		cmd.attack_released = true # the string is let go now, not held until the arms give out
 		_cycle = Cycle.PAUSE
-		_pause_left = 20
+		_pause_left = difficulty.abort_pause_ticks
 	elif _cycle == Cycle.AIMING:
 		_cycle = Cycle.WAIT
 
