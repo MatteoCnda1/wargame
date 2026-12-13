@@ -1,6 +1,6 @@
 extends Node3D
 ## Scripted first person demo, for off-screen captures and the shield measurement: the player stands
-## (shield at rest), walks, swings three light blows and a heavy one, then raises the shield (parry)
+## (shield at rest), walks a few steps, swings three light blows and a heavy one, then raises the shield (parry)
 ## while the opponent swings at it. Mannequins on both sides.
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/first_person_demo.tscn <dir> 720 30
 
@@ -34,7 +34,7 @@ func _player_script() -> ScriptedController:
 		.look(0, 0.0, 0.0) \
 		.stop(0) \
 		.run(60, false).move(60, Vector2(0.0, 1.0)) \
-		.stop(150) \
+		.stop(85) \
 		.attack(190).attack(222).attack(254) \
 		.attack(310, 30) \
 		.block(400, true).block(520, false) \
