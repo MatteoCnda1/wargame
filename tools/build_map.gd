@@ -19,8 +19,6 @@ const CAVE_ROOT_MATERIAL := "res://game/world/map/materials/cave_root.tres"
 const CAVE_TIMBER_MATERIAL := "res://game/world/map/materials/cave_timber.tres"
 ## Side of the cells the cave collision is split into, in meters.
 const CAVE_COLLISION_CHUNK := 12.0
-const GRASS_PROCESS_MATERIAL := "res://game/world/vegetation/grass/grass_process.tres"
-const GRASS_BLADE_MATERIAL := "res://game/world/vegetation/grass/grass_blade.tres"
 const TEXTURE_NAMES: Array[String] = ["grass", "rock", "dirt", "mud", "riverbed", "forest_floor", "worn_grass", "scree", "rocky_grass", "mossy_rock"]
 ## Per texture: uv_scale, detiling rotation, detiling shift, normal depth, ao strength.
 const TEXTURE_SETTINGS: Array[Array] = [
@@ -35,8 +33,6 @@ const TEXTURE_SETTINGS: Array[Array] = [
 	[0.1, 0.5, 0.3, 1.0, 0.5],
 	[0.06, 0.25, 0.2, 1.2, 0.6],
 ]
-## Per texture: share of the grass clumps kept (GrassField).
-const GRASS_DENSITY: Array[float] = [1.0, 0.0, 0.0, 0.05, 0.0, 0.2, 0.55, 0.05, 0.6, 0.0]
 
 
 ## The builder of the run, for the helpers that need the finished terrain.
@@ -267,16 +263,23 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 			if e != null:
 				_build_entrance(e, cave_builder, cave, generated_dir, world, nav_baker)
 
-	var grass := GrassField.new()
-	grass.name = "Grass"
-	grass.terrain = terrain
-	grass.process_material = load(GRASS_PROCESS_MATERIAL)
-	grass.blade_material = load(GRASS_BLADE_MATERIAL)
-	grass.texture_density = PackedFloat32Array(GRASS_DENSITY)
-	grass.texture_colors = _texture_average_colors()
-	grass.seed = layout.seed
-	world.add_child(grass)
-	grass.owner = world
+	# No grass on roads, fords and cave entrances: one mask shared by every species.
+	var clearing := _save_resource(ImageTexture.create_from_image(builder.make_clearing_image()), generated_dir.path_join("grass_clearing.res")) as Texture2D
+	var grass_colors := _texture_average_colors()
+	for k in layout.grass.size():
+		var species := layout.grass[k]
+		var grass := GrassField.new()
+		# The first species keeps the name of the single grass field of the old maps.
+		grass.name = "Grass" if k == 0 else "Grass_" + species.species_name
+		grass.terrain = terrain
+		grass.species = species
+		grass.texture_colors = grass_colors
+		grass.clearing = clearing
+		grass.clearing_rect = builder.image_rect()
+		# Species differ in layout: one seed each, so that they do not line up.
+		grass.seed = layout.seed + k * 7919
+		world.add_child(grass)
+		grass.owner = world
 
 	var trees := TreeColliders.new()
 	trees.name = "TreeCollision"

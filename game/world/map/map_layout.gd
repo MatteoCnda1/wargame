@@ -52,6 +52,8 @@ extends Resource
 ## Worn grass, damp soil, colour variation and material settings (see
 ## GroundStyle). None: the defaults of GroundStyle.
 @export var ground: GroundStyle
+## Kinds of GPU grass drawn on the map (one GrassField each, the first is the meadow).
+@export var grass: Array[GrassSpecies] = []
 ## Distance from the map edge where navigation stops.
 @export var nav_margin := 40.0
 ## Navigation mesh settings (agent size, cells), copied for each chunk.

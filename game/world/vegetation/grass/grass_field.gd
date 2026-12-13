@@ -26,11 +26,22 @@ extends Node3D
 @export var texture_colors := PackedColorArray()
 ## Same blades on every run and every client (set from the map seed).
 @export var seed := 0
+## The kind of grass: when set, its materials, densities, clump shape and patches
+## replace the fields above of the same name.
+@export var species: GrassSpecies
+## Where no grass grows (roads, fords, cave entrances): 255 where cleared, over the
+## area `clearing_rect` (origin and size in meters).
+@export var clearing: Texture2D
+@export var clearing_rect := Rect2()
 
 @export_group("Clump")
 @export var blades_per_clump := 3
 @export var blade_width := 0.045
 @export var blade_segments := 3
+@export var blade_height_min := 0.75
+@export var blade_height_max := 1.0
+@export var blade_lean_min := 0.12
+@export var blade_lean_max := 0.35
 
 var _rows := 1
 var _offsets: Array[Vector3] = []
@@ -40,6 +51,8 @@ var _mesh: ArrayMesh
 
 
 func _ready() -> void:
+	if species != null:
+		_apply_species()
 	if terrain == null or process_material == null:
 		set_physics_process(false)
 		return
@@ -53,6 +66,22 @@ func _ready() -> void:
 	_set_map_parameters()
 	terrain.data.maps_changed.connect(_set_map_parameters)
 	terrain.data.region_map_changed.connect(_set_map_parameters)
+
+
+## A preset sets `instance_spacing` for the meadow: each species is sparser or
+## denser by its own factor.
+func _apply_species() -> void:
+	process_material = species.process_material
+	blade_material = species.blade_material
+	texture_density = species.texture_density
+	blades_per_clump = species.blades_per_clump
+	blade_width = species.blade_width
+	blade_segments = species.blade_segments
+	blade_height_min = species.blade_height_min
+	blade_height_max = species.blade_height_max
+	blade_lean_min = species.blade_lean_min
+	blade_lean_max = species.blade_lean_max
+	instance_spacing = snappedf(instance_spacing * species.spacing_scale, 0.015625)
 
 
 func _exit_tree() -> void:
@@ -129,6 +158,15 @@ func _set_static_parameters() -> void:
 	RenderingServer.material_set_param(rid, "instance_spacing", instance_spacing)
 	RenderingServer.material_set_param(rid, "instance_rows", _rows)
 	RenderingServer.material_set_param(rid, "max_dist", max_distance())
+	if species != null:
+		RenderingServer.material_set_param(rid, "patch_scale", 1.0 / maxf(species.patch_size, 1.0))
+		RenderingServer.material_set_param(rid, "patch_from", species.patch_from)
+		RenderingServer.material_set_param(rid, "patch_to", species.patch_to)
+		RenderingServer.material_set_param(rid, "patch_offset", species.patch_offset)
+	if clearing != null:
+		RenderingServer.material_set_param(rid, "clearing", clearing.get_rid())
+		RenderingServer.material_set_param(rid, "clearing_rect", Vector4(clearing_rect.position.x, clearing_rect.position.y, clearing_rect.size.x, clearing_rect.size.y))
+		RenderingServer.material_set_param(rid, "has_clearing", 1.0)
 
 
 func _set_map_parameters() -> void:
@@ -156,9 +194,9 @@ func _build_clump() -> ArrayMesh:
 	for b in blades_per_clump:
 		var yaw := TAU * b / blades_per_clump + rng.randf_range(-0.4, 0.4)
 		var out := Vector3(cos(yaw), 0.0, sin(yaw))
-		var root := out * rng.randf_range(0.0, 0.05)
-		var lean := rng.randf_range(0.12, 0.35)
-		var height := rng.randf_range(0.75, 1.0)
+		var root := out * rng.randf_range(0.0, 0.05 * (blade_width / 0.045))
+		var lean := rng.randf_range(blade_lean_min, blade_lean_max)
+		var height := rng.randf_range(blade_height_min, blade_height_max)
 		var across := Vector3(-out.z, 0.0, out.x)
 		var normal := out.lerp(Vector3.UP, 0.6).normalized()
 		var rows: Array[PackedVector3Array] = []

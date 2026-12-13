@@ -898,6 +898,45 @@ func _covered_in_3d(e: CaveEntrance, x: float, y: float, u: float) -> bool:
 
 #region Images
 
+## Ground where no GPU grass may grow, 255 per pixel (0 elsewhere): the road surface
+## and its edge, the ford (and the water around it) and the approach to the caves.
+## Meters from the road edge, around each ford, and from a cave's floor line:
+const CLEARING_ROAD_MARGIN := 0.6
+const CLEARING_FORD_MARGIN := 3.0
+const CLEARING_CAVE_REACH := 7.0
+
+
+## Area covered by the images (control, color, clearing): origin and size in meters.
+func image_rect() -> Rect2:
+	return Rect2(origin, Vector2(n, n))
+
+
+func make_clearing_image() -> Image:
+	var bytes := PackedByteArray()
+	bytes.resize(n * n)
+	var half_w := layout.river.width * 0.5 if layout.river != null else 0.0
+	for i in n * n:
+		if is_cleared(i, half_w):
+			bytes[i] = 255
+	return Image.create_from_data(n, n, false, Image.FORMAT_R8, bytes)
+
+
+## Whether grass is kept off the pixel `i` (see make_clearing_image).
+func is_cleared(i: int, half_river_width: float) -> bool:
+	for r in layout.roads.size():
+		if road_fields[r].distance[i] < layout.roads[r].width * 0.5 + CLEARING_ROAD_MARGIN:
+			return true
+	for cave in caves:
+		if cave.field.distance[i] < CLEARING_CAVE_REACH:
+			return true
+	if layout.river != null and river_field.distance[i] < half_river_width + 10.0:
+		var here := Vector2(origin.x + i % n, origin.y + i / n)
+		for ford in layout.river.fords:
+			if here.distance_to(ford.position) < ford.length * 0.5 + CLEARING_FORD_MARGIN:
+				return true
+	return false
+
+
 func make_height_image() -> Image:
 	return Image.create_from_data(n, n, false, Image.FORMAT_RF, heights.to_byte_array())
 
