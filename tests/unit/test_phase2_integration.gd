@@ -228,7 +228,8 @@ func test_the_sword_falls_to_the_ground_and_nothing_floats() -> bool:
 				check(piece.is_settled(), "%s: %s is frozen where it lies" % [label, piece.name])
 		if not greybox:
 			var visual := victim.visual as UnitVisual
-			check(visual.get_socket(&"shield_l").global_position.y < 0.5, "mannequin: the shield stays on the forearm and lies with the body")
+			# The shield is a 0.7 m disk on the forearm: on a body lying on its belly it may lean on the arm.
+			check(visual.get_socket(&"shield_l").global_position.y < 0.65, "mannequin: the shield stays on the forearm and lies with the body")
 			check(visual.get_socket(&"weapon_r").global_position.y < 0.5 or not (visual.get_socket(&"weapon_r").get_child(0) as Node3D).visible, "mannequin: the hand holds no sword in the air")
 		attacker.free()
 		victim.free()

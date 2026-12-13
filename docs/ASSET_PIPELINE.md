@@ -159,7 +159,7 @@ Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_br
 | Réactions | Touché derrière (`hit_back`) | UAL2 `Hit_Knockback` (0 à 0,22 s) (CC0) | **Approchée** : début du clip de projection (le corps se plie en avant). |
 | Réactions | Touché sur les côtés | UAL1 `Hit_Head` (CC0) | **Approchée** : même clip pour la gauche et la droite. Manquants : vrais clips latéraux. |
 | Réactions | Étourdi (`stunned`) | UAL2 `Idle_Shield_Break` (CC0) | **Approchée** : titube bouclier en avant. |
-| Réactions | Mort (`death`), puis ragdoll | UAL1 `Death01` (CC0) | Couverte : 0,45 s de chute, puis `start_ragdoll` (réglage `death_ragdoll_delay`). |
+| Réactions | Morts (`death_*`, 9 clips dont 4 miroirs), puis ragdoll | Composés par `tools/death_clips.gd` (FK/IK sur le repos de UAL1) | Couverte : le clip de la variante choisie joue jusqu'à son `ragdoll_at`, puis `start_ragdoll` (voir TECH §5.2, `death_profile.tres`). |
 | Divers | Ramasser (`pickup`) | UAL1 `PickUp_Table` (CC0) | Couverte (importée, pas encore utilisée). |
 | Divers | Ouvrir un coffre (`chest_open`) | UAL2 `Chest_Open` (CC0) | Couverte (importée, pas encore utilisée). |
 | Divers | Geste d'ordre (`order_call`) | UAL2 `Idle_Rail_Call` (CC0) | **Approchée** : un seul geste d'appel. **Manquants** : en avant, halte, repli. |

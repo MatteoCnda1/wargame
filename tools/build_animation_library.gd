@@ -26,6 +26,12 @@ extends SceneTree
 ##    blow 1 right to left at the torso, blow 2 back-hand left to right at chest height, blow 3 and the
 ##    heavy blow from above down to the head and the shoulder. Same markers as "attack".
 ##
+##  - "fk": a death composed from a few key poses of the whole body (tools/death_clips.gd): hips, spine,
+##    head, and arms and legs placed by two-bone IK (hand and foot targets in the frame of the chest or
+##    of the hips, or planted on the ground). Between two keys the pose is blended with an easing curve;
+##    keys marked `ground` have the hips lowered until the lowest bone rests on the floor, so a body
+##    that lies down lies ON the ground, whatever its attitude. A clip can be the mirror of another.
+##
 ## Tracks are trimmed to what the game uses: no Root motion (the simulation moves the unit), no
 ## scale tracks (constant), no finger tracks (the hands hold a fixed grip, clip "hands_grip"),
 ## position only on the Hips. 150 units evaluate these clips every tick, so every track costs.
@@ -43,6 +49,7 @@ const FINGER_WORDS: PackedStringArray = ["Thumb", "Index", "Middle", "Ring", "Li
 const TIP_LOCAL := Vector3(0.0, 1.1, 0.0)
 const KEY_STEP_POSE: float = 1.0 / 30.0
 const KEY_STEP_ARC: float = 1.0 / 60.0
+const DeathClips = preload("res://tools/death_clips.gd")
 
 const CLIPS: Dictionary = {
 	# --- Locomotion
@@ -91,7 +98,6 @@ const CLIPS: Dictionary = {
 	"hit_head": {"src": "u1", "clip": "Hit_Head"},
 	"hit_back": {"src": "u2", "clip": "Hit_Knockback", "from": 0.0, "to": 0.22},
 	"stunned": {"src": "u2", "clip": "Idle_Shield_Break"},
-	"death": {"src": "u1", "clip": "Death01"},
 	# --- Misc (outside phase 2 scope, kept for later: loot, orders, chest)
 	"pickup": {"src": "u1", "clip": "PickUp_Table"},
 	"interact": {"src": "u1", "clip": "Interact"},
@@ -109,10 +115,14 @@ var _hand_bone: int = -1
 func _init() -> void:
 	await _setup_fk()
 	var lib := AnimationLibrary.new()
-	for out_name: String in CLIPS:
-		var spec: Dictionary = CLIPS[out_name]
+	var all_clips: Dictionary = CLIPS.duplicate()
+	all_clips.merge(DeathClips.CLIPS)
+	for out_name: String in all_clips:
+		var spec: Dictionary = all_clips[out_name]
 		var anim: Animation
-		if spec.has("designed"):
+		if spec.has("fk"):
+			anim = _build_fk(out_name, spec["fk"])
+		elif spec.has("designed"):
 			anim = _build_designed(out_name, spec["designed"])
 		elif spec.has("attack"):
 			anim = _build_attack(spec["attack"])
@@ -543,3 +553,222 @@ func warp_time(table: Array[float], a0: float, a1: float, u: float) -> float:
 			var f: float = (u - table[j - 1]) / span
 			return a0 + (a1 - a0) * (float(j - 1) + f) / float(count)
 	return a1
+
+
+# ------------------------------------------------------------------ deaths (FK keys and IK limbs)
+
+const FK_STEP: float = 1.0 / 30.0
+## How the spine and the neck share a bend (Spine, Chest, UpperChest) and (Neck, Head).
+const SPINE_SHARE: Array[float] = [0.3, 0.4, 0.3]
+const NECK_SHARE: Array[float] = [0.4, 0.6]
+## How far above the floor the origin of a bone must stay for the body to rest on the ground (m).
+const GROUND_CLEARANCE: Dictionary = {
+	"Hips": 0.12, "Spine": 0.10, "Chest": 0.12, "UpperChest": 0.12, "Neck": 0.06, "Head": 0.10,
+	"LeftShoulder": 0.06, "RightShoulder": 0.06,
+	"LeftUpperArm": 0.05, "RightUpperArm": 0.05, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
+	"LeftHand": 0.04, "RightHand": 0.04,
+	"LeftUpperLeg": 0.08, "RightUpperLeg": 0.08, "LeftLowerLeg": 0.06, "RightLowerLeg": 0.06,
+	"LeftFoot": 0.06, "RightFoot": 0.06, "LeftToes": 0.03, "RightToes": 0.03,
+}
+var _idle_basis: Dictionary = {} # bone index -> global basis of the guard pose
+var _idle_origin: Dictionary = {}
+var _idle_local: Dictionary = {} # bone index -> local rotation of the guard pose
+var _fk_results: Dictionary = {} # clip name -> {keys, poses} (for mirrors)
+
+
+func _build_fk(clip_name: String, spec: Dictionary) -> Animation:
+	var idle_anim: Animation = _clean(_source("u1", "Sword_Idle"))
+	_remember_idle(idle_anim)
+	var keys: Array = spec.get("keys", [])
+	if spec.has("mirror_of"):
+		keys = DeathClips.mirrored_keys(DeathClips.CLIPS[spec["mirror_of"]]["fk"]["keys"])
+	var poses: Array[Dictionary] = []
+	for key: Dictionary in keys:
+		poses.append(_fk_solved(idle_anim, key))
+	var length: float = float(keys[-1]["t"])
+	var out := Animation.new()
+	out.length = length
+	out.loop_mode = Animation.LOOP_NONE
+	for i in idle_anim.get_track_count():
+		var type: int = idle_anim.track_get_type(i)
+		var id: Array = [str(idle_anim.track_get_path(i)), type]
+		var t: int = out.add_track(type)
+		out.track_set_path(t, idle_anim.track_get_path(i))
+		out.track_set_interpolation_type(t, Animation.INTERPOLATION_LINEAR)
+		var steps: int = int(ceil(length / FK_STEP))
+		for s in steps + 1:
+			var time: float = minf(float(s) * FK_STEP, length)
+			out.track_insert_key(t, time, _fk_sample(keys, poses, id, time))
+	_fk_results[clip_name] = {"keys": keys, "poses": poses}
+	print("   fk: %d keys, %.2f s" % [keys.size(), length])
+	return out
+
+
+func _remember_idle(idle_anim: Animation) -> void:
+	if not _idle_basis.is_empty():
+		return
+	_pose_skeleton(idle_anim, 0.0)
+	for bone in _skeleton.get_bone_count():
+		_idle_basis[bone] = _skeleton.get_bone_global_pose(bone).basis
+		_idle_origin[bone] = _skeleton.get_bone_global_pose(bone).origin
+		_idle_local[bone] = _skeleton.get_bone_pose_rotation(bone)
+
+
+## Value of a track at `time`, blended between the two key poses around it.
+func _fk_sample(keys: Array, poses: Array[Dictionary], id: Array, time: float) -> Variant:
+	var index: int = 0
+	while index < keys.size() - 2 and time >= float(keys[index + 1]["t"]):
+		index += 1
+	var a: float = float(keys[index]["t"])
+	var b: float = float(keys[index + 1]["t"])
+	var u: float = clampf((time - a) / maxf(b - a, 0.0001), 0.0, 1.0)
+	u = _ease(u, String(keys[index + 1].get("ease", "smooth")))
+	return _lerp_value(poses[index][id], poses[index + 1][id], u)
+
+
+static func _ease(u: float, kind: String) -> float:
+	match kind:
+		"in": return u * u
+		"out": return 1.0 - (1.0 - u) * (1.0 - u)
+		"linear": return u
+	return u * u * (3.0 - 2.0 * u)
+
+
+## The Euler key (pitch, yaw, roll in degrees: + = top forward, turn right, top to the right) as a
+## rotation in model space (the model faces +Z, its right is -X).
+static func _delta_model(e: Vector3) -> Basis:
+	var pitch := Basis(Vector3.RIGHT, deg_to_rad(e.x))
+	var yaw := Basis(Vector3.UP, -deg_to_rad(e.y))
+	var roll := Basis(Vector3.BACK, deg_to_rad(e.z))
+	return yaw * pitch * roll
+
+
+## Turns the bone by `delta` (model axes of the guard pose): a rotation carried by its parent, so the
+## deltas of a chain add up the way a body bends.
+func _apply_delta(bone: int, delta: Basis) -> void:
+	var parent: int = _skeleton.get_bone_parent(bone)
+	var p: Basis = _idle_basis[parent] if parent >= 0 else Basis.IDENTITY
+	var local := Basis(_idle_local[bone] as Quaternion)
+	_skeleton.set_bone_pose_rotation(bone, ((p.inverse() * delta * p) * local).get_rotation_quaternion())
+
+
+func _fk_solved(idle_anim: Animation, key: Dictionary) -> Dictionary:
+	var extra: float = 0.0
+	var pose: Dictionary = _fk_pose(idle_anim, key, extra)
+	if key.get("ground", false):
+		extra = -_lowest_clearance()
+		pose = _fk_pose(idle_anim, key, extra)
+		var after: float = _lowest_clearance()
+		if absf(after) > 0.02:
+			# The legs of a planted pose follow the hips: one more pass settles the rest.
+			extra -= after
+			pose = _fk_pose(idle_anim, key, extra)
+	return pose
+
+
+func _lowest_clearance() -> float:
+	var lowest: float = 99.0
+	for bone_name: String in GROUND_CLEARANCE:
+		var bone: int = _skeleton.find_bone(bone_name)
+		lowest = minf(lowest, _skeleton.get_bone_global_pose(bone).origin.y - float(GROUND_CLEARANCE[bone_name]))
+	return lowest
+
+
+## Poses the skeleton from the guard pose and the key, returns every track value.
+func _fk_pose(idle_anim: Animation, key: Dictionary, hips_up: float) -> Dictionary:
+	_pose_skeleton(idle_anim, 0.0)
+	var hips: int = _skeleton.find_bone("Hips")
+	var idle_hips: Vector3 = _skeleton.get_bone_pose_position(hips)
+	var shift: Vector3 = _unit_to_model(key.get("hips", Vector3.ZERO) as Vector3)
+	shift.y += hips_up
+	_skeleton.set_bone_pose_position(hips, idle_hips + shift)
+	var hips_turn: Basis = _delta_model(key.get("hips_rot", Vector3.ZERO) as Vector3)
+	_apply_delta(hips, hips_turn)
+	_bend_chain(["Spine", "Chest", "UpperChest"], SPINE_SHARE, key.get("spine", Vector3.ZERO) as Vector3)
+	_bend_chain(["Neck", "Head"], NECK_SHARE, key.get("head", Vector3.ZERO) as Vector3)
+	_skeleton.force_update_all_bone_transforms()
+	var chest_turn: Basis = _skeleton.get_bone_global_pose(_skeleton.find_bone("UpperChest")).basis * (_idle_basis[_skeleton.find_bone("UpperChest")] as Basis).inverse()
+	for side: String in ["Right", "Left"]:
+		var side_sign: float = 1.0 if side == "Right" else -1.0
+		var arm: Variant = key.get("arm_r" if side == "Right" else "arm_l", "guard")
+		_place_limb(side + "UpperArm", side + "LowerArm", side + "Hand", DeathClips.limb(arm, true), chest_turn, hips_turn, side_sign)
+		var leg: Variant = key.get("leg_r" if side == "Right" else "leg_l", "stand")
+		_place_limb(side + "UpperLeg", side + "LowerLeg", side + "Foot", DeathClips.limb(leg, false), chest_turn, hips_turn, side_sign)
+	_skeleton.force_update_all_bone_transforms()
+	var pose: Dictionary = {}
+	for i in idle_anim.get_track_count():
+		var bone: int = _skeleton.find_bone(str(idle_anim.track_get_path(i)).get_slice(":", 1))
+		var type: int = idle_anim.track_get_type(i)
+		pose[[str(idle_anim.track_get_path(i)), type]] = _skeleton.get_bone_pose_rotation(bone) if type == Animation.TYPE_ROTATION_3D else _skeleton.get_bone_pose_position(bone)
+	return pose
+
+
+func _bend_chain(names: Array, shares: Array[float], bend: Vector3) -> void:
+	for i in names.size():
+		_apply_delta(_skeleton.find_bone(names[i]), _delta_model(bend * shares[i]))
+
+
+## Places one limb from a spec {kind, target, hint, frame}: "guard" and "stand" leave the guard pose
+## (carried by the body); "chest" / "hips" targets are offsets from the root of the limb in the frame
+## of that part of the body (unit axes, as if standing upright); "unit" targets are absolute (feet on
+## the ground).
+func _place_limb(upper_name: String, lower_name: String, end_name: String, spec: Dictionary, chest_turn: Basis, hips_turn: Basis, side_sign: float) -> void:
+	if spec.is_empty():
+		return
+	var upper: int = _skeleton.find_bone(upper_name)
+	var lower: int = _skeleton.find_bone(lower_name)
+	var end: int = _skeleton.find_bone(end_name)
+	var frame: String = String(spec.get("frame", "chest"))
+	# The authored side is the right one; the left limb is the mirror image.
+	var target: Vector3 = spec["target"] as Vector3
+	var hint: Vector3 = spec.get("hint", Vector3.ZERO) as Vector3
+	target.x *= side_sign
+	hint.x *= side_sign
+	var root: Vector3 = _skeleton.get_bone_global_pose(upper).origin
+	var world_target: Vector3
+	var world_hint: Vector3
+	if frame == "unit":
+		var idle_end: Vector3 = _idle_origin[end]
+		# Absolute offsets from the idle position of that foot (x right, y up, z forward).
+		world_target = idle_end + _unit_to_model(target)
+		world_hint = _unit_to_model(hint)
+	else:
+		var turn: Basis = chest_turn if frame == "chest" else hips_turn
+		world_target = root + turn * _unit_to_model(target)
+		world_hint = turn * _unit_to_model(hint)
+	_two_bone(upper, lower, end, world_target, world_hint)
+
+
+## Two-bone solve towards `target` (model space), the joint bending towards `hint`; the end bone keeps
+## its local rotation.
+func _two_bone(upper: int, lower: int, end: int, target: Vector3, hint: Vector3) -> void:
+	_skeleton.force_update_all_bone_transforms()
+	var shoulder: Transform3D = _skeleton.get_bone_global_pose(upper)
+	var elbow_pose: Transform3D = _skeleton.get_bone_global_pose(lower)
+	var wrist_pose: Transform3D = _skeleton.get_bone_global_pose(end)
+	var s: Vector3 = shoulder.origin
+	var e: Vector3 = elbow_pose.origin
+	var w: Vector3 = wrist_pose.origin
+	var l1: float = s.distance_to(e)
+	var l2: float = e.distance_to(w)
+	var to_target: Vector3 = target - s
+	var max_reach: float = l1 + l2 - 0.002
+	var d: float = clampf(to_target.length(), 0.05, max_reach)
+	var direction: Vector3 = to_target.normalized()
+	var a: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h: float = sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var wanted: Vector3 = hint if hint.length() > 0.001 else (e - s)
+	var pole: Vector3 = wanted - direction * wanted.dot(direction)
+	if pole.length() < 0.0001:
+		pole = (e - s) - direction * (e - s).dot(direction)
+	pole = pole.normalized() if pole.length() > 0.0001 else Vector3.DOWN
+	var new_elbow: Vector3 = s + direction * a + pole * h
+	var new_wrist: Vector3 = s + direction * d
+	var swing_upper := Basis(_swing((e - s).normalized(), (new_elbow - s).normalized()))
+	var upper_basis: Basis = swing_upper * shoulder.basis
+	var swing_lower := Basis(_swing((swing_upper * (w - e)).normalized(), (new_wrist - new_elbow).normalized()))
+	var lower_basis: Basis = swing_lower * (swing_upper * elbow_pose.basis)
+	var parent_basis: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(upper)).basis
+	_skeleton.set_bone_pose_rotation(upper, (parent_basis.inverse() * upper_basis).orthonormalized().get_rotation_quaternion())
+	_skeleton.set_bone_pose_rotation(lower, (upper_basis.inverse() * lower_basis).orthonormalized().get_rotation_quaternion())
+	_skeleton.force_update_all_bone_transforms()

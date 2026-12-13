@@ -31,6 +31,8 @@ const PICKS: Dictionary = {
 ## Picks whose clip time is set by the presentation each tick (a Seek node in front of the clip).
 const SEEKED_PICKS: PackedStringArray = ["Attack", "Dodge"]
 
+## The Death state is not in PICKS: its clips are those of the death variants (DeathProfile.clips()),
+## given when the graph is built; UnitVisual sets the pick of the variant it chose (pick_path(&"Death")).
 ## Logical state -> [machine state, pick]. These are the names of UnitVisual.current_state().
 const LOGICAL: Dictionary = {
 	"Locomotion": ["Locomotion", ""],
@@ -60,7 +62,7 @@ const LOGICAL: Dictionary = {
 }
 
 ## Logical states whose clip is a single clip of a machine state of the same name.
-const SINGLE_CLIPS: Dictionary = {"Stunned": "stunned", "Death": "death", "ShieldBash": "shield_bash"}
+const SINGLE_CLIPS: Dictionary = {"Stunned": "stunned", "ShieldBash": "shield_bash"}
 
 ## Logical states whose clip time is set by the presentation each tick from the combat state and
 ## `state_progress` (the weapon and shield data, not the clip, decide how long they last).
@@ -153,13 +155,13 @@ static func param(state: StringName, node: StringName, property: StringName) -> 
 
 ## Returns the shared state machine for a tuning resource and a set of ring speeds
 ## (walk, run, crouch speeds of the unit's UnitStats, m/s).
-static func get_root(tuning: UnitVisualTuning, walk_speed: float = -1.0, run_speed: float = -1.0, crouch_speed: float = -1.0) -> AnimationNodeStateMachine:
+static func get_root(tuning: UnitVisualTuning, walk_speed: float = -1.0, run_speed: float = -1.0, crouch_speed: float = -1.0, death_clips: PackedStringArray = PackedStringArray()) -> AnimationNodeStateMachine:
 	var walk: float = walk_speed if walk_speed > 0.0 else tuning.walk_ring_speed
 	var run: float = run_speed if run_speed > 0.0 else tuning.run_ring_speed
 	var crouch: float = crouch_speed if crouch_speed > 0.0 else tuning.crouch_ring_speed
-	var key: String = "%d/%.3f/%.3f/%.3f" % [tuning.get_instance_id(), walk, run, crouch]
+	var key: String = "%d/%.3f/%.3f/%.3f/%s" % [tuning.get_instance_id(), walk, run, crouch, ",".join(death_clips)]
 	if not _cache.has(key):
-		_cache[key] = _build(tuning, walk, run, crouch)
+		_cache[key] = _build(tuning, walk, run, crouch, death_clips)
 	return _cache[key]
 
 
@@ -257,7 +259,25 @@ static func _picker(machine_name: String, tuning: UnitVisualTuning) -> Animation
 	return tree
 
 
-static func _build(tuning: UnitVisualTuning, walk: float, run: float, crouch: float) -> AnimationNodeStateMachine:
+## The Death state: one clip per death variant behind a Pick (a transition node by clip name).
+static func _death_picker(clips: PackedStringArray) -> AnimationNodeBlendTree:
+	var tree := AnimationNodeBlendTree.new()
+	var pick := AnimationNodeTransition.new()
+	pick.input_count = maxi(clips.size(), 1)
+	pick.xfade_time = 0.0
+	pick.allow_transition_to_self = true # a death chosen after the state was entered restarts the clip
+	for i: int in pick.input_count:
+		var clip: String = clips[i] if i < clips.size() else "idle"
+		tree.add_node(clip, _animation(clip), Vector2(0, i * 120))
+		pick.set_input_name(i, clip)
+	tree.add_node("Pick", pick, Vector2(300, 0))
+	for i: int in pick.input_count:
+		tree.connect_node("Pick", i, pick.get_input_name(i))
+	tree.connect_node("output", 0, "Pick")
+	return tree
+
+
+static func _build(tuning: UnitVisualTuning, walk: float, run: float, crouch: float, death_clips: PackedStringArray) -> AnimationNodeStateMachine:
 	var machine := AnimationNodeStateMachine.new()
 	var nodes: Dictionary = {}
 	nodes["Locomotion"] = _scaled(_locomotion_space(walk, run), "Space")
@@ -267,7 +287,7 @@ static func _build(tuning: UnitVisualTuning, walk: float, run: float, crouch: fl
 	for machine_name: String in PICKS:
 		nodes[machine_name] = _picker(machine_name, tuning)
 	nodes["Stunned"] = _seekable("stunned")
-	nodes["Death"] = _animation("death")
+	nodes["Death"] = _death_picker(death_clips)
 	nodes["ShieldBash"] = _animation("shield_bash")
 	var row: int = 0
 	for state: String in nodes:

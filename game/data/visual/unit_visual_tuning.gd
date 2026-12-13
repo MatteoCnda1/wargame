@@ -70,24 +70,29 @@ extends Resource
 @export var dodge_twist_degrees: float = 70.0
 
 @export_group("Death and ragdoll")
-## Seconds of death animation before the ragdoll takes over. Negative = never (animation only).
-@export var death_ragdoll_delay: float = 0.45
+## False: no ragdoll at all, the death clip is all there is (a low-end setting). When true, the death
+## variant (game/data/visual/death_profile.tres) says when the body is handed to physics.
+@export var death_ragdoll_enabled: bool = true
 ## Strength (N·s) of the push along the fatal blow. A death without a blow (`kill()` with no
 ## info) gets no push: the body just collapses.
 @export var ragdoll_impulse: float = 40.0
 ## The push keeps at least this horizontal share, so a vertical chop does not drive the body into the ground.
 @export var ragdoll_min_horizontal: float = 0.6
-## Share of the impulse applied at shoulder height (topples the torso the way the blow went) and its height (m).
+## Cap of the speed (m/s) and of the spin (rad/s) a body takes over from the death clip when physics starts.
+@export var death_inherit_max_speed: float = 7.0
+@export var death_inherit_max_spin: float = 14.0
+## A ragdoll started without a death variant (`start_ragdoll()` called by hand): share of the impulse applied
+## at shoulder height (topples the torso the way the blow went) and its height (m).
 @export var ragdoll_chest_push_share: float = 0.2
 @export var ragdoll_chest_push_height: float = 0.18
-## Simulated ragdolls at most (TECH §2.2). Further deaths play the `death` clip instead.
+## Simulated ragdolls at most (TECH §2.2). Further deaths play their death clip to the end instead.
 @export var max_active_ragdolls: int = 20
 ## A ragdoll slower than `ragdoll_rest_speed` (m/s) for this long is frozen where it lies...
 @export var ragdoll_freeze_after: float = 6.0
 @export var ragdoll_rest_speed: float = 0.15
 ## ...and any ragdoll is frozen after this long.
 @export var ragdoll_max_time: float = 14.0
-## Extra time after the `death` clip ends before the corpse stops being evaluated.
+## Extra time after the death clip ends before the corpse stops being evaluated.
 @export var death_clip_hold: float = 0.3
 
 @export_group("Animation level of detail")

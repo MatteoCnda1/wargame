@@ -16,6 +16,9 @@ var _clips: Array[String] = []
 var _out: String = ""
 var _yaw: float = 35.0
 var _cols: int = COLS
+## Last sampled time (seconds); the clip's own end by default. The sheet then spans 0 .. _end.
+var _end: float = -1.0
+var _spacing: float = 1.3
 
 
 func _ready() -> void:
@@ -27,6 +30,8 @@ func _ready() -> void:
 			"--out": _out = args[i + 1]
 			"--yaw": _yaw = float(args[i + 1])
 			"--cols": _cols = int(args[i + 1])
+			"--end": _end = float(args[i + 1])
+			"--spacing": _spacing = float(args[i + 1])
 		i += 2
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -39,7 +44,7 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-45, 30, 0)
 	add_child(sun)
 	var rows: int = _clips.size()
-	var spacing: float = 1.3
+	var spacing: float = _spacing
 	for r in rows:
 		var parts: PackedStringArray = _clips[r].split(":")
 		var anim: Animation = _load_clip(parts[0], parts[1])
@@ -48,6 +53,12 @@ func _ready() -> void:
 			add_child(inst)
 			inst.position = Vector3((c - (_cols - 1) * 0.5) * spacing, -r * 2.2, 0)
 			inst.rotation_degrees.y = _yaw
+			var slab := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(spacing - 0.05, 0.04, 2.6)
+			slab.mesh = box
+			slab.position = inst.position + Vector3(0.0, -0.02, 0.0)
+			add_child(slab)
 			if anim == null:
 				continue
 			var ap := AnimationPlayer.new()
@@ -57,7 +68,8 @@ func _ready() -> void:
 			lib.add_animation("c", anim)
 			ap.add_animation_library("", lib)
 			ap.play("c")
-			ap.seek(anim.length * float(c) / float(_cols), true)
+			var span: float = anim.length if _end < 0.0 else minf(_end, anim.length)
+			ap.seek(span * float(c) / float(maxi(_cols - 1, 1)), true)
 			ap.pause()
 	var cam := Camera3D.new()
 	add_child(cam)

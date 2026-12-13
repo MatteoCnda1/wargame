@@ -851,7 +851,7 @@ func test_death_hands_over_to_the_ragdoll_after_died() -> bool:
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"Death", "death animation plays")
 	check(not visual.is_ragdoll_active(), "ragdoll waits for the death delay")
-	await _run(unit, int(visual.tuning.death_ragdoll_delay * 60.0) + 10)
+	await _run(unit, int(visual.death_variant().ragdoll_at * 60.0) + 10)
 	check(visual.is_ragdoll_active(), "ragdoll starts after the death delay")
 	await _despawn(pair)
 	return true
@@ -911,7 +911,7 @@ func test_death_cuts_the_zones_and_reset_visual_restores_the_unit() -> bool:
 	_ticks(unit, 2)
 	for area: Node3D in visual.hit_zones().nodes:
 		check_eq((area as Area3D).collision_layer, 0, "zone %s is off on a corpse" % area.name)
-	await _run(unit, int(visual.tuning.death_ragdoll_delay * 60.0) + 12)
+	await _run(unit, int(visual.death_variant().ragdoll_at * 60.0) + 12)
 	check(visual.is_ragdoll_active(), "ragdoll is running")
 	check(UnitVisual._active_ragdolls.has(visual), "the ragdoll is registered")
 	# The unit respawns: the simulation switches its zones on again, then calls reset_visual().
@@ -936,7 +936,7 @@ func test_death_cuts_the_zones_and_reset_visual_restores_the_unit() -> bool:
 	# And it can die again.
 	unit.set_combat_state(S.DEAD)
 	unit.died.emit(FakeHitInfo.make(Vector3(0, 0, 1)))
-	await _run(unit, int(visual.tuning.death_ragdoll_delay * 60.0) + 12)
+	await _run(unit, int(visual.death_variant().ragdoll_at * 60.0) + 12)
 	check(visual.is_ragdoll_active(), "a second death starts a second ragdoll")
 	await _despawn(pair)
 	await _despawn(rival)
@@ -951,7 +951,7 @@ func test_lod2_does_not_stop_the_death_countdown() -> bool:
 	visual.set_animation_lod(2)
 	unit.set_combat_state(S.DEAD)
 	unit.died.emit(FakeHitInfo.make(Vector3(0, 0, -1)))
-	await _run(unit, int(visual.tuning.death_ragdoll_delay * 60.0) + 12)
+	await _run(unit, int(visual.death_variant().ragdoll_at * 60.0) + 12)
 	check(visual.is_ragdoll_active(), "a dying unit at LOD 2 still becomes a ragdoll")
 	await _despawn(pair)
 	return true
@@ -1040,7 +1040,7 @@ func test_active_ragdolls_are_capped_and_the_rest_play_the_death_clip() -> bool:
 		var unit: FakeUnit = pair[0]
 		unit.set_combat_state(S.DEAD)
 		unit.died.emit(FakeHitInfo.make(Vector3(0, 0, -1)))
-	for tick in int((pairs[0][1] as UnitVisual).tuning.death_ragdoll_delay * 60.0) + 8:
+	for tick in int((pairs[0][1] as UnitVisual).death_variant().ragdoll_at * 60.0) + 8:
 		for pair: Array in pairs:
 			(pair[0] as FakeUnit).simulate_tick()
 		await tree.physics_frame
@@ -1050,7 +1050,7 @@ func test_active_ragdolls_are_capped_and_the_rest_play_the_death_clip() -> bool:
 	check_eq(over.current_state(), &"Death", "...it plays the death clip")
 	# The clip plays out and the corpse stops being evaluated.
 	var library := load(LIBRARY_PATH) as AnimationLibrary
-	var clip_ticks: int = int((library.get_animation("death").length + over.tuning.death_clip_hold) * 60.0) + 12
+	var clip_ticks: int = int((library.get_animation(over.death_variant().clip).length + over.tuning.death_clip_hold) * 60.0) + 12
 	for tick in clip_ticks:
 		(pairs[cap][0] as FakeUnit).simulate_tick()
 	check(over.is_corpse_settled(), "after the clip the corpse is settled and costs nothing")

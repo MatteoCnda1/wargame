@@ -28,6 +28,7 @@ const DEFAULT_TUNING: UnitVisualTuning = preload("res://game/data/visual/unit_vi
 const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_humanoid.tres")
 const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
 const DEFAULT_VIEW: FirstPersonView = preload("res://game/data/visual/first_person_view.tres")
+const DEFAULT_DEATH: DeathProfile = preload("res://game/data/visual/death_profile.tres")
 const SWORD_SCENE: PackedScene = preload("res://game/units/visual/greybox_sword.tscn")
 const SHIELD_SCENE: PackedScene = preload("res://game/units/visual/greybox_shield.tscn")
 const HANDS_CLIP: StringName = &"hands_grip"
@@ -42,6 +43,8 @@ enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
 @export var tuning: UnitVisualTuning = DEFAULT_TUNING
 @export var ragdoll_profile: RagdollProfile = DEFAULT_RAGDOLL
 @export var gear_profile: DroppedGearProfile = DEFAULT_GEAR
+## How this unit dies: the variants and the rules that pick one (game/data/visual/death_profile.tres).
+@export var death_profile: DeathProfile = DEFAULT_DEATH
 ## Where the shield and the sword sit in front of the camera in first person.
 @export var first_person_view: FirstPersonView = DEFAULT_VIEW
 @export var show_weapon: bool = true
@@ -140,6 +143,22 @@ var _died: bool = false
 var _corpse: Corpse = Corpse.ALIVE
 var _death_ticks: int = 0
 var _death_impulse: Vector3 = Vector3.ZERO
+## The death chosen when the unit died (a fallback one until `died` arrives), the bone the blow hit and
+## where on it (bone space), and what decided it (facts of the last death, kept for tools and tests).
+var _variant: DeathVariant
+var _impact_bone: StringName = &""
+var _impact_local: Vector3 = Vector3.ZERO
+var _facts: DeathFacts
+var _death_restart: bool = false
+## Combat state of the last tick the unit was alive in (the state it was in when the blow landed).
+var _last_live_combat: int = 0
+## World transforms of the ragdoll's bones at the last two evaluations of the death clip, and the ticks
+## of those evaluations: what the bodies inherit when physics takes over.
+var _body_bones: PackedInt32Array = PackedInt32Array()
+var _pose_before: Dictionary = {}
+var _pose_now: Dictionary = {}
+var _pose_before_tick: int = -1
+var _pose_now_tick: int = -1
 var _ragdoll: Ragdoll = Ragdoll.NONE
 var _ragdoll_ticks: int = 0
 var _rest_ticks: int = 0
@@ -174,7 +193,7 @@ func _build_tree(walk: float, run: float, crouch: float) -> void:
 	_walk_speed = walk if walk > 0.0 else tuning.walk_ring_speed
 	_run_speed = run if run > 0.0 else tuning.run_ring_speed
 	_crouch_speed = crouch if crouch > 0.0 else tuning.crouch_ring_speed
-	_tree.tree_root = UnitAnimationTree.get_root(tuning, _walk_speed, _run_speed, _crouch_speed)
+	_tree.tree_root = UnitAnimationTree.get_root(tuning, _walk_speed, _run_speed, _crouch_speed, death_profile.clips())
 	_tree.anim_player = _tree.get_path_to(_player)
 	_tree.root_node = _tree.get_path_to(_model)
 	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -416,7 +435,23 @@ func current_state() -> StringName:
 
 ## Library clip played by that state ("" while a blend of several plays).
 func current_clip() -> StringName:
+	if _state == &"Death" and _variant != null:
+		return _variant.clip
 	return StringName(UnitAnimationTree.clip_of(_state))
+
+
+## The death this unit plays (null while alive), and the facts that decided it.
+func death_variant() -> DeathVariant:
+	return _variant if _dead else null
+
+
+## Bone the fatal blow hit (empty before a death, or for a death without a blow).
+func impact_bone() -> StringName:
+	return _impact_bone
+
+
+func death_facts() -> DeathFacts:
+	return _facts
 
 
 func hit_zones() -> HumanoidHitZones:
@@ -559,7 +594,7 @@ func _on_died(info: Variant = null) -> void:
 		_dead = true
 		_enter_dead()
 	if _ragdoll == Ragdoll.NONE:
-		_death_impulse = _push_from(info)
+		_choose_death(info)
 	_drop_gear()
 
 
@@ -601,6 +636,11 @@ func _enter_dead() -> void:
 	_fp_block = 0.0
 	_corpse = Corpse.DYING
 	_death_ticks = 0
+	_variant = death_profile.variant(death_profile.fallback)
+	_pose_before.clear()
+	_pose_now.clear()
+	_pose_before_tick = -1
+	_pose_now_tick = -1
 	_set_threat(false)
 	_threat_hold = 0
 	_zones.set_active(false) # a corpse is not hit again (the simulation also switches the zones off)
@@ -624,27 +664,103 @@ func _info_direction(info: Variant) -> Vector3:
 
 
 ## Momentum of the fatal blow, always with a horizontal push (a chop from above would only drive
-## the body into the floor). Zero without a blow (`kill()` with no info): the body just collapses.
+## the body into the floor). The horizontal direction is the one of DeathProfile.push_direction (the
+## way from the attacker plus the way the blade travelled). Zero without a blow (`kill()` with no
+## info): the body just collapses.
 func _push_from(info: Variant) -> Vector3:
 	if info == null:
 		return Vector3.ZERO
 	var direction: Vector3 = _info_direction(info).normalized()
-	var flat := Vector3(direction.x, 0.0, direction.z)
-	var flat_length: float = flat.length()
-	if flat_length < 0.1:
-		# Almost vertical: away from the attacker, else the way the unit was facing.
-		var attacker: Variant = _info_get(info, &"attacker")
-		if attacker is Node3D and is_instance_valid(attacker):
-			flat = global_position - (attacker as Node3D).global_position
-			flat.y = 0.0
-		if flat.length() < 0.01:
-			flat = global_basis * Vector3.FORWARD
-			flat.y = 0.0
+	var flat: Vector3 = death_profile.push_direction(direction, _away_from_attacker(info))
+	var flat_length: float = Vector3(direction.x, 0.0, direction.z).length()
+	if flat == Vector3.ZERO:
+		# Neither an attacker nor a sweep: the way the unit was facing.
+		flat = global_basis * Vector3.FORWARD
+		flat.y = 0.0
+		flat = flat.normalized()
 		flat_length = 0.0
 	var share: float = tuning.ragdoll_min_horizontal
-	var horizontal: Vector3 = flat.normalized() * maxf(flat_length, share)
+	var horizontal: Vector3 = flat * maxf(flat_length, share)
 	var vertical: float = maxf(direction.y, -0.2) * (1.0 if flat_length >= share else 0.4)
 	return (horizontal + Vector3.UP * vertical).normalized() * tuning.ragdoll_impulse
+
+
+## The way from the attacker to this unit, or zero when the attacker is not known.
+func _away_from_attacker(info: Variant) -> Vector3:
+	var attacker: Variant = _info_get(info, &"attacker")
+	if attacker is Node3D and is_instance_valid(attacker):
+		return global_position - (attacker as Node3D).global_position
+	return Vector3.ZERO
+
+
+# ---------------------------------------------------------------- how it dies
+
+## Picks the death from the fatal blow and the state of the victim, and aims the push. Deterministic: the
+## same blow on the same unit always gives the same death (docs/TECH.md §5.2).
+func _choose_death(info: Variant) -> void:
+	_facts = _gather_death_facts(info)
+	_variant = death_profile.choose(_facts)
+	_death_impulse = _push_from(info) * _variant.push_scale
+	_locate_impact(info)
+	if _state == &"Death":
+		_death_restart = true # the fallback clip already started: play the chosen one from its first frame
+	_dirty = true
+
+
+func _gather_death_facts(info: Variant) -> DeathFacts:
+	var facts := DeathFacts.new()
+	facts.has_blow = info != null
+	var blow_tick: Variant = _info_get(info, &"tick") if info != null else null
+	var tick_of_blow: int = int(blow_tick) if blow_tick != null else 0
+	facts.seed_value = hash([_unit_id, tick_of_blow])
+	if info == null:
+		return facts
+	var zone: Variant = _info_get(info, &"zone")
+	facts.zone = int(zone) if zone != null else 1
+	var damage: Variant = _info_get(info, &"damage")
+	facts.damage = float(damage) if damage != null else 0.0
+	var kind: Variant = _info_get(info, &"attack_kind")
+	facts.heavy = death_profile.is_heavy(facts.damage, int(kind) if kind != null else 0)
+	facts.push = death_profile.push_direction(_info_direction(info).normalized(), _away_from_attacker(info))
+	if facts.push != Vector3.ZERO:
+		facts.sector = death_profile.sector_of(facts.push, float(_read(&"look_yaw", global_rotation.y)))
+	var running: bool = _horizontal_velocity().length() >= death_profile.run_speed
+	var lunging: bool = death_profile.lunge_counts_as_moving and _last_live_combat == CombatState.ACTIVE
+	facts.moving = running or lunging
+	return facts
+
+
+## The bone the blow hit and where on it, from the world point of the impact (the pose is still the
+## living one: the ragdoll has not started). Without a point, the first bone of the hit zone.
+func _locate_impact(info: Variant) -> void:
+	_impact_bone = &""
+	_impact_local = Vector3.ZERO
+	if info == null:
+		return
+	var point: Variant = _info_get(info, &"point")
+	if point is Vector3 and (point as Vector3).is_finite():
+		var local_point: Vector3 = _skeleton.global_transform.affine_inverse() * (point as Vector3)
+		var best: float = INF
+		for body: RagdollBodyData in ragdoll_profile.bodies:
+			var bone: int = _skeleton.find_bone(String(body.bone))
+			if bone < 0:
+				continue
+			var from: Vector3 = _skeleton.get_bone_global_pose(bone).origin
+			var length: float = UnitRagdoll.body_length(_skeleton, bone, body)
+			var to: Vector3 = _skeleton.get_bone_global_pose(bone) * Vector3(0.0, length, 0.0)
+			var closest: Vector3 = Geometry3D.get_closest_point_to_segment(local_point, from, to)
+			var distance: float = closest.distance_to(local_point) - body.radius
+			if distance < best:
+				best = distance
+				_impact_bone = body.bone
+				_impact_local = _skeleton.get_bone_global_pose(bone).affine_inverse() * local_point
+		return
+	var zone: Variant = _info_get(info, &"zone")
+	for data: HitZoneData in tuning.hit_zones:
+		if zone != null and data.zone == int(zone):
+			_impact_bone = data.bone
+			_impact_local = Vector3(0.0, 0.1, 0.0)
+			return
 
 
 ## Hit reaction for a blow travelling along `direction` (world space): front, back, sides.
@@ -696,6 +812,8 @@ func _step() -> void:
 		return
 	_sample_state = &""
 	var combat: int = _combat_state()
+	if not _dead:
+		_last_live_combat = combat
 	_track_threat(combat)
 	if combat == CombatState.WINDUP or combat == CombatState.ACTIVE:
 		_global_before = _global_now if _global_tracked else global_transform
@@ -752,8 +870,9 @@ func _evaluate(combat: int) -> void:
 	_pending_ticks = 0
 	_dirty = false
 	var state: StringName = _desired_state(combat)
-	var restart: bool = _reaction_restart and state == _reaction_state
+	var restart: bool = (_reaction_restart and state == _reaction_state) or (_death_restart and state == &"Death")
 	_reaction_restart = false
+	_death_restart = false
 	if state != _state or restart or not _playback.is_playing():
 		_enter_state(state, restart)
 	var seek_time: float = _drive_parameters(state, combat, delta)
@@ -773,6 +892,8 @@ func _evaluate(combat: int) -> void:
 		_place_first_person_shield()
 	_apply_shakes(state, combat)
 	_stabilize_eyes()
+	if _dead and _ragdoll == Ragdoll.NONE:
+		_record_body_pose()
 
 
 ## Moves the tree to a logical state: the pick of its machine state, then the machine state itself
@@ -780,6 +901,8 @@ func _evaluate(combat: int) -> void:
 func _enter_state(state: StringName, restart: bool) -> void:
 	var machine_name: StringName = UnitAnimationTree.machine_state(state)
 	var pick: String = UnitAnimationTree.pick_of(state)
+	if state == &"Death" and _variant != null:
+		pick = String(_variant.clip)
 	if pick != "":
 		_tree.set(UnitAnimationTree.pick_path(machine_name), pick) # not cached: the same pick again restarts it
 	if machine_name != _machine or not _playback.is_playing():
@@ -1147,31 +1270,51 @@ func is_corpse_settled() -> bool:
 	return _ragdoll == Ragdoll.FROZEN or _corpse == Corpse.DONE
 
 
-## Death countdown (it runs whatever the animation LOD): the death clip, then the ragdoll if there
-## is room for one, else the clip alone.
+## Death countdown (it runs whatever the animation LOD): the death clip of the variant, then the ragdoll
+## at the moment the variant says if there is room for one, else the clip alone to its end.
 func _death_step() -> void:
 	if not _died and _corpse == Corpse.DYING:
 		return # the ragdoll waits for `died`, never for DEAD alone
 	_death_ticks += 1
 	match _corpse:
 		Corpse.DYING:
-			if tuning.death_ragdoll_delay < 0.0:
+			if not tuning.death_ragdoll_enabled:
 				_corpse = Corpse.CLIP_ONLY
-			elif _death_ticks >= _ticks(tuning.death_ragdoll_delay):
+			elif _death_ticks >= _ticks(_variant.ragdoll_at):
 				if _active_ragdolls.size() < tuning.max_active_ragdolls:
 					start_ragdoll(_death_impulse)
 				else:
 					_corpse = Corpse.CLIP_ONLY # over the cap: the clip plays out and the body stays down
 		Corpse.CLIP_ONLY:
-			var clip: Animation = _library.get_animation(UnitAnimationTree.SINGLE_CLIPS["Death"])
+			var clip: Animation = _library.get_animation(_variant.clip)
 			if _death_ticks >= _ticks(clip.length + tuning.death_clip_hold):
 				_corpse = Corpse.DONE
 				_tree.active = false
 				_zones.set_active(false)
 
 
-## Hands the body over to physics from its current pose. `impulse` is a momentum (N·s) shared
-## over the whole body; the unit's own velocity is inherited.
+## Remembers where the bodies of the ragdoll are (world transforms of their bones) at the last two
+## evaluations of the death clip: the speed of the fall that physics takes over.
+func _record_body_pose() -> void:
+	if _body_bones.is_empty():
+		for body: RagdollBodyData in ragdoll_profile.bodies:
+			var bone: int = _skeleton.find_bone(String(body.bone))
+			if bone >= 0:
+				_body_bones.append(bone)
+	_pose_before = _pose_now
+	_pose_before_tick = _pose_now_tick
+	_pose_now = {}
+	_pose_now_tick = _tick
+	var to_world: Transform3D = _skeleton.global_transform
+	for bone: int in _body_bones:
+		_pose_now[bone] = to_world * _skeleton.get_bone_global_pose(bone)
+
+
+## Hands the body over to physics from its current pose. `impulse` is a momentum (N·s). The bodies start
+## with the speed the clip had (a fall already begun goes on), and the share of the push the variant
+## puts on the bone that was hit is applied there, at the point of impact; the rest of the push is
+## shared by the whole body. Without a death variant (a ragdoll started by hand) the body starts from
+## the unit's velocity and the push topples the chest.
 func start_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 	if _ragdoll != Ragdoll.NONE:
 		return
@@ -1182,25 +1325,74 @@ func start_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 	_rest_ticks = 0
 	_set_threat(false)
 	_zones.set_active(false)
+	var inherited: Dictionary = _clip_motion()
 	_tree.active = false
 	_twist.active = false
 	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
 	if _simulator == null:
 		_simulator = UnitRagdoll.build(_skeleton, ragdoll_profile)
 	_simulator.physical_bones_start_simulation()
-	var velocity: Vector3 = _unit_velocity() + impulse / ragdoll_profile.total_mass()
+	var mass: float = ragdoll_profile.total_mass()
+	var by_variant: bool = _variant != null and _died and _impact_bone != &""
+	var impact_share: float = _variant.impact_share if by_variant else tuning.ragdoll_chest_push_share
+	var spread: Vector3 = impulse * (1.0 - impact_share) / mass if by_variant else impulse / mass
+	var carried: float = _variant.inherit_share if _variant != null else 1.0
+	var unit_velocity: Vector3 = _unit_velocity()
 	for child: Node in _simulator.get_children():
 		var body := child as PhysicalBone3D
 		if body == null:
 			continue
-		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, velocity)
+		var rid: RID = body.get_rid()
+		var velocity: Vector3 = unit_velocity + spread
+		var spin: Vector3 = Vector3.ZERO
+		var motion: Array = inherited.get(body.bone_name, []) as Array
+		if not motion.is_empty():
+			velocity = unit_velocity.lerp(motion[0] as Vector3, carried) + spread
+			spin = (motion[1] as Vector3) * carried
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, velocity)
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, spin)
 		# Thin limbs fall fast: continuous detection keeps them from sinking into the ground.
-		PhysicsServer3D.body_set_enable_continuous_collision_detection(body.get_rid(), true)
-		if body.bone_name == "Chest":
+		PhysicsServer3D.body_set_enable_continuous_collision_detection(rid, true)
+		if by_variant:
+			if body.bone_name == _impact_bone:
+				var bone: int = _skeleton.find_bone(String(body.bone_name))
+				var offset: Vector3 = _skeleton.global_basis * (_skeleton.get_bone_global_pose(bone).basis * (_impact_local - body.body_offset.origin))
+				PhysicsServer3D.body_apply_impulse(rid, impulse * impact_share, offset)
+		elif body.bone_name == "Chest":
 			# Shoulder-high push: topples the torso the way the blow went.
-			PhysicsServer3D.body_apply_impulse(body.get_rid(), impulse * tuning.ragdoll_chest_push_share, Vector3(0.0, tuning.ragdoll_chest_push_height, 0.0))
+			PhysicsServer3D.body_apply_impulse(rid, impulse * tuning.ragdoll_chest_push_share, Vector3(0.0, tuning.ragdoll_chest_push_height, 0.0))
 	_active_ragdolls.append(self)
 	ragdoll_started.emit()
+
+
+## Velocity and spin of every body of the ragdoll as the death clip moved it: {bone name: [linear, angular]},
+## or empty when the clip was not evaluated twice (a unit at the lowest animation detail, a ragdoll
+## started by hand). The speed of a body is the one of its centre; both are capped (tuning).
+func _clip_motion() -> Dictionary:
+	var motion: Dictionary = {}
+	if _pose_before_tick < 0 or _pose_now_tick <= _pose_before_tick or not _dead:
+		return motion
+	var dt: float = float(_pose_now_tick - _pose_before_tick) * TICK_DELTA
+	for body: RagdollBodyData in ragdoll_profile.bodies:
+		var bone: int = _skeleton.find_bone(String(body.bone))
+		if bone < 0 or not _pose_now.has(bone) or not _pose_before.has(bone):
+			continue
+		var now: Transform3D = _pose_now[bone]
+		var before: Transform3D = _pose_before[bone]
+		var length: float = UnitRagdoll.body_length(_skeleton, bone, body)
+		var centre := Vector3(0.0, length * 0.5, 0.0)
+		var velocity: Vector3 = ((now * centre) - (before * centre)) / dt
+		var turn: Quaternion = (now.basis.orthonormalized() * before.basis.orthonormalized().inverse()).get_rotation_quaternion()
+		var angle: float = turn.get_angle()
+		if angle > PI:
+			angle -= TAU
+		var spin: Vector3 = turn.get_axis() * (angle / dt) if turn.is_normalized() and angle != 0.0 else Vector3.ZERO
+		if not velocity.is_finite():
+			velocity = Vector3.ZERO
+		if not spin.is_finite():
+			spin = Vector3.ZERO
+		motion[body.bone] = [velocity.limit_length(tuning.death_inherit_max_speed), spin.limit_length(tuning.death_inherit_max_spin)]
+	return motion
 
 
 func _unit_velocity() -> Vector3:
@@ -1336,6 +1528,14 @@ func reset_visual() -> void:
 	_died = false
 	_death_ticks = 0
 	_death_impulse = Vector3.ZERO
+	_variant = null
+	_facts = null
+	_impact_bone = &""
+	_death_restart = false
+	_pose_before.clear()
+	_pose_now.clear()
+	_pose_before_tick = -1
+	_pose_now_tick = -1
 	_reaction_until = 0
 	_jump_until = 0
 	_land_until = 0
