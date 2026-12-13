@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_dbetp"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/yew_albedo.jpg" id="2_ibunn"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/yew_normal.jpg" id="3_dg6st"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/yew_orm.jpg" id="4_q1w02"]
+
+[resource]
+resource_name = "yew"
+render_priority = 0
+shader = ExtResource("1_dbetp")
+shader_parameter/ao_strength = 0.95
+shader_parameter/edge_color = Color(0.84, 0.64, 0.4, 1)
+shader_parameter/edge_strength = 0.55
+shader_parameter/edge_roughness = 0.5
+shader_parameter/edge_metallic = 0.0
+shader_parameter/dirt_color = Color(0.11, 0.075, 0.045, 1)
+shader_parameter/dirt_strength = 0.65
+shader_parameter/dirt_roughness = 0.85
+shader_parameter/dirt_metal_loss = 0.0
+shader_parameter/albedo_tex = ExtResource("2_ibunn")
+shader_parameter/normal_tex = ExtResource("3_dg6st")
+shader_parameter/orm_tex = ExtResource("4_q1w02")
+shader_parameter/tint = Color(1, 0.94, 0.88, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = null
+shader_parameter/metallic_scale = null

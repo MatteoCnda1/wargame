@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_model.gd" id="1_ssktl"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/crossbow/crossbow_lod0.res" id="2_i8odr"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/crossbow/crossbow_lod1.res" id="3_o3g8h"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/crossbow/crossbow_lod2.res" id="4_7gns2"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_jdu8t"]
+points = PackedVector3Array(-0.024, -0.094, -0.36, 0.024000004, -0.094, -0.36, -0.024, -0.090003915, -0.19000784, -0.024, 0.013999999, -0.36, 0.024000004, 0.013999999, -0.36, 0.024000004, -0.090003915, -0.19000784, -0.024, -0.051005088, 0.31, -0.024, -7.44313e-06, 0.31, 0.024000004, -7.44313e-06, 0.31, 0.024000004, -0.051005088, 0.31)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_llis5"]
+points = PackedVector3Array(-0.3471493, -0.0085, 0.1371708, -0.3471493, -0.0085, 0.15116823, -0.3471493, 0.023496868, 0.1371708, -2.9802322e-08, -0.0085, 0.23299183, -0.3471493, 0.023496868, 0.15116823, -0.3357657, -0.0085, 0.1606181, -2.9802322e-08, 0.023496868, 0.23299183, -2.9802322e-08, -0.0085, 0.24700001, -0.3357657, 0.023496868, 0.1606181, -0.32404226, -0.0085, 0.16962719, -2.9802322e-08, 0.023496868, 0.24700001, -0.029631406, -0.0085, 0.24700001, -0.32404226, 0.023496868, 0.16962719, -0.31197903, -0.0085, 0.17818475, -0.029631406, 0.023496868, 0.24700001, -0.04441312, -0.0085, 0.24698925, -0.31197903, 0.023496868, 0.17818475, -0.29957598, -0.0085, 0.18629077, -0.04441312, 0.023496868, 0.24698925, -0.059228808, -0.0085, 0.24694625, -0.29957598, 0.023496868, 0.18629077, -0.28690112, -0.0085, 0.19390227, -0.059228808, 0.023496868, 0.24694625, -0.07401052, -0.0085, 0.24681723, -0.28690112, 0.023496868, 0.19390227, -0.2739204, -0.0085, 0.20104074, -0.07401052, 0.023496868, 0.24681723, -0.08882621, -0.0085, 0.24650547, -0.2739204, 0.023496868, 0.20104074, -0.2607018, -0.0085, 0.20767392, -0.08882621, 0.023496868, 0.24650547, -0.10360791, -0.0085, 0.24594644, -0.2607018, 0.023496868, 0.20767392, -0.24721137, -0.0085, 0.21380183, -0.10360791, 0.023496868, 0.24594644, -0.11838962, -0.0085, 0.24503261, -0.24721137, 0.023496868, 0.21380183, -0.23351705, -0.0085, 0.2194137, -0.11838962, 0.023496868, 0.24503261, -0.13310337, -0.0085, 0.24368879, -0.23351705, 0.023496868, 0.2194137, -0.21961884, -0.0085, 0.22449878, -0.13310337, 0.023496868, 0.24368879, -0.14778313, -0.0085, 0.2418504, -0.21961884, 0.023496868, 0.22449878, -0.20555073, -0.0085, 0.22905707, -0.14778313, 0.023496868, 0.2418504, -0.16239494, -0.0085, 0.23948526, -0.20555073, 0.023496868, 0.22905707, -0.19131272, -0.0085, 0.23307784, -0.16239494, 0.023496868, 0.23948526, -0.1769048, -0.0085, 0.23655032, -0.19131272, 0.023496868, 0.23307784, -0.1769048, 0.023496868, 0.23655032)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_f38g1"]
+points = PackedVector3Array(0.34714928, -0.0085, 0.1371708, 0.34714928, 0.023496868, 0.1371708, 0.34714928, -0.0085, 0.15116823, 0, -0.0085, 0.23299183, 0.34714928, 0.023496868, 0.15116823, 0, 0.023496868, 0.23299183, 0.3357317, -0.0085, 0.1606181, 0, -0.0085, 0.24700001, 0.3357317, 0.023496868, 0.1606181, 0, 0.023496868, 0.24700001, 0.3240083, -0.0085, 0.16962719, 0.0295974, -0.0085, 0.24700001, 0.3240083, 0.023496868, 0.16962719, 0.0295974, 0.023496868, 0.24700001, 0.31194505, -0.0085, 0.17818475, 0.044379108, -0.0085, 0.24698925, 0.31194505, 0.023496868, 0.17818475, 0.044379108, 0.023496868, 0.24698925, 0.299542, -0.0085, 0.18629077, 0.0591948, -0.0085, 0.24694625, 0.299542, 0.023496868, 0.18629077, 0.0591948, 0.023496868, 0.24694625, 0.2868671, -0.0085, 0.19390227, 0.07397651, -0.0085, 0.24681723, 0.2868671, 0.023496868, 0.19390227, 0.07397651, 0.023496868, 0.24681723, 0.27388638, -0.0085, 0.20104074, 0.0887922, -0.0085, 0.24650547, 0.27388638, 0.023496868, 0.20104074, 0.0887922, 0.023496868, 0.24650547, 0.2606678, -0.0085, 0.20767392, 0.10357391, -0.0085, 0.24594644, 0.2606678, 0.023496868, 0.20767392, 0.10357391, 0.023496868, 0.24594644, 0.24717736, -0.0085, 0.21380183, 0.11835562, -0.0085, 0.24503261, 0.24717736, 0.023496868, 0.21380183, 0.11835562, 0.023496868, 0.24503261, 0.23348305, -0.0085, 0.2194137, 0.13306937, -0.0085, 0.24368879, 0.23348305, 0.023496868, 0.2194137, 0.13306937, 0.023496868, 0.24368879, 0.21958484, -0.0085, 0.22449878, 0.14774913, -0.0085, 0.2418504, 0.21958484, 0.023496868, 0.22449878, 0.14774913, 0.023496868, 0.2418504, 0.20551673, -0.0085, 0.22905707, 0.16236094, -0.0085, 0.23948526, 0.20551673, 0.023496868, 0.22905707, 0.16236094, 0.023496868, 0.23948526, 0.19127871, -0.0085, 0.23307784, 0.1768708, -0.0085, 0.23655032, 0.19127871, 0.023496868, 0.23307784, 0.1768708, 0.023496868, 0.23655032)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_7n20h"]
+points = PackedVector3Array(-0.076, -0.132, 0.354, -0.076, -0.132, 0.36999997, -0.076, 0.07198003, 0.354, 0.076, -0.132, 0.354, 0.076, -0.132, 0.36999997, -0.076, 0.07198003, 0.36999997, 0.076, 0.07198003, 0.354, 0.076, 0.07198003, 0.36999997)
+
+[node name="Crossbow" type="Node3D" unique_id=2076628619]
+script = ExtResource("1_ssktl")
+weapon_id = &"crossbow"
+mass_kg = 4.8
+metadata/kind = "crossbow"
+metadata/version = "V1"
+metadata/title = "Arbalète à étrier, noix et détente (15e s., à cranequin)"
+
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1339852950]
+visibility_range_end = 8.0
+visibility_range_end_margin = 0.4
+mesh = ExtResource("2_i8odr")
+blend_shapes/string_spanned = 0.0
+
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1339852951]
+visibility_range_begin = 8.0
+visibility_range_begin_margin = 0.4
+visibility_range_end = 25.0
+visibility_range_end_margin = 1.5
+mesh = ExtResource("3_o3g8h")
+blend_shapes/string_spanned = 0.0
+
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1339852952]
+visibility_range_begin = 25.0
+visibility_range_begin_margin = 1.5
+mesh = ExtResource("4_7gns2")
+blend_shapes/string_spanned = 0.0
+
+[node name="Collision" type="StaticBody3D" parent="." unique_id=1064167219]
+collision_layer = 0
+collision_mask = 0
+
+[node name="Stock" type="CollisionShape3D" parent="Collision" unique_id=72841769]
+shape = SubResource("ConvexPolygonShape3D_jdu8t")
+
+[node name="ProdLeft" type="CollisionShape3D" parent="Collision" unique_id=490508645]
+shape = SubResource("ConvexPolygonShape3D_llis5")
+
+[node name="ProdRight" type="CollisionShape3D" parent="Collision" unique_id=1161659832]
+shape = SubResource("ConvexPolygonShape3D_f38g1")
+
+[node name="Stirrup" type="CollisionShape3D" parent="Collision" unique_id=2008710238]
+shape = SubResource("ConvexPolygonShape3D_7n20h")
+
+[node name="Grip" type="Marker3D" parent="." unique_id=1339712665]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.032, -0.125)
+
+[node name="GripOff" type="Marker3D" parent="." unique_id=818227092]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.028, 0.105)
+
+[node name="Shoulder" type="Marker3D" parent="." unique_id=1763901997]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, -0.04, -0.362)
+
+[node name="BoltRest" type="Marker3D" parent="." unique_id=1283177046]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.003, -0.014)
+
+[node name="Nut" type="Marker3D" parent="." unique_id=1016734014]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.003, 0)
+
+[node name="TriggerPoint" type="Marker3D" parent="." unique_id=627227781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -0.165)
+
+[node name="StringCentre" type="Marker3D" parent="." unique_id=807092575]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0075, 0.13999999)
+
+[node name="StringCentreSpanned" type="Marker3D" parent="." unique_id=145954152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0075, -0.014)
+
+[node name="CranequinMount" type="Marker3D" parent="." unique_id=1783924640]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.285)

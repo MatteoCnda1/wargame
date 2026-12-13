@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_model.gd" id="1_8k04a"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/longsword/longsword_lod0.res" id="2_u0fkk"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/longsword/longsword_lod1.res" id="3_8mjks"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/longsword/longsword_lod2.res" id="4_5xxib"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_i7wdu"]
+points = PackedVector3Array(-0.0285, 0.008596515, 0, -0.023060005, 0.008596515, -0.016752318, -0.008503133, 0, 0, -0.023060005, 0.008596515, 0.016747013, -0.0285, 0.037396044, 0, -0.006879503, 0, -0.004998632, -0.023060005, 0.037396044, -0.016752318, -0.008810004, 0.008596515, -0.027105112, -0.006879503, 0, 0.004993327, -0.008810004, 0.008596515, 0.027105112, -0.023060005, 0.037396044, 0.016747013, -0.01317316, 0.24599999, 0.009567447, -0.016280932, 0.24599999, 0, -0.01317316, 0.24599999, -0.009572752, -0.0026279371, 0, -0.008086959, -0.008810004, 0.037396044, -0.027105112, 0.008804424, 0.008596515, -0.027105112, -0.0026279371, 0, 0.008081652, 0.008804424, 0.008596515, 0.027105112, -0.008810004, 0.037396044, 0.027105112, -0.005032694, 0.24599999, 0.015478782, -0.005032694, 0.24599999, -0.015484086, 0.0026223566, 0, -0.008086959, 0.008804424, 0.037396044, -0.027105112, 0.023054423, 0.008596515, -0.016752318, 0.0068739224, 0, -0.004998632, 0.0026223566, 0, 0.008081652, 0.023054423, 0.008596515, 0.016747013, 0.008804424, 0.037396044, 0.027105112, 0.0068739224, 0, 0.004993327, 0.0050271135, 0.24599999, 0.015478782, 0.0050271135, 0.24599999, -0.015484086, 0.013167581, 0.24599999, -0.009572752, 0.023054423, 0.037396044, -0.016752318, 0.0285, 0.008596515, 0, 0.008497553, 0, 0, 0.023054423, 0.037396044, 0.016747013, 0.013167581, 0.24599999, 0.009567447, 0.016275352, 0.24599999, 0, 0.0285, 0.037396044, 0)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_j5cmr"]
+points = PackedVector3Array(-0.1215, 0.24599999, -0.014, -0.1215, 0.26399824, -0.014, 0.121500015, 0.24599999, -0.014, -0.1215, 0.24599999, 0.014, -0.1215, 0.26399824, 0.014, 0.121500015, 0.26399824, -0.014, 0.121500015, 0.24599999, 0.014, 0.121500015, 0.26399824, 0.014)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_yydsk"]
+points = PackedVector3Array(-0.025, 0.264, -0.0039, -0.025, 0.264, 0.0039, -0.015000979, 0.6599828, -0.003120458, 0.025, 0.264, -0.0039, 0.025, 0.264, 0.0039, -0.015000979, 0.6599828, 0.0031196945, 0, 1.144, 0, 0.014996083, 0.6599828, -0.003120458, 0.014996083, 0.6599828, 0.0031196945)
+
+[node name="Longsword" type="Node3D" unique_id=1694234674]
+script = ExtResource("1_8k04a")
+weapon_id = &"longsword"
+mass_kg = 1.5
+metadata/kind = "sword"
+metadata/version = "V2"
+metadata/title = "Épée longue (à une main et demie)"
+
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=468505104]
+visibility_range_end = 5.0
+visibility_range_end_margin = 0.4
+mesh = ExtResource("2_u0fkk")
+
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=468505105]
+visibility_range_begin = 5.0
+visibility_range_begin_margin = 0.4
+visibility_range_end = 18.0
+visibility_range_end_margin = 1.5
+mesh = ExtResource("3_8mjks")
+
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=468505106]
+visibility_range_begin = 18.0
+visibility_range_begin_margin = 1.5
+mesh = ExtResource("4_5xxib")
+
+[node name="Collision" type="StaticBody3D" parent="." unique_id=2057907437]
+collision_layer = 0
+collision_mask = 0
+
+[node name="Handle" type="CollisionShape3D" parent="Collision" unique_id=305369387]
+shape = SubResource("ConvexPolygonShape3D_i7wdu")
+
+[node name="Guard" type="CollisionShape3D" parent="Collision" unique_id=1375353234]
+shape = SubResource("ConvexPolygonShape3D_j5cmr")
+
+[node name="Blade" type="CollisionShape3D" parent="Collision" unique_id=1369099735]
+shape = SubResource("ConvexPolygonShape3D_yydsk")
+
+[node name="Grip" type="Marker3D" parent="." unique_id=468364819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1886, 0)
+
+[node name="GripOff" type="Marker3D" parent="." unique_id=1797240526]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0861, 0)
+
+[node name="TraceGuard" type="Marker3D" parent="." unique_id=166525315]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.255, 0)
+
+[node name="TraceTip" type="Marker3D" parent="." unique_id=988127485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.144, 0)
+
+[node name="Pommel" type="Marker3D" parent="." unique_id=1444468011]

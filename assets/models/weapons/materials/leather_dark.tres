@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_tviv2"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/leather_dark_albedo.jpg" id="2_begar"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/leather_dark_normal.jpg" id="3_pfwv7"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/leather_dark_orm.jpg" id="4_l803n"]
+
+[resource]
+resource_name = "leather_dark"
+render_priority = 0
+shader = ExtResource("1_tviv2")
+shader_parameter/ao_strength = null
+shader_parameter/edge_color = Color(0.36, 0.25, 0.16, 1)
+shader_parameter/edge_strength = 0.7
+shader_parameter/edge_roughness = 0.45
+shader_parameter/edge_metallic = 0.0
+shader_parameter/dirt_color = Color(0.05, 0.035, 0.025, 1)
+shader_parameter/dirt_strength = 0.7
+shader_parameter/dirt_roughness = 0.85
+shader_parameter/dirt_metal_loss = 0.0
+shader_parameter/albedo_tex = ExtResource("2_begar")
+shader_parameter/normal_tex = ExtResource("3_pfwv7")
+shader_parameter/orm_tex = ExtResource("4_l803n")
+shader_parameter/tint = Color(0.72, 0.68, 0.64, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = null
+shader_parameter/metallic_scale = null

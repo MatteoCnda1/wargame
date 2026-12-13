@@ -12,8 +12,10 @@ extends Resource
 @export var shield_rest_position: Vector3 = Vector3(-0.40, -0.36, -0.62)
 ## Tilt of the face at rest (pitch, yaw, roll). 0 = the face looks straight ahead.
 @export var shield_rest_tilt_degrees: Vector3 = Vector3(-8.0, 22.0, 6.0)
-## Centre of the shield in parry: raised in front of the face, a little to the left.
-@export var shield_parry_position: Vector3 = Vector3(-0.10, -0.03, -0.37)
+## Centre of the shield in parry: raised a little to the left, its upper edge just under the eyes, so
+## the head and the weapon of the opponent stay visible over the rim (first_person_view_high.tres raises
+## it in front of the face instead).
+@export var shield_parry_position: Vector3 = Vector3(-0.12, -0.37, -0.45)
 @export var shield_parry_tilt_degrees: Vector3 = Vector3(-4.0, 8.0, 0.0)
 ## Where the fist that holds the shield grip sits relative to the shield centre (view frame, +Z towards the
 ## player): behind the face and at its lower rim, so that the shield hides the fist and only the

@@ -409,29 +409,64 @@ func _shield_polygon(unit: Unit) -> Array[Vector3]:
 	return polygon
 
 
-func test_first_person_shield_sits_low_left_at_rest_and_covers_the_view_in_parry() -> bool:
+## Rest and parry of the first person shield under `view` (null: the unit's default guard).
+func _measure_guard(view: FirstPersonView) -> Dictionary:
 	var cover := ScreenCover.new(16.0 / 9.0)
 	var shield := load("res://game/data/combat/round_shield.tres") as ShieldData
 	var pair := _first_person(shield, ScriptedController.new().look(0, 0.0).block(80, true).block(200, false))
 	var unit: Unit = pair[0]
 	var rig: UnitCameraRig = pair[1]
+	if view != null:
+		(unit.visual as UnitVisual).first_person_view = view
 	await fx.run_ticks(60)
 	rig._process(0.0)
-	var rest := cover.fraction(_shield_polygon(unit), rig.camera)
-	var rest_centre := cover.project([(unit.get_socket(&"shield_l").get_child(0) as Node3D).global_position], rig.camera)[0]
-	var hand := cover.project([unit.visual.get_skeleton().global_transform * unit.visual.get_skeleton().get_bone_global_pose(unit.visual.get_skeleton().find_bone("RightHand")).origin], rig.camera)[0]
-	var tip := cover.project([unit.weapon_trace_points()[1].global_position], rig.camera)
+	var face := func() -> Node3D: return unit.get_socket(&"shield_l").get_child(0) as Node3D
+	var result := {}
+	result["rest"] = cover.fraction(_shield_polygon(unit), rig.camera)
+	result["rest_centre"] = cover.project([(face.call() as Node3D).global_position], rig.camera)[0]
+	result["hand"] = cover.project([unit.visual.get_skeleton().global_transform * unit.visual.get_skeleton().get_bone_global_pose(unit.visual.get_skeleton().find_bone("RightHand")).origin], rig.camera)[0]
+	result["tip"] = cover.project([unit.weapon_trace_points()[1].global_position], rig.camera)
 	await fx.run_ticks(80)
 	rig._process(0.0)
-	var parry := cover.fraction(_shield_polygon(unit), rig.camera)
-	check(rest > 0.08 and rest < 0.25, "at rest the shield covers %.1f %% of the screen (8 to 25 %%)" % (rest * 100.0))
-	check(rest_centre.x < -0.2 and rest_centre.y < -0.2, "at rest it sits low on the left (%s)" % rest_centre)
-	check(parry > 0.30 and parry < 0.65, "in parry it covers %.1f %% (30 to 65 %%)" % (parry * 100.0))
-	check(parry > rest * 1.8, "raised, it hides much more than at rest")
-	check(absf(hand.x) <= 1.0 and absf(hand.y) <= 1.0 and hand.x > 0.2, "the sword hand is on screen, on the right (%s)" % hand)
-	check(not tip.is_empty() and tip[0].x > 0.0 and absf(tip[0].y) < 1.0, "and the sword reaches into the view, on the right (%s)" % [tip])
+	result["parry"] = cover.fraction(_shield_polygon(unit), rig.camera)
+	result["parry_centre"] = cover.project([(face.call() as Node3D).global_position], rig.camera)[0]
+	var top := -INF
+	for point: Vector2 in cover.project(_shield_polygon(unit), rig.camera):
+		top = maxf(top, point.y)
+	result["parry_top"] = top
 	rig.free()
 	unit.free()
+	return result
+
+
+func test_first_person_shield_sits_low_left_at_rest_and_parries_under_the_eyes() -> bool:
+	# The default guard (chosen on 13/12/2026): raised, the rim of the shield stays under the eye line,
+	# so the head and the weapon of the opponent remain visible over it.
+	var m: Dictionary = await _measure_guard(null)
+	var rest: float = m["rest"]
+	var parry: float = m["parry"]
+	var rest_centre: Vector2 = m["rest_centre"]
+	var parry_centre: Vector2 = m["parry_centre"]
+	var hand: Vector2 = m["hand"]
+	var tip: Array = m["tip"]
+	check(rest > 0.08 and rest < 0.25, "at rest the shield covers %.1f %% of the screen (8 to 25 %%)" % (rest * 100.0))
+	check(rest_centre.x < -0.2 and rest_centre.y < -0.2, "at rest it sits low on the left (%s)" % rest_centre)
+	check(parry > 0.10 and parry < 0.30, "in parry it covers %.1f %% (10 to 30 %%)" % (parry * 100.0))
+	check(float(m["parry_top"]) < 0.0, "in parry its rim stays under the eye line (top at %.2f)" % float(m["parry_top"]))
+	check(absf(parry_centre.x) < absf(rest_centre.x), "raised, it moves in front of the body, towards the middle (%s, at rest %s)" % [parry_centre, rest_centre])
+	check(absf(hand.x) <= 1.0 and absf(hand.y) <= 1.0 and hand.x > 0.2, "the sword hand is on screen, on the right (%s)" % hand)
+	check(not tip.is_empty() and (tip[0] as Vector2).x > 0.0 and absf((tip[0] as Vector2).y) < 1.0, "and the sword reaches into the view, on the right (%s)" % [tip])
+	return true
+
+
+func test_the_high_first_person_guard_covers_the_view_in_parry() -> bool:
+	# The alternative guard (F10 in duel_greybox): the shield raised in front of the face.
+	var m: Dictionary = await _measure_guard(load("res://game/data/visual/first_person_view_high.tres") as FirstPersonView)
+	var rest: float = m["rest"]
+	var parry: float = m["parry"]
+	check(parry > 0.30 and parry < 0.65, "in parry it covers %.1f %% (30 to 65 %%)" % (parry * 100.0))
+	check(parry > rest * 1.8, "raised, it hides much more than at rest")
+	check(float(m["parry_top"]) > 0.3, "and its rim rises above the eye line (top at %.2f)" % float(m["parry_top"]))
 	return true
 
 
@@ -571,10 +606,13 @@ func test_the_hit_zones_are_the_same_in_first_and_third_person() -> bool:
 			awake_ticks += 1
 			var a: Transform3D = third.global_transform.affine_inverse() * zones_third[i].global_transform
 			var b: Transform3D = first.global_transform.affine_inverse() * zones_first[i].global_transform
-			worst = maxf(worst, a.origin.distance_to(b.origin) + a.basis.get_rotation_quaternion().angle_to(b.basis.get_rotation_quaternion()))
+			var axes := maxf(a.basis.x.distance_to(b.basis.x), maxf(a.basis.y.distance_to(b.basis.y), a.basis.z.distance_to(b.basis.z)))
+			worst = maxf(worst, a.origin.distance_to(b.origin) + axes)
 	check(awake_ticks > 200, "the zones were awake for a good part of the fight (%d zone-ticks)" % awake_ticks)
 	check_eq(layers_differ, 0, "the same zones sleep and wake in both camera modes")
-	check(worst < 0.001, "every awake zone is in the same place in first and third person (worst %.4f)" % worst)
+	# Position gap plus the largest gap between the axes of the two bases. (Quaternion.angle_to was used
+	# before: its acos near 1 in single precision reads ~0.001 rad even for a quaternion and itself.)
+	check(worst < 0.001, "every awake zone is in the same place in first and third person (worst %.5f)" % worst)
 	for unit: Unit in units:
 		unit.free()
 	return true

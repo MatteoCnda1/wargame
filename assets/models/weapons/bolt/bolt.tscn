@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_model.gd" id="1_4l4io"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/bolt/bolt_lod0.res" id="2_202pn"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/bolt/bolt_lod1.res" id="3_v0m60"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/bolt/bolt_lod2.res" id="4_qns3p"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_e5ysq"]
+points = PackedVector3Array(0.007998434, 0, 0.33498904, 0.003998434, 0.0069282036, 0.33498904, 0.0057118246, 0, 0.3405967, 0.003998434, -0.0069282036, 0.33498904, 0.007998434, 0, 0.009977583, 0.003998434, 0.0069282036, 0.009977583, -0.004001566, 0.0069282036, 0.33498904, 0.0028551295, 0.004946585, 0.3405967, -1.5664846e-06, 0, 0.343, 0.0028551295, -0.0049479418, 0.3405967, -0.004001566, -0.0069282036, 0.33498904, 0.003998434, -0.0069282036, 0.009977583, 0.0057118246, 0, 0.004369909, 0.0028551295, 0.004946585, 0.004369909, -0.004001566, 0.0069282036, 0.009977583, -0.008, 0, 0.33498904, -0.005713391, 0, 0.3405967, -0.0028566956, 0.004946585, 0.3405967, -0.0028566956, -0.0049479418, 0.3405967, -0.004001566, -0.0069282036, 0.009977583, 0.0028551295, -0.0049479418, 0.004369909, -1.5664846e-06, 0, 0.0019999994, -0.0028566956, 0.004946585, 0.004369909, -0.008, 0, 0.009977583, -0.005713391, 0, 0.004369909, -0.0028566956, -0.0049479418, 0.004369909)
+
+[node name="Bolt" type="Node3D" unique_id=1804240232]
+script = ExtResource("1_4l4io")
+weapon_id = &"bolt"
+mass_kg = 0.085
+metadata/kind = "projectile"
+metadata/version = "V1"
+metadata/title = "Carreau d'arbalète"
+
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=720284660]
+visibility_range_end = 10.0
+visibility_range_end_margin = 0.4
+mesh = ExtResource("2_202pn")
+
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=720284661]
+visibility_range_begin = 10.0
+visibility_range_begin_margin = 0.4
+visibility_range_end = 30.0
+visibility_range_end_margin = 1.5
+mesh = ExtResource("3_v0m60")
+
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=720284662]
+visibility_range_begin = 30.0
+visibility_range_begin_margin = 1.5
+mesh = ExtResource("4_qns3p")
+
+[node name="Collision" type="StaticBody3D" parent="." unique_id=1435686225]
+collision_layer = 0
+collision_mask = 0
+
+[node name="Body" type="CollisionShape3D" parent="Collision" unique_id=1350398545]
+shape = SubResource("ConvexPolygonShape3D_e5ysq")
+
+[node name="Nock" type="Marker3D" parent="." unique_id=720392464]
+
+[node name="Tip" type="Marker3D" parent="." unique_id=1713793234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.345)
+
+[node name="CenterOfMass" type="Marker3D" parent="." unique_id=1950989231]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.2001)

@@ -1,6 +1,8 @@
 # Wargame — Plan d'action
 
 > Version 0.1 — 11/12/2026. Pas de deadline : on avance phase par phase, et **chaque phase se termine par quelque chose de jouable**, vérifié selon ses critères de fin.
+>
+> **Lots et dépendances** : depuis le 13/12/2026, le contenu des phases est découpé en lots dans [WORK_PLAN.md](WORK_PLAN.md). Un lot démarre dès que les lots dont il dépend sont faits, sans attendre la fin de la phase précédente (`python3 -I tools/work_plan.py` liste ce qui est prêt).
 
 ## Ce qui change par rapport à ton ordre initial
 
@@ -17,17 +19,19 @@ Ton ordre : carte → modèles 3D → déplacements et actions → sons et musiq
 
 | Phase | Contenu | Taille |
 |---|---|---|
-| 0 | Fondations | S |
-| 1 | La carte | M |
+| 0 | Fondations ✅ | S |
+| 1 | La carte ✅ | M |
 | 1b | Rendu de la carte (en partie faite, reprise après la phase 2) | M |
-| 2 | Le joueur (formes simples) | M |
+| 2 | Le joueur (formes simples) ✅ | M |
 | 2b | Armes réalistes et tir à l'arc et à l'arbalète (formes simples) | M |
 | 3 | Armées et IA (formes simples) + bench 150 | L |
 | 4 | Pipeline d'assets et vrais soldats | L |
 | 5 | Combat complet (distance, compétences, loot, VFX) | L |
+| 5b | IA stratégique : vraies manœuvres de bataille | L |
 | 6 | Son et musique | M |
 | 7 | Modes de jeu et Faveur du public | L |
 | 8 | Fortifications, destruction, construction | L |
+| 8b | Sièges et mode Siège | XL |
 | 9 | Monde vivant et finitions | M |
 | 10 | Multijoueur | XL |
 
@@ -95,7 +99,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - [x] **Atmosphère** : ciel procédural avec cumulus et cirrus sur un dôme courbé, disque solaire, étalonnage par LUT 3D (Gemini, relu par Codex). Vent commun à l'herbe, aux roseaux, aux fleurs, aux fougères et aux arbres : paramètres globaux de shader, réglés par `wind_temperate.tres`, avec des rafales qui traversent la carte. Le sous-bois presque noir en préréglage haut (SDFGI) est réglé.
 - [x] **Rivière** : courant en deux couches selon la profondeur, lit visible au gué, fin liseré d'écume, reflets du ciel (Codex, relu et contre-relu par Fable). Roseaux et massettes le long des berges, jamais dans le gué (générés, `PlantGenerator`).
 - [x] **Végétation basse** : environ 11 500 fougères en touffes (Codex puis Sonnet, relu par Fable) ; sur la carte de la 1b : trois espèces d'herbe (prairie, herbe sèche haute, fines touffes) sans herbe sur les routes, gués et entrées de grotte, quatre fleurs en plaques, un vrai buisson (336, aux lisières), des souches procédurales qui se voient (97) et les branches mortes.
-- [ ] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (en cours).
+- [x] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (fusionnées le 12/12/2026, `b8e63ac`).
 - [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget. **Reporté.** Une première version (branche `t3/octahedral-tree-impostors`, non fusionnée) a été jugée « à refaire » par la relecture : arbres à l'envers, trop sombres, trop étroits, en double avec le LOD2, cuisson non reproductible. Mesure : sur `battle_01` (≈ 1 700 arbres), elle ne fait gagner aucun temps GPU. À reprendre quand les forêts seront plus denses ou quand le bench le justifiera, avec les 16 remarques de la relecture (`docs/REVIEWS.md`, 11/12/2026). À vérifier avant : le fondu entre LOD des arbres actuels marche-t-il vraiment ? Nos shaders écrivent `ALPHA`, ce qui peut écraser le tramage de Godot.
 
 **Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :
@@ -107,9 +111,9 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 **Critères de fin** : sur 5 points de vue de référence, les captures soutiennent la comparaison avec des captures de jeux récents du genre, jugées par l'utilisateur. Le budget de performance est tenu.
 
-## Phase 2 — Le joueur (formes simples)
+## Phase 2 — Le joueur (formes simples) ✅ (13/12/2026)
 
-> **En cours depuis le 12/12/2026**, branche `phase-2-joueur`.
+> **Phase close le 13/12/2026** par le développeur, après l'écoute des sons (« nickel »). Commencée le 12/12/2026, branche `phase-2-joueur`.
 
 **État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`). La relecture complète de fin de phase a conclu « la phase close après corrections » ; les corrections sont faites sur `t3/phase2-end-fixes` (3 580 tests réussis sous Linux, 0 échec) :
 - le cœur : unité, commandes, combat, résolveur de fin de tick, caméras ;
@@ -123,10 +127,10 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 Chaque partie a été relue par Fable. Depuis le 12/12 au soir, les relectures sont allégées, à la demande du développeur ; le détail est dans [REVIEWS.md](REVIEWS.md). Les vidéos et sons de démonstration sont rassemblés hors dépôt pour la revue humaine.
 
-Reste avant de clore la phase :
-- les tests Windows : **non faits**, le PC du réseau était injoignable le 13/12/2026 (« No route to host »). À lancer sur le dernier commit de la branche (`tools/windows_pc.sh sync <commit> && tools/windows_pc.sh tests`) dès qu'il est allumé ;
-- l'écoute et le visionnage par le développeur, qui tranche aussi **la garde de 1re personne** (par défaut, ou « bord sous les yeux », F10 dans `duel_greybox`) ;
-- les défauts connus : des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel lit l'adversaire avec un tick de retard garanti (indépendance à l'ordre) ; mesurée sur 3 fois plus de graines, sa défense est la même qu'avant (légers 15 / 25 / 41 % contre 15 / 27 / 42 %, lourds en difficile 71 % contre 64 %), les `.tres` n'ont pas bougé ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
+Avant la clôture :
+- les tests Windows : **faits le 13/12/2026** sur le PC fixe (Windows 11, RTX 4070 Super, `WINDOWS_PC=n4 tools/windows_pc.sh sync <commit> && WINDOWS_PC=n4 tools/windows_pc.sh tests`) au commit `e6d05b4` : 5 662 sur 5 663. Le seul échec, « every corpse is frozen (side) » (`test_phase2_deaths.gd`, un pantin pas encore immobile après 7 s), ne se reproduit pas : 3 passages sur 3 de cette suite seule. C'est de la présentation (ragdoll Jolt), pas la simulation, mais le test est fragile sous charge : élargir sa fenêtre ou son seuil d'immobilité. Le déterminisme Linux / Windows reste à comparer (phase 3, tâche 6) ;
+- l'écoute et le visionnage par le développeur : **faits le 13/12/2026**, sons validés. **La garde de 1re personne par défaut** est « bord sous les yeux » (choisie le 13/12/2026 ; F10 dans `duel_greybox` bascule vers la garde haute) ;
+- les défauts connus, **reportés en phase 3** : le test fragile des pantins sous Windows ci-dessus ; des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel lit l'adversaire avec un tick de retard garanti (indépendance à l'ordre) ; mesurée sur 3 fois plus de graines, sa défense est la même qu'avant (légers 15 / 25 / 41 % contre 15 / 27 / 42 %, lourds en difficile 71 % contre 64 %), les `.tres` n'ont pas bougé ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
 
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
@@ -134,10 +138,12 @@ Reste avant de clore la phase :
 - **Combat V1 épée et bouclier** : attaque légère (3 coups enchaînés), attaque lourde, blocage, esquive, traces d'arme, hitboxes par zone, PV et endurance, dégâts par zone et par armure.
 - Mort avec ragdoll Jolt. Mannequin d'entraînement et adversaire simple.
   - [x] **Adversaire simple** : `DuelAIController` (perception → décision → action), trois difficultés en `.tres` (`game/data/ai/`), déterministe à la graine, intégré à `duel_greybox.tscn` (F8 : IA ou mannequin, F9 : difficulté) et démo IA contre IA (`tests/duel/duel_ai_vs_ai.tscn`). Voir [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel).
-- [~] Sons provisoires (impacts, pas, souffle) : **faits, à juger à l'oreille** (12/12/2026). 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.4](TECH.md#54-sons-du-combat-phase-2-provisoires)). Reste : écoute par l'utilisateur ; la vraie passe audio est en phase 6.
-- **Figer la liste des animations V1** ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
+- [x] Sons provisoires (impacts, pas, souffle) : **faits le 12/12/2026, validés à l'écoute le 13/12/2026**. 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.4](TECH.md#54-sons-du-combat-phase-2-provisoires)). La vraie passe audio est en phase 6.
+- [x] **Figer la liste des animations V1** : figée le 12/12/2026 ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
 
 **Critères de fin** : un duel contre un adversaire simple est jouable et lisible en 1re comme en 3e personne ; des tests headless couvrent le calcul des dégâts.
+
+**Phase terminée le 13/12/2026** : critères atteints. Le duel se joue en 1re et 3e personne, au clavier-souris comme à la manette, contre une IA à trois difficultés (`tests/duel/duel_greybox.tscn`). Les tests headless passent : 5 663 sous Linux, 5 662 sur 5 663 sous Windows (l'échec restant est le test fragile des pantins). La relecture de fin de phase est faite et ses corrections sont fusionnées.
 
 ## Phase 2b — Armes réalistes et tir (avancée le 13/12/2026)
 
@@ -148,11 +154,13 @@ Décidé avec le développeur le 13/12/2026 : on avance avant la phase 3 ce qui 
 Les personnages réalistes complets restent après le bench de la phase 3.
 
 1. **Armes réalistes du XIVe–XVe siècle**, modélisées par script dans Blender (`tools/blender/`, rejouable) aux dimensions historiques, avec des textures PBR CC0 (bois, acier, cuir) :
-   - **V1** : épée à une main, bouclier, arc long, arbalète, flèches, carreaux et carquois ;
-   - **pavois** (grand bouclier posé de l'arbalétrier) ;
-   - **V2, modèles seuls** (le combat avec ces armes reste en V2) : épée longue, masse, hache, lance, hallebarde.
+   - [x] **V1** : épée à une main, bouclier, arc long, arbalète (et son cranequin), flèches (bodkin, à barbelures), carreau et sac à flèches ;
+   - [x] **pavois** (grand bouclier posé de l'arbalétrier) ;
+   - [x] **V2, modèles seuls** (le combat avec ces armes reste en V2) : épée longue, masse, hache, lance, hallebarde.
 
-   Le bouclier est fait en deux formes, écu et rondache : le développeur choisit sur les rendus, et la forme de collision suit ce choix. Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md`.
+   Fait le 13/12/2026 (étape 1, [ASSET_PIPELINE.md §3.7](ASSET_PIPELINE.md#37-armes-modélisées-par-script-phase-2b)) : 16 modèles, tests `tests/unit/test_phase2b_weapons.gd`, rendus dans `scratchpad/reports/2026-12-13/armes_realistes/`. Relu par Fable (repères tournés d'un quart de tour et formes de collision corrigés). **Bouclier : les deux formes restent au choix** (décision du développeur, 13/12/2026). **Reste** : l'étape 2.
+
+   Le bouclier est fait en deux formes, écu et rondache, **toutes deux gardées au choix** : à l'étape 2, chaque soldat porte l'une ou l'autre, et la forme de collision et la garde de 1re personne suivent le bouclier porté (l'écu, plus haut, a sa propre position de parade pour que son bord reste sous les yeux). Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md` (faits).
 2. **Les armes en jeu** : l'épée et le bouclier réalistes remplacent les formes simples sur le mannequin, sans changer le combat (les traces de lame et les formes de collision restent pilotées par la simulation).
 3. **Arc et arbalète en formes simples — fait le 13/12/2026** ([TECH §5.6](TECH.md#56-arc-et-arbalète-phase-2b)), en 1re et 3e personne :
    - [x] **arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées (corps, boucliers, sol, murs) et se récupèrent, munitions limitées ;
@@ -174,13 +182,14 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 
 **Premières tâches, héritées de la relecture de fin de phase 2** (à faire avant d'ajouter des soldats, dans cet ordre : chacune conditionne la mesure de la suivante) :
 1. **Trajectoires de lame cuites par coup et par tick**, dans une Resource indépendante du niveau de détail (`tools/dump_attack_arcs.gd` en donne déjà les positions). Aujourd'hui une unité au LOD 2 touche 0,7 fois sur 1 contre 6,6 au LOD 0 : un coup ne doit pas dépendre de la distance à la caméra. La règle actuelle (« une unité qui frappe est au LOD 0 ») ne passe pas à 150.
-2. **Budget par tick.** Mannequin : 70 à 110 µs par unité et par tick, IA de duel : 23 µs ; le moteur joue 2 ticks par image à 30 fps. 150 mannequins avec IA coûtent 13,8 à 15,0 ms par tick de 16,7 ms avec les LOD mélangés (30 / 70 / 50) et 21,6 à 23,3 ms tous au niveau 0 (mesure de fin de phase 2, [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)) : décision à fréquence réduite, animation au LOD, bench de référence « mannequin + IA + LOD mélangés » (`tests/bench/duel_ai_bench.gd -- mannequin lods`).
+2. **Budget par tick.** Mannequin : 70 à 110 µs par unité et par tick, IA de duel : 23 µs ; le moteur joue 2 ticks par image à 30 fps. 150 mannequins avec IA coûtent 13,8 à 15,0 ms par tick de 16,7 ms avec les LOD mélangés (30 / 70 / 50) et 21,6 à 23,3 ms tous au niveau 0 (mesure de fin de phase 2, [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)) : décision à fréquence réduite, animation au LOD, bench de référence « mannequin + IA + LOD mélangés » (`tests/bench/duel_ai_bench.gd -- mannequin lods`). **Solveur de contacts** (`UnitContacts`) : en formation serrée de 150, il coûtait 14 ms avec les boucliers solides entre alliés ; depuis le 13/12/2026, `allied_shields_solid = false` (2,8 ms). Le développeur veut retrouver ce réalisme : **optimiser le solveur jusqu'à pouvoir remettre les boucliers alliés solides** dans le budget (solveur en C++, paires au repos endormies, ou boucliers alliés solides seulement près du joueur, à condition que la règle reste identique pour tous les joueurs en multijoueur).
 3. **Coûts en O(n²)** : `_threat_near` (`unit_visual.gd`, chaque unité parcourt les attaquants) et `stamina_changed` émis à chaque tick de régénération (un signal par unité et par tick, même sans personne pour l'écouter).
 4. **Une seule scène d'unité** (`unit.tscn` et `unit_greybox.tscn` sont dupliquées) ; le duel et les classes d'unité sortent de `tests/` pour devenir du code du jeu.
 5. **Zones de dégâts pour les avant-bras et les tibias** (7 formes aujourd'hui : un coup aux jambes touche la cuisse, jamais le tibia).
 6. **Déterminisme Linux / Windows** : jamais comparé, ni en nombre de coups ni en traces. À tester avec un duel IA contre IA rejoué sur les deux machines.
 7. **Un `.tres` ne stocke que les valeurs qui diffèrent du défaut du script** : changer un défaut change l'équilibrage sans bruit. Écrire toutes les valeurs d'équilibrage dans les `.tres` (c'est fait pour `FirstPersonView`), ou un test qui compare chaque `.tres` à un instantané.
 8. **Interpolation de physique** (`physics/common/physics_interpolation`) : non activée aujourd'hui, la caméra avance à 60 Hz ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation)).
+9. **Test fragile des pantins** (`test_phase2_deaths.gd`, « every corpse is frozen ») : il a échoué une fois sur la suite complète sous Windows (pantin pas encore immobile après 7 s) et passe seul. Élargir sa fenêtre ou son seuil d'immobilité.
 
 - Scène `Unit` commune au joueur et aux bots, avec un contrôleur interchangeable.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
@@ -200,7 +209,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
   - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
 
   On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.
-- Commandant IA (scores d'utilité).
+- **Commandant IA v0** (scores d'utilité) : il choisit déjà entre tenir une position, attaquer de front et déborder, au lieu de foncer tout droit. Les manœuvres complètes viennent en phase 5b ([GDD §5.3](GDD.md#53-comportement-de-lia)). Pour préparer le moral de la phase 5b, chaque coup sait déjà s'il vient de face, du flanc ou du dos, et chaque escouade compte ses pertes.
 - **Bataille rangée v0** : 2 armées de 75 soldats, victoire au dernier survivant. À sa mort, le joueur prend le contrôle d'un soldat.
 - **Bench « 150 soldats »** et premiers niveaux de détail (IA et animations).
 
@@ -215,6 +224,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - **Un épéiste complet**, avec 2 variantes d'armure (gambison, cotte de mailles, plates) : il reprend les armes de la phase 2b, et le tabard et le blason sont paramétrables par armée. Le corps MPFB2 a peut-être déjà été préparé en phase 2b.
 - Remplacer les formes simples dans la bataille de la phase 3.
 - Créer `assets/LICENSES.md` et le tenir à jour.
+- **Modèles libres trouvés sur Sketchfab** (13/12/2026, 19 candidats en CC-BY téléchargés hors dépôt) : casques, gambison, armure, décor de camp (tente, charrette, tonneaux, palissade). Après le tri du développeur : échelle, allègement, niveaux de détail, une ligne par modèle dans `assets/LICENSES.md` et les crédits en jeu. Licences admises : CC0 et CC-BY seulement (le dépôt est public) ; pas de « Royalty Free » de CGTrader ni de modèle « usage personnel ».
 
 **Critères de fin** : la bataille de la phase 3 tourne avec de vrais soldats animés, et le bench tient toujours la cible ; le pipeline est documenté et rejouable.
 
@@ -227,6 +237,28 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - **Effets Effekseer** : étincelles, sang, poussière, éclats. Ralenti à l'impact et vibration de caméra.
 
 **Critères de fin** : une bataille mixte (épéistes, archers, arbalétriers) est lisible et satisfaisante, et un tir d'archer bien placé se ressent.
+
+## Phase 5b — IA stratégique
+
+Ajoutée le 13/12/2026 à la demande du développeur : des IA qui mènent de vraies manœuvres, pas un simple rentre-dedans ([GDD §5.3](GDD.md#53-comportement-de-lia)). Elle vient après la phase 5, parce que les manœuvres intéressantes combinent épéistes, archers et arbalétriers.
+
+- **Trois niveaux** : le commandant choisit un plan et répartit ses escouades ; chaque escouade exécute une manœuvre en gardant sa formation ; chaque soldat garde son arbre de comportement de la phase 3.
+- **Lecture du terrain** : hauteurs, forêts, rivière et gués, lignes de vue et couverts, précalculés par carte (cartes d'influence) pour tenir dans le budget par tick.
+- **Plans** :
+  - fixer et déborder : une escouade tient l'ennemi de front pendant qu'une autre frappe son flanc ;
+  - prise à revers par la forêt ou un relief ;
+  - tenaille (les deux flancs) ;
+  - réserve engagée au moment décisif ou là où la ligne cède ;
+  - tenir une hauteur, un gué ou une lisière et laisser l'ennemi venir ;
+  - armes combinées : les archers usent l'ennemi puis se replient derrière l'infanterie ; cibler les archers adverses ;
+  - feinte, fausse retraite, embuscade.
+- **Réévaluation pendant la bataille** : le commandant change de plan si une ligne cède, si un flanc s'ouvre ou s'il est lui-même débordé, et il réagit aux manœuvres du joueur.
+- **Variété** : pas toujours le même plan sur la même carte. Le hasard est tiré de la graine, pour que le multijoueur reste déterministe.
+- **Difficulté** : de l'IA qui choisit un plan simple et réagit tard à celle qui enchaîne feintes et réserves.
+- **Outils** : une vue de débogage qui affiche le plan choisi et ses scores ; des essais IA contre IA sur plusieurs cartes et graines, qui donnent le taux de victoire de chaque plan à forces égales et inégales.
+- **Moral et déroute, version simple** (avancés ici le 13/12/2026, désactivables, [GDD §5.3](GDD.md#53-comportement-de-lia)) : un moral par escouade, avec quatre états (elle tient, elle vacille, elle fuit, elle se rallie). Il baisse avec les pertes, une attaque de flanc ou de dos, l'encerclement, la mort du capitaine, la fatigue et la vue d'alliés qui fuient ; il remonte près du commandant ou du roi. On le règle en même temps que l'IA stratégique, pour que ses plans en tiennent compte dès le départ (viser une escouade qui vacille, boucher une ligne qui cède, rallier). La signalisation doit être lisible (bannière, cris) et le joueur peut rallier ses hommes. Les fuyards qui sortent de la carte comptent comme éliminés.
+
+**Critères de fin** : à forces égales, une armée bien manœuvrée bat nettement une armée qui fonce tout droit ; on voit à l'écran l'ennemi fixer de front puis frapper un flanc ou le dos, et l'escouade prise à revers vaciller puis fuir ; le joueur peut rallier une escouade qui vacille ; deux parties sur la même carte ne se jouent pas pareil ; le bench « 150 soldats » tient toujours la cible.
 
 ## Phase 6 — Son et musique
 
@@ -255,6 +287,27 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 
 **Critères de fin** : on fortifie une position avant l'assaut, l'ennemi la détruit, et les bots recalculent leurs chemins.
 
+## Phase 8b — Sièges et mode Siège
+
+Ajoutée le 13/12/2026 à la demande du développeur ([GDD §2](GDD.md#mode-siège)) : faire tomber le roi adverse. Elle s'appuie sur la destruction et la construction de la phase 8, et sur l'IA stratégique de la phase 5b.
+
+- **Château modulaire en pierre** : remparts avec chemin de ronde et créneaux, tours, porte avec herse, donjon. Il se détruit par morceaux (brèches), avec la technique retenue en phase 8.
+- **Cités fortifiées** : enceinte, porte, rues et maisons, et un château ou un donjon où se tient le roi.
+- **Engins de siège** : bélier sous abri, échelles, tour de siège, trébuchet, mantelets et pavois. La sape aussi, si l'essai voxel de la phase 8 est retenu.
+- **Le roi** : une unité à part, protégée par une garde rapprochée. Sa mort termine la partie. Le joueur défenseur peut l'incarner et commander ses troupes en défense comme en attaque ; sinon l'IA le joue.
+- **IA de siège**, en attaque comme en défense :
+  - attaque : encerclement, approche à couvert, assauts sur plusieurs points à la fois avec des feintes, exploitation des brèches ;
+  - défense : garnison des remparts, archers aux créneaux, réserve qui court vers les brèches, sorties contre les engins, repli vers le donjon, garde du roi.
+- **Ordres de siège** : prendre les échelles, pousser le bélier, tenir le rempart, faire une sortie, se replier au donjon.
+- **Deux variantes** :
+  - armée contre château ;
+  - deux cités voisines qui peuvent s'attaquer, chaque camp répartissant son armée entre l'assaut et la défense.
+- **Victoire** : les assaillants gagnent en tuant le roi ; les défenseurs en anéantissant les assaillants ou en tenant jusqu'à la fin du temps imparti.
+- **Durée au choix** : 30 min, 1 h, 2 h, 3 h ou plus. Pour les longues parties : sauvegarde en cours de partie en solo, plafond et nettoyage de ce qui s'accumule (cadavres, flèches plantées, débris), et un essai d'endurance de 3 h sans fuite de mémoire ni perte de performance.
+- **Cartes** : une carte de château et une carte à deux cités ; leurs tailles se fixent avec le bench.
+
+**Critères de fin** : les deux variantes se jouent du menu à l'écran de fin ; l'IA prend un château par une vraie manœuvre (brèche, échelles sur plusieurs points, feinte) et sait aussi le défendre ; la chute du roi termine la partie ; le bench tient la cible avec les remparts et les engins.
+
 ## Phase 9 — Monde vivant et finitions
 
 - Cycle jour/nuit (Sky3D), météo (pluie, brouillard, effet sur la visibilité et la boue).
@@ -270,4 +323,4 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 
 ## Plus tard
 
-Combat directionnel, cavalerie, sièges (béliers, échelles, tours, trébuchets), moral et déroute, build Windows, campagne.
+Combat directionnel, cavalerie, build Windows, campagne.

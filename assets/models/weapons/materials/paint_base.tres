@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_i24hm"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/paint_base_albedo.jpg" id="2_rsed2"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/paint_base_normal.jpg" id="3_grkqu"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/paint_base_orm.jpg" id="4_ctu21"]
+
+[resource]
+resource_name = "paint_base"
+render_priority = 0
+shader = ExtResource("1_i24hm")
+shader_parameter/ao_strength = 0.95
+shader_parameter/edge_color = Color(0.85, 0.72, 0.52, 1)
+shader_parameter/edge_strength = 0.55
+shader_parameter/edge_roughness = 0.5
+shader_parameter/edge_metallic = 0.0
+shader_parameter/dirt_color = Color(0.16, 0.12, 0.08, 1)
+shader_parameter/dirt_strength = 0.65
+shader_parameter/dirt_roughness = 0.85
+shader_parameter/dirt_metal_loss = 0.0
+shader_parameter/albedo_tex = ExtResource("2_rsed2")
+shader_parameter/normal_tex = ExtResource("3_grkqu")
+shader_parameter/orm_tex = ExtResource("4_ctu21")
+shader_parameter/tint = Color(1, 0.96, 0.9, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = null
+shader_parameter/metallic_scale = null

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 shield_rest_position = Vector3(-0.4, -0.36, -0.62)
 shield_rest_tilt_degrees = Vector3(-8, 22, 6)
-shield_parry_position = Vector3(-0.12, -0.37, -0.45)
+shield_parry_position = Vector3(-0.1, -0.03, -0.37)
 shield_parry_tilt_degrees = Vector3(-4, 8, 0)
 shield_hand_offset = Vector3(0, -0.28, -0.15)
 parry_raise_seconds = 0.1

@@ -19,10 +19,11 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 
 | Priorité | Mode | Armées / équipes | Carte | Victoire |
 |---|---|---|---|---|
-| **P1** | **Bataille rangée** | 2 à 5 armées | ~1 × 1 km, faite main ou générée | La dernière armée qui a encore des survivants |
+| **P1** | **Bataille rangée** | 2 à 5 armées | ~1 × 1 km, faite main ou générée | La dernière armée qui a encore des survivants (avec le moral, phase 5b : qui tient encore le terrain, les fuyards sortis de la carte comptent comme éliminés) |
 | P2 | Arène | Duel 1 contre 1 (variantes 2v2 plus tard) | Arène d'environ 80 × 50 m | Premier à 0 PV, en 2 manches gagnantes |
 | P3 | Hunger Games | 3 à 5 équipes (escouades) | ~2 × 2 km | Dernier en vie. Zone qui se resserre, loot, sponsors |
 | P4 | Tournoi | Tableau à élimination | Enchaîne arènes et cartes de bataille | Vainqueur du tableau (duels, mêlées par équipes, batailles) |
+| P5 | **Siège** | Armée contre château, ou deux cités voisines | Château, ou deux cités fortifiées | Faire tomber le roi adverse ([détail](#mode-siège)) |
 
 ### Budget d'unités
 
@@ -30,6 +31,28 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 - La taille des armées s'adapte au nombre d'armées : 2 armées → 75 chacune, 3 → 50, 5 → 30.
 - **Objectif secondaire : 250 combattants** (5 armées × 50 bots), en réduisant le détail des unités lointaines.
 - Multijoueur, plus tard : jusqu'à 5 joueurs humains, un par armée, avec ses bots. Le cadrage parle aussi de « ~10 humains par équipe » : cela relève d'une phase ultérieure, on vérifiera alors ce que permet le budget.
+
+### Mode Siège
+
+Ajouté le 13/12/2026 à la demande du développeur. Il s'appuie sur les fortifications destructibles et se construit en phase 8b ([ROADMAP](ROADMAP.md#phase-8b--sièges-et-mode-siège)).
+
+Le but est de **faire tomber le roi** adverse. Le roi est une unité à part : il se tient dans le donjon ou au cœur de sa cité, avec une garde rapprochée.
+
+**Le roi peut être joué** (décidé le 13/12/2026) : le joueur défenseur l'incarne et donne lui-même les ordres de défense et d'attaque à ses troupes, depuis la vue tactique ou au milieu d'elles sur les remparts, à ses risques. Sinon, c'est l'IA qui joue le roi. Un roi joué par le joueur ne reprend pas un soldat à sa mort : sa mort fait perdre la partie.
+
+- **Armée contre château** : une armée tient un château, l'autre l'assiège. Les assaillants gagnent s'ils tuent le roi. Les défenseurs gagnent s'ils anéantissent les assaillants ou s'ils tiennent jusqu'à la fin du temps imparti (l'armée de secours arrive).
+- **Deux cités voisines** : chaque camp a sa cité fortifiée et son roi. Chacun peut attaquer l'autre, mais doit garder assez de monde chez lui : il faut répartir son armée entre l'assaut et la défense. Le premier roi qui tombe fait perdre son camp.
+
+Ce qui fait un vrai siège :
+- **en défense** : garnison sur les remparts, archers et arbalétriers aux créneaux, porte et herse, réserve qui court vers la brèche, sorties pour brûler les engins, repli vers le donjon, garde du roi ;
+- **en attaque** : approche à couvert (pavois, mantelets), engins de siège (béliers, échelles, tours de siège, trébuchets), sape, assauts sur plusieurs points à la fois, feintes pour attirer la garnison d'un côté, exploitation d'une brèche ;
+- **l'IA joue les deux rôles** (§5.3).
+
+Le budget de 150 combattants reste la limite. Les murs permettent de défendre à moins nombreux (*proposition* : 50 défenseurs contre 100 assaillants, à équilibrer).
+
+**Durée** : elle se choisit avant la partie : 30 min, 1 h, 2 h, 3 h ou plus. Les longues parties demandent une sauvegarde en cours de partie (en solo) et un plafond sur ce qui s'accumule (cadavres, flèches plantées, débris).
+
+**Question ouverte**, à trancher avec le bench de la phase 8b : la taille des deux cartes.
 
 ## 3. Le joueur
 
@@ -49,7 +72,7 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 - **Endurance** : les attaques, les blocages encaissés, le sprint et l'esquive la consomment. À zéro, le personnage est vulnérable.
 - **Dégâts** = arme × zone touchée (tête, torse, membres) × armure × type de dégât.
 - **Types de dégâts** : tranchant, contondant, perforant. Chaque type d'armure résiste différemment à chacun.
-- **Collisions entre l'équipement et les corps** : boucliers, armes et corps sont solides les uns pour les autres. Deux boucliers qui se rencontrent font un choc, qui repousse les deux combattants. Aucune tête et aucun membre ne passe à travers un bouclier, ni en 1re ni en 3e personne.
+- **Collisions entre l'équipement et les corps** : boucliers, armes et corps sont solides les uns pour les autres. Deux boucliers qui se rencontrent font un choc, qui repousse les deux combattants. Aucune tête et aucun membre ne passe à travers un bouclier, ni en 1re ni en 3e personne. Pour l'instant, entre alliés, seuls les corps sont solides : les boucliers voisins peuvent se chevaucher, ce qui divise par cinq le coût d'une formation serrée (décision du 13/12/2026). Le but reste des boucliers solides entre alliés aussi, dès que l'optimisation le permettra.
 - **Réactions aux coups** : le combattant touché réagit selon la direction, la zone et la force du coup : il recule, vacille, et son bras est repoussé s'il pare. Une petite poussée physique accompagne la réaction. Un coup bloqué fait aussi réagir celui qui pare, plus fort pour un coup lourd.
 
 **Plus tard (version 3)** : combat directionnel, avec 4 directions d'attaque et de parade.
@@ -74,7 +97,7 @@ Implémenté en phase 2b (formes simples, poses provisoires) ; l'architecture es
 | V2 | Épée longue à deux mains, masse, hache, lance, hallebarde |
 | Plus tard | Pique contre la cavalerie, armes de siège |
 
-Les modèles réalistes des armes V1 et V2 et du pavois sont faits dès la phase 2b (décision du 13/12/2026). Le combat avec les armes V2 reste pour la V2. Le bouclier de l'épéiste est modélisé en écu et en rondache, et le développeur choisit sur les rendus.
+Les modèles réalistes des armes V1 et V2 et du pavois sont faits dès la phase 2b (décision du 13/12/2026). Le combat avec les armes V2 reste pour la V2. Le bouclier de l'épéiste est modélisé en écu et en rondache ; **les deux restent au choix** (décision du 13/12/2026), en jeu avec l'étape 2 de la phase 2b et dans la composition de l'armée en phase 7.
 
 | Armure | Protection | Coût |
 |---|---|---|
@@ -123,9 +146,20 @@ L'armée est découpée en 3 à 5 escouades. On donne les ordres à toute l'arm�
 ### 5.3 Comportement de l'IA
 
 - **Niveau soldat** (arbre de comportement) : garder sa place dans la formation → repérer → engager → combattre (choisir entre attaquer, bloquer et esquiver selon l'adversaire) → se replier si ses PV sont bas.
-- **Niveau commandant IA** (IA par scores d'utilité) : évalue le rapport de forces et le terrain, puis choisit un plan (tenir une hauteur, attaquer de front, déborder, cibler les archers).
-- **Difficulté** : réaction, précision, qualité des décisions du commandant.
-- **Moral et déroute** : idée pour la V2 (§14).
+- **Niveau escouade** : exécute une manœuvre (fixer l'ennemi de front, contourner par un couvert, charger un flanc, se replier en ordre) sans perdre sa formation.
+- **Niveau commandant IA : l'IA stratégique** (scores d'utilité ; v0 en phase 3, complète en phase 5b, sièges en phase 8b). **Elle ne fonce jamais simplement dans le tas.** Elle lit le terrain (hauteurs, forêts, rivière et gués, lignes de vue) et le rapport de forces, choisit un plan, répartit ses escouades, puis réévalue pendant la bataille. Les manœuvres visées :
+  - **fixer et déborder** : une escouade tient l'ennemi de front pendant qu'une autre frappe son flanc ;
+  - **prise à revers** : contourner par la forêt ou un relief pour attaquer de dos, là où le bouclier ne protège pas ;
+  - **tenaille** : envelopper par les deux flancs ;
+  - **réserve** : garder une escouade en retrait et l'engager au moment décisif, ou là où la ligne cède ;
+  - **tenir une position** (hauteur, gué, lisière) et laisser l'ennemi venir ;
+  - **armes combinées** : les archers usent l'ennemi puis se replient derrière l'infanterie ; cibler les archers adverses ;
+  - **ruses** : feinte, fausse retraite, embuscade en forêt ;
+  - **siège** : les tactiques d'attaque et de défense du [mode Siège](#mode-siège).
+
+  Elle ne joue pas toujours le même plan : le choix dépend de la carte, des forces en présence et d'une part de hasard tirée de la graine.
+- **Difficulté** : réaction, précision, qualité et finesse des plans du commandant.
+- **Moral et déroute** (avancés en phase 5b le 13/12/2026, version simple, désactivables) : un moral par escouade, qui tient, vacille, fuit ou se rallie. Il baisse avec les pertes, une attaque de flanc ou de dos, l'encerclement, la mort du capitaine, la fatigue et la vue d'alliés qui fuient ; il remonte près du commandant ou du roi. C'est ce qui donne leur poids aux prises à revers. Le joueur voit quand une escouade vacille (bannière, cris) et peut la rallier.
 
 ## 6. Faveur du public et sponsors
 
@@ -179,7 +213,7 @@ En bataille rangée, les combats se concentrent sur 300 à 500 m. Le reste de la
 
 - **Faites main** : sculptées et peintes dans l'éditeur, pour les cartes signature.
 - **Générées** : relief par bruit et règles (collines, rivières et gués, forêts, hameaux, routes), avec une graine pour pouvoir rejouer une carte.
-- **Paysages** : plaine bocagère, forêt, collines, rivière, village. Le château viendra avec les sièges.
+- **Paysages** : plaine bocagère, forêt, collines, rivière, village. Le château et les cités fortifiées viendront avec le mode Siège (phase 8b).
 
 ### 8.3 Fortifications, destruction et construction
 
@@ -187,7 +221,7 @@ Le choix technique est détaillé dans [TECH.md §2.6](TECH.md#26-terrain-destru
 
 - **Destructible** : palissades, barricades, portes et murs en bois, puis la pierre avec les sièges.
 - **Constructible par le joueur et les bots** : pieux, barricades, pavois, fossés et tranchées creusés dans le terrain. Construire prend du temps.
-- **Plus tard** : sièges (béliers, échelles, tours, trébuchets) et sape (galeries sous les murs).
+- **Phase 8b** : sièges (béliers, échelles, tours, trébuchets), murs de pierre et sape (galeries sous les murs), pour le [mode Siège](#mode-siège).
 
 ### 8.4 Environnement
 
@@ -266,7 +300,7 @@ Pas de progression entre les parties pour l'instant : chaque partie se joue jusq
 
 ## 13. Hors périmètre pour l'instant
 
-Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges, la sape, une campagne ou carte stratégique, le jour/nuit et la météo, le combat directionnel, les builds Windows et consoles, la personnalisation poussée.
+Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, le jour/nuit et la météo, le combat directionnel, les builds Windows et consoles, la personnalisation poussée.
 
 ## 14. Choix par défaut (validés le 11/12/2026)
 
@@ -277,6 +311,6 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Vue tactique | Temps réel, ralenti en option en solo | Pause active |
 | Faveur pour les IA | Oui (équité) | Réservée aux joueurs |
 | Gore | Sang oui, démembrement non | Démembrement |
-| Moral et déroute | V2, désactivable | Jamais (les soldats se battent jusqu'à la mort) |
+| Moral et déroute | V2, désactivable (avancé en phase 5b le 13/12/2026, en version simple) | Jamais (les soldats se battent jusqu'à la mort) |
 | Livraison des sponsors | Coffre lancé par les Maîtres du jeu (trébuchet) en Hunger Games, chariot ou écuyer en bataille | Le coffre apparaît simplement avec une bannière |
 | Composition des armées | Modèles prêts à l'emploi | Budget de points libre |
