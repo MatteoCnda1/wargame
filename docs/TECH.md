@@ -472,19 +472,19 @@ Le pixel d'adversaire le plus proche passe de 0,048 m à 0,234 m. Le bouclier au
 
 La première personne, le ragdoll et l'équipement qui tombe ne coûtent rien aux 150 du bench (ils ne tournent que pour le joueur, ou à la mort). Le coût d'un tick se partage entre l'`AnimationTree` (environ 19 µs par unité), la logique d'état en GDScript (environ 15 µs), les sockets et les zones. La cible niveau 0 à 5 ms n'est pas atteinte (8,3 ms) ; elle n'a de sens que pour une foule entière au niveau 0, ce qui n'arrivera pas.
 
-**Mesure « 150 soldats » avec le mannequin** (`tests/bench/units_bench.gd`, 150 `Unit` réels, temps de `Unit.simulate_tick` pour toutes les unités par tick, headless ; `-- mannequin` pour la scène `unit.tscn`, sans argument pour la variante greybox ; machine chargée par un rendu d'une autre session, donc ± 0,5 ms) :
+**Mesure « 150 soldats » avec le mannequin** (corrigée à la fin de la phase 2). Les trois micro-benchs d'unités (`units_bench.gd`, `duel_ai_bench.gd`, `audio_bench.gd`) demandent désormais le type d'unité **en argument** (`-- greybox` ou `-- mannequin`, `BenchUnitKind`), qu'ils écrivent dans leur première ligne : sans cela, `unit.tscn` étant devenue le mannequin, des chiffres « greybox » étaient en fait ceux du mannequin (ou l'inverse). `audio_bench` n'accepte que `mannequin` : l'unité greybox n'a pas de nœud `UnitAudio`. Commandes : `godot --headless --path . --script res://tests/bench/units_bench.gd -- mannequin [scénario ...]`, `... duel_ai_bench.gd -- mannequin [lods]`. Conditions : temps CPU de `Unit.simulate_tick` pour les 150 unités par tick (budget 16,7 ms), headless, 60 ticks d'échauffement puis 300 ticks mesurés (600 pour l'IA), sous `flock /tmp/wargame-gpu.lock`, **3 passes alternant le commit de référence `3712bba` et la branche** (base, branche, branche, base, base, branche), médiane des 3 (écart entre passes ± 0,5 ms, un point aberrant à 34 ms écarté par la médiane). Le journal brut est dans le dossier de rapports de la correction.
 
-| Scénario | Greybox | Mannequin (150 au niveau 0) |
-|---|---|---|
-| à l'arrêt | 2,4 | 8,7 |
-| en marche | 5,2 | 11,6 |
-| formation serrée | 5,1 | 11,8 |
-| deux blocs qui se heurtent | 4,9 | 11,4 |
-| combat (75 duels, 450 touches) | 4,7 | 13,6 |
-| cadavres | 0,2 | 0,6 |
-| **mélangé** : combat, 30 niveau 0 + 70 niveau 1 + 50 niveau 2 | 4,3 | **7,9** (266 touches : les unités figées ne frappent plus) |
+| Scénario (150 unités) | Greybox (1 passe) | Mannequin, base `3712bba` | Mannequin, branche |
+|---|---|---|---|
+| à l'arrêt | 2,9 | 10,7 | 11,1 |
+| en marche | 4,8 | 13,9 | 14,4 |
+| formation serrée | 5,0 | 14,8 | 14,2 |
+| deux blocs qui se heurtent | 5,6 | 14,5 | 13,8 |
+| combat (75 duels scriptés, 450 touches) | 4,9 | 16,1 | 15,9 |
+| cadavres | 0,2 | 0,9 | 1,0 |
+| mélangé : combat, 30 niveau 0 + 70 niveau 1 + 50 niveau 2 | 5,0 | 8,5 | 9,2 |
 
-Un mannequin au niveau 0 coûte donc 55 à 90 µs par tick et par unité, contre 15 à 35 pour la simulation seule. Sur le budget de 16,7 ms, 150 mannequins évalués à chaque tick ne tiennent pas (11,6 à 13,6 ms avant la physique) ; avec le mélange de niveaux de détail, la simulation et le visuel font ensemble 7,9 ms, ce qui laisse de la place. **Pour la phase 3 : le niveau de détail est obligatoire** (30 au niveau 0 au plus autour du joueur), et le bench « 150 soldats » doit se faire avec ce mélange.
+La branche ne coûte pas plus que la base de façon mesurable (l'instantané de fin de tour et le rayon de décor sont dans le bruit). Un mannequin au niveau 0 coûte 70 à 110 µs par tick et par unité, contre 20 à 38 pour la simulation seule (greybox). Les chiffres de l'intégration (8,7 à 13,6 ms) avaient été pris sur une machine plus rapide à ce moment-là : ils ne se comparent pas à ceux-ci, mais seulement entre colonnes d'une même ligne. **Le jeu joue 2 ticks par image à 30 fps** : une simulation qui coûte plus de 8 ms par tick ne tient donc pas à 30 fps, quel que soit le rendu. **Pour la phase 3 : le niveau de détail est obligatoire** (30 au niveau 0 au plus autour du joueur), et le bench « 150 soldats » se fait avec ce mélange.
 
 **Hypothèses de lecture, vérifiées à l'intégration** :
 1. `Unit._ready` appelle `bind_unit` **avant** `hitboxes.collect()` (c'est le cas) et ne pose pas `set_active(true)` sur les zones en dehors du respawn.
@@ -527,7 +527,7 @@ DuelPerception ──▶ DuelDecision ──▶ DuelAction ──▶ UnitCommand
 
 **Ce que l'indépendance à l'ordre a déplacé** (mesuré à la correction de fin de phase 2, mêmes graines, mêmes 3 000 ticks ; avant = `3712bba`). Avant, la défense dépendait de l'ordre de traitement : avec l'IA traitée **avant** son adversaire, facile 14 % / normal 28 % / difficile 45 % (lourds 26 % / 72 %) ; avec l'IA traitée **après**, 19 / 27 / 43 % (lourds 21 % / 68 %). L'attaquant du banc de mesure (`DuelAttackLoopController`) lisait lui aussi sa cible en direct : le rendre indépendant de l'ordre à son tour donne les chiffres du tableau ci-dessus, **les mêmes dans les deux ordres**. Écart par rapport à l'ancien ordre « IA d'abord » : −0 / −2 / −3 points aux coups légers (14 / 26 / 42 %), −12 / −10 points aux coups lourds (14 % / 62 %). La cause est la lecture d'un tour de retard imposée à l'IA (le délai de réaction vaut maintenant « délai + 1 tick » à coup sûr, au lieu de « + 0 ou 1 »), qui coûte surtout là où la réaction compte, les coups lourds. Le réglage des `.tres` n'a **pas** été retouché : pour retrouver l'ancien niveau, retirer un tick à `reaction_ticks` des trois difficultés, à décider avec le développeur après avoir joué contre l'IA.
 
-**Coût** (`tests/bench/duel_ai_bench.gd`, headless, 150 `DuelAIController` en 75 duels, 600 ticks mesurés, machine chargée par ailleurs) : les 150 contrôleurs seuls coûtent **3,3 à 3,6 ms par tick de 16,7 ms**, soit 22 à 24 µs par IA, quelle que soit la difficulté. Le `simulate_tick` complet des 150 unités (contrôleurs compris) fait 9 à 10,5 ms, contre 4,4 ms avec des `ScriptedController` (micro-bench de §5.1). Environ 20 % du budget pour la seule décision : trop pour le soldat de la phase 3, qui devra décider à fréquence réduite (perception et décision tous les 3 à 6 ticks, par niveau de détail selon la distance au joueur) ; ici, tout tourne à chaque tick. Les briques `DuelPerception` et `DuelDecision` se prêtent à cette réduction : la perception n'écrit dans son tampon que quelques tableaux typés, la décision ne tire au sort qu'aux événements et toutes les 8 à 14 ticks.
+**Coût** (`tests/bench/duel_ai_bench.gd -- mannequin [lods]`, mêmes conditions que ci-dessus, 150 `DuelAIController` en 75 duels, 600 ticks mesurés) : les 150 contrôleurs seuls coûtent **3,5 ms par tick de 16,7 ms**, soit 23 µs par IA, quelle que soit la difficulté (greybox : 2,9 à 3,1 ms). Le `simulate_tick` complet des 150 **mannequins** (contrôleurs compris) fait **21,6 / 22,7 / 23,3 ms** (facile / normal / difficile ; base `3712bba` : 22,3 / 23,1 / 24,4), tous au niveau 0. **Correction d'une erreur de la phase 2** : ce paragraphe annonçait 9 à 10,5 ms ; c'était la mesure de l'unité **greybox** (9,2 / 8,9 / 9,6 ms aujourd'hui), faite avant que `unit.tscn` devienne le mannequin. **Configuration de référence de la phase 3** (mannequin + IA + niveaux de détail mélangés, 30 au niveau 0, 70 au niveau 1, 50 au niveau 2 : `-- mannequin lods`) : **13,8 / 14,9 / 15,0 ms** (base : 13,7 / 15,2 / 15,2), dont 3,2 à 3,3 ms pour l'IA, soit 83 à 90 % du budget d'un tick à 60 Hz ; à 30 fps, le moteur joue 2 ticks par image, donc 28 à 30 ms de simulation sur 33 ms disponibles, avant la physique, le rendu et l'audio. Autrement dit la configuration actuelle ne tient pas la cible, et il faut agir sur trois leviers : décider à fréquence réduite (perception et décision tous les 3 à 6 ticks, par niveau de détail selon la distance au joueur ; les briques `DuelPerception` et `DuelDecision` s'y prêtent : la perception n'écrit dans son tampon que quelques tableaux typés, la décision ne tire au sort qu'aux événements et toutes les 8 à 14 ticks), des niveaux de détail plus agressifs pour l'animation, et la trajectoire de lame cuite (ROADMAP, phase 3, tâches 1 et 2).
 
 ### 5.4 Sons du combat (phase 2, provisoires)
 
@@ -573,14 +573,14 @@ Un mort ne fait plus de pas ni de saut (`unit.is_dead`), et `respawn()` lui rend
 - **voix jeune protégée** : un son joué depuis moins de `AudioBudget.min_voice_age` (100 ms) n'est jamais volé. Sans cela, avec 150 marcheurs, 1 087 pas sur 1 427 lancés étaient volés après environ 70 ms ; avec, aucun pas n'est volé (les pas qui n'ont pas de voix libre sont refusés) ;
 - **réglages hors du code** : hauteurs d'émission, décibels de frottement et de réception, bonus de priorité, variation du souffle (`UnitSoundSet`), vitesse du ducking et âge minimum (`AudioBudget`), chemin du budget (réglage de projet `wargame/audio/budget`).
 
-**Mesure** (`tests/bench/audio_bench.gd`, headless, pilote audio Dummy, 150 unités greybox, 300 ticks, portée à l'écouteur à 10 m) :
+**Mesure** (`tests/bench/audio_bench.gd -- mannequin`, headless, pilote audio Dummy, 150 mannequins, 300 ticks, portée à l'écouteur à 10 m ; l'unité greybox n'a pas de `UnitAudio`, le bench la refuse) :
 
 | Scénario | Coût des gestionnaires de `UnitAudio` (par tick de 16,7 ms) | dont demandes au hub | Demandes par tick | Lecteurs créés |
 |---|---|---|---|---|
 | 150 unités qui marchent | 0,13 ms | 0,08 ms | 7,5 | 20 |
 | 75 paires qui se battent (blocs et coups) | 0,05 ms | 0,03 ms | 3,4 | 56 |
 
-Le simulate_tick des unités reste à 4 à 5 ms dans les deux cas avec ou sans le nœud `Audio` (l'écart mesuré est dans le bruit). Le mixage lui-même tourne sur le fil audio et est borné par les 56 lecteurs. Avec le pilote Dummy, il n'y a pas de coût matériel : à reconfirmer avec un vrai pilote sur la machine de jeu.
+Le simulate_tick des mannequins (13,5 à 16 ms) est le même avec ou sans le nœud `Audio` à ± 0,5 ms (l'écart mesuré change de signe d'une passe à l'autre : c'est du bruit). Les coûts des gestionnaires ci-dessus sont ceux de la correction de fin de phase 2 (0,14 et 0,05 ms), inchangés. Le mixage lui-même tourne sur le fil audio et est borné par les 56 lecteurs. Avec le pilote Dummy, il n'y a pas de coût matériel : à reconfirmer avec un vrai pilote sur la machine de jeu.
 
 **Écouteur et joueur local** : `UnitCameraRig` crée une `Camera3D` courante, et Godot place l'écouteur sur la caméra courante (pas d'`AudioListener3D` nécessaire). Le test `test_the_listener_follows_the_camera_in_both_views` vérifie, en 1re et en 3e personne, que `CombatAudio.listener_position()` est la position de la caméra. Le joueur local (`controller.is_local_player()`) entend ses pas (+3 dB), son souffle (+5 dB) et ses cris (+2 dB) plus fort ; à la 3e personne la caméra est à 3,2 m, le bonus compense.
 

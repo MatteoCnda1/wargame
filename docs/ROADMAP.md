@@ -110,21 +110,21 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 > **En cours depuis le 12/12/2026**, branche `phase-2-joueur`.
 
-**État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`), avec 3347 tests réussis sous Linux :
+**État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`). La relecture complète de fin de phase a conclu « la phase close après corrections » ; les corrections sont faites sur `t3/phase2-end-fixes` (3 580 tests réussis sous Linux, 0 échec) :
 - le cœur : unité, commandes, combat, résolveur de fin de tick, caméras ;
-- l'IA de duel ;
-- le mannequin humain `UnitVisual` : coups redessinés, ragdoll, armes qui tombent, vue 1re personne avec le bouclier ;
+- l'IA de duel, **indépendante de l'ordre de traitement des unités** (instantané de fin de tour, trace identique tick par tick dans les deux ordres) ;
+- le mannequin humain `UnitVisual` : coups redessinés, ragdoll, armes qui tombent, vue 1re personne avec le bouclier, **couleur des armées**, bouclier dessiné par-dessus le monde (la tête de l'adversaire ne le traverse plus) ;
 - les morts selon le coup mortel ;
 - les sons du combat ;
-- les corrections des grottes (phase 1b).
+- les corrections des grottes (phase 1b) ;
+- les corrections de fin de phase : un coup ne traverse plus un mur, les 10 mutations survivantes de la relecture sont tuées, benchs d'unités à type explicite (`greybox` ou `mannequin`), docs corrigées ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation), « Changements depuis 3712bba »).
 
 Chaque partie a été relue par Fable. Depuis le 12/12 au soir, les relectures sont allégées, à la demande du développeur ; le détail est dans [REVIEWS.md](REVIEWS.md). Les vidéos et sons de démonstration sont rassemblés hors dépôt pour la revue humaine.
 
 Reste avant de clore la phase :
-- la relecture complète de fin de phase ;
-- les tests Windows sur `e867974`, car le PC du réseau était éteint ;
-- l'écoute et le visionnage par le développeur ;
-- les défauts connus : la tête de l'adversaire traverse le bouclier en parade au contact, des morts encore raides (mannequin), 150 mannequins tous au LOD 0 trop chers (7,9 ms en LOD mélangés, à imposer en phase 3).
+- les tests Windows sur le dernier commit de la branche (état : voir ci-dessous) ;
+- l'écoute et le visionnage par le développeur, qui tranche aussi **la garde de 1re personne** (par défaut, ou « bord sous les yeux », F10 dans `duel_greybox`) ;
+- les défauts connus : des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel défend un peu moins qu'avant aux coups lourds (62 % au lieu de 72 % en difficile) depuis qu'elle lit l'état de l'adversaire avec un tick de retard garanti ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
 
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.

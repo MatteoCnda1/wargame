@@ -1,7 +1,7 @@
 extends SceneTree
 ## Micro-bench of the combat sounds with 150 units (not a blocking test).
-##   godot --headless --path . --script res://tests/bench/audio_bench.gd -- greybox|mannequin
-## For walking and fighting, 150 units (greybox or mannequin, named in the arguments and in the output) run twice: with their UnitAudio and without. The
+##   godot --headless --path . --script res://tests/bench/audio_bench.gd -- mannequin
+## For walking and fighting, 150 mannequins (the argument names the kind, and only `mannequin` has sound; the output repeats it) run twice: with their UnitAudio and without. The
 ## difference of Unit.simulate_tick is the cost of all the sound handlers and hub requests, per
 ## 60 Hz tick. Headless, Dummy audio driver: nothing is audible, and the mixing thread is not
 ## measured (it runs on the audio thread, and the voice caps bound it: see CombatAudio).
@@ -18,6 +18,11 @@ func _initialize() -> void:
 	await process_frame
 	_scene = BenchUnitKind.scene_from_args(OS.get_cmdline_user_args())
 	if _scene == null:
+		quit(2)
+		return
+	if _scene != UnitSpawner.UNIT_SCENE:
+		# The greybox unit has no UnitAudio node: the "with sound" run would measure nothing.
+		push_error("The audio bench needs `mannequin`: the greybox unit has no UnitAudio node")
 		quit(2)
 		return
 	var hub := CombatAudio.of(self)
