@@ -40,6 +40,7 @@ var _tap_release: bool = false
 ## Weapon changes asked since the last tick (+1 next, -1 previous): the mouse wheel is a click that is over before the
 ## tick polls it, so the events are counted here.
 var _weapon_steps: int = 0
+var _requested_weapon: int = -1
 
 
 func on_attached(unit: Unit) -> void:
@@ -65,6 +66,12 @@ func on_respawn(unit: Unit) -> void:
 	_stick_look.reset()
 	_sprint.reset()
 	_crouch.reset()
+
+
+## Asks for a weapon slot by name at the next tick (a `Unit.WeaponSlot`): for the F keys of the demos. A game binds the
+## wheel and the d-pad instead (`weapon_next`, `weapon_prev`).
+func request_weapon(slot: int) -> void:
+	_requested_weapon = slot
 
 
 func is_local_player() -> bool:
@@ -247,6 +254,9 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 	if _weapon_steps != 0:
 		cmd.select_weapon = _weapon_after(unit, clampi(_weapon_steps, -2, 2))
 		_weapon_steps = 0
+	if _requested_weapon >= 0:
+		cmd.select_weapon = _requested_weapon # a slot asked for by name (the demos' F keys)
+		_requested_weapon = -1
 	var attack_edge := _attack_trigger.just_pressed or tap_press
 	cmd.attack_pressed = attack_edge and not _swallow_attack
 	if _swallow_attack and not _attack_trigger.down:

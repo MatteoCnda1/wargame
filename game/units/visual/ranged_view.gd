@@ -21,8 +21,8 @@ const LEATHER := Color(0.3, 0.2, 0.12)
 const FLETCHING := Color(0.8, 0.8, 0.75)
 
 ## Bow hand relative to the eye, in the frame of the look direction (x right, y up, -z forward).
-const BOW_GRIP := Vector3(-0.1, -0.17, -0.62)
-const BOW_GRIP_AIMED := Vector3(-0.07, -0.15, -0.62)
+const BOW_GRIP := Vector3(-0.2, -0.22, -0.62)
+const BOW_GRIP_AIMED := Vector3(-0.16, -0.2, -0.64)
 const LIMB_HALF_LENGTH := 0.68
 const BRACE := 0.17
 const DRAW_LENGTH := 0.56
@@ -186,6 +186,7 @@ func _box(parent: Node3D, colour: Color, size: Vector3 = Vector3.ONE) -> MeshIns
 
 func _build() -> void:
 	_built = true
+	ProjectileView.of(get_tree()) # the arrows this unit looses are drawn by the shared view
 	_bow = Node3D.new()
 	_bow.name = "Bow"
 	_bow.top_level = true
