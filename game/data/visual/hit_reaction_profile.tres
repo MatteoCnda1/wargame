@@ -1,0 +1,337 @@
+[gd_resource type="Resource" script_class="HitReactionProfile" format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/hit_reaction.gd" id="1_1ertq"]
+[ext_resource type="Script" path="res://game/data/visual/hit_reaction_rule.gd" id="2_mr27l"]
+[ext_resource type="Script" path="res://game/data/visual/hit_reaction_profile.gd" id="3_jto3g"]
+
+[sub_resource type="Resource" id="Resource_6kivw"]
+script = ExtResource("1_1ertq")
+id = &"front_light"
+label = "Struck in front, light"
+clip_state = &"HitFront"
+lean_degrees = 7.0
+head_degrees = 7.0
+camera_shake = 0.22
+
+[sub_resource type="Resource" id="Resource_qkqnb"]
+script = ExtResource("1_1ertq")
+id = &"front_heavy"
+label = "Struck in front, heavy"
+clip_state = &"HitFront"
+lean_degrees = 15.0
+head_degrees = 13.0
+rise_seconds = 0.06
+hold_seconds = 0.08
+settle_seconds = 0.34
+camera_shake = 0.5
+
+[sub_resource type="Resource" id="Resource_8oco8"]
+script = ExtResource("1_1ertq")
+id = &"back_light"
+label = "Struck in the back, light"
+clip_state = &"HitBack"
+lean_degrees = 7.0
+head_degrees = 6.0
+camera_shake = 0.2
+
+[sub_resource type="Resource" id="Resource_irx37"]
+script = ExtResource("1_1ertq")
+id = &"back_heavy"
+label = "Struck in the back, heavy"
+clip_state = &"HitBack"
+lean_degrees = 15.0
+head_degrees = 12.0
+rise_seconds = 0.06
+hold_seconds = 0.08
+settle_seconds = 0.34
+camera_shake = 0.45
+
+[sub_resource type="Resource" id="Resource_r00e6"]
+script = ExtResource("1_1ertq")
+id = &"left_light"
+label = "Struck on the left, light"
+clip_state = &"HitLeft"
+twist_degrees = 9.0
+head_degrees = 6.0
+camera_shake = 0.2
+
+[sub_resource type="Resource" id="Resource_um0q7"]
+script = ExtResource("1_1ertq")
+id = &"left_heavy"
+label = "Struck on the left, heavy"
+clip_state = &"HitLeft"
+lean_degrees = 12.0
+twist_degrees = 16.0
+head_degrees = 12.0
+rise_seconds = 0.06
+hold_seconds = 0.08
+settle_seconds = 0.34
+camera_shake = 0.45
+
+[sub_resource type="Resource" id="Resource_gw3eq"]
+script = ExtResource("1_1ertq")
+id = &"right_light"
+label = "Struck on the right, light"
+clip_state = &"HitRight"
+twist_degrees = 9.0
+head_degrees = 6.0
+camera_shake = 0.2
+
+[sub_resource type="Resource" id="Resource_hbtuy"]
+script = ExtResource("1_1ertq")
+id = &"right_heavy"
+label = "Struck on the right, heavy"
+clip_state = &"HitRight"
+lean_degrees = 12.0
+twist_degrees = 16.0
+head_degrees = 12.0
+rise_seconds = 0.06
+hold_seconds = 0.08
+settle_seconds = 0.34
+camera_shake = 0.45
+
+[sub_resource type="Resource" id="Resource_lgkot"]
+script = ExtResource("1_1ertq")
+id = &"head_left"
+label = "Struck on the head (head snaps left)"
+clip_state = &"HitLeft"
+twist_degrees = 6.0
+head_degrees = 20.0
+rise_seconds = 0.04
+hold_seconds = 0.05
+settle_seconds = 0.28
+camera_shake = 0.35
+
+[sub_resource type="Resource" id="Resource_uhkat"]
+script = ExtResource("1_1ertq")
+id = &"head_right"
+label = "Struck on the head (head snaps right)"
+clip_state = &"HitRight"
+twist_degrees = 6.0
+head_degrees = 20.0
+rise_seconds = 0.04
+hold_seconds = 0.05
+settle_seconds = 0.28
+camera_shake = 0.35
+
+[sub_resource type="Resource" id="Resource_eskrv"]
+script = ExtResource("1_1ertq")
+id = &"head_heavy"
+label = "Struck on the head, heavy"
+clip_state = &"HitFront"
+lean_degrees = 12.0
+twist_degrees = 8.0
+head_degrees = 30.0
+hold_seconds = 0.08
+settle_seconds = 0.38
+camera_shake = 0.65
+
+[sub_resource type="Resource" id="Resource_5qwnb"]
+script = ExtResource("1_1ertq")
+id = &"legs"
+label = "Struck on the legs"
+clip_state = &"HitFront"
+lean_degrees = 9.0
+head_degrees = 3.0
+rise_seconds = 0.06
+hold_seconds = 0.06
+settle_seconds = 0.3
+camera_shake = 0.2
+
+[sub_resource type="Resource" id="Resource_fot4c"]
+script = ExtResource("1_1ertq")
+id = &"parry_light"
+label = "Parried, light blow"
+lean_degrees = 3.0
+head_degrees = 2.0
+arm_degrees = 9.0
+rise_seconds = 0.04
+hold_seconds = 0.02
+settle_seconds = 0.2
+camera_shake = 0.1
+
+[sub_resource type="Resource" id="Resource_ov1o5"]
+script = ExtResource("1_1ertq")
+id = &"parry_heavy"
+label = "Parried, heavy blow"
+lean_degrees = 8.0
+head_degrees = 5.0
+arm_degrees = 18.0
+hold_seconds = 0.06
+settle_seconds = 0.3
+camera_shake = 0.4
+
+[sub_resource type="Resource" id="Resource_ojnbl"]
+script = ExtResource("1_1ertq")
+id = &"blade_parried_light"
+label = "Own blade parried, light"
+lean_degrees = 2.0
+head_degrees = 2.0
+rise_seconds = 0.04
+hold_seconds = 0.02
+settle_seconds = 0.18
+blade_stop_seconds = 0.05
+blade_rebound = 0.14
+
+[sub_resource type="Resource" id="Resource_l80tr"]
+script = ExtResource("1_1ertq")
+id = &"blade_parried_heavy"
+label = "Own blade parried, heavy"
+lean_degrees = 5.0
+hold_seconds = 0.05
+settle_seconds = 0.28
+blade_stop_seconds = 0.08
+blade_rebound = 0.28
+rebound_seconds = 0.16
+
+[sub_resource type="Resource" id="Resource_db5mq"]
+script = ExtResource("1_1ertq")
+id = &"blade_landed"
+label = "Own blade lands"
+lean_degrees = 0.0
+head_degrees = 0.0
+rise_seconds = 0.03
+hold_seconds = 0.02
+settle_seconds = 0.12
+blade_stop_seconds = 0.06
+blade_rebound = 0.05
+
+[sub_resource type="Resource" id="Resource_bkyl2"]
+script = ExtResource("1_1ertq")
+id = &"clash"
+label = "Shield clash"
+lean_degrees = 4.0
+head_degrees = 2.0
+arm_degrees = 12.0
+rise_seconds = 0.04
+hold_seconds = 0.03
+camera_shake = 0.28
+
+[sub_resource type="Resource" id="Resource_41x4j"]
+script = ExtResource("2_mr27l")
+role = 5
+reactions = Array[StringName]([&"clash"])
+
+[sub_resource type="Resource" id="Resource_cgrk2"]
+script = ExtResource("2_mr27l")
+role = 3
+heavy = 1
+reactions = Array[StringName]([&"blade_parried_heavy"])
+
+[sub_resource type="Resource" id="Resource_p2jgx"]
+script = ExtResource("2_mr27l")
+role = 3
+heavy = 2
+reactions = Array[StringName]([&"blade_parried_light"])
+
+[sub_resource type="Resource" id="Resource_3nyxg"]
+script = ExtResource("2_mr27l")
+role = 4
+reactions = Array[StringName]([&"blade_landed"])
+
+[sub_resource type="Resource" id="Resource_aj1fb"]
+script = ExtResource("2_mr27l")
+role = 2
+heavy = 1
+reactions = Array[StringName]([&"parry_heavy"])
+
+[sub_resource type="Resource" id="Resource_yewi2"]
+script = ExtResource("2_mr27l")
+role = 2
+heavy = 2
+reactions = Array[StringName]([&"parry_light"])
+
+[sub_resource type="Resource" id="Resource_eqb6q"]
+script = ExtResource("2_mr27l")
+role = 1
+zone = 0
+sector = 3
+reactions = Array[StringName]([&"head_left"])
+
+[sub_resource type="Resource" id="Resource_0l7u7"]
+script = ExtResource("2_mr27l")
+role = 1
+zone = 0
+sector = 4
+reactions = Array[StringName]([&"head_right"])
+
+[sub_resource type="Resource" id="Resource_htgej"]
+script = ExtResource("2_mr27l")
+role = 1
+zone = 0
+heavy = 1
+reactions = Array[StringName]([&"head_heavy"])
+
+[sub_resource type="Resource" id="Resource_o2f1r"]
+script = ExtResource("2_mr27l")
+role = 1
+zone = 0
+heavy = 2
+reactions = Array[StringName]([&"head_left", &"head_right"])
+
+[sub_resource type="Resource" id="Resource_5jgm3"]
+script = ExtResource("2_mr27l")
+role = 1
+zone = 3
+reactions = Array[StringName]([&"legs"])
+
+[sub_resource type="Resource" id="Resource_22whn"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 1
+heavy = 1
+reactions = Array[StringName]([&"front_heavy"])
+
+[sub_resource type="Resource" id="Resource_kyleu"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 1
+heavy = 2
+reactions = Array[StringName]([&"front_light"])
+
+[sub_resource type="Resource" id="Resource_2rqef"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 2
+heavy = 1
+reactions = Array[StringName]([&"back_heavy"])
+
+[sub_resource type="Resource" id="Resource_ld8rk"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 2
+heavy = 2
+reactions = Array[StringName]([&"back_light"])
+
+[sub_resource type="Resource" id="Resource_voiey"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 3
+heavy = 1
+reactions = Array[StringName]([&"left_heavy"])
+
+[sub_resource type="Resource" id="Resource_dairw"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 3
+heavy = 2
+reactions = Array[StringName]([&"left_light"])
+
+[sub_resource type="Resource" id="Resource_xp6hx"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 4
+heavy = 1
+reactions = Array[StringName]([&"right_heavy"])
+
+[sub_resource type="Resource" id="Resource_xymqu"]
+script = ExtResource("2_mr27l")
+role = 1
+sector = 4
+heavy = 2
+reactions = Array[StringName]([&"right_light"])
+
+[resource]
+script = ExtResource("3_jto3g")
+reactions = Array[ExtResource("1_1ertq")]([SubResource("Resource_6kivw"), SubResource("Resource_qkqnb"), SubResource("Resource_8oco8"), SubResource("Resource_irx37"), SubResource("Resource_r00e6"), SubResource("Resource_um0q7"), SubResource("Resource_gw3eq"), SubResource("Resource_hbtuy"), SubResource("Resource_lgkot"), SubResource("Resource_uhkat"), SubResource("Resource_eskrv"), SubResource("Resource_5qwnb"), SubResource("Resource_fot4c"), SubResource("Resource_ov1o5"), SubResource("Resource_ojnbl"), SubResource("Resource_l80tr"), SubResource("Resource_db5mq"), SubResource("Resource_bkyl2")])
+rules = Array[ExtResource("2_mr27l")]([SubResource("Resource_41x4j"), SubResource("Resource_cgrk2"), SubResource("Resource_p2jgx"), SubResource("Resource_3nyxg"), SubResource("Resource_aj1fb"), SubResource("Resource_yewi2"), SubResource("Resource_eqb6q"), SubResource("Resource_0l7u7"), SubResource("Resource_htgej"), SubResource("Resource_o2f1r"), SubResource("Resource_5jgm3"), SubResource("Resource_22whn"), SubResource("Resource_kyleu"), SubResource("Resource_2rqef"), SubResource("Resource_ld8rk"), SubResource("Resource_voiey"), SubResource("Resource_dairw"), SubResource("Resource_xp6hx"), SubResource("Resource_xymqu")])

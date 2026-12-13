@@ -18,12 +18,17 @@ extends Node3D
 ##   combat_state_changed.
 
 signal ragdoll_started
+## The unit reacts to a blow, a parry or a shield clash (reaction chosen by the HitReactionProfile).
+## `push` is the flat way the body is pushed; `scale` is 0..1 (strength of the reaction). The camera
+## of the unit the player controls shakes on it, the audio can add a layer.
+signal flinched(reaction: HitReaction, push: Vector3, scale: float)
 
 const DEFAULT_TUNING: UnitVisualTuning = preload("res://game/data/visual/unit_visual_tuning.tres")
 const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_humanoid.tres")
 const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
 const DEFAULT_VIEW: FirstPersonView = preload("res://game/data/visual/first_person_view.tres")
 const DEFAULT_DEATH: DeathProfile = preload("res://game/data/visual/death_profile.tres")
+const DEFAULT_REACTIONS: HitReactionProfile = preload("res://game/data/visual/hit_reaction_profile.tres")
 const DEFAULT_ARMY_PALETTE: ArmyPalette = preload("res://game/data/visual/army_palette.tres")
 const SWORD_SCENE: PackedScene = preload("res://game/units/visual/greybox_sword.tscn")
 const SHIELD_SCENE: PackedScene = preload("res://game/units/visual/greybox_shield.tscn")
@@ -38,6 +43,8 @@ enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
 @export var gear_profile: DroppedGearProfile = DEFAULT_GEAR
 ## How this unit dies: the variants and the rules that pick one (game/data/visual/death_profile.tres).
 @export var death_profile: DeathProfile = DEFAULT_DEATH
+## How the body reacts to blows that do not kill (table of rules, game/data/visual/hit_reaction_profile.tres).
+@export var reaction_profile: HitReactionProfile = DEFAULT_REACTIONS
 ## Where the shield and the sword sit in front of the camera in first person.
 @export var first_person_view: FirstPersonView = DEFAULT_VIEW
 ## The colour of each army on the body and on the face of the shield (game/data/visual/army_palette.tres).
@@ -92,6 +99,19 @@ var _params: Dictionary = {}
 var _reaction_state: StringName = &""
 var _reaction_until: int = 0
 var _reaction_restart: bool = false
+# Additive flinch: the reaction being played, the tick it started, the way the body is pushed, strength.
+var _flinch: HitReaction
+var _flinch_start: int = 0
+var _flinch_push: Vector3 = Vector3.ZERO
+var _flinch_scale: float = 1.0
+var _flinch_twist_sign: float = 0.0
+var _cut_tick: int = -1000
+# Blade stopped or thrown back after a landed or a parried blow (cosmetic, applied in _process).
+var _blade_reaction: HitReaction
+var _blade_start: int = 0
+var _blade_dir: Vector3 = Vector3.ZERO
+var _blade_point: Vector3 = Vector3.ZERO
+var _weapon_base: Transform3D = Transform3D.IDENTITY
 var _jump_until: int = 0
 var _land_until: int = 0
 var _twist_value: float = 0.0
@@ -187,6 +207,7 @@ func _ready() -> void:
 	_apply_proximity_fade()
 	_zones = HumanoidHitZones.new()
 	set_physics_process(true)
+	set_process(false) # only while a blade is stopped or thrown back (_process)
 
 
 func _exit_tree() -> void:
@@ -262,6 +283,7 @@ func _make_socket(socket_name: StringName, bone_name: String, local: Transform3D
 func _update_sockets(elapsed: float = Unit.TICK_DELTA) -> void:
 	var hand_before: Vector3 = _weapon_socket.position
 	_place_socket(&"weapon_r")
+	_weapon_base = _weapon_socket.transform
 	_hand_velocity = (_weapon_socket.position - hand_before) / maxf(elapsed, 0.0001)
 	_place_socket(&"shield_l")
 	if _lod == 0 or _head_stale: # eyes of the camera: LOD 1 and 2 only refresh them on demand
@@ -612,6 +634,7 @@ func unbind() -> void:
 ## [signal of the bound unit, handler] pairs.
 func _signal_table() -> Array:
 	return [[_unit.jumped, _on_jumped], [_unit.landed, _on_landed], [_unit.hit_received, _on_hit_received],
+			[_unit.hit_landed, _on_hit_landed], [_unit.shield_clashed, _on_shield_clashed],
 			[_unit.died, _on_died], [_unit.combat_state_changed, _on_combat_state_changed],
 			[_unit.attack_started, _on_attack_started], [_unit.attack_upgraded, _on_attack_upgraded]]
 
@@ -649,6 +672,8 @@ func _on_attack_upgraded(_kind: Unit.AttackKind) -> void:
 
 func _on_combat_state_changed(state: Unit.CombatState) -> void:
 	_dirty = true
+	if state == Unit.CombatState.WINDUP:
+		_cut_tick = _tick
 	if state == Unit.CombatState.DEAD and not _dead:
 		_dead = true
 		_enter_dead()
@@ -663,14 +688,83 @@ func _on_hit_received(info: HitInfo) -> void:
 		if _ragdoll == Ragdoll.NONE and not _died:
 			_death_impulse = _push_from(info)
 		return
+	var role: int = HitReactionRule.Role.PARRIED_BY_ME if info.blocked else HitReactionRule.Role.STRUCK
+	var reaction: HitReaction = _react(role, info, _away_from_attacker(info), info.direction)
 	if info.blocked:
-		return
+		return # the shield took it: the body only gives (additive push), the clip does not play
 	var state_name: String = Unit.CombatState.keys()[_combat_state()]
 	if tuning.hit_ignored_states.has(state_name):
 		return
-	_reaction_state = _hit_state(info.direction)
+	if reaction != null and reaction.clip_state != &"" and UnitAnimationTree.LOGICAL.has(String(reaction.clip_state)):
+		_reaction_state = reaction.clip_state
+	else:
+		_reaction_state = _hit_state(info.direction)
 	_reaction_until = _tick + _ticks(tuning.hit_reaction_time)
 	_reaction_restart = true
+
+
+## This unit's blade landed (or was parried): the blade stops at the surface it met, or is thrown back.
+func _on_hit_landed(info: HitInfo) -> void:
+	if _dead or info.target == null or not is_instance_valid(info.target):
+		return
+	var role: int = HitReactionRule.Role.MY_BLADE_PARRIED if info.blocked else HitReactionRule.Role.MY_BLADE_LANDED
+	# The body is pulled back, away from the target; the blade stops against the target.
+	var toward_me: Vector3 = global_position - info.target.global_position
+	var reaction: HitReaction = _react(role, info, toward_me, Vector3.ZERO)
+	if reaction != null and (reaction.blade_stop_seconds > 0.0 or reaction.blade_rebound > 0.0):
+		var blow: Vector3 = info.direction
+		blow.y = 0.0
+		if blow.length() < 0.1:
+			blow = -toward_me
+			blow.y = 0.0
+		_blade_dir = blow.normalized() if blow.length() > 0.001 else Vector3.ZERO
+		_blade_point = info.point if info.point.is_finite() else info.target.global_position + Vector3.UP
+		_blade_reaction = reaction
+		_blade_start = _tick
+		set_process(true)
+
+
+func _on_shield_clashed(other: Unit, _point: Vector3, strength: float) -> void:
+	if _dead or other == null or not is_instance_valid(other):
+		return
+	var info := HitInfo.new()
+	info.attacker = other
+	info.target = _unit
+	info.tick = CombatResolver.tick
+	_react(HitReactionRule.Role.CLASH, info, global_position - other.global_position, Vector3.ZERO, clampf(strength, 0.3, 1.0))
+
+
+## Picks the reaction for a blow (or a clash) and starts it: the additive push on the body (not while
+## a swing is being prepared or performed: the blade is traced from the pose) and the signal for the
+## camera and the sound. Returns the reaction, or null when no rule holds.
+func _react(role: int, info: HitInfo, away: Vector3, blade: Vector3, scale: float = 1.0) -> HitReaction:
+	if reaction_profile == null:
+		return null
+	var facts := HitReactionFacts.new()
+	facts.role = role
+	facts.zone = info.zone
+	facts.heavy = reaction_profile.is_heavy(info.damage, info.attack_kind)
+	facts.seed_value = hash([_unit_id, info.tick])
+	facts.push = reaction_profile.push_direction(blade.normalized(), away)
+	if facts.push == Vector3.ZERO:
+		facts.push = global_basis * Vector3.BACK
+		facts.push.y = 0.0
+		facts.push = facts.push.normalized()
+	facts.sector = reaction_profile.sector_of(facts.push, _unit.look_yaw)
+	var reaction: HitReaction = reaction_profile.choose(facts)
+	if reaction == null:
+		return null
+	var combat: Unit.CombatState = _combat_state()
+	var swinging: bool = combat == Unit.CombatState.WINDUP or combat == Unit.CombatState.ACTIVE
+	if not swinging and combat != Unit.CombatState.DODGING and (reaction.lean_degrees > 0.0 or reaction.head_degrees > 0.0 or reaction.arm_degrees > 0.0):
+		_flinch = reaction
+		_flinch_start = _tick
+		_flinch_push = facts.push
+		_flinch_scale = scale
+		var local: Vector3 = _facing_basis().inverse() * facts.push
+		_flinch_twist_sign = -clampf(local.x, -1.0, 1.0)
+	flinched.emit(reaction, facts.push, scale)
+	return reaction
 
 
 func _on_died(info: HitInfo) -> void:
@@ -949,6 +1043,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	# The hit zones follow the pose of the animation, never the arms the first person view places
 	# in front of the camera: whatever the camera mode, the same unit has the same zones (multiplayer).
 	_update_zones()
+	_apply_flinch(combat)
 	var view_active: bool = _drive_first_person(combat, delta)
 	_update_sockets(delta)
 	if view_active:
@@ -1241,6 +1336,93 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 func _place_first_person_shield() -> void:
 	var bone_pose: Transform3D = _shield_socket.global_transform
 	_shield_socket.global_transform = bone_pose.interpolate_with(_fp_shield, _fp_left)
+
+
+# ---------------------------------------------------------------- flinch (additive reaction)
+
+const FLINCH_SPINE: Array = [["Spine", 0.25], ["Chest", 0.35], ["UpperChest", 0.4]]
+const FLINCH_HEAD: Array = [["Neck", 0.4], ["Head", 0.6]]
+const FLINCH_TWIST: Array = [["Chest", 0.5], ["UpperChest", 0.5]]
+const FLINCH_ARM: Array = [["LeftShoulder", 0.3], ["LeftUpperArm", 0.7]]
+
+
+## Pushes the torso, the head and the shield arm on top of the pose of the animation: a pure function
+## of the age of the reaction (ticks), so every animation level and every camera mode gives the same
+## pose. It is cut over `cut_ticks` ticks from the start of a wind-up and gone before the swing can be
+## traced: the blade of the simulation is read from the pose of the body. First person: not applied
+## (the camera shakes instead; the body is not in view).
+func _apply_flinch(combat: Unit.CombatState) -> void:
+	if _flinch == null:
+		return
+	var weight: float = _flinch.envelope(_tick - _flinch_start) * _flinch_scale
+	if combat == Unit.CombatState.WINDUP or combat == Unit.CombatState.ACTIVE:
+		var cut: float = clampf(float(_tick - _cut_tick) / float(maxi(reaction_profile.cut_ticks, 1)), 0.0, 1.0)
+		weight *= 1.0 - cut
+		if cut >= 1.0:
+			_flinch = null
+			return
+	elif combat == Unit.CombatState.DODGING or combat == Unit.CombatState.DEAD:
+		weight = 0.0
+	if weight <= 0.0:
+		if _tick - _flinch_start >= _flinch.total_ticks():
+			_flinch = null
+		return
+	if _first_person or _lod != 0:
+		return
+	var push: Vector3 = _flinch_push
+	var axis: Vector3 = Vector3.UP.cross(push)
+	if axis.length() < 0.001:
+		return
+	axis = axis.normalized()
+	_push_bones(FLINCH_SPINE, axis, deg_to_rad(_flinch.lean_degrees) * weight)
+	_push_bones(FLINCH_HEAD, axis, deg_to_rad(_flinch.head_degrees) * weight)
+	if _flinch.twist_degrees > 0.0 and _flinch_twist_sign != 0.0:
+		_push_bones(FLINCH_TWIST, Vector3.UP, deg_to_rad(_flinch.twist_degrees) * _flinch_twist_sign * weight)
+	if _flinch.arm_degrees > 0.0:
+		_push_bones(FLINCH_ARM, axis, deg_to_rad(_flinch.arm_degrees) * weight)
+	_skeleton.force_update_all_bone_transforms()
+
+
+## Rotates each bone of `chain` ([name, share]) about the world `axis` by `angle * share` (radians).
+func _push_bones(chain: Array, axis: Vector3, angle: float) -> void:
+	var local_axis: Vector3 = (_skeleton.global_basis.inverse() * axis).normalized()
+	for entry: Array in chain:
+		var bone: int = _skeleton.find_bone(entry[0])
+		if bone < 0:
+			continue
+		var parent: int = _skeleton.get_bone_parent(bone)
+		var parent_basis: Basis = _skeleton.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
+		var current: Basis = parent_basis * Basis(_skeleton.get_bone_pose_rotation(bone))
+		var pushed: Basis = Basis(local_axis, angle * float(entry[1])) * current
+		_skeleton.set_bone_pose_rotation(bone, (parent_basis.inverse() * pushed).orthonormalized().get_rotation_quaternion())
+
+
+## The blade that landed stops at the surface it met and is let go; the blade that was parried is
+## thrown back. Cosmetic and after the simulation: the simulation reads the blade at the end of the
+## tick (advance_pose), and the next tick puts the socket back on its bone.
+func _process(_delta: float) -> void:
+	if _blade_reaction == null:
+		set_process(false)
+		return
+	_weapon_socket.transform = _weapon_base
+	var age: float = float(_tick - _blade_start) / 60.0
+	var reaction: HitReaction = _blade_reaction
+	var release: float = 0.1
+	var end: float = maxf(reaction.blade_stop_seconds + release, reaction.rebound_seconds)
+	if age >= end or _blade_dir == Vector3.ZERO or _dead:
+		_blade_reaction = null
+		set_process(false)
+		return
+	var offset := Vector3.ZERO
+	if age < reaction.blade_stop_seconds + release:
+		var hold: float = 1.0 if age <= reaction.blade_stop_seconds else 1.0 - (age - reaction.blade_stop_seconds) / release
+		var tip: Vector3 = _trace_points[1].global_position
+		var guard: Vector3 = _trace_points[0].global_position
+		var deepest: float = maxf((tip - _blade_point).dot(_blade_dir), (guard - _blade_point).dot(_blade_dir))
+		offset -= _blade_dir * maxf(deepest, 0.0) * hold
+	if age < reaction.rebound_seconds:
+		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
+	_weapon_socket.global_position += offset
 
 
 # ---------------------------------------------------------------- body motion
@@ -1616,6 +1798,9 @@ func reset_visual() -> void:
 	_facts = null
 	_impact_bone = &""
 	_death_restart = false
+	_flinch = null
+	_blade_reaction = null
+	_cut_tick = -1000
 	_pose_before.clear()
 	_pose_now.clear()
 	_pose_before_tick = -1

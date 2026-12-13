@@ -46,6 +46,7 @@ func _ready() -> void:
 	unit.hit_landed.connect(_on_hit_landed)
 	unit.hit_received.connect(_on_hit_received)
 	unit.blocked.connect(_on_blocked)
+	unit.shield_clashed.connect(_on_shield_clashed)
 	unit.jumped.connect(_on_jumped)
 	unit.landed.connect(_on_landed)
 	unit.stamina_changed.connect(_on_stamina_changed)
@@ -212,6 +213,19 @@ func _on_blocked(info: HitInfo) -> void:
 		_play(sound_set.block_role(shield), info.point, volume, pitch, local)
 		if info.block_broken:
 			_play(sound_set.block_break, info.point, 0.0, 1.0, local)
+	_end(started)
+
+
+## Two shields meet: one sound per clash (the unit with the lower id plays it, the other stays quiet),
+## wood on wood (or metal) a little lower than a parry, louder with the strength of the clash.
+func _on_shield_clashed(other: Unit, point: Vector3, strength: float) -> void:
+	if other == null or unit.unit_id > other.unit_id:
+		return
+	var started := _begin()
+	var shield := unit.equipment.shield
+	var volume: float = lerpf(sound_set.clash_min_db, sound_set.clash_max_db, clampf(strength, 0.0, 1.0))
+	var local := is_local() or (other.controller != null and other.controller.is_local_player())
+	_play(sound_set.block_role(shield), point, volume, sound_set.clash_pitch, local)
 	_end(started)
 
 
