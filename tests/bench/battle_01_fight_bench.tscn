@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/bench/fight_bench.gd" id="1_bench"]
+[ext_resource type="PackedScene" path="res://maps/battle_01/battle_01.tscn" id="2_map"]
+
+[node name="Battle01FightBench" type="Node3D"]
+script = ExtResource("1_bench")
+map_scene = ExtResource("2_map")
+viewpoints = PackedVector3Array(0, 55, 95, 0, 0, 0, 30, 14, 38, 0, 1, 0, 4, 2.2, 7, 0, 1.2, -2, -55, 3.5, 2, 10, 1, 0)
