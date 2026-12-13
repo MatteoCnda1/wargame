@@ -120,6 +120,7 @@ var _land_until: int = 0
 var _twist_value: float = 0.0
 var _lean: Vector2 = Vector2.ZERO
 var _first_person: bool = false
+var _aim_view: bool = false
 ## Shield and sword materials of the player drawn over the world: [material shown, draw order] -> its overdrawn copy.
 var _overdraw_cache: Dictionary = {}
 var _head_stale: bool = true
@@ -428,6 +429,15 @@ func set_first_person(enabled: bool) -> void:
 	_apply_proximity_fade()
 
 
+## Third person, aiming a bow or a crossbow: the camera sits on the line of the arrow, right behind the head, which is
+## scaled away like in first person so that it does not hide the target.
+func set_aim_view(enabled: bool) -> void:
+	if enabled == _aim_view:
+		return
+	_aim_view = enabled
+	_apply_head_scale()
+
+
 ## The camera must never end up inside a body: the body and the gear dissolve below a distance from the
 ## camera (ProximityFade). The unit the camera looks through has its own, larger distances for the body
 ## (its shoulders and upper arms are right behind the lens during a blow) and smaller for the gear.
@@ -506,7 +516,7 @@ func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshad
 
 func _apply_head_scale() -> void:
 	var head: int = _skeleton.find_bone("Head")
-	var factor: float = tuning.first_person_head_scale if _first_person else 1.0
+	var factor: float = tuning.first_person_head_scale if (_first_person or _aim_view) else 1.0
 	_skeleton.set_bone_pose_scale(head, Vector3.ONE * factor)
 
 

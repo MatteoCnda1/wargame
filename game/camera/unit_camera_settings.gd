@@ -38,6 +38,10 @@ extends Resource
 @export var near_plane: float = 0.05
 @export var far_plane: float = 4000.0
 
+@export_group("Aim")
+## How fast the view goes into the aim of a bow or a crossbow and comes out of it (blend per second).
+@export var aim_blend_per_second: float = 7.0
+
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.
 @export var use_live_look: bool = true

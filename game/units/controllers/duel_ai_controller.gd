@@ -38,6 +38,10 @@ var _last_tick: int = -2
 var _next_retarget: int = 0
 var _last_intent: int = DuelDecision.Intent.NONE
 var _seeded: bool = false
+var _arrow_since: int = -1
+var _arrow_last: int = -1
+var _arrow_covers: bool = false
+var _guard_up: bool = false
 
 
 func on_attached(unit: Unit) -> void:
@@ -110,11 +114,84 @@ func _produce(unit: Unit, tick: int) -> UnitCommand:
 	if perception.distance > difficulty.sight_range:
 		decision.intent = DuelDecision.Intent.NONE
 		return action.idle_command(tick, unit.look_yaw)
-	decision.update(tick)
-	if decision.intent != _last_intent:
-		_last_intent = decision.intent
-		intent_changed.emit(_last_intent)
-	return action.build(tick, unit, perception, decision)
+	var shooter: bool = target.seen().weapon_slot != Unit.WeaponSlot.SWORD
+	var closing_in: bool = shooter and perception.distance > difficulty.close_in_distance
+	var cmd: UnitCommand
+	if closing_in:
+		cmd = _close_in_command(unit, tick)
+	else:
+		decision.update(tick)
+		if decision.intent != _last_intent:
+			_last_intent = decision.intent
+			intent_changed.emit(_last_intent)
+		cmd = action.build(tick, unit, perception, decision)
+	_cover_from_arrows(unit, tick, cmd)
+	return cmd
+
+
+## Against somebody who shoots: run at it (the normal duel starts when it is within reach), the shield up when a
+## volley is on its way.
+func _close_in_command(unit: Unit, tick: int) -> UnitCommand:
+	var cmd := action.idle_command(tick, unit.look_yaw)
+	var rate := deg_to_rad(difficulty.turn_speed_degrees) * Unit.TICK_DELTA
+	action.yaw = wrapf(action.yaw + clampf(perception.bearing, -rate, rate), -PI, PI)
+	cmd.look_yaw = action.yaw
+	cmd.move = Vector2(0.0, 1.0) if absf(perception.bearing) < deg_to_rad(difficulty.no_advance_bearing_degrees) else Vector2.ZERO
+	cmd.run = true
+	var tired: bool = unit.stamina.value < unit.stamina.max_value * difficulty.close_in_sprint_stamina_ratio
+	cmd.sprint = perception.distance > difficulty.close_in_sprint_distance and not tired and not _guard_up
+	return cmd
+
+
+## Raises the shield (the aim of a duel, `block`) while an enemy projectile is coming at the chest from the front. The
+## projectiles are the ones of the end of the previous round (ProjectileSystem.seen_*), the same for every unit whatever
+## the order they are processed in. A delay (reaction), a chance drawn once per volley, and a hold after the last arrow.
+func _cover_from_arrows(unit: Unit, tick: int, cmd: UnitCommand) -> void:
+	var threatened := _arrow_incoming(unit)
+	if threatened:
+		if _arrow_since < 0 or tick - _arrow_last > 6:
+			_arrow_since = tick # a new volley
+			_arrow_covers = _rng.randf() < difficulty.arrow_guard_chance
+		_arrow_last = tick
+	if _arrow_since >= 0 and _arrow_covers and tick >= _arrow_since + difficulty.arrow_reaction_ticks \
+			and tick <= _arrow_last + difficulty.arrow_guard_hold_ticks:
+		var state := unit.combat.state
+		if state != Unit.CombatState.WINDUP and state != Unit.CombatState.ACTIVE and not cmd.attack_pressed:
+			cmd.block = true
+			_guard_up = true
+			return
+	_guard_up = false
+
+
+func _arrow_incoming(unit: Unit) -> bool:
+	var count: int = ProjectileSystem.seen_positions.size()
+	if count == 0:
+		return false
+	var chest: Vector3 = unit.global_position + Vector3(0.0, 1.2, 0.0)
+	var facing := Vector2(-sin(unit.look_yaw), -cos(unit.look_yaw))
+	var cos_arc: float = cos(deg_to_rad(difficulty.arrow_front_arc_degrees))
+	var horizon: float = float(difficulty.arrow_horizon_ticks) * Unit.TICK_DELTA
+	var gravity: float = ProjectileSystem.rules.gravity
+	var radius_squared: float = difficulty.arrow_threat_radius * difficulty.arrow_threat_radius
+	for i: int in count:
+		if ProjectileSystem.seen_armies[i] == unit.army_id:
+			continue
+		var velocity: Vector3 = ProjectileSystem.seen_velocities[i]
+		var speed_squared: float = velocity.length_squared()
+		if speed_squared < 1.0:
+			continue
+		var position: Vector3 = ProjectileSystem.seen_positions[i]
+		var t: float = (chest - position).dot(velocity) / speed_squared
+		if t <= 0.0 or t > horizon:
+			continue
+		var closest: Vector3 = position + velocity * t + Vector3(0.0, -0.5 * gravity * t * t, 0.0)
+		if closest.distance_squared_to(chest) > radius_squared:
+			continue
+		var from_flat := Vector2(-velocity.x, -velocity.z)
+		if from_flat.length_squared() > 0.0001 and from_flat.normalized().dot(facing) < cos_arc:
+			continue
+		return true
+	return false
 
 
 func _restart(unit: Unit, tick: int) -> void:
