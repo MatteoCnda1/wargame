@@ -81,15 +81,11 @@ func _process(_delta: float) -> void:
 		var tip: Vector3
 		var direction: Vector3
 		var bound: Array = _bone_pose.get(item.uid, [])
-		if not bound.is_empty() and is_instance_valid(bound[3]):
-			var skeleton := bound[3] as Skeleton3D
-			var frame: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(bound[0])
-			tip = frame * (bound[1] as Vector3)
-			direction = frame.basis * (bound[2] as Vector3)
-		else:
-			var pose := ProjectileSystem.stuck_pose(item)
-			tip = pose[0]
-			direction = pose[1]
+		var pose := _bound_pose(bound)
+		if pose.is_empty():
+			pose = ProjectileSystem.stuck_pose(item)
+		tip = pose[0]
+		direction = pose[1]
 		_place(group, tip, direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD, false)
 	for group: Dictionary in _groups.values():
 		var multimesh := (group["node"] as MultiMeshInstance3D).multimesh
@@ -130,24 +126,61 @@ func _group(data: ProjectileData) -> Dictionary:
 
 # --- Stuck projectiles follow their bone ------------------------------------------------------------------
 
+## Where a stuck projectile is drawn when it is bound to something that moves on screen: [tip, direction] in the world,
+## or an empty array when it has nothing to follow (it is then drawn at the place of the simulation). A bound shaft keeps its
+## place relative to the bone it went into, or to the shield on the arm of its bearer, whatever that does.
+func _bound_pose(bound: Array) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	if bound.is_empty() or not is_instance_valid(bound[3]):
+		return result
+	var frame: Transform3D
+	if bound[0] is int:
+		var skeleton := bound[3] as Skeleton3D
+		frame = skeleton.global_transform * skeleton.get_bone_global_pose(bound[0])
+	else:
+		frame = (bound[3] as Node3D).global_transform
+	result.append(frame * (bound[1] as Vector3))
+	result.append(frame.basis * (bound[2] as Vector3))
+	return result
+
+
 func _on_stuck_added(item: ProjectileSystem.Stuck) -> void:
-	if item.host_kind != ProjectileSystem.HostKind.BODY or item.hitbox == null or not is_instance_valid(item.hitbox):
-		return
-	if not item.hitbox.has_meta(&"bone"):
-		return
-	var bone_name: Variant = item.hitbox.get_meta(&"bone")
 	var host := item.host_unit
-	if bone_name == null or host == null or not is_instance_valid(host) or host.visual == null or not host.visual.has_method("get_skeleton"):
+	if item.host_kind == ProjectileSystem.HostKind.WORLD or host == null or not is_instance_valid(host) or host.visual == null:
+		return
+	var pose := ProjectileSystem.stuck_pose(item)
+	if item.host_kind == ProjectileSystem.HostKind.SHIELD:
+		# The shield on screen (the socket of the arm): the shaft is planted at the face where the simulation stopped it.
+		var socket := host.get_socket(&"shield_l")
+		if socket == null:
+			return
+		var frame := socket.global_transform.affine_inverse()
+		_bone_pose[item.uid] = [null, frame * (pose[0] as Vector3), frame.basis * (pose[1] as Vector3), socket]
+		return
+	if not host.visual.has_method("get_skeleton") or not host.visual.has_method("hitbox_bones"):
 		return
 	var skeleton := host.visual.call("get_skeleton") as Skeleton3D
 	if skeleton == null:
 		return
-	var bone := skeleton.find_bone(String(bone_name))
-	if bone < 0:
+	# The bone of the zone that was hit nearest to the point: the shaft follows it (the hit itself came from the simulation).
+	var zones: Dictionary = host.visual.call("hitbox_bones")
+	var best_bone := -1
+	var best_distance := INF
+	for bone_name: Variant in zones:
+		if int(zones[bone_name]) != item.zone:
+			continue
+		var bone := skeleton.find_bone(String(bone_name))
+		if bone < 0:
+			continue
+		var where := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+		var distance := where.distance_squared_to(pose[0] as Vector3)
+		if distance < best_distance:
+			best_distance = distance
+			best_bone = bone
+	if best_bone < 0:
 		return
-	var pose := ProjectileSystem.stuck_pose(item)
-	var frame: Transform3D = (skeleton.global_transform * skeleton.get_bone_global_pose(bone)).affine_inverse()
-	_bone_pose[item.uid] = [bone, frame * (pose[0] as Vector3), frame.basis * (pose[1] as Vector3), skeleton]
+	var bone_frame := (skeleton.global_transform * skeleton.get_bone_global_pose(best_bone)).affine_inverse()
+	_bone_pose[item.uid] = [best_bone, bone_frame * (pose[0] as Vector3), bone_frame.basis * (pose[1] as Vector3), skeleton]
 
 
 func _on_stuck_removed(item: ProjectileSystem.Stuck) -> void:

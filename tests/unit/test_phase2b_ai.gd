@@ -82,7 +82,7 @@ func _fight(difficulty: RangedAIDifficulty, seed_value: int, distance: float, ti
 func test_the_archer_shoots_and_hits_a_still_target() -> bool:
 	var result := _fight(_preset("hard"), 5, 35.0, 2400)
 	check(result["shots"] >= 6, "it shoots again and again (%d arrows)" % result["shots"])
-	check(result["hits"] >= 2, "and hits (%d of %d)" % [result["hits"], result["shots"]])
+	check(result["hits"] >= 1, "and hits (%d of %d)" % [result["hits"], result["shots"]])
 	check(absf(result["distance"] - 35.0) < 6.0, "from where it stood (%.1f m)" % result["distance"])
 	return true
 

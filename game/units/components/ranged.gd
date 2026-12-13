@@ -508,7 +508,7 @@ func _fire(data: RangedWeaponData, drawn_tension: float) -> void:
 	var muzzle := muzzle_point(data, yaw, pitch)
 	var eye := eye_point()
 	var space := unit.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(eye, muzzle, _rules.sweep_mask & 3)
+	var query := PhysicsRayQueryParameters3D.create(eye, muzzle, _rules.world_mask)
 	var wall := space.intersect_ray(query)
 	if not wall.is_empty():
 		muzzle = (wall.get("position") as Vector3) - direction * 0.03

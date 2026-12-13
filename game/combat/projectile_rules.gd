@@ -19,22 +19,17 @@ extends Resource
 @export var kill_height: float = -60.0
 
 @export_group("Collisions")
-## Physics layers a flight is swept against: 1 world, 2 vegetation, 4 hitboxes (layer values 1, 2 and 8).
-@export_flags_3d_physics var sweep_mask: int = 11
+## Physics layers a flight is swept against: 1 world, 2 vegetation (layer values 1 and 2). Units are not swept as
+## physics bodies: their hit volumes come from the simulation (HitVolumes).
+@export_flags_3d_physics var world_mask: int = 3
 ## The shooter's own hit zones are skipped this many ticks after the shot (the shaft leaves from its face).
 @export var self_hit_grace_ticks: int = 8
 ## A shield face counts this much larger than its disc (metres): the radius of the shaft.
 @export var shield_margin: float = 0.02
 
-@export_group("Hit zones of the mannequin")
-## A unit this close (m) to a projectile in flight has its damage zones woken up (they are off otherwise).
-@export var wake_radius: float = 15.0
+@export_group("Grid")
 ## Cell of the grid that finds the units near a projectile (m).
 @export var grid_cell: float = 4.0
-## The units near a projectile are looked for every N ticks.
-@export var wake_interval_ticks: int = 3
-## Ticks a woken unit keeps its zones up to date after the last projectile went by.
-@export var wake_hold_ticks: int = 24
 
 @export_group("Pick up")
 ## `interact` takes the stuck projectiles within this distance (m) of the unit (from its chest).

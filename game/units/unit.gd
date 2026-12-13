@@ -83,9 +83,6 @@ var solid: UnitSolid = UnitSolid.new()
 var setup_errors: PackedStringArray = PackedStringArray()
 ## True once a dead unit has stopped simulating for good (respawn() wakes it up).
 var is_settled: bool = false
-## The round (CombatResolver.tick) in which a projectile in flight was last near this unit: its hit zones are woken up
-## for a while after it (ProjectileSystem, UnitVisual).
-var arrow_alert_tick: int = -1000000
 
 var _dead_ticks: int = 0
 var _idle_command: UnitCommand = UnitCommand.new()

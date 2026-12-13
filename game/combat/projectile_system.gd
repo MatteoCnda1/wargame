@@ -41,7 +41,6 @@ class Shot extends RefCounted:
 	var tension: float = 1.0
 	## The position and velocity at the start of the round: what a view interpolates from.
 	var previous: Vector3 = Vector3.ZERO
-	var wake_countdown: int = 0
 
 
 ## A projectile that has stopped somewhere. `position` is where the tip is, `direction` the way it flew; both in
@@ -52,7 +51,8 @@ class Stuck extends RefCounted:
 	var seq: int = 0
 	var host_kind: int = 0
 	var host_unit: Unit
-	var hitbox: Hitbox
+	## The hit zone it went into (BODY): the presentation picks the bone of that zone nearest to it.
+	var zone: int = 0
 	var position: Vector3 = Vector3.ZERO
 	var direction: Vector3 = Vector3.FORWARD
 	var data: ProjectileData
@@ -72,7 +72,6 @@ class Contact extends RefCounted:
 	var speed: float = 0.0
 	var unit: Unit
 	var zone: int = 0
-	var hitbox: Hitbox
 	var normal: Vector3 = Vector3.UP
 	var fraction: float = 1.0
 
@@ -220,16 +219,10 @@ static func _sweep_all() -> void:
 	var space := _scene_tree.root.get_world_3d().direct_space_state
 	_contacts.clear()
 	_build_grid()
-	var tick: int = CombatResolver.tick
 	for shot: Shot in flying:
 		var contact := _sweep(shot, space)
 		if contact != null:
 			_contacts.append(contact)
-		if rules.wake_radius > 0.0:
-			shot.wake_countdown -= 1
-			if shot.wake_countdown <= 0:
-				shot.wake_countdown = maxi(1, rules.wake_interval_ticks)
-				_wake_zones_near(shot.position, tick)
 
 
 static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
@@ -244,43 +237,44 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 	var contact: Contact = null
 	var best: float = 2.0
 	if length > 0.000001:
-		# The world and the hit zones: one ray, the nearest thing wins.
+		# The world: one ray against the static bodies (terrain, walls, trees). Units are not physics bodies here.
 		_query.from = from
 		_query.to = to
-		_query.collision_mask = rules.sweep_mask
-		_query.collide_with_areas = true
+		_query.collision_mask = rules.world_mask
+		_query.collide_with_areas = false
 		_query.collide_with_bodies = true
-		var excluded: Array[RID] = []
-		if shot.age <= rules.self_hit_grace_ticks:
-			var shooter := instance_from_id(shot.owner_instance_id) as Unit
-			if shooter != null and is_instance_valid(shooter):
-				excluded = shooter.hitboxes.rids().duplicate()
-		for attempt: int in 4:
-			_query.exclude = excluded
-			var hit := space.intersect_ray(_query)
-			if hit.is_empty():
-				break
-			var collider := hit.get("collider") as Object
+		_query.exclude = []
+		var hit := space.intersect_ray(_query)
+		if not hit.is_empty():
 			var point: Vector3 = hit.get("position", to)
-			var fraction: float = from.distance_to(point) / length
-			var hitbox := collider as Hitbox
-			if hitbox != null:
-				if hitbox.unit == null or not is_instance_valid(hitbox.unit):
-					excluded.append(hit.get("rid", RID()))
-					continue
-				contact = Contact.new()
-				contact.fate = Fate.BODY
-				contact.unit = hitbox.unit
-				contact.zone = hitbox.zone
-				contact.hitbox = hitbox
-			else:
-				contact = Contact.new()
-				contact.fate = Fate.WORLD
-				contact.normal = hit.get("normal", Vector3.UP)
-			contact.fraction = fraction
+			contact = Contact.new()
+			contact.fate = Fate.WORLD
+			contact.normal = hit.get("normal", Vector3.UP)
+			contact.fraction = from.distance_to(point) / length
 			contact.point = point
-			best = fraction
-			break
+			best = contact.fraction
+		# The units: the hit volumes of the simulation (HitVolumes), the nearest one wins.
+		var body_unit: Unit = null
+		var body_hit: Array = []
+		for unit: Unit in _units_near_segment(from, to, 1.6):
+			if unit.is_dead or not _near_unit(unit, from, to):
+				continue
+			if unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks:
+				continue
+			var found := HitVolumes.first_hit(unit, from, to)
+			if found.is_empty():
+				continue
+			if float(found[0]) < best or (float(found[0]) == best and body_unit != null and unit.unit_id < body_unit.unit_id):
+				best = found[0]
+				body_unit = unit
+				body_hit = found
+		if body_unit != null:
+			contact = Contact.new()
+			contact.fate = Fate.BODY
+			contact.unit = body_unit
+			contact.zone = body_hit[1]
+			contact.fraction = body_hit[0]
+			contact.point = body_hit[2]
 		# Solid shields (the simulation's, never the drawn pose).
 		var shield_unit: Unit = null
 		var shield_fraction: float = best
@@ -394,22 +388,18 @@ static func _units_near_segment(from: Vector3, to: Vector3, reach: float) -> Arr
 	return result
 
 
-## The units within the wake radius of `position` get their hit zones switched on (the mannequin's are off
-## otherwise), for `wake_hold_ticks` ticks.
-static func _wake_zones_near(position: Vector3, tick: int) -> void:
-	var cell: float = maxf(rules.grid_cell, 1.0)
-	var radius: float = rules.wake_radius
-	var low_x := floori((position.x - radius) / cell)
-	var high_x := floori((position.x + radius) / cell)
-	var low_z := floori((position.z - radius) / cell)
-	var high_z := floori((position.z + radius) / cell)
-	var limit: float = radius * radius
-	for cx: int in range(low_x, high_x + 1):
-		for cz: int in range(low_z, high_z + 1):
-			var bucket: Array = _grid.get(_cell_key(cx, cz), [])
-			for unit: Unit in bucket:
-				if unit.global_position.distance_squared_to(position) <= limit:
-					unit.arrow_alert_tick = tick
+## Cheap rejection before the volumes: the segment must pass within 1.3 m of the unit's axis (horizontally) and
+## overlap its height.
+static func _near_unit(unit: Unit, from: Vector3, to: Vector3) -> bool:
+	var position := unit.global_position
+	if minf(from.y, to.y) > position.y + 2.2 or maxf(from.y, to.y) < position.y - 0.3:
+		return false
+	var flat_from := Vector2(from.x - position.x, from.z - position.z)
+	var flat_to := Vector2(to.x - position.x, to.z - position.z)
+	var segment := flat_to - flat_from
+	var length_squared := segment.length_squared()
+	var t := 0.0 if length_squared < 0.000001 else clampf(-flat_from.dot(segment) / length_squared, 0.0, 1.0)
+	return (flat_from + segment * t).length_squared() <= 1.69
 
 
 # --- Impacts -----------------------------------------------------------------------------------------------
@@ -467,7 +457,7 @@ static func _stick(contact: Contact, host_kind: int) -> void:
 			depth = shot.data.embed_shield
 	var tip: Vector3 = contact.point + contact.direction * depth
 	item.host_unit = contact.unit
-	item.hitbox = contact.hitbox
+	item.zone = contact.zone
 	match host_kind:
 		HostKind.WORLD:
 			item.position = tip

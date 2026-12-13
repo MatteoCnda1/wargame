@@ -56,23 +56,12 @@ func _shoot(lod: int, health: float, aim_pitch: float) -> Dictionary:
 	return result
 
 
-## The hit zones ride on the skeleton, whose pose is evaluated less often at the higher levels: the arrow meets them at
-## the same tick, in the same zone, at the same speed to the millimetre per second; the damage (which follows the square of
-## the speed) may differ in the fifth digit.
+## The hit volumes come from the simulation: the logs of the three animation levels are the same to the last digit.
 func _same_log(a: Array, b: Array) -> bool:
-	if a.size() != b.size():
-		return false
-	for i: int in a.size():
-		var x: Array = a[i]
-		var y: Array = b[i]
-		if x.size() != y.size() or x[0] != y[0] or x[1] != y[1]:
-			return false
-		if x[0] == "hit" and (x[3] != y[3] or absf(x[4] - y[4]) > 0.002 or absf(x[2] - y[2]) > 0.001 * absf(x[2])):
-			return false
-	return true
+	return a == b
 
 
-func test_arrows_wake_the_hit_zones_at_every_animation_level() -> bool:
+func test_arrows_hit_the_same_at_every_animation_level() -> bool:
 	var reference := {}
 	for lod: int in [0, 1, 2]:
 		var result := await _shoot(lod, 1.0e9, -0.0136)
@@ -90,7 +79,7 @@ func test_arrows_wake_the_hit_zones_at_every_animation_level() -> bool:
 
 func test_the_zone_hit_follows_the_aim_on_the_mannequin() -> bool:
 	var zones: Dictionary = {}
-	for pitch: float in [0.0, -0.0136, -0.031]:
+	for pitch: float in [0.0, -0.0136, -0.04]:
 		var result := await _shoot(0, 1.0e9, pitch)
 		var hits: Array = (result["log"] as Array).filter(func(entry: Array) -> bool: return entry[0] == "hit")
 		if hits.is_empty():
@@ -99,7 +88,7 @@ func test_the_zone_hit_follows_the_aim_on_the_mannequin() -> bool:
 			zones[pitch] = hits[0][3]
 	check_eq(zones.get(0.0, -1), Unit.Zone.HEAD, "aimed at the head: the head")
 	check_eq(zones.get(-0.0136, -1), Unit.Zone.TORSO, "aimed at the chest: the torso")
-	check_eq(zones.get(-0.031, -1), Unit.Zone.LEGS, "aimed at the knees: the legs")
+	check_eq(zones.get(-0.04, -1), Unit.Zone.LEGS, "aimed at the knees: the legs")
 	return true
 
 
@@ -116,4 +105,93 @@ func test_a_wound_reacts_and_a_lethal_arrow_kills_by_the_death_profile() -> bool
 		var other := await _shoot(lod, 5.0, -0.0136)
 		check(_same_log(other["log"], log), "animation level %d: dies at the same tick" % lod)
 		check(other["dead"], "animation level %d: and plays its death" % lod)
+	return true
+
+
+# --- The hit volumes do not read the pose on screen ------------------------------------------------------------
+
+func _bare_unit(position: Vector3, yaw: float, unit_id: int, controller: UnitController) -> Unit:
+	var unit := UnitSpawner.UNIT_SCENE.instantiate() as Unit
+	var visual := unit.get_node("Visual")
+	unit.remove_child(visual)
+	visual.free()
+	unit.stats = _stats(1.0e9)
+	unit.unit_id = unit_id
+	unit.army_id = 1
+	unit.auto_tick = false
+	unit.position = position
+	unit.rotation.y = yaw
+	fx.root.add_child(unit)
+	unit.set_controller(controller)
+	return unit
+
+
+## What a grid of segments (a spread of aims at the unit from 20 m) meets on a unit doing something: the zone and
+## the fraction of every one, after the unit has been ticked for a while.
+func _probe(variant: String, behaviour: String) -> Array:
+	var origin := Vector3(1800.0, 0.0, 1700.0)
+	var script := ScriptedController.new()
+	match behaviour:
+		"walk":
+			script.move(0, Vector2(0.0, 1.0)).run(0, false)
+		"run":
+			script.move(0, Vector2(0.3, 1.0)).run(0, true)
+		"attack":
+			script.attack(5).attack(70)
+		"guard":
+			script.block(3, true)
+		"crouch":
+			script.crouch(3, true)
+	var unit: Unit
+	if variant == "bare":
+		unit = _bare_unit(origin, PI, 901, script)
+	else:
+		unit = fx.spawn(origin, PI, 901, script, 1, _stats(1.0e9))
+		(unit.visual as UnitVisual).set_animation_lod(int(variant))
+	var units: Array[Unit] = [unit]
+	var result: Array = []
+	for round_index: int in 4:
+		fx.step(units, 17)
+		for yaw_step: int in range(-5, 6):
+			for pitch_step: int in range(-3, 4):
+				var from := unit.global_position + Vector3(0.0, 1.6, 20.0)
+				var aim := unit.global_position + Vector3(0.12 * float(yaw_step), 1.1 + 0.18 * float(pitch_step), 0.0)
+				var found := HitVolumes.first_hit(unit, from, from + (aim - from).normalized() * 30.0)
+				result.append([] if found.is_empty() else [snappedf(found[0], 0.000001), found[1]])
+	unit.free()
+	return result
+
+
+func test_the_hit_volumes_are_the_same_at_every_animation_level_and_without_a_visual() -> bool:
+	for behaviour: String in ["still", "walk", "run", "attack", "guard", "crouch"]:
+		var reference := await _probe("0", behaviour)
+		var hits := reference.filter(func(entry: Array) -> bool: return not entry.is_empty())
+		check(hits.size() >= 15, "%s: the grid of aims meets the unit (%d of %d)" % [behaviour, hits.size(), reference.size()])
+		for variant: String in ["1", "2", "bare"]:
+			var other := await _probe(variant, behaviour)
+			check_eq(other, reference, "%s: %s gives the same volumes as animation level 0" % [behaviour, "level " + variant if variant != "bare" else "a unit with no visual"])
+	return true
+
+
+func test_a_point_blank_shot_hits_even_a_unit_that_is_swinging() -> bool:
+	for distance: float in [0.5, 0.8, 1.0, 1.2, 1.5, 2.0]:
+		for target_swings: bool in [false, true]:
+			ProjectileSystem.reset()
+			var origin := Vector3(1800.0, 0.0, 1900.0)
+			var script := ScriptedController.new().look(0, 0.0, -0.06).attack(2, 110)
+			var archer := fx.spawn(origin, 0.0, 10, script, 0, _stats(1.0e9))
+			archer.equipment.slot = Unit.WeaponSlot.BOW
+			archer.ranged.reset()
+			archer.ranged.set_nocked(true)
+			var target_script := ScriptedController.new()
+			if target_swings:
+				target_script.attack(100).attack(170)
+			var target := fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 900, target_script, 1, _stats(1.0e9))
+			var wounds: Array[int] = [0]
+			target.hit_received.connect(func(_info: HitInfo) -> void: wounds[0] += 1)
+			var units: Array[Unit] = [archer, target]
+			fx.step(units, 200)
+			check_eq(wounds[0], 1, "at %.1f m%s the arrow wounds" % [distance, " (the target swings)" if target_swings else ""])
+			for unit: Unit in units:
+				unit.free()
 	return true

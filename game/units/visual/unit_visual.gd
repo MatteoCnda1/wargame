@@ -1023,7 +1023,7 @@ func _step() -> void:
 	if _lod >= 2:
 		# The pose is frozen, but the unit stays hittable next to a blade: its zones wake up where
 		# the frozen pose has them.
-		if _unit != null and not _dead and (not UnitThreats.attackers.is_empty() or _zones.active or _unit.arrow_alert_tick >= CombatResolver.tick - 1):
+		if _unit != null and not _dead and (not UnitThreats.attackers.is_empty() or _zones.active):
 			_update_zones()
 		return
 	_pending_ticks += 1
@@ -1535,8 +1535,6 @@ func _update_zones() -> void:
 
 func _threat_near() -> bool:
 	var here: Vector3 = global_position
-	if _unit != null and _unit.arrow_alert_tick >= CombatResolver.tick - 1:
-		return true # a projectile flies near (ProjectileSystem wakes the zones of the units around it)
 	for threat: Unit in UnitThreats.attackers:
 		if threat == _unit or not is_instance_valid(threat):
 			continue
