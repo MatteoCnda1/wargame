@@ -125,3 +125,17 @@ extends Resource
 @export var shield_rotation_degrees: Vector3 = Vector3(0.0, -90.0, 0.0)
 ## First person: the Head bone is scaled down to this (the arms and the weapon stay).
 @export var first_person_head_scale: float = 0.001
+
+@export_group("Proximity fade")
+## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens
+## never ends up inside a body (ProximityFade). A `max` of 0 switches the fade off.
+## The bodies of the others: nothing is drawn within 0.25 m of the camera.
+@export var fade_min_distance: float = 0.25
+@export var fade_max_distance: float = 0.6
+## The body of the player in first person (the arms of the animation during a blow: shoulders and upper
+## arms right behind the camera). The arms the view holds (sword, shield) stay beyond `max`.
+@export var own_body_fade_min_distance: float = 0.32
+@export var own_body_fade_max_distance: float = 0.5
+## The sword and the shield of the player in first person.
+@export var own_gear_fade_min_distance: float = 0.12
+@export var own_gear_fade_max_distance: float = 0.25
