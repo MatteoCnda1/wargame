@@ -1,6 +1,8 @@
 # Wargame — Plan d'action
 
 > Version 0.1 — 11/12/2026. Pas de deadline : on avance phase par phase, et **chaque phase se termine par quelque chose de jouable**, vérifié selon ses critères de fin.
+>
+> **Lots et dépendances** : depuis le 13/12/2026, le contenu des phases est découpé en lots dans [WORK_PLAN.md](WORK_PLAN.md). Un lot démarre dès que les lots dont il dépend sont faits, sans attendre la fin de la phase précédente (`python3 -I tools/work_plan.py` liste ce qui est prêt).
 
 ## Ce qui change par rapport à ton ordre initial
 
@@ -97,7 +99,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - [x] **Atmosphère** : ciel procédural avec cumulus et cirrus sur un dôme courbé, disque solaire, étalonnage par LUT 3D (Gemini, relu par Codex). Vent commun à l'herbe, aux roseaux, aux fleurs, aux fougères et aux arbres : paramètres globaux de shader, réglés par `wind_temperate.tres`, avec des rafales qui traversent la carte. Le sous-bois presque noir en préréglage haut (SDFGI) est réglé.
 - [x] **Rivière** : courant en deux couches selon la profondeur, lit visible au gué, fin liseré d'écume, reflets du ciel (Codex, relu et contre-relu par Fable). Roseaux et massettes le long des berges, jamais dans le gué (générés, `PlantGenerator`).
 - [x] **Végétation basse** : environ 11 500 fougères en touffes (Codex puis Sonnet, relu par Fable) ; sur la carte de la 1b : trois espèces d'herbe (prairie, herbe sèche haute, fines touffes) sans herbe sur les routes, gués et entrées de grotte, quatre fleurs en plaques, un vrai buisson (336, aux lisières), des souches procédurales qui se voient (97) et les branches mortes.
-- [ ] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (en cours).
+- [x] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (fusionnées le 12/12/2026, `b8e63ac`).
 - [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget. **Reporté.** Une première version (branche `t3/octahedral-tree-impostors`, non fusionnée) a été jugée « à refaire » par la relecture : arbres à l'envers, trop sombres, trop étroits, en double avec le LOD2, cuisson non reproductible. Mesure : sur `battle_01` (≈ 1 700 arbres), elle ne fait gagner aucun temps GPU. À reprendre quand les forêts seront plus denses ou quand le bench le justifiera, avec les 16 remarques de la relecture (`docs/REVIEWS.md`, 11/12/2026). À vérifier avant : le fondu entre LOD des arbres actuels marche-t-il vraiment ? Nos shaders écrivent `ALPHA`, ce qui peut écraser le tramage de Godot.
 
 **Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :

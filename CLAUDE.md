@@ -7,6 +7,7 @@ Jeu PC de batailles médiévales réalistes (Godot 4). Un développeur et Claude
 - `docs/TECH.md` — stack figée, architecture, budget de performance, risques.
 - `docs/ASSET_PIPELINE.md` — génération et import des assets, registre des licences.
 - `docs/ROADMAP.md` — phases et critères de fin. Toujours savoir dans quelle phase on est.
+- `docs/WORK_PLAN.md` — lots de travail et leurs dépendances. Le prochain lot se choisit parmi les prêts (`python3 -I tools/work_plan.py`), un seul par zone ; mettre la table à jour à chaque lot démarré, fusionné ou décidé.
 
 ## Langue
 - Répondre à l'utilisateur en français. Les docs sont en français.
