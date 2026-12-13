@@ -14,7 +14,7 @@ func reset() -> void:
 
 ## `raw` = the right stick as (x right, y down). Returns the rotation of this frame as
 ## (delta_yaw, delta_pitch) in radians, to add to the angles (positive yaw = left, positive pitch = up).
-func step(raw: Vector2, delta: float, settings: InputSettings) -> Vector2:
+func step(raw: Vector2, delta: float, settings: InputSettings, prefs: PlayerPreferences) -> Vector2:
 	var shaped := settings.get_look_stick().shape(raw)
 	var strength := shaped.length()
 	var multiplier := 1.0
@@ -27,8 +27,8 @@ func step(raw: Vector2, delta: float, settings: InputSettings) -> Vector2:
 		_held_time += delta
 	else:
 		_held_time = 0.0
-	var pitch_sign := 1.0 if settings.look_invert_y else -1.0 # stick down looks down (pitch decreases)
+	var pitch_sign := 1.0 if prefs.stick_invert_y else -1.0 # stick down looks down (pitch decreases)
 	var scale := multiplier * delta
 	return Vector2(
-		-shaped.x * deg_to_rad(settings.look_speed_yaw_degrees) * scale,
-		pitch_sign * shaped.y * deg_to_rad(settings.look_speed_pitch_degrees) * scale)
+		-shaped.x * deg_to_rad(prefs.stick_speed_yaw_degrees) * scale,
+		pitch_sign * shaped.y * deg_to_rad(prefs.stick_speed_pitch_degrees) * scale)

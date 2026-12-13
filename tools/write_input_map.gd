@@ -3,7 +3,7 @@ extends SceneTree
 ## (keyboard-mouse and gamepad, GDD 11). Run it after changing the table:
 ##   godot --headless --path . --script res://tools/write_input_map.gd
 ## Keyboard keys are PHYSICAL keys (ZQSD on AZERTY = WASD on QWERTY). Gamepad names are Xbox's.
-## Debug keys (F3, F6 to F10) are not actions: they stay raw keys in the debug scenes.
+## Debug keys (F6 to F10, and F12 for the overlay) are not actions: they stay raw keys in the debug scenes.
 
 const KM := "km"
 const PAD := "pad"
@@ -46,11 +46,13 @@ func _table() -> Dictionary:
 		"skill_3": [[["key", KEY_F]], [["button", JOY_BUTTON_B]], 0.2],
 		# Order wheel: hold, then choose with the mouse or the right stick.
 		"order_wheel": [[["key", KEY_C]], [["button", JOY_BUTTON_LEFT_SHOULDER]], 0.2],
-		# Squads: F1 to F4 and the d-pad (clockwise from up).
+		# Squads: F1 to F4 and the d-pad (clockwise from up), F5 on the keyboard only.
 		"squad_1": [[["key", KEY_F1]], [["button", JOY_BUTTON_DPAD_UP]], 0.2],
 		"squad_2": [[["key", KEY_F2]], [["button", JOY_BUTTON_DPAD_RIGHT]], 0.2],
 		"squad_3": [[["key", KEY_F3]], [["button", JOY_BUTTON_DPAD_DOWN]], 0.2],
 		"squad_4": [[["key", KEY_F4]], [["button", JOY_BUTTON_DPAD_LEFT]], 0.2],
+		# A fifth squad (GDD 11): the d-pad has four directions, so F5 is keyboard only.
+		"squad_5": [[["key", KEY_F5]], [], 0.2],
 		"tactical_view": [[["key", KEY_TAB]], [["button", JOY_BUTTON_BACK]], 0.2],
 	}
 
@@ -87,14 +89,30 @@ func _initialize() -> void:
 	var section := written.substr(start, end - start if end >= 0 else -1).strip_edges(false, true) + "\n"
 	var path := ProjectSettings.globalize_path("res://project.godot")
 	var text := FileAccess.get_file_as_string(path)
-	var old_start := text.find("[input]")
+	var old_start := text.find("\n[input]\n")
+	if text.is_empty() or old_start < 0:
+		push_error("project.godot is unreadable or has no [input] section: nothing written")
+		quit(1)
+		return
+	old_start += 1
 	var old_end := text.find("\n[", old_start + 1)
 	var rebuilt := text.substr(0, old_start) + section
 	if old_end >= 0:
 		rebuilt += text.substr(old_end)
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	# Write next to the real file then rename: an interrupted run cannot leave a half-written project.godot.
+	var temp_path := path + ".tmp"
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		push_error("cannot write %s (error %d)" % [temp_path, FileAccess.get_open_error()])
+		quit(1)
+		return
 	file.store_string(rebuilt)
 	file.close()
+	var rename_error := DirAccess.rename_absolute(temp_path, path)
+	if rename_error != OK:
+		push_error("cannot replace project.godot (error %d), the new text is in %s" % [rename_error, temp_path])
+		quit(1)
+		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
 	print("Wrote %d actions into project.godot" % table.size())
 	quit(0)

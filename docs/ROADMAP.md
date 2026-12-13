@@ -41,7 +41,7 @@ S, M, L, XL donnent l'effort relatif, pas une durée.
 - [x] Créer le projet : rendu Forward+, Jolt, avertissements de typage GDScript activés, `.gitignore`, `.gitattributes` pour Git LFS.
 - [x] Installer les plugins **Terrain3D 1.1.0**, **LimboAI 1.8.1** et **EffekseerForGodot4 1.80.7**, avec uniquement les binaires Linux et Windows x86_64.
 - [x] **Tester Effekseer** : 3 effets d'exemple s'affichent sous Godot 4.7.2 et Linux, sur la RTX 2050.
-- [x] Scène de test `tests/sandbox/sandbox.tscn` : caméra libre de debug, overlay de performance (F3), caisses Jolt, effets Effekseer.
+- [x] Scène de test `tests/sandbox/sandbox.tscn` : caméra libre de debug, overlay de performance (F12), caisses Jolt, effets Effekseer.
 - [x] Exécuteur de tests headless (`tests/run_tests.gd`) et suite de la phase 0 : 16 vérifications au vert.
 - [x] Rendu hors écran (`tools/render_offscreen.sh`) : vérifications visuelles sans ouvrir de fenêtre.
 - [ ] ~~Serveur MCP Godot~~ : reporté, voir [TECH.md §6](TECH.md#6-outils-de-développement).

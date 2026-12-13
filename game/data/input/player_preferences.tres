@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PlayerPreferences" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/input/player_preferences.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+mouse_sensitivity_x = 0.0022
+mouse_sensitivity_y = 0.0022
+mouse_invert_y = false
+stick_speed_yaw_degrees = 200.0
+stick_speed_pitch_degrees = 130.0
+stick_invert_y = false
+fov_third_person = 72.0
+fov_first_person = 85.0
+camera_distance = 3.0
+shoulder_side = 1
+camera_shake_intensity = 1.0
+sprint_mode_gamepad = 1
+sprint_mode_keyboard = 0
+crouch_mode_gamepad = 1
+crouch_mode_keyboard = 0

@@ -1,9 +1,10 @@
 class_name DebugOverlay
 extends CanvasLayer
 ## On-screen performance readout (FPS, frame time, draw calls, VRAM, Effekseer instances).
-## Toggle with F3. Used to measure every phase against the budget in docs/TECH.md §3.
+## Toggle with F12. Used to measure every phase against the budget in docs/TECH.md §3.
 
-@export var toggle_key: Key = KEY_F3
+## F12: F3 is the fourth squad (GDD 11).
+@export var toggle_key: Key = KEY_F12
 @export var refresh_interval: float = 0.25
 @export var show_controls_hint: bool = true
 
@@ -50,5 +51,5 @@ func _build_text() -> String:
 	var version: Dictionary = Engine.get_version_info()
 	lines.append("%s | Godot %s" % [RenderingServer.get_video_adapter_name(), version.get("string", "?")])
 	if show_controls_hint:
-		lines.append("F3 overlay | RMB look | WASD/ZQSD move | E/Q(A) up/down | Shift fast | Ctrl slow | wheel speed")
+		lines.append("F12 overlay | RMB look | WASD/ZQSD move | E/Q(A) up/down | Shift fast | Ctrl slow | wheel speed")
 	return "\n".join(lines)

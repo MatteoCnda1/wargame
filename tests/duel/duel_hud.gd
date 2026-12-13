@@ -66,6 +66,10 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_help.offset_top = -190
 	_help.offset_bottom = -10
 	_help.visible = show_help
+	# Keep the help clear of the gamepad drawing of the demo (bottom right): wrap long lines.
+	_help.anchor_right = 1.0
+	_help.offset_right = -410
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help.text = _help_text(InputDeviceService.Device.KEYBOARD_MOUSE)
 	# The help follows the last used device (the same signal will drive the on-screen prompts later).
 	var devices := get_tree().root.get_node_or_null("InputDevices") as InputDeviceService

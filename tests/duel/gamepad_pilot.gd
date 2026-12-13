@@ -140,11 +140,11 @@ func _recentre(player: Unit, yaw_error: float) -> Vector2:
 	var result := Vector2.ZERO
 	var profile := settings.get_look_stick()
 	if absf(yaw_error) > deg_to_rad(1.5):
-		var wanted := clampf(absf(yaw_error) * 4.0 / deg_to_rad(settings.look_speed_yaw_degrees), 0.0, 1.0)
+		var wanted := clampf(absf(yaw_error) * 4.0 / deg_to_rad(PlayerPreferences.current().stick_speed_yaw_degrees), 0.0, 1.0)
 		var length := profile.inner_deadzone + pow(wanted, 1.0 / profile.response_exponent) * (1.0 - profile.outer_deadzone - profile.inner_deadzone)
 		result.x = -signf(yaw_error) * clampf(length, 0.0, 1.0)
 	if absf(player.look_pitch) > deg_to_rad(2.0):
-		var wanted_pitch := clampf(absf(player.look_pitch) * 4.0 / deg_to_rad(settings.look_speed_pitch_degrees), 0.0, 1.0)
+		var wanted_pitch := clampf(absf(player.look_pitch) * 4.0 / deg_to_rad(PlayerPreferences.current().stick_speed_pitch_degrees), 0.0, 1.0)
 		var length_pitch := profile.inner_deadzone + pow(wanted_pitch, 1.0 / profile.response_exponent) * (1.0 - profile.outer_deadzone - profile.inner_deadzone)
 		result.y = signf(player.look_pitch) * clampf(length_pitch, 0.0, 1.0) # looking up: push the stick down
 	return result
