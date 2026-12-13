@@ -43,6 +43,9 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK=/tmp/wargame-windows-pc.lock
 AWAKE_DIR='D:\wargame-tools'
 DESKTOP_HOSTS="${WIN_DESKTOP_HOSTS:-n4 desktop-n4qio2m}"
+# Bench scene and extra user arguments, e.g. WIN_BENCH_SCENE=res://tests/bench/battle_01_fight_bench.tscn WIN_BENCH_ARGS="--lods".
+BENCH_SCENE="${WIN_BENCH_SCENE:-res://tests/bench/battle_01_bench.tscn}"
+BENCH_ARGS="${WIN_BENCH_ARGS:-}"
 
 # Preamble of every remote PowerShell: no progress noise, and a "system required" power request held
 # for the life of the process (ES_CONTINUOUS | ES_SYSTEM_REQUIRED), so the PC cannot sleep mid-command.
@@ -224,7 +227,7 @@ cmd_bench() {
 		# Session 0: no window anywhere, and the command simply waits for the bench.
 		run_ps <<EOF
 foreach (\$p in '$list'.Split(' ')) {
-  & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --resolution 320x180 --disable-vsync --quit-after 100000 res://tests/bench/battle_01_bench.tscn -- --graphics \$p *> "$LOGS\bench_\$p.log"
+  & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics \$p $BENCH_ARGS *> "$LOGS\bench_\$p.log"
   "== \$p (session 0; the developer may be using this PC: indicative numbers)"
   Select-String -Path "$LOGS\bench_\$p.log" -Pattern 'Using Device|BENCH|^ERROR' | ForEach-Object { \$_.Line }
 }
@@ -235,7 +238,7 @@ EOF
 \$ProgressPreference = 'SilentlyContinue'
 \$lines = @('@echo off')
 foreach (\$p in '$list'.Split(' ')) {
-  \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 res://tests/bench/battle_01_bench.tscn -- --graphics ' + \$p + ' > $LOGS\bench_' + \$p + '.log 2>&1'
+  \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics ' + \$p + ' $BENCH_ARGS > $LOGS\bench_' + \$p + '.log 2>&1'
 }
 \$lines += 'echo done > $LOGS\bench_done.txt'
 Set-Content -Path '$LOGS\bench.cmd' -Value \$lines -Encoding ascii
