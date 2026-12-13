@@ -241,3 +241,80 @@ func test_an_arrow_stuck_in_a_shield_follows_the_shield_when_it_moves_turns_or_t
 		unit.free()
 	ProjectileSystem.reset()
 	return true
+
+
+# --- No hand goes through the bow or the arrow -------------------------------------------------------------------
+
+const HAND_RADIUS := 0.05
+
+func _hand_centre(skeleton: Skeleton3D, side: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(side + "Hand")).origin
+
+
+func _distance_to_segment(point: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var t := clampf((point - a).dot(ab) / maxf(ab.length_squared(), 0.000001), 0.0, 1.0)
+	return point.distance_to(a + ab * t)
+
+
+## The smallest distance from `point` to the bow limbs and the string, leaving out the part of the limbs within `spare`
+## of `origin` (the handle: where the bow hand is meant to be).
+func _distance_to_bow(point: Vector3, shapes: Dictionary, origin: Vector3, spare: float) -> float:
+	var best := INF
+	for segment: Array in shapes["limbs"]:
+		for k: int in 21:
+			var sample: Vector3 = (segment[0] as Vector3).lerp(segment[1], float(k) / 20.0)
+			if sample.distance_to(origin) > spare:
+				best = minf(best, point.distance_to(sample))
+	return best
+
+
+func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_nor_the_arrow() -> bool:
+	ProjectileSystem.reset()
+	var origin := Vector3(1800.0, 0.0, 2300.0)
+	var script := ScriptedController.new().look(0, 0.0, 0.0).attack(5, 300)
+	var archer := fx.spawn(origin, 0.0, 10, script, 0, _stats(1.0e9))
+	archer.equipment.slot = Unit.WeaponSlot.BOW
+	archer.ranged.reset()
+	var visual := archer.visual as UnitVisual
+	var view: RangedView = visual._ranged_view
+	var skeleton := visual.get_skeleton()
+	var units: Array[Unit] = [archer]
+	var samples: int = 0
+	var worst: Dictionary = {"left_limb": INF, "right_bow": INF, "left_arrow": INF, "right_arrow": INF, "left_off_handle": 0.0, "right_off_nock": 0.0, "arrow_side": -INF}
+	var always_clear: Array[String] = []
+	for tick_index: int in 330:
+		fx.step(units, 1)
+		if view.shapes.is_empty() or (view.shapes["arrow"] as Array).is_empty():
+			continue
+		var shapes := view.shapes
+		var bow_origin: Vector3 = (shapes["limbs"][0] as Array)[0]
+		var arrow: Array = shapes["arrow"]
+		var tail: Vector3 = arrow[0]
+		var head: Vector3 = arrow[1]
+		var left := _hand_centre(skeleton, "Left")
+		var right := _hand_centre(skeleton, "Right")
+		samples += 1
+		worst["left_limb"] = minf(worst["left_limb"], _distance_to_bow(left, shapes, bow_origin, 0.14))
+		worst["right_bow"] = minf(worst["right_bow"], _distance_to_bow(right, shapes, bow_origin, 0.0))
+		worst["left_arrow"] = minf(worst["left_arrow"], _distance_to_segment(left, tail, head))
+		# The right hand may hold the tail of the arrow: only the rest of the shaft counts.
+		var shaft_start := tail + (head - tail).normalized() * 0.12
+		worst["right_arrow"] = minf(worst["right_arrow"], _distance_to_segment(right, shaft_start, head))
+		var nocked := archer.ranged.nocked
+		if nocked:
+			worst["left_off_handle"] = maxf(worst["left_off_handle"], left.distance_to(bow_origin))
+			var string_point: Vector3 = (shapes["string"][0] as Array)[1]
+			worst["right_off_nock"] = maxf(worst["right_off_nock"], right.distance_to(string_point))
+			# In the frame of the bow (x right, as the archer sees it) the arrow lies on its left.
+			worst["arrow_side"] = maxf(worst["arrow_side"], (view._bow.global_transform.affine_inverse() * tail).x)
+	check(samples > 150, "the pose was sampled all along the nocking, the draw and the hold (%d ticks)" % samples)
+	check(worst["left_limb"] >= HAND_RADIUS, "the bow hand stays clear of the limbs beyond the handle (%.3f m)" % worst["left_limb"])
+	check(worst["right_bow"] >= HAND_RADIUS, "the string hand never touches the bow (%.3f m)" % worst["right_bow"])
+	check(worst["left_arrow"] >= 0.035, "the arrow does not go through the middle of the bow hand (%.3f m)" % worst["left_arrow"])
+	check(worst["right_arrow"] >= HAND_RADIUS, "nor through the string hand, which only holds its tail (%.3f m)" % worst["right_arrow"])
+	check(worst["left_off_handle"] <= 0.14, "once the arrow is on the string the bow hand is on the handle (%.3f m)" % worst["left_off_handle"])
+	check(worst["right_off_nock"] <= 0.16, "and the string hand is at the nock, whatever the tension (%.3f m)" % worst["right_off_nock"])
+	check(worst["arrow_side"] < 0.0, "the arrow lies on the left of the bow for a right handed archer (x %.3f)" % worst["arrow_side"])
+	units[0].free()
+	return true

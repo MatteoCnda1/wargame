@@ -7,11 +7,13 @@ extends DemoStage
 ##   shield        an archer shoots a man behind a raised shield: arrows stick in it; then he lowers it and takes them back.
 ##   duel_player   the player (sword and shield, bow or crossbow: F1 to F3) against an archer or crossbowman AI (F6 / F9).
 ##   duel_ai       a swordsman AI against an archer AI (spectator camera, or `first_person_view` through the swordsman's eyes).
+##   pose          one archer in front of the camera: the hold of the bow, the gesture bag -> nock -> draw -> loose, twice.
+##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley.
 ## Film with:
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/<scene>.tscn <dir> <frames> 30
 
-@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley") var scenario: String = "range"
+@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all") var scenario: String = "range"
 @export var autoplay: bool = false
 ## Tick at which an autoplayed range switches from the first to the third person view (0 = no switch, `start_first_person`).
 @export var switch_tick: int = 0
@@ -49,6 +51,10 @@ func _ready() -> void:
 			_setup_duel_ai()
 		"volley":
 			_setup_volley()
+		"pose":
+			_setup_pose()
+		"aim_all":
+			_setup_aim_all()
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------
@@ -265,6 +271,10 @@ func _physics_process(delta: float) -> void:
 				caption("quiver %d   stuck in the shield %d" % [_shield_unit.ranged.ammo_count(&"arrow"), _stuck_in(_shield_unit)])
 		"volley":
 			_follow_volley()
+		"pose":
+			_follow_pose()
+		"aim_all":
+			_follow_aim_all()
 		"range", "crossbow":
 			_respawn_targets()
 			if _player != null and autoplay:
@@ -372,3 +382,54 @@ func _swap_opponent(swordsman: bool) -> void:
 		_spawns[_enemy] = Transform3D(Basis(Vector3.UP, PI), at)
 	else:
 		_enemy = _make_archer_ai(at, PI, 2, 1)
+
+
+# --- Pose and aim demos ------------------------------------------------------------------------------------
+
+var _pose_unit: Unit
+
+
+func _setup_pose() -> void:
+	var script := ScriptedController.new().look(0, 0.0, 0.0)
+	# Two arrows, the string bare at the start: the hand goes to the bag, nocks, draws, holds, looses.
+	script.attack(20, 270).attack(420, 262)
+	_pose_unit = _archer(SPAWN, 0.0, 1, 0, script, Unit.WeaponSlot.BOW, 2000.0)
+	_pose_unit.ranged.set_nocked(false)
+	_dummy(Vector3(0.0, 0.0, -30.0), 100)
+	look_camera(Vector3(2.4, 1.4, 0.4), Vector3(0.0, 1.25, -0.3))
+	_hud = RangedHud.new()
+	add_child(_hud)
+	_hud.bind(_pose_unit)
+	_hud.force_reticle = false
+
+
+func _follow_pose() -> void:
+	var t := tick()
+	var ranged := _pose_unit.ranged
+	caption("%s   nock %d%%   tension %d%%" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.nock_progress() * 100.0), roundi(ranged.tension * 100.0)])
+	if t < 330:
+		look_camera(Vector3(2.4, 1.4, 0.2), Vector3(0.0, 1.25, -0.4)) # from its right: the string hand and the bag
+	elif t < 560:
+		look_camera(Vector3(-2.2, 1.5, -0.6), Vector3(0.0, 1.3, -0.5)) # from its left: the bow hand, the arrow on the rest
+	else:
+		look_camera(Vector3(0.9, 1.7, 1.9), Vector3(0.0, 1.3, -0.4)) # from behind, as in third person
+
+
+func _setup_aim_all() -> void:
+	var script := ScriptedController.new()
+	var pitches: Array[float] = [0.0, 0.7, 1.15, -0.5, -0.95, 0.0]
+	var yaws: Array[float] = [0.0, 0.0, -0.5, 0.6, 0.0, 0.0]
+	var t := 20
+	script.attack(t, 5000)
+	for i: int in pitches.size():
+		script.look(t, yaws[i], pitches[i])
+		t += 150
+	script.attack(t + 100, 1)
+	_player = _archer(SPAWN, 0.0, 1, 0, script, Unit.WeaponSlot.BOW, 2000.0)
+	_player.ranged.set_nocked(true)
+	_make_rig(_player, false)
+	_rig.settings.shake_enabled = false
+
+
+func _follow_aim_all() -> void:
+	caption("pitch %d deg   yaw %d deg" % [roundi(rad_to_deg(_player.look_pitch)), roundi(rad_to_deg(_player.look_yaw))])
