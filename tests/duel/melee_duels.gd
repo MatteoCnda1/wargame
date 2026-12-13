@@ -6,8 +6,8 @@ extends DemoStage
 
 const PAIRS: int = 8
 const COLUMNS: int = 4
-const SPACING: Vector2 = Vector2(6.5, 9.0)
-const GAP: float = 1.9
+const SPACING: Vector2 = Vector2(5.2, 6.4)
+const GAP: float = 1.7
 const RESET_PAUSE_TICKS: int = 150
 const SEED: int = 31
 
@@ -34,7 +34,7 @@ func _ready() -> void:
 		for side: int in 2:
 			(pair["controllers"][side] as DuelAIController).set_target(pair["units"][1 - side])
 		_pairs.append(pair)
-	look_camera(Vector3(0.0, 9.0, 17.0), Vector3(0.0, 1.0, 0.0))
+	look_camera(Vector3(sin(_angle) * 12.5, 5.5, cos(_angle) * 12.5), Vector3(0.0, 0.8, 0.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -60,6 +60,6 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_angle += 0.045 * delta
-	var radius := 19.0
-	var height := 8.5
-	look_camera(Vector3(sin(_angle) * radius, height, cos(_angle) * radius), Vector3(0.0, 1.0, 0.0))
+	var radius := 12.5
+	var height := 5.5
+	look_camera(Vector3(sin(_angle) * radius, height, cos(_angle) * radius), Vector3(0.0, 0.8, 0.0))
