@@ -122,7 +122,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 Chaque partie a été relue par Fable. Depuis le 12/12 au soir, les relectures sont allégées, à la demande du développeur ; le détail est dans [REVIEWS.md](REVIEWS.md). Les vidéos et sons de démonstration sont rassemblés hors dépôt pour la revue humaine.
 
 Reste avant de clore la phase :
-- les tests Windows sur le dernier commit de la branche (état : voir ci-dessous) ;
+- les tests Windows : **non faits**, le PC du réseau était injoignable le 13/12/2026 (« No route to host »). À lancer sur le dernier commit de la branche (`tools/windows_pc.sh sync <commit> && tools/windows_pc.sh tests`) dès qu'il est allumé ;
 - l'écoute et le visionnage par le développeur, qui tranche aussi **la garde de 1re personne** (par défaut, ou « bord sous les yeux », F10 dans `duel_greybox`) ;
 - les défauts connus : des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel défend un peu moins qu'avant aux coups lourds (62 % au lieu de 72 % en difficile) depuis qu'elle lit l'état de l'adversaire avec un tick de retard garanti ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
 
