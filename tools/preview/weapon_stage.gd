@@ -15,8 +15,8 @@ extends Node3D
 
 const CATALOG: String = "res://assets/models/weapons/weapons_catalog.json"
 const MANNEQUIN: PackedScene = preload("res://assets/models/characters/mannequin/mannequin.glb")
-const HOLD: int = 3
-const WARMUP: int = 4
+const HOLD: int = 6
+const WARMUP: int = 6
 const ROW_ORDER: PackedStringArray = ["arming_sword", "longsword", "mace", "axe", "shield_heater", "shield_round", "pavise", "longbow", "crossbow",
 		"cranequin", "arrow_bodkin", "arrow_barbed", "bolt", "arrow_bag", "spear", "halberd"]
 const ARMIES: Array[Color] = [Color(0.16, 0.34, 0.74), Color(0.78, 0.16, 0.14)]

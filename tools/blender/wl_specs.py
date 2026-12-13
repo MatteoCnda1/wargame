@@ -45,7 +45,7 @@ WEAPONS = {
 	},
 	"pavise": {
 		"module": "wl_shields", "build": "build_pavise", "kind": "shield", "version": "V1", "uv2": True,
-		"title": "Pavois de l'arbalétrier (nervure centrale, étai)", "mass_kg": 6.5, "budget": (2000, 4000),
+		"title": "Pavois de l'arbalétrier (nervure centrale, étai)", "mass_kg": 8.0, "budget": (2000, 4000),
 		"aabb": {"x": (0.42, 0.70), "y": (0.95, 1.55), "z": (0.06, 0.80)},
 		"markers": ["Grip", "ArmStrap", "ShieldCentre", "GroundContact", "PropFoot"],
 		"army_param": "army_color",
