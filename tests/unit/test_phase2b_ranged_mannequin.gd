@@ -195,3 +195,49 @@ func test_a_point_blank_shot_hits_even_a_unit_that_is_swinging() -> bool:
 			for unit: Unit in units:
 				unit.free()
 	return true
+
+
+# --- An arrow stuck in a shield follows the shield on screen ------------------------------------------------
+
+func test_an_arrow_stuck_in_a_shield_follows_the_shield_when_it_moves_turns_or_the_guard_changes() -> bool:
+	ProjectileSystem.reset()
+	var view := ProjectileView.of(tree)
+	var origin := Vector3(1800.0, 0.0, 2100.0)
+	var script := ScriptedController.new().look(0, 0.0, -0.03).attack(2, 110)
+	var archer := fx.spawn(origin, 0.0, 10, script, 0, _stats(1.0e9))
+	archer.equipment.slot = Unit.WeaponSlot.BOW
+	archer.ranged.reset()
+	archer.ranged.set_nocked(true)
+	var guard := ScriptedController.new().look(0, PI).block(0, true).block(300, false)
+	var bearer := fx.spawn(origin + Vector3(0.0, 0.0, -16.0), PI, 900, guard, 1, _stats(1.0e9))
+	var units: Array[Unit] = [archer, bearer]
+	fx.step(units, 200)
+	var shield_hits := ProjectileSystem.stuck.filter(func(item: ProjectileSystem.Stuck) -> bool: return item.host_kind == ProjectileSystem.HostKind.SHIELD)
+	check_eq(shield_hits.size(), 1, "the arrow is stuck in the raised shield")
+	if shield_hits.is_empty():
+		for unit: Unit in units:
+			unit.free()
+		return true
+	var item: ProjectileSystem.Stuck = shield_hits[0]
+	var socket := bearer.get_socket(&"shield_l")
+	var relative := socket.global_transform.affine_inverse() * view.pose_of(item)[0]
+	# The shield goes down (the guard drops), the unit walks and turns: the shaft stays where it was on the shield.
+	fx.step(units, 150)
+	var local_again := socket.global_transform.affine_inverse() * view.pose_of(item)[0]
+	check(local_again.distance_to(relative) < 0.001, "after the guard dropped, the shaft is at the same place on the shield (%.4f m)" % local_again.distance_to(relative))
+	bearer.global_position += Vector3(0.7, 0.0, 0.3)
+	bearer.rotation.y += 0.9
+	await tree.physics_frame
+	var local_moved := socket.global_transform.affine_inverse() * view.pose_of(item)[0]
+	check(local_moved.distance_to(relative) < 0.001, "after a walk and a turn too (%.4f m)" % local_moved.distance_to(relative))
+	var before := view.pose_of(item)[0]
+	socket.global_position += Vector3(0.0, 0.5, 0.0)
+	check(absf((view.pose_of(item)[0] - before).y - 0.5) < 0.001, "and when the shield itself is pushed up by half a metre, the arrow goes up with it")
+	var direction := view.pose_of(item)[1]
+	check(direction.length() > 0.5, "it keeps a direction")
+	# Where the simulation puts it follows its own solid shield (pick up range, hits).
+	check(ProjectileSystem.stuck_pose(item)[0].is_finite(), "the simulation pose stays defined")
+	for unit: Unit in units:
+		unit.free()
+	ProjectileSystem.reset()
+	return true

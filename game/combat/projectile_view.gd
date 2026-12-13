@@ -80,10 +80,7 @@ func _process(_delta: float) -> void:
 		var group := _group(item.data)
 		var tip: Vector3
 		var direction: Vector3
-		var bound: Array = _bone_pose.get(item.uid, [])
-		var pose := _bound_pose(bound)
-		if pose.is_empty():
-			pose = ProjectileSystem.stuck_pose(item)
+		var pose := pose_of(item)
 		tip = pose[0]
 		direction = pose[1]
 		_place(group, tip, direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD, false)
@@ -125,6 +122,15 @@ func _group(data: ProjectileData) -> Dictionary:
 
 
 # --- Stuck projectiles follow their bone ------------------------------------------------------------------
+
+## Where a stuck projectile is drawn now: [tip, direction] in the world. Bound to the bone or the shield on screen when
+## it went into a body or a shield, at the place of the simulation otherwise.
+func pose_of(item: ProjectileSystem.Stuck) -> Array[Vector3]:
+	var pose := _bound_pose(_bone_pose.get(item.uid, []))
+	if pose.is_empty():
+		pose = ProjectileSystem.stuck_pose(item)
+	return pose
+
 
 ## Where a stuck projectile is drawn when it is bound to something that moves on screen: [tip, direction] in the world,
 ## or an empty array when it has nothing to follow (it is then drawn at the place of the simulation). A bound shaft keeps its
