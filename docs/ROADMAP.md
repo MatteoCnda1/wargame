@@ -188,7 +188,10 @@ Les personnages réalistes complets restent après le bench de la phase 3.
   - [x] sticks avec zone morte radiale et courbe de réponse, réglables dans un `.tres` ;
   - [x] caméra au stick droit, avec une sensibilité séparée de la souris, indépendante du nombre d'images par seconde, accélération optionnelle, sans aide à la visée ;
   - [x] attaque (maintenue = lourde) et blocage sur les gâchettes, seuil des gâchettes réglable ;
-  - [x] service « dernier appareil utilisé » (`device_changed`), pour les touches affichées (phase 9) ;
+  - [x] service « dernier appareil utilisé » (`device_changed`, avec un délai anti-clignotement), pour les touches affichées (phase 9) ;
+  - [x] gâchettes avec hystérésis (appui 0,4, relâchement 0,3) ; sprint et accroupi en maintien ou en bascule selon l'appareil ;
+  - [x] **préférences du joueur** dans une seule Resource (`PlayerPreferences` : sensibilités de la souris et du stick, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule, intensité de la secousse), appliquées en direct ([TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)) ;
+  - [ ] brancher la secousse de caméra sur `camera_shake_intensity` (après la fusion avec la branche des collisions) ;
   - [ ] roue d'ordres utilisable au stick (avec les ordres) ;
   - [ ] curseur au stick dans la vue tactique (avec la vue tactique) ;
   - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
@@ -252,6 +255,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 ## Phase 9 — Monde vivant et finitions
 
 - Cycle jour/nuit (Sky3D), météo (pluie, brouillard, effet sur la visibilité et la boue).
+- **Le menu d'options expose les préférences du joueur** (`PlayerPreferences` : sensibilités, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule du sprint et de l'accroupi, intensité de la secousse) et les enregistre dans `user://` ; il liste aussi les manettes (choix de la manette, filtre des périphériques fantômes sous Linux).
 - Options graphiques complètes, sauvegarde des réglages, reconfiguration des touches au **clavier, à la souris et à la manette**, avec la détection des conflits. Les touches affichées à l'écran suivent l'appareil utilisé en dernier (icônes de manette ou touches du clavier).
 - Passe de performance et de finition visuelle.
 - Envisager la montée de version vers Godot 4.8.x (ou la suivante).
