@@ -154,12 +154,12 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 
    Le bouclier est fait en deux formes, écu et rondache : le développeur choisit sur les rendus, et la forme de collision suit ce choix. Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md`.
 2. **Les armes en jeu** : l'épée et le bouclier réalistes remplacent les formes simples sur le mannequin, sans changer le combat (les traces de lame et les formes de collision restent pilotées par la simulation).
-3. **Arc et arbalète en formes simples**, en 1re et 3e personne :
-   - **arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées (corps, boucliers, sol, murs) et se récupèrent, munitions limitées ;
-   - **arbalète** : rechargement long, gros dégâts, perce mieux les armures ;
-   - **l'adversaire IA tire aussi**, avec une précision qui dépend de la difficulté ;
-   - **le reste suit les règles du projet** : projectiles simulés dans `_physics_process`, déterministes à la graine, réglages en `.tres`, sons provisoires CC0, poses de tir provisoires (aucune animation d'arc dans les bibliothèques Quaternius).
-   - Coût mesuré avec une volée de 50 flèches.
+3. **Arc et arbalète en formes simples — fait le 13/12/2026** ([TECH §5.6](TECH.md#56-arc-et-arbalète-phase-2b)), en 1re et 3e personne :
+   - [x] **arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées (corps, boucliers, sol, murs) et se récupèrent, munitions limitées ;
+   - [x] **arbalète** : rechargement long, gros dégâts, perce mieux les armures ;
+   - [x] **l'adversaire IA tire aussi**, avec une précision qui dépend de la difficulté ;
+   - [x] **le reste suit les règles du projet** : projectiles simulés dans `_physics_process`, déterministes à la graine, réglages en `.tres`, sons provisoires CC0, poses de tir provisoires (aucune animation d'arc dans les bibliothèques Quaternius).
+   - [x] Coût mesuré avec une volée de 50 flèches.
 4. **Si le quota le permet, préparer le soldat réaliste** : corps MPFB2 (CC0) seul sur le même profil de squelette, animations actuelles rejouées dessus, coût mesuré avec le bench des 150 mannequins. Les armures (génération par IA sur le PC maison) et la validation finale restent en phase 4, après le bench de la phase 3.
 
 **Critères de fin** :
@@ -167,6 +167,8 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - un duel à l'arc ou à l'arbalète contre l'IA est jouable en 1re et 3e personne ;
 - une flèche plantée se ramasse ;
 - les tests passent et le coût de la volée est mesuré.
+
+**Avancement au 13/12/2026** : l'étape 3 (arc et arbalète en formes simples) est faite et mesurée (critères 2 à 4 remplis : duel jouable en 1re et 3e personne, flèche plantée ramassable, coût de la volée de 50 flèches dans [TECH §5.6](TECH.md#56-arc-et-arbalète-phase-2b)). Les étapes 1, 2 et 4 (armes réalistes, personnage) sont menées à part ; la phase 2b n'est pas terminée tant que les armes réalistes ne sont pas en jeu.
 
 ## Phase 3 — Armées et IA (formes simples)
 

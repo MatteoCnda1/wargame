@@ -170,6 +170,22 @@ func test_a_drawn_bow_shoots_an_arrow_that_hits_the_zone_in_front() -> bool:
 	return true
 
 
+func test_an_arrow_of_the_own_army_wounds_and_says_so() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 110)
+	var units := _duel(28.0, Unit.WeaponSlot.BOW, script, 0)
+	var hits: Array = []
+	units[1].hit_received.connect(func(info: HitInfo) -> void: hits.append(info))
+	fx.step(units, 300)
+	check_eq(hits.size(), 1, "a friend in the line of fire is hit")
+	if not hits.is_empty():
+		var info: HitInfo = hits[0]
+		check(info.friendly, "and the hit is flagged friendly")
+		check(info.damage > 0.0, "it hurts all the same")
+		check_eq(info.attacker, units[0], "the shooter is known")
+	_free(units)
+	return true
+
+
 func test_a_short_draw_is_weaker_and_slower_than_a_full_one() -> bool:
 	var results: Array = []
 	for hold: int in [24, 120]:

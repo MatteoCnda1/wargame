@@ -1136,3 +1136,91 @@ func test_write_input_map_is_idempotent_and_safe() -> bool:
 	check(after == before, "running it again gives the very same project.godot")
 	check(not FileAccess.file_exists(path + ".tmp"), "no temporary file is left behind")
 	return true
+
+
+# --- Phase 2b: the bow and the crossbow on the player's inputs ---------------------------------
+
+## A bow in the hands, a trigger held (steady or wobbling over the press threshold, under it but above the release one)
+## and let go at `release_at`: the states of the bow, the highest tension and the arrows loosed.
+func _bow_trigger_run(wobble: bool, ticks: int, release_at: int) -> Dictionary:
+	_release_all()
+	await tree.process_frame
+	ProjectileSystem.reset()
+	var controller := _player()
+	var unit := _unit(controller)
+	unit.equipment.slot = Unit.WeaponSlot.BOW
+	unit.ranged.reset()
+	var units: Array[Unit] = [unit]
+	var loosed: Array[int] = [0]
+	unit.projectile_loosed.connect(func(_index: int, _tension: float, _muzzle: Vector3, _velocity: Vector3) -> void: loosed[0] += 1)
+	var settings := InputSettings.default()
+	var high := settings.trigger_press_threshold + 0.05
+	var low := (settings.trigger_press_threshold + settings.trigger_release_threshold) * 0.5
+	var states: Array[int] = []
+	var peak := 0.0
+	for i: int in ticks:
+		var value := high
+		if wobble:
+			value = high if i % 2 == 0 else low
+		if i >= release_at:
+			value = 0.0
+		_axis(JOY_AXIS_TRIGGER_RIGHT, value)
+		fx.step(units, 1)
+		states.append(unit.ranged.state)
+		peak = maxf(peak, unit.ranged.tension)
+	var result := {"runs": Phase2Fixture.runs(states), "peak": peak, "loosed": loosed[0], "ammo": unit.ranged.ammo_left()}
+	_release_all()
+	unit.free()
+	ProjectileSystem.reset()
+	return result
+
+
+func test_a_wobbling_trigger_keeps_the_draw_of_the_bow() -> bool:
+	var steady := await _bow_trigger_run(false, 220, 130)
+	var wobbling := await _bow_trigger_run(true, 220, 130)
+	check_eq(steady["loosed"], 1, "a steady trigger draws the bow and looses one arrow when let go")
+	check(steady["peak"] >= 0.99, "the bow went to full tension (%.2f)" % steady["peak"])
+	check_eq(wobbling["loosed"], 1, "a trigger wobbling around the threshold still looses exactly one arrow")
+	check(wobbling["peak"] >= 0.99, "and the draw is not undone by the wobble (peak %.2f)" % wobbling["peak"])
+	check_eq(wobbling["runs"], steady["runs"], "the bow goes through the very same states")
+	check_eq(wobbling["ammo"], steady["ammo"], "and spends the same ammunition")
+	return true
+
+
+func test_the_command_carries_the_weapon_and_interact_fields() -> bool:
+	var cmd := UnitCommand.new()
+	cmd.select_weapon = Unit.WeaponSlot.CROSSBOW
+	cmd.interact = true
+	var copy := UnitCommand.from_array(cmd.to_array())
+	check_eq(copy.select_weapon, Unit.WeaponSlot.CROSSBOW, "select_weapon survives the array round trip")
+	check(copy.interact, "interact survives it too")
+	check_eq(copy.to_array(), cmd.to_array(), "the whole command is the same")
+	check_eq(UnitCommand.new().select_weapon, -1, "no weapon change by default")
+	cmd.select_weapon = 9
+	cmd.sanitize()
+	check_eq(cmd.select_weapon, 2, "an out-of-range slot is clamped")
+	return true
+
+
+func test_the_wheel_and_the_dpad_with_rb_change_the_weapon() -> bool:
+	var down := await _command_after(func() -> void: _mouse(MOUSE_BUTTON_WHEEL_DOWN, true))
+	check_eq(down.select_weapon, Unit.WeaponSlot.BOW, "wheel down: next weapon (sword -> bow)")
+	var up := await _command_after(func() -> void: _mouse(MOUSE_BUTTON_WHEEL_UP, true))
+	check_eq(up.select_weapon, Unit.WeaponSlot.CROSSBOW, "wheel up: previous weapon wraps (sword -> crossbow)")
+	var pad := await _command_after(func() -> void:
+		_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+		_button(JOY_BUTTON_DPAD_RIGHT, true))
+	check_eq(pad.select_weapon, Unit.WeaponSlot.BOW, "RB + d-pad right: next weapon")
+	var back := await _command_after(func() -> void:
+		_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+		_button(JOY_BUTTON_DPAD_LEFT, true))
+	check_eq(back.select_weapon, Unit.WeaponSlot.CROSSBOW, "RB + d-pad left: previous weapon")
+	var squads := await _command_after(func() -> void: _button(JOY_BUTTON_DPAD_RIGHT, true))
+	check_eq(squads.select_weapon, -1, "the d-pad alone is the squads': no weapon change")
+	var none := await _command_after(func() -> void: pass)
+	check_eq(none.select_weapon, -1, "nothing pressed, nothing changes")
+	var interact := await _command_after(func() -> void: _key(KEY_E, true))
+	check(interact.interact, "E is interact")
+	var pad_interact := await _command_after(func() -> void: _button(JOY_BUTTON_X, true))
+	check(pad_interact.interact, "X is interact")
+	return true
