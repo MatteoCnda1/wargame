@@ -21,6 +21,7 @@ Ton ordre : carte → modèles 3D → déplacements et actions → sons et musiq
 | 1 | La carte | M |
 | 1b | Rendu de la carte (en partie faite, reprise après la phase 2) | M |
 | 2 | Le joueur (formes simples) | M |
+| 2b | Armes réalistes et tir à l'arc et à l'arbalète (formes simples) | M |
 | 3 | Armées et IA (formes simples) + bench 150 | L |
 | 4 | Pipeline d'assets et vrais soldats | L |
 | 5 | Combat complet (distance, compétences, loot, VFX) | L |
@@ -137,6 +138,35 @@ Reste avant de clore la phase :
 
 **Critères de fin** : un duel contre un adversaire simple est jouable et lisible en 1re comme en 3e personne ; des tests headless couvrent le calcul des dégâts.
 
+## Phase 2b — Armes réalistes et tir (avancée le 13/12/2026)
+
+Décidé avec le développeur le 13/12/2026 : on avance avant la phase 3 ce qui ne risque pas d'être refait.
+- **Les armes** sont des objets fixes, sans squelette ni animation.
+- **Le tir en formes simples** sert à concevoir l'IA, les formations et les ordres de la phase 3 avec des archers déjà présents.
+
+Les personnages réalistes complets restent après le bench de la phase 3.
+
+1. **Armes réalistes du XIVe–XVe siècle**, modélisées par script dans Blender (`tools/blender/`, rejouable) aux dimensions historiques, avec des textures PBR CC0 (bois, acier, cuir) :
+   - **V1** : épée à une main, bouclier, arc long, arbalète, flèches, carreaux et carquois ;
+   - **pavois** (grand bouclier posé de l'arbalétrier) ;
+   - **V2, modèles seuls** (le combat avec ces armes reste en V2) : épée longue, masse, hache, lance, hallebarde.
+
+   Le bouclier est fait en deux formes, écu et rondache : le développeur choisit sur les rendus, et la forme de collision suit ce choix. Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md`.
+2. **Les armes en jeu** : l'épée et le bouclier réalistes remplacent les formes simples sur le mannequin, sans changer le combat (les traces de lame et les formes de collision restent pilotées par la simulation).
+3. **Arc et arbalète en formes simples**, en 1re et 3e personne :
+   - **arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées (corps, boucliers, sol, murs) et se récupèrent, munitions limitées ;
+   - **arbalète** : rechargement long, gros dégâts, perce mieux les armures ;
+   - **l'adversaire IA tire aussi**, avec une précision qui dépend de la difficulté ;
+   - **le reste suit les règles du projet** : projectiles simulés dans `_physics_process`, déterministes à la graine, réglages en `.tres`, sons provisoires CC0, poses de tir provisoires (aucune animation d'arc dans les bibliothèques Quaternius).
+   - Coût mesuré avec une volée de 50 flèches.
+4. **Si le quota le permet, préparer le soldat réaliste** : corps MPFB2 (CC0) seul sur le même profil de squelette, animations actuelles rejouées dessus, coût mesuré avec le bench des 150 mannequins. Les armures (génération par IA sur le PC maison) et la validation finale restent en phase 4, après le bench de la phase 3.
+
+**Critères de fin** :
+- les armes réalistes sont en jeu ;
+- un duel à l'arc ou à l'arbalète contre l'IA est jouable en 1re et 3e personne ;
+- une flèche plantée se ramasse ;
+- les tests passent et le coût de la volée est mesuré.
+
 ## Phase 3 — Armées et IA (formes simples)
 
 **Premières tâches, héritées de la relecture de fin de phase 2** (à faire avant d'ajouter des soldats, dans cet ordre : chacune conditionne la mesure de la suivante) :
@@ -173,7 +203,7 @@ Reste avant de clore la phase :
 - Sur le PC maison : installer Forge (fork Classic), ComfyUI avec CHORD, TRELLIS.2, et vérifier qu'ils tiennent dans 16 Go de VRAM.
 - Mettre Blender à jour (5.x), installer MPFB2 et le skill `cc-blender-skill`.
 - Base humaine MPFB2, rig et retargeting des animations V1 (Quaternius, Mixamo).
-- **Un épéiste complet**, avec 2 variantes d'armure : épée, bouclier, tabard et blason paramétrables par armée.
+- **Un épéiste complet**, avec 2 variantes d'armure (gambison, cotte de mailles, plates) : il reprend les armes de la phase 2b, et le tabard et le blason sont paramétrables par armée. Le corps MPFB2 a peut-être déjà été préparé en phase 2b.
 - Remplacer les formes simples dans la bataille de la phase 3.
 - Créer `assets/LICENSES.md` et le tenir à jour.
 
@@ -181,7 +211,7 @@ Reste avant de clore la phase :
 
 ## Phase 5 — Combat complet
 
-- **Arc et arbalète** : balistique, flèches plantées et récupérables, munitions, tir de l'IA (précision selon la difficulté).
+- **Arc et arbalète** : la mécanique de tir est faite en phase 2b. Restent les vraies animations (Mixamo ou Blender) et les réglages en bataille.
 - Classes archer et arbalétrier : modèles, animations, comportement en escouade.
 - **Compétences V1** ([GDD §4.4](GDD.md#44-compétences-couche-rpg)), armures et types de dégâts.
 - **Loot** : ramasser armes, boucliers et carquois ; inventaire simple.

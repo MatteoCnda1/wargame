@@ -67,6 +67,8 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 | V2 | Épée longue à deux mains, masse, hache, lance, hallebarde |
 | Plus tard | Pique contre la cavalerie, armes de siège |
 
+Les modèles réalistes des armes V1 et V2 et du pavois sont faits dès la phase 2b (décision du 13/12/2026). Le combat avec les armes V2 reste pour la V2. Le bouclier de l'épéiste est modélisé en écu et en rondache, et le développeur choisit sur les rendus.
+
 | Armure | Protection | Coût |
 |---|---|---|
 | Gambison (tissu matelassé) | Faible, bonne contre le contondant | Aucun |
