@@ -60,18 +60,29 @@ func _unit(script: UnitController = null, manual: bool = true) -> Unit:
 func test_inputmap_uses_physical_keys() -> bool:
 	for action: String in ACTION_KEYS:
 		check(InputMap.has_action(action), "action %s exists" % action)
-		var events := InputMap.action_get_events(action)
-		check_eq(events.size(), 1, "%s has one binding" % action)
-		var key := events[0] as InputEventKey
+		# One keyboard key per action (the gamepad bindings are checked in test_phase3_input).
+		var keys: Array[InputEventKey] = []
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventKey:
+				keys.append(event as InputEventKey)
+		check_eq(keys.size(), 1, "%s has one key binding" % action)
+		var key: InputEventKey = keys[0] if not keys.is_empty() else null
 		check(key != null, "%s is a key" % action)
 		if key != null:
 			check_eq(key.physical_keycode, ACTION_KEYS[action], "%s is bound to a physical key" % action)
 			check_eq(key.keycode, 0 as Key, "%s does not depend on the layout (AZERTY ZQSD = physical WASD)" % action)
-	var attack := InputMap.action_get_events("attack")[0] as InputEventMouseButton
-	var block := InputMap.action_get_events("block")[0] as InputEventMouseButton
+	var attack := _first_mouse_button("attack")
+	var block := _first_mouse_button("block")
 	check_eq(attack.button_index, MOUSE_BUTTON_LEFT, "attack = left click")
 	check_eq(block.button_index, MOUSE_BUTTON_RIGHT, "block = right click")
 	return true
+
+
+func _first_mouse_button(action: String) -> InputEventMouseButton:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventMouseButton:
+			return event as InputEventMouseButton
+	return null
 
 
 func test_physics_layers_are_named() -> bool:
