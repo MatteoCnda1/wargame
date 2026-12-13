@@ -50,8 +50,8 @@ if has sheets; then
 	done
 fi
 if has row; then
-	WEAPON_MODE=row capture row 1
-	sheet "$WORK/row" "$OUT/row.jpg" --views 1 --cols 1 --width 2600 --title "Toutes les armes, à côté du mannequin (1 m = la taille du mannequin, 1,8 m)"
+	WEAPON_MODE=row capture row 2
+	sheet "$WORK/row" "$OUT/row.jpg" --views 2 --cols 1 --width 2600 --title "Toutes les armes à côté du mannequin (en haut : mannequin, épées, masse, hache, boucliers ; en bas : arc, arbalète, munitions, hastes)"
 	echo "row"
 fi
 if has close; then

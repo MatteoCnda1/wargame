@@ -152,7 +152,15 @@ func _studio_panorama() -> Texture2D:
 
 func _load_weapon(weapon_id: String) -> Node3D:
 	var scene := load("res://assets/models/weapons/%s/%s.tscn" % [weapon_id, weapon_id]) as PackedScene
-	return scene.instantiate() as Node3D
+	var weapon := scene.instantiate() as Node3D
+	# The stage shows the finest level whatever the distance: an object that appears with the camera inside the hysteresis
+	# margin of two levels (7.6 to 8.4 m for a polearm) is hidden by both until the camera moves.
+	if weapon is WeaponModel:
+		var model := weapon as WeaponModel
+		model.lod(0).visibility_range_end = 0.0
+		model.lod(1).visible = false
+		model.lod(2).visible = false
+	return weapon
 
 
 ## Pose of display of a weapon (rotation of the model so that it stands or lies as it would on a rack).
@@ -275,6 +283,7 @@ func _setup_row(moving: bool) -> void:
 		var width: float = maxf(_world_bounds(holder).size.x, _world_bounds(holder).size.z) + 0.34
 		holder.position = Vector3(cursor + width * 0.5, 0, 0)
 		cursor += width
+		print("WEAPON_ROW %s x=%.2f height=%.2f" % [weapon_id, holder.position.x, _world_bounds(holder).size.y])
 		if moving:
 			_spinners.append(holder)
 	_row_width = cursor
@@ -302,8 +311,9 @@ func _move_dolly() -> void:
 
 
 func _setup_bow() -> void:
-	var rest := _place("longbow", Vector3(-0.8, 0, 0))
-	var drawn := _place("longbow", Vector3(0.8, 0, 0))
+	# Side by side along the shooting direction, so that the side view (from +X) does not stack them.
+	var rest := _place("longbow", Vector3(0, 0, -1.15))
+	var drawn := _place("longbow", Vector3(0, 0, 0.35))
 	var bow := drawn.get_child(0) as WeaponModel
 	bow.set_blend(&"drawn_71cm", 1.0)
 	# The arrow of the drawn bow: its nock on the drawn string, pointing at the arrow rest on the hand (the arrow flies along its +Z).
@@ -313,13 +323,13 @@ func _setup_bow() -> void:
 	var rest_point: Marker3D = bow.marker(&"ArrowRest")
 	var direction: Vector3 = (rest_point.global_position - nock.global_position).normalized()
 	arrow.global_transform = Transform3D(Basis.looking_at(-direction, Vector3.UP), nock.global_position)
-	var centre: Vector3 = Vector3(0.0, bow.global_position.y + 0.95, 0.0)
+	var rest_grip: Vector3 = ((rest.get_child(0) as WeaponModel).marker(&"Grip") as Marker3D).global_position
+	var centre: Vector3 = Vector3(0.0, rest_grip.y, (rest_grip.z + (bow.marker(&"Grip") as Marker3D).global_position.z) * 0.5 - 0.25)
 	_views.append(_orbit(centre, 5.4, 90.0, 3.0, 30.0))
 	_views.append(_orbit(centre, 5.4, 55.0, 10.0, 30.0))
 	_views.append(_orbit(centre, 5.4, -40.0, 8.0, 30.0))
 	var grip_at: Vector3 = (bow.marker(&"Grip") as Marker3D).global_position
 	_views.append(_orbit(grip_at + Vector3(0.0, 0.0, -0.35), 1.7, 135.0, 12.0, 30.0))
-	rest.name = "BowRest"
 
 
 func _setup_crossbow() -> void:
