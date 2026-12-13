@@ -51,6 +51,10 @@ class Body extends RefCounted:
 	var step_z: float = 0.0
 	var total_x: float = 0.0
 	var total_z: float = 0.0
+	# False until the shield geometry and the mass are worked out (only for the units that have a pair).
+	var ready: bool = false
+	# Moved by the previous pass of the solver (every body counts as moved in the first pass).
+	var dirty: bool = true
 
 
 ## What the closest approach of two shapes says: `penetration` (metres, positive when they overlap), the unit
@@ -65,8 +69,13 @@ static var _units: Array[Unit] = []
 static var _order_dirty: bool = false
 static var _bodies: Array[Body] = []
 static var _count: int = 0
-static var _head: Dictionary = {}
+## Cells of the grid hashed into a fixed table (a collision only adds a candidate pair: the distance test decides).
+const _TABLE_SIZE: int = 1024
+static var _table: PackedInt32Array = PackedInt32Array()
 static var _next: PackedInt32Array = PackedInt32Array()
+static var _stamp: PackedInt32Array = PackedInt32Array()
+static var _stamp_id: int = 0
+static var _candidates: PackedInt32Array = PackedInt32Array()
 static var _pairs: PackedInt32Array = PackedInt32Array()
 static var _clash_until: Dictionary = {}
 ## Pair key -> last tick at which the two shields were touching (a clash needs them to have been apart before).
@@ -111,6 +120,7 @@ static func solve() -> void:
 		if _count > 1:
 			_find_pairs()
 			if not _pairs.is_empty():
+				_prepare_pairs()
 				_separate()
 				_apply()
 				_clashes()
@@ -136,9 +146,12 @@ static func _gather() -> void:
 		_count += 1
 
 
+## The cheap part, for every unit at every round: where it is, how fast, and how far its reach goes (a bound that
+## needs no trigonometry: the shield is at the same distance from the body whichever way the unit looks).
 static func _fill(body: Body, unit: Unit) -> void:
 	var stats := unit.stats
 	var position := unit.global_position
+	var velocity := unit.velocity
 	body.unit = unit
 	body.id = unit.unit_id
 	body.x = position.x
@@ -146,19 +159,33 @@ static func _fill(body: Body, unit: Unit) -> void:
 	body.radius = stats.radius
 	body.y_low = position.y
 	body.y_high = position.y + (stats.crouch_height if unit.locomotion.is_crouching else stats.stand_height)
-	body.vx = unit.velocity.x
-	body.vz = unit.velocity.z
-	body.mass = stats.body_mass + (unit.equipment.armor.mass if unit.equipment.armor != null else 0.0)
-	body.mass = maxf(body.mass, 1.0)
+	body.vx = velocity.x
+	body.vz = velocity.z
 	body.reach = body.radius
 	body.step_x = 0.0
 	body.step_z = 0.0
 	body.total_x = 0.0
 	body.total_z = 0.0
+	body.ready = false
+	body.dirty = true
 	var solid := unit.solid
 	body.has_shield = solid.has_shield
+	if body.has_shield:
+		var offset_x := solid.position.x
+		var offset_z := solid.position.z
+		body.reach = maxf(body.radius, sqrt(offset_x * offset_x + offset_z * offset_z) + solid.half_width + solid.max_half_depth())
+
+
+## The rest, for the units that have a pair: the mass and the footprint of the shield on the ground.
+static func _prepare(body: Body) -> void:
+	body.ready = true
+	var unit := body.unit
+	var stats := unit.stats
+	body.mass = stats.body_mass + (unit.equipment.armor.mass if unit.equipment.armor != null else 0.0)
+	body.mass = maxf(body.mass, 1.0)
 	if not body.has_shield:
 		return
+	var solid := unit.solid
 	solid.footprint(_footprint)
 	var yaw := unit.look_yaw
 	# The unit looks along -Z when its yaw is 0, turning to the left when it grows: its right is (cos, -sin) and its
@@ -178,63 +205,70 @@ static func _fill(body: Body, unit: Unit) -> void:
 	body.face_z = right_z * -_footprint[3] + forward_z * _footprint[2]
 	body.half_length = _footprint[4]
 	body.half_depth = _footprint[5]
-	var middle := position.y + solid.position.y
+	var middle := body.y_low + solid.position.y
 	var half_high := solid.half_height * cos(deg_to_rad(solid.pitch_degrees)) + 0.03
 	body.shield_low = middle - half_high
 	body.shield_high = middle + half_high
-	body.reach = maxf(body.radius, sqrt(body.shield_x * body.shield_x + body.shield_z * body.shield_z) + body.half_length + body.half_depth)
 
 
-## Fills `_pairs` with the (i, j) of the units whose reach overlaps, i < j, in a fixed order.
+static func _prepare_pairs() -> void:
+	for k: int in (_pairs.size() >> 1):
+		var a := _bodies[_pairs[k * 2]]
+		if not a.ready:
+			_prepare(a)
+		var b := _bodies[_pairs[k * 2 + 1]]
+		if not b.ready:
+			_prepare(b)
+
+
+## Fills `_pairs` with the (i, j) of the units whose reach overlaps, i < j, in a fixed order: by i, then by j.
 static func _find_pairs() -> void:
 	_pairs.clear()
-	_head.clear()
+	if _table.size() != _TABLE_SIZE:
+		_table.resize(_TABLE_SIZE)
+	_table.fill(_NO_PAIR)
 	if _next.size() < _count:
 		_next.resize(_count + 64)
+	if _stamp.size() < _count:
+		_stamp.resize(_count + 64)
 	var inverse := 1.0 / maxf(rules.cell_size, 0.5)
 	for i: int in _count:
 		var body := _bodies[i]
-		var key := _cell_key(floori(body.x * inverse), floori(body.z * inverse))
-		_next[i] = _head.get(key, _NO_PAIR)
-		_head[key] = i
+		var cell := _cell_hash(floori(body.x * inverse), floori(body.z * inverse))
+		_next[i] = _table[cell]
+		_table[cell] = i
 	for i: int in _count:
 		var body := _bodies[i]
-		var cx := floori(body.x * inverse)
-		var cz := floori(body.z * inverse)
+		var cx := floori(body.x * inverse) - 1
+		var cz := floori(body.z * inverse) - 1
+		_stamp_id += 1
+		if _stamp_id > 1000000000:
+			_stamp.fill(0)
+			_stamp_id = 1
+		_candidates.clear()
 		for dx: int in 3:
 			for dz: int in 3:
-				var j: int = _head.get(_cell_key(cx + dx - 1, cz + dz - 1), _NO_PAIR)
+				var j: int = _table[_cell_hash(cx + dx, cz + dz)]
 				while j != _NO_PAIR:
-					if j > i:
+					if j > i and _stamp[j] != _stamp_id:
+						_stamp[j] = _stamp_id # a cell can be reached twice when two cells share a slot of the table
 						var other := _bodies[j]
 						var gap := body.reach + other.reach
 						var ox := other.x - body.x
 						var oz := other.z - body.z
 						if ox * ox + oz * oz < gap * gap:
-							_pairs.append(i)
-							_pairs.append(j)
+							_candidates.append(j)
 					j = _next[j]
-	_sort_pairs()
+		if not _candidates.is_empty():
+			if _candidates.size() > 1:
+				_candidates.sort() # the order of the pairs never depends on the grid
+			for j: int in _candidates:
+				_pairs.append(i)
+				_pairs.append(j)
 
 
-static func _cell_key(cx: int, cz: int) -> int:
-	return (cx + 32768) * 65536 + (cz + 32768)
-
-
-## The cells give the pairs in an order that does not depend on anything but the sorted units; sorting them by
-## (i, j) makes it the plain lexicographic one, whatever the grid.
-static func _sort_pairs() -> void:
-	var count := (_pairs.size() >> 1)
-	if count < 2:
-		return
-	var keys := PackedInt64Array()
-	keys.resize(count)
-	for k: int in count:
-		keys[k] = (int(_pairs[k * 2]) << 20) | int(_pairs[k * 2 + 1])
-	keys.sort()
-	for k: int in count:
-		_pairs[k * 2] = int(keys[k] >> 20)
-		_pairs[k * 2 + 1] = int(keys[k] & 0xFFFFF)
+static func _cell_hash(cx: int, cz: int) -> int:
+	return ((cx * 73856093) ^ (cz * 19349663)) & (_TABLE_SIZE - 1)
 
 
 static func _separate() -> void:
@@ -244,6 +278,8 @@ static func _separate() -> void:
 		for k: int in (_pairs.size() >> 1):
 			var a := _bodies[_pairs[k * 2]]
 			var b := _bodies[_pairs[k * 2 + 1]]
+			if not a.dirty and not b.dirty:
+				continue # neither moved since this pair was last looked at: the answer is the same
 			var touch := _touch(a, b)
 			if touch == Touch.NONE:
 				continue
@@ -263,6 +299,7 @@ static func _separate() -> void:
 			break
 		for i: int in _count:
 			var body := _bodies[i]
+			body.dirty = body.step_x != 0.0 or body.step_z != 0.0
 			body.x += body.step_x
 			body.z += body.step_z
 			body.total_x += body.step_x
@@ -275,14 +312,19 @@ static func _apply() -> void:
 	var limit := rules.max_correction
 	for i: int in _count:
 		var body := _bodies[i]
-		var length_squared := body.total_x * body.total_x + body.total_z * body.total_z
-		if length_squared < 0.0000001:
+		if body.total_x == 0.0 and body.total_z == 0.0:
 			continue
-		var scale := 1.0
-		if length_squared > limit * limit:
-			scale = limit / sqrt(length_squared)
-		move_on_floor(body.unit, Vector3(body.total_x * scale, 0.0, body.total_z * scale))
-		body.unit.locomotion.displaced = true
+		var length_squared := body.total_x * body.total_x + body.total_z * body.total_z
+		if length_squared >= 0.0000001:
+			var scale := 1.0
+			if length_squared > limit * limit:
+				scale = limit / sqrt(length_squared)
+			move_on_floor(body.unit, Vector3(body.total_x * scale, 0.0, body.total_z * scale))
+			body.unit.locomotion.displaced = true
+		# Where the unit really is now (a wall may have stopped it).
+		var position := body.unit.global_position
+		body.x = position.x
+		body.z = position.z
 
 
 ## Moves a unit by a horizontal `motion` (metres) the way the ground goes: on a slope the motion is tilted into the
@@ -303,20 +345,22 @@ static func move_on_floor(unit: Unit, motion: Vector3) -> void:
 ## Shield against shield, at the end of the round (after the units were moved apart): who meets whom at what speed.
 static func _clashes() -> void:
 	var now := CombatResolver.tick
+	var gap_limit := rules.clash_gap
 	for k: int in (_pairs.size() >> 1):
 		var a := _bodies[_pairs[k * 2]]
 		var b := _bodies[_pairs[k * 2 + 1]]
 		if not a.has_shield or not b.has_shield:
 			continue
-		# Where the shields are now, after the correction of the round.
-		a.x = a.unit.global_position.x
-		a.z = a.unit.global_position.z
-		b.x = b.unit.global_position.x
-		b.z = b.unit.global_position.z
+		# Far from each other (the positions are those after the correction of the round): nothing to look at.
+		var reach_sum := a.reach + b.reach + gap_limit
+		var dx := b.x - a.x
+		var dz := b.z - a.z
+		if dx * dx + dz * dz > reach_sum * reach_sum:
+			continue
 		if a.shield_low > b.shield_high or b.shield_low > a.shield_high:
 			continue
 		var distance := _segment_distance(a, b)
-		if distance > a.half_depth + b.half_depth + rules.clash_gap:
+		if distance > a.half_depth + b.half_depth + gap_limit:
 			continue
 		var key := (a.id << 20) | (b.id & 0xFFFFF)
 		# A clash is the moment two shields MEET, not a state: the pair must have been apart for
@@ -372,7 +416,12 @@ static func _touch(a: Body, b: Body) -> Touch:
 	var body_overlap := minf(a.y_high, b.y_high) - maxf(a.y_low, b.y_low) >= min_overlap
 	var dx := b.x - a.x
 	var dz := b.z - a.z
-	var distance := sqrt(dx * dx + dz * dz)
+	var centres_squared := dx * dx + dz * dz
+	var reach_sum := a.reach + b.reach + 0.001
+	if centres_squared > reach_sum * reach_sum:
+		_pen = 0.0 # out of reach of each other (the reach of a body bounds everything solid on it)
+		return Touch.NONE
+	var distance := sqrt(centres_squared)
 	var bx := 0.0
 	var bz := 0.0
 	if body_overlap:
@@ -385,7 +434,8 @@ static func _touch(a: Body, b: Body) -> Touch:
 				bz = dz / distance
 			else:
 				bx = 1.0 # exactly on top of each other: the lower unit id goes the way of -x
-	if a.has_shield and minf(a.shield_high, b.y_high) - maxf(a.shield_low, b.y_low) >= min_overlap:
+	if a.has_shield and minf(a.shield_high, b.y_high) - maxf(a.shield_low, b.y_low) >= min_overlap \
+			and _near(b.x - a.x - a.shield_x, b.z - a.z - a.shield_z, a.half_length + a.half_depth + b.radius):
 		# The body of `b` against the shield of `a`.
 		var from_x := a.x + a.shield_x
 		var from_z := a.z + a.shield_z
@@ -405,7 +455,8 @@ static func _touch(a: Body, b: Body) -> Touch:
 				bz = dz / distance
 			else:
 				bx = 1.0
-	if b.has_shield and minf(b.shield_high, a.y_high) - maxf(b.shield_low, a.y_low) >= min_overlap:
+	if b.has_shield and minf(b.shield_high, a.y_high) - maxf(b.shield_low, a.y_low) >= min_overlap \
+			and _near(a.x - b.x - b.shield_x, a.z - b.z - b.shield_z, b.half_length + b.half_depth + a.radius):
 		var from_x := b.x + b.shield_x
 		var from_z := b.z + b.shield_z
 		_closest_on_segment(a.x, a.z, from_x, from_z, b.tangent_x, b.tangent_z, b.half_length)
@@ -424,7 +475,8 @@ static func _touch(a: Body, b: Body) -> Touch:
 				bz = dz / distance
 			else:
 				bx = 1.0
-	if a.has_shield and b.has_shield and minf(a.shield_high, b.shield_high) - maxf(a.shield_low, b.shield_low) >= min_overlap:
+	if a.has_shield and b.has_shield and minf(a.shield_high, b.shield_high) - maxf(a.shield_low, b.shield_low) >= min_overlap \
+			and _near(b.x + b.shield_x - a.x - a.shield_x, b.z + b.shield_z - a.z - a.shield_z, a.half_length + b.half_length + a.half_depth + b.half_depth):
 		var gap := _segment_distance(a, b)
 		var pen := a.half_depth + b.half_depth - gap
 		if pen > best:
@@ -436,6 +488,12 @@ static func _touch(a: Body, b: Body) -> Touch:
 	_nx = bx
 	_nz = bz
 	return touch
+
+
+## True when the vector (x, z) is shorter than `limit` (plus a hair): a cheap test before the exact ones.
+static func _near(x: float, z: float, limit: float) -> bool:
+	var reach := limit + 0.001
+	return x * x + z * z <= reach * reach
 
 
 ## Distance between the two shield segments (horizontal). Leaves in `_nx`, `_nz` the unit vector from the shield of

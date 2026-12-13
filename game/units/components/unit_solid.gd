@@ -23,6 +23,8 @@ var _shield: ShieldData
 var _aim_position: Vector3 = Vector3.ZERO
 var _aim_yaw: float = 0.0
 var _aim_pitch: float = 0.0
+var _aimed_state: int = -1
+var _aimed_crouching: bool = false
 
 
 func setup(owner_unit: Unit) -> void:
@@ -42,6 +44,7 @@ func reset() -> void:
 func _refresh() -> void:
 	_shield = unit.equipment.shield
 	has_shield = _shield != null
+	_aimed_state = -1 # the pose has to be worked out again
 	stance = _shield.stance if has_shield and _shield.stance != null else DEFAULT_STANCE
 	if has_shield:
 		half_width = maxf(_shield.width, 0.05) * 0.5
@@ -54,9 +57,14 @@ func update() -> void:
 		_refresh()
 	if not has_shield:
 		return
+	var state := unit.combat.state
+	var crouching := unit.locomotion.is_crouching
+	if state == _aimed_state and crouching == _aimed_crouching and state != Unit.CombatState.BLOCK_IMPACT \
+			and position == _aim_position and yaw_degrees == _aim_yaw and pitch_degrees == _aim_pitch:
+		return # already there, and nothing that decides the pose has changed: most units, most ticks
+	_aimed_state = state
+	_aimed_crouching = crouching
 	_aim()
-	if position == _aim_position and yaw_degrees == _aim_yaw and pitch_degrees == _aim_pitch:
-		return # already there: most units, most ticks
 	position = position.move_toward(_aim_position, stance.move_per_tick)
 	yaw_degrees = move_toward(yaw_degrees, _aim_yaw, stance.turn_per_tick_degrees)
 	pitch_degrees = move_toward(pitch_degrees, _aim_pitch, stance.turn_per_tick_degrees)
@@ -104,3 +112,8 @@ func footprint(out: PackedFloat32Array) -> void:
 	out[3] = sin(yaw)
 	out[4] = half_width
 	out[5] = stance.thickness * 0.5 + stance.tilt_depth_share * half_height * absf(sin(deg_to_rad(pitch_degrees)))
+
+
+## An upper bound of the half depth of the footprint (the tilt of the disc adds at most `tilt_depth_share` of the half height).
+func max_half_depth() -> float:
+	return stance.thickness * 0.5 + stance.tilt_depth_share * half_height

@@ -73,22 +73,19 @@ static func queue_hit(hit: PendingHit) -> void:
 
 ## Closes the current round: resolves the queued hits and moves the global tick forward.
 static func end_tick() -> void:
-	if _queue.is_empty():
-		UnitContacts.solve()
-		tick += 1
-		return
 	var started_usec := Time.get_ticks_usec() if Unit.profiling else 0
-	var hits: Array[PendingHit] = []
-	for hit: PendingHit in _queue:
-		# A unit freed since the blow was detected: the comparator only sees live units.
-		if is_instance_valid(hit.attacker) and is_instance_valid(hit.target):
-			hits.append(hit)
-	_queue = []
-	hits.sort_custom(_before)
-	for hit: PendingHit in hits:
-		var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
-		if info != null:
-			hit.attacker.hit_landed.emit(info)
+	if not _queue.is_empty():
+		var hits: Array[PendingHit] = []
+		for hit: PendingHit in _queue:
+			# A unit freed since the blow was detected: the comparator only sees live units.
+			if is_instance_valid(hit.attacker) and is_instance_valid(hit.target):
+				hits.append(hit)
+		_queue = []
+		hits.sort_custom(_before)
+		for hit: PendingHit in hits:
+			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
+			if info != null:
+				hit.attacker.hit_landed.emit(info)
 	UnitContacts.solve()
 	tick += 1
 	if Unit.profiling:
