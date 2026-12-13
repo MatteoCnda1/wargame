@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/map_view/map_tour.gd" id="1_tour"]
+[ext_resource type="PackedScene" path="res://maps/battle_01/battle_01.tscn" id="2_map"]
+
+[node name="Phase1bReferenceTour" type="Node3D"]
+script = ExtResource("1_tour")
+map_scene = ExtResource("2_map")
+ground_relative = true
+settle_frames = 90
+viewpoints = PackedVector3Array(-60, 55, 330, 0, 0, 0, 10, 2, 150, 60, 1.2, 100, 262, 2.5, 5, 296, 0.3, 50, -300, 3, 95, -365, 1.5, 105, -150, 22, -150, -100, 12, -300)

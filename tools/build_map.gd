@@ -158,9 +158,13 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 	terrain.region_size = layout.region_size as Terrain3D.RegionSize
 	terrain.vertex_spacing = 1.0
 	terrain.assets = _make_assets(scatter)
-	terrain.material = _make_material()
+	var ground := layout.ground if layout.ground != null else GroundStyle.new()
+	terrain.material = _make_material(ground)
 	root.add_child(terrain)
 	await process_frame
+	# The shader exists once the material is in a Terrain3D in the tree: its
+	# parameters set before that are lost (the saved file keeps none of them).
+	_tune_material(terrain.material, ground)
 	var half := layout.half_size()
 	terrain.data.import_images([height_img, control_img, color_img], Vector3(-half, 0.0, -half), 0.0, 1.0)
 	for id in scatter.batches.size():
@@ -571,17 +575,30 @@ func _texture_average_colors() -> PackedColorArray:
 	return colors
 
 
-func _make_material() -> Terrain3DMaterial:
+func _make_material(ground: GroundStyle) -> Terrain3DMaterial:
 	var material := Terrain3DMaterial.new()
 	# Noise hills beyond the map edges so the horizon is not empty (no collision there).
 	material.world_background = Terrain3DMaterial.NOISE
 	material.auto_shader_enabled = false
 	material.macro_variation_enabled = true
 	material.projection_enabled = true
-	material.set_shader_param("blend_sharpness", 0.6)
-	material.set_shader_param("world_noise_height", 70.0)
-	material.set_shader_param("world_noise_scale", 4.0)
+	material.dual_scaling_enabled = ground.dual_scaling
 	return material
+
+
+## The textures repeat: macro colour variation (two noises) hides it close up,
+## dual scaling at a distance, a sharper height blend breaks the transitions.
+func _tune_material(material: Terrain3DMaterial, ground: GroundStyle) -> void:
+	material.set_shader_param("blend_sharpness", ground.blend_sharpness)
+	material.set_shader_param("macro_variation1", ground.macro_variation_1)
+	material.set_shader_param("macro_variation2", ground.macro_variation_2)
+	material.set_shader_param("noise1_scale", ground.macro_scale_1)
+	material.set_shader_param("noise2_scale", ground.macro_scale_2)
+	material.set_shader_param("macro_variation_slope", ground.macro_slope)
+	material.set_shader_param("dual_scale_texture", ground.dual_scale_texture)
+	material.set_shader_param("dual_scale_near", ground.dual_scale_near)
+	material.set_shader_param("dual_scale_far", ground.dual_scale_far)
+	material.set_shader_param("dual_scale_reduction", ground.dual_scale_reduction)
 
 
 func _clear_dir(dir: String) -> void:
