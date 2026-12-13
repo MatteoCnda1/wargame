@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_a8rro"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/iron_albedo.jpg" id="2_4ul8e"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/iron_normal.jpg" id="3_csd5r"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/iron_orm.jpg" id="4_0ng3y"]
+
+[resource]
+resource_name = "iron"
+render_priority = 0
+shader = ExtResource("1_a8rro")
+shader_parameter/ao_strength = null
+shader_parameter/edge_color = Color(0.5, 0.5, 0.5, 1)
+shader_parameter/edge_strength = 0.8
+shader_parameter/edge_roughness = 0.3
+shader_parameter/edge_metallic = 1.0
+shader_parameter/dirt_color = Color(0.05, 0.04, 0.035, 1)
+shader_parameter/dirt_strength = 0.7
+shader_parameter/dirt_roughness = 0.75
+shader_parameter/dirt_metal_loss = 0.4
+shader_parameter/albedo_tex = ExtResource("2_4ul8e")
+shader_parameter/normal_tex = ExtResource("3_csd5r")
+shader_parameter/orm_tex = ExtResource("4_0ng3y")
+shader_parameter/tint = Color(0.82, 0.8, 0.78, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = 0.9
+shader_parameter/metallic_scale = null

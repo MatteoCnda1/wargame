@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_tsmo4"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/steel_albedo.jpg" id="2_lpq20"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/steel_normal.jpg" id="3_f5pxf"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/steel_orm.jpg" id="4_2pddt"]
+
+[resource]
+resource_name = "steel"
+render_priority = 0
+shader = ExtResource("1_tsmo4")
+shader_parameter/ao_strength = null
+shader_parameter/edge_color = Color(0.86, 0.86, 0.84, 1)
+shader_parameter/edge_strength = 0.95
+shader_parameter/edge_roughness = 0.2
+shader_parameter/edge_metallic = 1.0
+shader_parameter/dirt_color = Color(0.09, 0.075, 0.06, 1)
+shader_parameter/dirt_strength = 0.65
+shader_parameter/dirt_roughness = 0.65
+shader_parameter/dirt_metal_loss = 0.45
+shader_parameter/albedo_tex = ExtResource("2_lpq20")
+shader_parameter/normal_tex = ExtResource("3_f5pxf")
+shader_parameter/orm_tex = ExtResource("4_2pddt")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = 0.85
+shader_parameter/metallic_scale = null

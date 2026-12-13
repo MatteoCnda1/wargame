@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_i73mr"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/leather_tan_albedo.jpg" id="2_es7x8"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/leather_tan_normal.jpg" id="3_nptiw"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/leather_tan_orm.jpg" id="4_ae3hh"]
+
+[resource]
+resource_name = "leather_tan"
+render_priority = 0
+shader = ExtResource("1_i73mr")
+shader_parameter/ao_strength = null
+shader_parameter/edge_color = Color(0.66, 0.48, 0.32, 1)
+shader_parameter/edge_strength = 0.7
+shader_parameter/edge_roughness = 0.45
+shader_parameter/edge_metallic = 0.0
+shader_parameter/dirt_color = Color(0.1, 0.07, 0.045, 1)
+shader_parameter/dirt_strength = 0.75
+shader_parameter/dirt_roughness = 0.85
+shader_parameter/dirt_metal_loss = 0.0
+shader_parameter/albedo_tex = ExtResource("2_es7x8")
+shader_parameter/normal_tex = ExtResource("3_nptiw")
+shader_parameter/orm_tex = ExtResource("4_ae3hh")
+shader_parameter/tint = Color(0.95, 0.9, 0.85, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = null
+shader_parameter/metallic_scale = null

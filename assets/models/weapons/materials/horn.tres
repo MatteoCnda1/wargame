@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/weapon_surface.gdshader" id="1_5vqvj"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/horn_albedo.jpg" id="2_3dn7l"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/horn_normal.jpg" id="3_v7nrf"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/horn_orm.jpg" id="4_jqvgl"]
+
+[resource]
+resource_name = "horn"
+render_priority = 0
+shader = ExtResource("1_5vqvj")
+shader_parameter/ao_strength = null
+shader_parameter/edge_color = Color(0.96, 0.92, 0.8, 1)
+shader_parameter/edge_strength = 0.4
+shader_parameter/edge_roughness = 0.3
+shader_parameter/edge_metallic = 0.0
+shader_parameter/dirt_color = Color(0.22, 0.17, 0.1, 1)
+shader_parameter/dirt_strength = 0.5
+shader_parameter/dirt_roughness = null
+shader_parameter/dirt_metal_loss = 0.0
+shader_parameter/albedo_tex = ExtResource("2_3dn7l")
+shader_parameter/normal_tex = ExtResource("3_v7nrf")
+shader_parameter/orm_tex = ExtResource("4_jqvgl")
+shader_parameter/tint = Color(1, 0.98, 0.9, 1)
+shader_parameter/normal_strength = null
+shader_parameter/roughness_scale = 0.5
+shader_parameter/metallic_scale = null
