@@ -14,13 +14,13 @@ extends Resource
 @export var clip_state: StringName = &""
 ## Torso lean away from the blow, in degrees, spread over the spine (a pull back when the blow comes
 ## from the front).
-@export_range(0.0, 30.0) var lean_degrees: float = 6.0
+@export_range(0.0, 45.0) var lean_degrees: float = 6.0
 ## Torso twist, in degrees, turning the chest away from the blow (a side blow only).
-@export_range(0.0, 30.0) var twist_degrees: float = 0.0
+@export_range(0.0, 45.0) var twist_degrees: float = 0.0
 ## Extra snap of the neck and the head along the blow.
-@export_range(0.0, 40.0) var head_degrees: float = 4.0
+@export_range(0.0, 60.0) var head_degrees: float = 4.0
 ## The shield arm is driven back along the blow (a parry); degrees at the shoulder.
-@export_range(0.0, 40.0) var arm_degrees: float = 0.0
+@export_range(0.0, 60.0) var arm_degrees: float = 0.0
 ## Time to reach the full push, the time it is held and the time it takes to let go (seconds).
 @export var rise_seconds: float = 0.05
 @export var hold_seconds: float = 0.04

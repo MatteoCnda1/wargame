@@ -112,6 +112,8 @@ var _blade_start: int = 0
 var _blade_dir: Vector3 = Vector3.ZERO
 var _blade_point: Vector3 = Vector3.ZERO
 var _weapon_base: Transform3D = Transform3D.IDENTITY
+## True while _process has the sword socket shifted from its bone (blade stop and rebound).
+var _blade_shifted: bool = false
 var _jump_until: int = 0
 var _land_until: int = 0
 var _twist_value: float = 0.0
@@ -721,8 +723,9 @@ func _on_hit_landed(info: HitInfo) -> void:
 	var toward_me: Vector3 = global_position - info.target.global_position
 	var reaction: HitReaction = _react(role, info, toward_me, Vector3.ZERO)
 	if reaction != null and (reaction.blade_stop_seconds > 0.0 or reaction.blade_rebound > 0.0):
+		# The way the blade was travelling (a chop comes down: the blade must stop on the shield, not slide
+		# through it, so the height of the blow counts).
 		var blow: Vector3 = info.direction
-		blow.y = 0.0
 		if blow.length() < 0.1:
 			blow = -toward_me
 			blow.y = 0.0
@@ -974,6 +977,11 @@ func advance_pose() -> void:
 
 func _step() -> void:
 	_tick += 1
+	if _blade_shifted:
+		# The blade stop and rebound are drawn per frame by _process; whatever the animation level (a pose
+		# evaluated one tick in four, or never), the simulation reads the blade of the pose, not the shifted one.
+		_weapon_socket.transform = _weapon_base
+		_blade_shifted = false
 	if _ragdoll != Ragdoll.NONE:
 		_ragdoll_step()
 		return
@@ -1432,6 +1440,7 @@ func _process(_delta: float) -> void:
 	if age < reaction.rebound_seconds:
 		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
 	_weapon_socket.global_position += offset
+	_blade_shifted = true
 
 
 # ---------------------------------------------------------------- body motion

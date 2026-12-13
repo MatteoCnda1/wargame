@@ -69,6 +69,8 @@ static var _head: Dictionary = {}
 static var _next: PackedInt32Array = PackedInt32Array()
 static var _pairs: PackedInt32Array = PackedInt32Array()
 static var _clash_until: Dictionary = {}
+## Pair key -> last tick at which the two shields were touching (a clash needs them to have been apart before).
+static var _clash_touch: Dictionary = {}
 static var _footprint: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 # Output of _touch (static so that nothing is allocated per pair).
 static var _pen: float = 0.0
@@ -93,6 +95,7 @@ static func unregister(unit: Unit) -> void:
 ## Forgets what is pending between two games or two test scenarios.
 static func reset() -> void:
 	_clash_until.clear()
+	_clash_touch.clear()
 
 
 static func registered_count() -> int:
@@ -278,7 +281,23 @@ static func _apply() -> void:
 		var scale := 1.0
 		if length_squared > limit * limit:
 			scale = limit / sqrt(length_squared)
-		body.unit.move_and_collide(Vector3(body.total_x * scale, 0.0, body.total_z * scale))
+		move_on_floor(body.unit, Vector3(body.total_x * scale, 0.0, body.total_z * scale))
+		body.unit.locomotion.displaced = true
+
+
+## Moves a unit by a horizontal `motion` (metres) the way the ground goes: on a slope the motion is tilted into the
+## plane of the floor (the same horizontal distance, uphill or downhill) so that the slope does not swallow it,
+## and what a wall or a rock stops is slid along it. Against the world only: the engine does not collide units.
+static func move_on_floor(unit: Unit, motion: Vector3) -> void:
+	if unit.is_on_floor():
+		var normal := unit.get_floor_normal()
+		if normal.y > 0.2 and normal.y < 0.9999:
+			motion.y = -(normal.x * motion.x + normal.z * motion.z) / normal.y
+	var collision := unit.move_and_collide(motion)
+	if collision != null:
+		var rest := collision.get_remainder().slide(collision.get_normal())
+		if rest.length_squared() > 0.000001:
+			unit.move_and_collide(rest)
 
 
 ## Shield against shield, at the end of the round (after the units were moved apart): who meets whom at what speed.
@@ -299,10 +318,17 @@ static func _clashes() -> void:
 		var distance := _segment_distance(a, b)
 		if distance > a.half_depth + b.half_depth + rules.clash_gap:
 			continue
+		var key := (a.id << 20) | (b.id & 0xFFFFF)
+		# A clash is the moment two shields MEET, not a state: the pair must have been apart for
+		# `clash_rearm_ticks` first. Two guards that keep walking into each other (the solver and the shove hold
+		# them at the contact) touch at every tick, so they clash once, not once per cooldown.
+		var apart_for: int = now - int(_clash_touch.get(key, -1000000))
+		_clash_touch[key] = now
+		if apart_for <= rules.clash_rearm_ticks:
+			continue
 		# Face to face: a shield that only brushes the rim of another, or one that is carried sideways, is not a clash.
 		if a.face_x * b.face_x + a.face_z * b.face_z > -rules.clash_facing:
 			continue
-		var key := (a.id << 20) | (b.id & 0xFFFFF)
 		if _clash_until.get(key, -1) > now:
 			continue
 		# The closing speed is the one of the two bodies along the line between the shields: it is walking or
@@ -312,6 +338,10 @@ static func _clashes() -> void:
 			continue
 		_clash_until[key] = now + rules.clash_cooldown_ticks
 		_clash(a, b, closing)
+	if _clash_touch.size() > 256:
+		for key: int in _clash_touch.keys():
+			if now - int(_clash_touch[key]) > rules.clash_rearm_ticks:
+				_clash_touch.erase(key)
 	if _clash_until.size() > 256:
 		for key: int in _clash_until.keys():
 			if _clash_until[key] <= now:

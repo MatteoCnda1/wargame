@@ -350,7 +350,7 @@ func _spawn(position: Vector3, yaw: float, unit_id: int, controller: UnitControl
 
 ## A fight with a charge, a clash, blows, parries and a heavy blow, ticked by the engine's physics frames
 ## (a hand-stepped unit moves by the frame time, not the tick); the trace is everything the simulation made of it.
-func _fight(swapped_creation: bool, bare: bool, lod: int, first_person: bool, attacks: bool = true) -> Dictionary:
+func _fight(swapped_creation: bool, bare: bool, lod: int, first_person: bool, attacks: bool = true, reactions: bool = true) -> Dictionary:
 	var origin := Vector3(-2500.0, 0.0, 1500.0) # the same place every time: no rounding difference between runs
 	var script_a := ScriptedController.new().block(0, true).move(20, Vector2(0.0, 1.0)).move(100, Vector2.ZERO).block(130, false)
 	var script_b := ScriptedController.new().look(0, PI).block(0, true).move(20, Vector2(0.0, 1.0)).sprint(20, true).move(100, Vector2.ZERO).sprint(100, false)
@@ -369,6 +369,9 @@ func _fight(swapped_creation: bool, bare: bool, lod: int, first_person: bool, at
 		for unit: Unit in [a, b]:
 			(unit.visual as UnitVisual).set_animation_lod(lod)
 		(a.visual as UnitVisual).set_first_person(first_person)
+		if not reactions:
+			for unit: Unit in [a, b]:
+				(unit.visual as UnitVisual).reaction_profile = null
 	var log: Array = []
 	var started := CombatResolver.tick
 	for pair: Array in [["A", a], ["B", b]]:
@@ -421,6 +424,56 @@ func test_clashes_and_shoves_do_not_depend_on_the_visual_or_its_animation_level(
 	_compare("without a visual, swapped", await _fight(true, true, 0, false, false), reference)
 	_compare("animation level 1", await _fight(false, false, 1, false, false), reference)
 	_compare("animation level 2", await _fight(false, false, 2, false, false), reference)
+	return true
+
+
+func test_the_blade_stop_and_rebound_never_reach_the_simulation_at_any_animation_level() -> bool:
+	# The stop and the rebound move the sword on screen, once per frame; the blade the simulation reads is the one
+	# of the pose, whatever the animation level (1: the pose is evaluated one tick in four; 2: never) and
+	# however many frames were drawn. Blows, parries and positions are the same with and without them.
+	for lod: int in [0, 1]:
+		var with_reactions: Dictionary = await _fight(false, false, lod, false)
+		var without: Dictionary = await _fight(false, false, lod, false, true, false)
+		check((with_reactions["log"] as Array).any(func(entry: Array) -> bool: return entry[1] == "hit"), "animation level %d: the fight has blows" % lod)
+		_compare("animation level %d, with the blade stop and rebound against without" % lod, with_reactions, without)
+	return true
+
+
+func test_the_drawn_sword_offset_is_never_read_by_the_trace_at_any_animation_level() -> bool:
+	# Two identical swinging units; on one the blade stop is on screen, frame after frame (a `_process` after
+	# every tick, as the engine does). The trace points the simulation reads are the same on both, tick by tick.
+	var reaction: HitReaction = UnitVisual.DEFAULT_REACTIONS.reaction(&"blade_landed")
+	check(reaction != null and reaction.blade_stop_seconds > 0.0, "the profile has a blade that stops")
+	for lod: int in [0, 1, 2]:
+		var units: Array[Unit] = []
+		var origins: Array[Vector3] = []
+		for k: int in 2:
+			var origin := Vector3(-2500.0, 0.0, 1700.0 + float(k) * 30.0 + float(lod) * 60.0)
+			origins.append(origin)
+			units.append(fx.spawn(origin, 0.0, 6800 + lod, ScriptedController.new().attack(14).attack(60), 0, _stats()))
+			(units[k].visual as UnitVisual).set_animation_lod(lod)
+		fx.step(units, 6)
+		var shown := units[1].visual as UnitVisual
+		shown._blade_reaction = reaction
+		shown._blade_dir = Vector3(0.0, 0.0, -1.0)
+		shown._blade_point = units[1].global_position + Vector3(0.0, 1.0, -0.8)
+		shown._blade_start = shown._tick
+		var same := true
+		var first_difference := -1
+		for i: int in 120:
+			fx.step(units)
+			var read: Array[Vector3] = [] # what the simulation reads at the end of the tick
+			for k: int in 2:
+				for point: Node3D in units[k].weapon_trace_points():
+					read.append(point.global_position - origins[k])
+			shown._process(1.0 / 60.0) # then the frame is drawn, with the offset
+			shown._blade_start = maxi(shown._blade_start, shown._tick - 3) # keeps the offset on during the whole swing
+			if not read[0].is_equal_approx(read[2]) or not read[1].is_equal_approx(read[3]):
+				same = false
+				if first_difference < 0:
+					first_difference = i
+		check(same, "animation level %d: the trace points are the same with the offset drawn (first difference at tick %d)" % [lod, first_difference])
+		_free(units)
 	return true
 
 

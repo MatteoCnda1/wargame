@@ -8,6 +8,7 @@ const BLOCKING := Unit.CombatState.BLOCKING
 
 var fx: Phase2Fixture
 var _spot: int = 0
+var _clash_runs: int = 0
 
 
 func before_all() -> void:
@@ -166,22 +167,25 @@ func test_nothing_changes_away_from_a_contact() -> bool:
 
 func _clash_run(list_swapped: bool, created_swapped: bool, drop_visuals: bool) -> Dictionary:
 	var origin := _origin()
+	# Each run has its own ids (a pair is remembered by its ids), the log tells them back as 5400 and 5401.
+	var shift := _clash_runs * 10
+	_clash_runs += 1
 	var script_a := ScriptedController.new().block(0, true).move(20, Vector2(0.0, 1.0)).move(110, Vector2(0.0, 0.0))
 	var script_b := ScriptedController.new().look(0, PI).block(0, true).move(20, Vector2(0.0, 1.0)).move(110, Vector2(0.0, 0.0)).sprint(20, true)
 	var a: Unit
 	var b: Unit
 	if created_swapped:
-		b = _spawn(origin + Vector3(0.0, 0.0, -4.0), PI, 5401, script_b, 1, drop_visuals)
-		a = _spawn(origin, 0.0, 5400, script_a, 0, drop_visuals)
+		b = _spawn(origin + Vector3(0.0, 0.0, -4.0), PI, 5401 + shift, script_b, 1, drop_visuals)
+		a = _spawn(origin, 0.0, 5400 + shift, script_a, 0, drop_visuals)
 	else:
-		a = _spawn(origin, 0.0, 5400, script_a, 0, drop_visuals)
-		b = _spawn(origin + Vector3(0.0, 0.0, -4.0), PI, 5401, script_b, 1, drop_visuals)
+		a = _spawn(origin, 0.0, 5400 + shift, script_a, 0, drop_visuals)
+		b = _spawn(origin + Vector3(0.0, 0.0, -4.0), PI, 5401 + shift, script_b, 1, drop_visuals)
 	var log: Array = []
 	var started := CombatResolver.tick
 	for pair: Array in [["A", a], ["B", b]]:
 		var tag: String = pair[0]
 		var unit: Unit = pair[1]
-		unit.shield_clashed.connect(func(other: Unit, _point: Vector3, strength: float) -> void: log.append([tag, "clash", other.unit_id, snappedf(strength, 0.0001), CombatResolver.tick - started]))
+		unit.shield_clashed.connect(func(other: Unit, _point: Vector3, strength: float) -> void: log.append([tag, "clash", other.unit_id - shift, snappedf(strength, 0.0001), CombatResolver.tick - started]))
 		unit.blocked.connect(func(_info: HitInfo) -> void: log.append([tag, "blocked"]))
 	var list: Array[Unit] = []
 	if list_swapped:
@@ -215,8 +219,11 @@ func test_two_shields_that_meet_make_a_clash_that_pushes_both_back() -> bool:
 		if d < closest:
 			closest = d
 			tick_of_closest = i
-	var last_gap := _axis_distance(a, b)
-	check(last_gap > closest + 0.05, "after the clash the two are further apart (%.3f m) than at the closest (%.3f m)" % [last_gap, closest])
+	var clash_tick: int = clashes[0][4]
+	var farthest_after := 0.0
+	for i: int in range(clash_tick, mini(clash_tick + 25, trace.size())):
+		farthest_after = maxf(farthest_after, ((trace[i][0] as Vector3) - (trace[i][1] as Vector3)).length())
+	check(farthest_after > closest + 0.05, "after the clash the two are pushed further apart (%.3f m) than at the closest (%.3f m)" % [farthest_after, closest])
 	check(a.stamina_value < a.stamina.max_value - 2.0 and b.stamina_value < b.stamina.max_value - 2.0, "both paid stamina")
 	# The faster of the two (B sprints) is the one that spends more: it hits harder, the shield pays the same here.
 	check(tick_of_closest > 20, "(the clash came after the charge started)")
@@ -239,6 +246,30 @@ func test_a_clash_is_not_repeated_within_its_cooldown() -> bool:
 	check(spaced, "two clashes of the same pair are at least %d ticks apart (%s)" % [UnitContacts.rules.clash_cooldown_ticks, ticks])
 	(run["a"] as Unit).free()
 	(run["b"] as Unit).free()
+	return true
+
+
+func test_guards_that_keep_pushing_into_each_other_clash_once() -> bool:
+	# Both walk (one sprints) into the other for five seconds and never stop: the solver and the shove hold them
+	# at the contact, they touch at every tick, and the clash is the moment they meet, not a state.
+	var script_a := ScriptedController.new().block(0, true).move(20, Vector2(0.0, 1.0)).move(300, Vector2.ZERO).move(400, Vector2(0.0, 1.0))
+	var script_b := ScriptedController.new().look(0, PI).block(0, true).move(20, Vector2(0.0, 1.0)).sprint(20, true).move(300, Vector2.ZERO).sprint(300, false)
+	var units := _face_off(4.0, script_a, script_b, Vector2i(5450, 5451))
+	var clashes: Array[int] = [0, 0]
+	units[0].shield_clashed.connect(func(_o: Unit, _p: Vector3, _s: float) -> void: clashes[0] += 1)
+	units[1].shield_clashed.connect(func(_o: Unit, _p: Vector3, _s: float) -> void: clashes[1] += 1)
+	var stamina_before := units[0].stamina_value
+	fx.step(units, 299)
+	check_eq(clashes[0], 1, "A: one clash in five seconds of pushing")
+	check_eq(clashes[1], 1, "B: one clash in five seconds of pushing")
+	check(units[0].stamina_value > stamina_before - 20.0, "the guards are not broken by a push that goes on (stamina %.1f)" % units[0].stamina_value)
+	check(units[0].combat_state != Unit.CombatState.STAGGERED and units[1].combat_state != Unit.CombatState.STAGGERED, "and nobody staggers")
+	# Apart for longer than the rearm time (A is put back three metres and charges again), the same two clash again.
+	fx.step(units, 20)
+	units[0].global_position += Vector3(0.0, 0.0, 3.0)
+	fx.step(units, 380)
+	check_eq(clashes[0], 2, "after a retreat and a new charge there is a second clash")
+	_free(units)
 	return true
 
 
@@ -323,6 +354,66 @@ func test_a_shove_does_not_push_a_unit_through_a_wall() -> bool:
 	check(unit.global_position.x < origin.x + 0.75 - unit.stats.radius + 0.02, "the wall stops the shove (x %.3f)" % (unit.global_position.x - origin.x))
 	unit.free()
 	wall.free()
+	return true
+
+
+## A slab tilted by `degrees` about the X axis (its +Z side goes up when positive), its top face through `origin`.
+func _slope(origin: Vector3, degrees: float) -> StaticBody3D:
+	var slab := StaticBody3D.new()
+	slab.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40.0, 2.0, 40.0)
+	shape.shape = box
+	slab.add_child(shape)
+	slab.position = origin + Vector3(0.0, -1.0, 0.0)
+	slab.rotation_degrees.x = degrees
+	fx.root.add_child(slab)
+	return slab
+
+
+func test_a_shove_covers_the_same_ground_uphill_and_downhill_as_on_the_flat() -> bool:
+	# A shove of 1.2 m/s is worth 16 cm on the flat; on a slope the engine used to swallow it (3.5 cm at 20 degrees
+	# uphill), and the same blow pushed a fighter on the flat further than one standing on a hill.
+	var flat := 0.0
+	for slope: float in [0.0, 10.0, 20.0, -20.0]:
+		var origin := _origin()
+		var slab := _slope(origin, slope)
+		await tree.physics_frame
+		await tree.physics_frame
+		var unit := fx.spawn(origin + Vector3(0.0, 0.05, 0.0), 0.0, 5650, null, 0, _stats())
+		var list: Array[Unit] = [unit]
+		fx.step(list, 30)
+		check(unit.is_on_floor(), "slope %.0f: the unit stands on the slab" % slope)
+		var before := unit.global_position
+		unit.locomotion.add_shove(Vector2(0.0, -1.2)) # towards -Z: uphill when the slab rises towards -Z
+		fx.step(list, 90)
+		var moved := Vector2(unit.global_position.x - before.x, unit.global_position.z - before.z).length()
+		if slope == 0.0:
+			flat = moved
+			check(flat > 0.13, "on the flat a 1.2 m/s shove covers %.3f m" % flat)
+		else:
+			check(absf(moved - flat) < 0.02, "slope %.0f: the same horizontal ground as on the flat (%.3f against %.3f m)" % [slope, moved, flat])
+		unit.free()
+		slab.free()
+	return true
+
+
+func test_a_unit_that_stands_still_and_was_moved_by_the_solver_is_grounded_at_its_next_tick() -> bool:
+	var unit := fx.spawn(_origin(), 0.0, 5660, null, 0, _stats())
+	var list: Array[Unit] = [unit]
+	fx.step(list, 40)
+	check_eq(unit.locomotion.displaced, false, "not displaced at rest")
+	unit.locomotion.displaced = true
+	var interval := maxi(1, unit.stats.idle_ground_check_interval)
+	var checked_at := -1
+	for i: int in interval:
+		fx.step(list)
+		if not unit.locomotion.displaced:
+			checked_at = i
+			break
+	check_eq(checked_at, 0, "the ground is checked at the very next tick, not within %d ticks" % interval)
+	unit.free()
 	return true
 
 

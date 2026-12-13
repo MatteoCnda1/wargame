@@ -18,6 +18,9 @@ var _foot: int = 0
 ## A push from outside (a blow, a clash), in m/s in the world: it moves the unit on top of what the unit does and fades.
 ## Applied after the unit's own move and against the world only (a wall stops it); never part of the unit's `velocity`.
 var shove: Vector2 = Vector2.ZERO
+## Set when something other than the unit's own movement (the contact solver) has moved it this round: a unit
+## standing still is grounded again at its next tick instead of waiting for its idle ground check.
+var displaced: bool = false
 var _rules: ContactRules = UnitContacts.rules
 
 
@@ -84,13 +87,14 @@ func tick(cmd: UnitCommand) -> void:
 
 	# A unit standing still on the floor does not need the physics query every tick: it is only
 	# re-grounded every `idle_ground_check_interval` ticks (spread by unit id so the cost is not synchronized).
-	if on_floor and vertical == 0.0 and horizontal == Vector2.ZERO and state != Unit.CombatState.DODGING and shove == Vector2.ZERO \
+	if on_floor and vertical == 0.0 and horizontal == Vector2.ZERO and state != Unit.CombatState.DODGING and shove == Vector2.ZERO and not displaced \
 			and (unit.sim_tick + unit.unit_id) % maxi(1, stats.idle_ground_check_interval) != 0:
 		unit.velocity = Vector3.ZERO
 		_air_ticks = 0
 		return
 	unit.velocity = Vector3(horizontal.x, vertical, horizontal.y)
 	unit.floor_snap_length = stats.sprint_floor_snap_length if is_sprinting else stats.floor_snap_length
+	displaced = false
 	unit.move_and_slide()
 	_after_move(vertical)
 	if shove != Vector2.ZERO:
@@ -105,7 +109,7 @@ func add_shove(push: Vector2) -> void:
 
 
 func _apply_shove() -> void:
-	unit.move_and_collide(Vector3(shove.x, 0.0, shove.y) * Unit.TICK_DELTA)
+	UnitContacts.move_on_floor(unit, Vector3(shove.x, 0.0, shove.y) * Unit.TICK_DELTA)
 	shove *= _rules.shove_decay
 	if shove.length_squared() < _rules.shove_min_speed * _rules.shove_min_speed:
 		shove = Vector2.ZERO

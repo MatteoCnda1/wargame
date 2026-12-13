@@ -6,6 +6,8 @@ extends DemoStage
 ## clash. Blows are staged with `receive_hit` so that the direction, the zone and the force are exactly those of the
 ## caption; the swings and the clash are real.
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/hit_reaction_gallery.tscn 1900 <dir> reactions_galerie 30 6
+## Environment: REACTION_ONLY=15,16 (slots to film), REACTION_CLOSE=1 (a close side view of the two fighters, to
+## see the blade meet the shield), REACTION_SLOW=0.25 (slow motion: the simulation is the same, filmed slower).
 
 const SLOT_TICKS: int = 105
 const BLOW_TICK: int = 40
@@ -44,6 +46,9 @@ var _slots: Array[int] = []
 
 func _ready() -> void:
 	super()
+	var slow := OS.get_environment("REACTION_SLOW")
+	if slow != "":
+		Engine.time_scale = clampf(slow.to_float(), 0.05, 1.0)
 	var only := OS.get_environment("REACTION_ONLY")
 	for i: int in SCENARIOS.size():
 		if only == "" or only.split(",").has(str(i)):
@@ -101,13 +106,16 @@ func _physics_process(delta: float) -> void:
 	line += "\nvictim: %s   attacker: %s" % [_reactions[slot][0], _reactions[slot][1]]
 	caption(line)
 	var centre := victim.global_position + Vector3(0.0, 0.9, 0.0)
-	if scenario["kind"] == "clash":
+	if OS.get_environment("REACTION_CLOSE") != "" and scenario["kind"] == "swing":
+		centre = victim.global_position + Vector3(0.0, 1.2, -0.6)
+		look_camera(centre + Vector3(3.3, 0.2, 0.0), centre)
+	elif scenario["kind"] == "clash":
 		centre = victim.global_position + Vector3(0.0, 0.9, -2.0)
 		if local < SLOT_TICKS / 2:
-			look_camera(centre + Vector3(5.0, 1.2, 1.5), centre)
+			look_camera(centre + Vector3(3.6, 1.0, 1.2), centre)
 		else:
-			look_camera(centre + Vector3(-5.0, 1.0, -1.5), centre)
+			look_camera(centre + Vector3(-3.6, 0.9, -1.2), centre)
 	elif local < SLOT_TICKS / 2:
-		look_camera(centre + Vector3(3.2, 1.2, 3.8), centre)
+		look_camera(centre + Vector3(2.4, 1.1, 2.8), centre)
 	else:
-		look_camera(centre + Vector3(-3.6, 1.0, -3.0), centre)
+		look_camera(centre + Vector3(-2.8, 0.9, -2.4), centre)

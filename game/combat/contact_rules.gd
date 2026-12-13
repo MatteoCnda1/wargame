@@ -29,6 +29,9 @@ extends Resource
 @export_range(0.0, 1.0) var clash_facing: float = 0.6
 ## Ticks before the same two units can clash again.
 @export var clash_cooldown_ticks: int = 20
+## Ticks the two shields must have been apart before they can clash again: guards that keep pressing into each
+## other touch at every tick and so clash once, at the moment they meet.
+@export var clash_rearm_ticks: int = 30
 ## How bouncy the clash is (0: the two stop dead, 1: they bounce off at the closing speed).
 @export_range(0.0, 1.0) var clash_restitution: float = 0.5
 ## Speed (m/s) every clash adds to the shove of both units, on top of the impulse of the closing speed.
