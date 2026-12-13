@@ -201,6 +201,7 @@ func test_the_sword_falls_to_the_ground_and_nothing_floats() -> bool:
 	for greybox: bool in [false, true]:
 		var label := "greybox" if greybox else "mannequin"
 		var before := DroppedGear.pieces().size()
+		var earlier: Array[DroppedGear] = DroppedGear.pieces().duplicate()
 		var victim := _gear_of(greybox)
 		_lane += 1
 		var attacker := fx.spawn(victim.global_position + Vector3(0.0, 0.0, 1.0), 0.0, 780 + _lane, null, 1, null, false)
@@ -215,7 +216,7 @@ func test_the_sword_falls_to_the_ground_and_nothing_floats() -> bool:
 		var highest := 0.0
 		var farthest := 0.0
 		for piece: DroppedGear in DroppedGear.pieces():
-			if piece.global_position.distance_to(victim.global_position) > 20.0:
+			if earlier.has(piece): # left by a previous test
 				continue
 			check(piece.global_position.is_finite(), "%s: no NaN in %s" % [label, piece.name])
 			highest = maxf(highest, piece.global_position.y)
@@ -223,7 +224,7 @@ func test_the_sword_falls_to_the_ground_and_nothing_floats() -> bool:
 		check(highest < 0.3, "%s: no dropped piece floats above the ground (%.2f m)" % [label, highest])
 		check(farthest < 2.5, "%s: the sword lies close to the body (%.2f m)" % [label, farthest])
 		for piece: DroppedGear in DroppedGear.pieces():
-			if piece.global_position.distance_to(victim.global_position) < 20.0:
+			if not earlier.has(piece):
 				check(piece.is_settled(), "%s: %s is frozen where it lies" % [label, piece.name])
 		if not greybox:
 			var visual := victim.visual as UnitVisual
@@ -232,6 +233,58 @@ func test_the_sword_falls_to_the_ground_and_nothing_floats() -> bool:
 		attacker.free()
 		victim.free()
 		await fx.run_ticks(2)
+	return true
+
+
+# --- Pose at the first frame, closed hands -----------------------------------------------------------
+
+## Angle (degrees) between the pose of a bone and its rest pose.
+func _bone_angle(skeleton: Skeleton3D, bone_name: String) -> float:
+	var bone := skeleton.find_bone(bone_name)
+	var rest: Quaternion = skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+	return rad_to_deg((rest.inverse() * skeleton.get_bone_pose_rotation(bone)).get_angle())
+
+
+func test_no_binding_pose_is_ever_drawn_and_the_hands_are_closed() -> bool:
+	var unit := UnitSpawner.spawn(fx.root, _origin(), 0.0, 810 + _lane, 0, null, 0, true, _stats(100.0), UnitSpawner.UNIT_SCENE)
+	_lane += 1
+	var visual := unit.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	# Before the first tick: not the T of the rig (arms straight out), but the idle pose.
+	check(_bone_angle(skeleton, "LeftUpperArm") > 15.0, "the arm is lowered at the first frame, not held out in a T (%.0f deg)" % _bone_angle(skeleton, "LeftUpperArm"))
+	check(_bone_angle(skeleton, "RightUpperArm") > 15.0, "the other arm too")
+	for hand: String in ["Right", "Left"]:
+		for finger: String in ["Index", "Middle", "Ring", "Little"]:
+			check(_bone_angle(skeleton, "%s%sProximal" % [hand, finger]) > 60.0, "%s %s is curled into the fist at the first frame" % [hand, finger])
+	await fx.run_ticks(5)
+	check(_bone_angle(skeleton, "RightIndexProximal") > 60.0, "the right hand still grips the sword after some ticks")
+	check(_bone_angle(skeleton, "LeftMiddleIntermediate") > 60.0, "the left hand still grips the shield after some ticks")
+	await fx.run_ticks(1)
+	# A walk and a blow do not open the hands either.
+	unit.look_yaw = 0.0
+	unit.combat.kill()
+	await fx.run_ticks(2)
+	unit.respawn(unit.global_transform)
+	check(_bone_angle(skeleton, "LeftUpperArm") > 15.0, "after the respawn: not the T either")
+	check(_bone_angle(skeleton, "RightMiddleProximal") > 60.0, "after the respawn: the fist is closed")
+	unit.free()
+	await fx.run_ticks(2)
+	return true
+
+
+func test_first_person_hands_are_fists_and_the_shield_hand_is_hidden_behind_the_shield() -> bool:
+	var unit := UnitSpawner.spawn(fx.root, _origin(), 0.0, 830 + _lane, 0, null, 0, true, _stats(100.0), UnitSpawner.UNIT_SCENE)
+	_lane += 1
+	var visual := unit.visual as UnitVisual
+	visual.set_first_person(true)
+	await fx.run_ticks(30)
+	var skeleton := visual.get_skeleton()
+	check(_bone_angle(skeleton, "RightIndexProximal") > 60.0, "first person: the sword hand is a fist")
+	check(_bone_angle(skeleton, "LeftIndexProximal") > 60.0, "first person: the shield hand is a fist")
+	var view: FirstPersonView = visual.first_person_view
+	check(view.shield_hand_offset.z < 0.0, "the shield hand sits behind the face of the shield, away from the player (%.2f)" % view.shield_hand_offset.z)
+	unit.free()
+	await fx.run_ticks(2)
 	return true
 
 

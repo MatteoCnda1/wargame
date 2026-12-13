@@ -423,9 +423,21 @@ func bind_unit(unit: Object) -> void:
 	for node: Node3D in _zones.nodes:
 		node.set(&"unit", unit)
 	_dirty = true
+	_prime_pose()
 	# Sockets last, so the first tick already finds them on their bones (not at the unit's feet).
 	_update_sockets()
 	_stabilize_eyes()
+
+
+## Poses the skeleton once from the tree as it stands (idle, time zero), so that the binding pose (a T)
+## is never drawn before the first tick. The tree does not move on: the first tick finds it where it was.
+func _prime_pose() -> void:
+	if not _tree.active:
+		return
+	_tree.advance(0.0)
+	if _twist.active:
+		_skeleton.advance(0.0)
+	_apply_grip()
 
 
 func unbind() -> void:
@@ -720,6 +732,7 @@ func _evaluate(combat: int) -> void:
 	_tree.advance(delta)
 	if _twist.active:
 		_skeleton.advance(0.0) # runs the strafe twist and settles the bone poses
+	_apply_grip() # the mixer puts the fingers back to their rest pose at every advance
 	var view_active: bool = _drive_first_person(combat, delta)
 	_update_sockets(delta)
 	if view_active:
@@ -1316,5 +1329,6 @@ func reset_visual() -> void:
 	_set_threat(false)
 	set_physics_process(not _externally_driven)
 	_head_stale = true
+	_prime_pose()
 	_update_sockets()
 	_stabilize_eyes()

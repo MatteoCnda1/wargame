@@ -15,8 +15,10 @@ extends Resource
 ## Centre of the shield in parry: raised in front of the face, a little to the left.
 @export var shield_parry_position: Vector3 = Vector3(-0.10, -0.03, -0.37)
 @export var shield_parry_tilt_degrees: Vector3 = Vector3(-4.0, 8.0, 0.0)
-## The hand that holds the shield sits this far behind the shield centre (view frame).
-@export var shield_hand_offset: Vector3 = Vector3(0.0, -0.06, 0.14)
+## Where the fist that holds the shield grip sits relative to the shield centre (view frame, +Z towards the
+## player): behind the face and at its lower rim, so that the shield hides the fist and only the
+## forearm comes in from the bottom of the screen.
+@export var shield_hand_offset: Vector3 = Vector3(0.0, -0.28, -0.15)
 ## Seconds to raise the shield to the parry, and to lower it back.
 @export var parry_raise_seconds: float = 0.10
 @export var parry_lower_seconds: float = 0.18
