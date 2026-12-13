@@ -279,9 +279,16 @@ func _setup_row(moving: bool) -> void:
 			_spinners.append(holder)
 	_row_width = cursor
 	if not moving:
-		var centre := Vector3(cursor * 0.5 - 0.3, 0.95, 0)
-		var distance: float = (cursor * 0.5 + 0.6) / (tan(deg_to_rad(28.0) * 0.5) * 16.0 / 5.0)
-		_views.append(_view(Vector3(centre.x, 1.15, distance), centre, 28.0))
+		# Two stills, the left half (mannequin first) and the right half, a little overlapping: a single one would make the
+		# weapons too small to read at the width of a sheet.
+		var left: float = -0.6
+		var right: float = cursor + 0.2
+		var mid: float = (left + right) * 0.5
+		var tan_half: float = tan(deg_to_rad(28.0) * 0.5)
+		for span: Vector2 in [Vector2(left, mid + 0.25), Vector2(mid - 0.25, right)]:
+			var centre := Vector3((span.x + span.y) * 0.5, 0.95, 0)
+			var distance: float = (span.y - span.x) * 0.5 / (tan_half * 16.0 / 9.0)
+			_views.append(_view(Vector3(centre.x, 1.1, distance), centre, 28.0))
 
 
 func _move_dolly() -> void:
