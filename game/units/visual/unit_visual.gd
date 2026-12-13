@@ -68,6 +68,7 @@ var _library: AnimationLibrary
 var _playback: AnimationNodeStateMachinePlayback
 var _simulator: PhysicalBoneSimulator3D
 var _zones: HumanoidHitZones
+var _ranged_view: RangedView
 
 var _sockets: Dictionary = {}
 var _socket_bones: Dictionary = {} # socket name -> [bone index, local transform]
@@ -593,6 +594,11 @@ func bind_unit(unit: Unit) -> void:
 	create_hitboxes()
 	for node: Hitbox in _zones.nodes:
 		node.unit = unit
+	if _ranged_view == null:
+		_ranged_view = RangedView.new()
+		add_child(_ranged_view)
+		_ranged_view.setup(self, _skeleton)
+	_ranged_view.bind(unit)
 	apply_army_colors(unit.army_id)
 	_dirty = true
 	_prime_pose()
@@ -639,6 +645,8 @@ func unbind() -> void:
 			var unit_signal := pair[0] as Signal
 			if unit_signal.is_connected(pair[1] as Callable):
 				unit_signal.disconnect(pair[1] as Callable)
+	if _ranged_view != null:
+		_ranged_view.unbind()
 	_unit = null
 
 
@@ -781,6 +789,8 @@ func _react(role: int, info: HitInfo, away: Vector3, blade: Vector3, scale: floa
 
 func _on_died(info: HitInfo) -> void:
 	_died = true
+	if _ranged_view != null:
+		_ranged_view.on_died()
 	if not _dead:
 		_dead = true
 		_enter_dead()
@@ -1003,7 +1013,7 @@ func _step() -> void:
 	if _lod >= 2:
 		# The pose is frozen, but the unit stays hittable next to a blade: its zones wake up where
 		# the frozen pose has them.
-		if _unit != null and not _dead and (not UnitThreats.attackers.is_empty() or _zones.active):
+		if _unit != null and not _dead and (not UnitThreats.attackers.is_empty() or _zones.active or _unit.arrow_alert_tick >= CombatResolver.tick - 1):
 			_update_zones()
 		return
 	_pending_ticks += 1
@@ -1062,6 +1072,8 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	_update_zones()
 	_apply_flinch(combat)
 	var view_active: bool = _drive_first_person(combat, delta)
+	if _ranged_view != null:
+		_ranged_view.update(delta)
 	_update_sockets(delta)
 	if view_active:
 		_place_first_person_shield()
@@ -1296,7 +1308,7 @@ func _markers(clip_name: String, clip: Animation) -> Vector2:
 ## back to the view's. Returns true when the view holds the shield this tick.
 func _drive_first_person(combat: Unit.CombatState, delta: float) -> bool:
 	var view: FirstPersonView = first_person_view
-	var active: bool = _first_person and not _dead and view != null and _lod == 0
+	var active: bool = _first_person and not _dead and view != null and _lod == 0 and not (_ranged_view != null and _ranged_view.wants_arms())
 	var holding: bool = combat == Unit.CombatState.BLOCKING or combat == Unit.CombatState.BLOCK_IMPACT
 	var right_target: float = 1.0 if active and (combat == Unit.CombatState.IDLE or holding) else 0.0
 	var left_target: float = 1.0 if active and combat != Unit.CombatState.DODGING and combat != Unit.CombatState.STAGGERED else 0.0
@@ -1335,18 +1347,34 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 
 
 ## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
-func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D) -> void:
+func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, hint_override: Vector3 = Vector3.ZERO) -> void:
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
 	var animated: Array[Quaternion] = []
 	for bone: int in bones:
 		animated.append(_skeleton.get_bone_pose_rotation(bone))
 	var view: FirstPersonView = first_person_view
 	var hint: Vector3 = view_basis * Vector3(view.elbow_hint.x * mirror, view.elbow_hint.y, view.elbow_hint.z)
+	if hint_override != Vector3.ZERO:
+		hint = view_basis * hint_override
 	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint, view.collar_share, view.collar_max_degrees)
 	if weight < 0.999:
 		for i: int in bones.size():
 			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
 		_skeleton.force_update_all_bone_transforms()
+
+
+## Puts one arm on a world target for the ranged poses (RangedView): the same solve as the first person view, with
+## the hint for the elbow given in the frame of `view_basis` (x right, y up, -z forward).
+func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, elbow_hint: Vector3) -> void:
+	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint)
+
+
+## The sword and the shield are shown only while the sword slot is in the hands (the bow and the crossbow have their own models).
+func set_melee_gear_visible(on: bool) -> void:
+	if _sword != null:
+		_sword.visible = on and show_weapon
+	if _shield_node != null:
+		_shield_node.visible = on and show_shield
 
 
 ## The shield socket follows the view pose (mixed with the forearm's while the arm is handed over).
@@ -1497,6 +1525,8 @@ func _update_zones() -> void:
 
 func _threat_near() -> bool:
 	var here: Vector3 = global_position
+	if _unit != null and _unit.arrow_alert_tick >= CombatResolver.tick - 1:
+		return true # a projectile flies near (ProjectileSystem wakes the zones of the units around it)
 	for threat: Unit in UnitThreats.attackers:
 		if threat == _unit or not is_instance_valid(threat):
 			continue

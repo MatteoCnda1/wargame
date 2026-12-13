@@ -1,0 +1,291 @@
+class_name RangedView
+extends Node3D
+## What a bow or a crossbow looks like in the hands of a mannequin (greybox models and poses, provisional): the bow
+## with its string drawn by the tension, the arrow on the string, the crossbow with its bolt and its winding, the
+## quiver on the back, and the two arms put on them with ArmReach (the same two-bone solve as the first person view).
+##
+## Presentation only. The pose is composed from the state of UnitRanged (`tension`, `state`, `aim_offset`, the look
+## angles of the unit), whatever the camera, in first and in third person alike: the same unit looks the same from
+## every side. The simulation never reads anything of it: the point an arrow leaves from comes from the eye height of
+## UnitStats (UnitRanged.muzzle_point), the blade or string points never come from a bone or from these nodes
+## (docs/TECH.md 5.6). The models are made when a unit first takes a ranged weapon in the hands: a unit that never
+## does pays one empty node.
+##
+## Model frame (bow and crossbow): x right, y up, the arrow flies towards -Z, the archer is at +Z.
+
+const WOOD := Color(0.42, 0.27, 0.14)
+const DARK_WOOD := Color(0.26, 0.17, 0.09)
+const STRING := Color(0.86, 0.82, 0.7)
+const STEEL := Color(0.62, 0.64, 0.68)
+const LEATHER := Color(0.3, 0.2, 0.12)
+const FLETCHING := Color(0.8, 0.8, 0.75)
+
+## Bow hand relative to the eye, in the frame of the look direction (x right, y up, -z forward).
+const BOW_GRIP := Vector3(-0.1, -0.17, -0.62)
+const BOW_GRIP_AIMED := Vector3(-0.07, -0.15, -0.62)
+const LIMB_HALF_LENGTH := 0.68
+const BRACE := 0.17
+const DRAW_LENGTH := 0.56
+const CROSSBOW_ANCHOR := Vector3(0.08, -0.27, -0.32)
+const CROSSBOW_ANCHOR_AIMED := Vector3(0.05, -0.24, -0.3)
+
+var _visual: UnitVisual
+var _skeleton: Skeleton3D
+var _unit: Unit
+var _built: bool = false
+var _weight: float = 0.0
+var _draw_blend: float = 0.0
+var _reload_pose: float = 0.0
+var _bow: Node3D
+var _crossbow: Node3D
+var _quiver: Node3D
+var _limbs: Array[MeshInstance3D] = []
+var _string_parts: Array[MeshInstance3D] = []
+var _arrow: Node3D
+var _arrow_shaft: MeshInstance3D
+var _stock: MeshInstance3D
+var _prod: MeshInstance3D
+var _bolt: Node3D
+var _bolt_shaft: MeshInstance3D
+var _bolt_string: Array[MeshInstance3D] = []
+var _materials: Dictionary = {}
+var _melee_shown: bool = true
+
+
+func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
+	_visual = visual
+	_skeleton = skeleton
+	top_level = true
+	name = "RangedView"
+
+
+func bind(unit: Unit) -> void:
+	_unit = unit
+	_weight = 0.0
+	_draw_blend = 0.0
+	_reload_pose = 0.0
+
+
+func unbind() -> void:
+	_unit = null
+
+
+func is_posing() -> bool:
+	return _weight > 0.001
+
+
+## Whether the arms are in the hands of the ranged pose (the first person sword and shield pose stands aside).
+func wants_arms() -> bool:
+	return _unit != null and (_unit.equipment.is_ranged_active() or _weight > 0.001) and not _unit.is_dead
+
+
+func on_died() -> void:
+	visible = false
+	_weight = 0.0
+
+
+## Poses the arms and places the models for this tick. Call after the animation has been evaluated.
+func update(delta: float) -> void:
+	if _unit == null or not is_instance_valid(_unit):
+		return
+	var data := _unit.equipment.active_ranged()
+	var alive := not _unit.is_dead
+	var want := 1.0 if (data != null and alive) else 0.0
+	_weight = move_toward(_weight, want, delta / 0.18)
+	var slot := _unit.equipment.slot
+	var melee := slot == Unit.WeaponSlot.SWORD
+	if melee != _melee_shown:
+		_melee_shown = melee
+		_visual.set_melee_gear_visible(melee)
+	if data == null and _weight <= 0.001:
+		if _built:
+			visible = false
+		return
+	if not _built:
+		_build()
+	visible = alive
+	var show_bow := slot == Unit.WeaponSlot.BOW
+	var show_crossbow := slot == Unit.WeaponSlot.CROSSBOW
+	_bow.visible = show_bow
+	_crossbow.visible = show_crossbow
+	_quiver.visible = (show_bow or show_crossbow) and alive
+	_place_quiver()
+	if _weight <= 0.001 or not alive:
+		return
+	var ranged := _unit.ranged
+	var yaw := _unit.look_yaw + ranged.aim_offset.x
+	var pitch := _unit.look_pitch + ranged.aim_offset.y
+	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var eye := ranged.eye_point()
+	var left_hand: Vector3
+	var right_hand: Vector3
+	var left_basis := basis
+	var right_basis := basis
+	var right_hint := Vector3(0.7, 0.1, 0.5)
+	var left_hint := Vector3(-0.5, -0.8, 0.2)
+	if data != null and data.is_crossbow():
+		var reloading := ranged.state == UnitRanged.State.RELOADING or ranged.state == UnitRanged.State.EMPTY
+		_reload_pose = move_toward(_reload_pose, 1.0 if reloading else 0.0, delta / 0.25)
+		var anchor_local := CROSSBOW_ANCHOR_AIMED if ranged.is_aiming else CROSSBOW_ANCHOR
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(-58.0) * _reload_pose)
+		var frame := basis * tilt
+		var anchor := eye + basis * (anchor_local + Vector3(0.0, -0.1, 0.12) * _reload_pose)
+		if ranged.state == UnitRanged.State.LOOSING:
+			anchor += basis * Vector3(0.0, 0.01, 0.04) * exp(-float(ranged.ticks_since_loose) / 5.0)
+		_crossbow.global_transform = Transform3D(frame, anchor)
+		left_hand = anchor + frame * Vector3(-0.02, -0.04, -0.34)
+		right_hand = anchor + frame * Vector3(0.0, -0.07, 0.14)
+		if ranged.state == UnitRanged.State.RELOADING:
+			right_hand += frame * Vector3(0.0, 0.05 * sin(ranged.reload_progress() * TAU * 9.0), 0.02 * cos(ranged.reload_progress() * TAU * 9.0))
+		left_basis = frame
+		right_basis = frame
+		_pose_crossbow(ranged)
+	else:
+		var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
+		_draw_blend = move_toward(_draw_blend, 1.0 if drawing else 0.0, delta / (0.14 if drawing else 0.05))
+		var grip_local := BOW_GRIP_AIMED if ranged.is_aiming else BOW_GRIP
+		var kick := exp(-float(ranged.ticks_since_loose) / 6.0)
+		var grip := eye + basis * (grip_local + Vector3(0.0, 0.0, 0.03) * kick)
+		_bow.global_transform = Transform3D(basis, grip)
+		var tension := ranged.tension if drawing else 0.0
+		var nock_distance := BRACE + DRAW_LENGTH * tension
+		var nock := grip + basis * Vector3(0.0, 0.0, nock_distance)
+		left_hand = grip
+		var relaxed := eye + basis * Vector3(0.2, -0.5, -0.25)
+		right_hand = relaxed.lerp(nock + basis * Vector3(0.02, 0.0, 0.03), _draw_blend)
+		right_hint = Vector3(0.6, 0.35 * _draw_blend - 0.5, 0.2 + 0.8 * _draw_blend)
+		_pose_bow(tension, nock_distance, drawing)
+	var to_model := _skeleton.global_transform.affine_inverse()
+	var weight := _weight
+	_visual.pose_arm("Left", left_hand, left_basis, -1.0, basis, weight, to_model, left_hint)
+	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint)
+
+
+# --- Models ------------------------------------------------------------------------------------------------
+
+func _material(colour: Color) -> StandardMaterial3D:
+	var key := colour.to_html()
+	if not _materials.has(key):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = colour
+		material.roughness = 0.85
+		_materials[key] = material
+	return _materials[key]
+
+
+func _box(parent: Node3D, colour: Color, size: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = _material(colour)
+	mesh_instance.mesh = mesh
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh_instance)
+	return mesh_instance
+
+
+func _build() -> void:
+	_built = true
+	_bow = Node3D.new()
+	_bow.name = "Bow"
+	_bow.top_level = true
+	add_child(_bow)
+	for i: int in 4:
+		_limbs.append(_box(_bow, WOOD))
+	_limbs[0].mesh.set("material", _material(DARK_WOOD))
+	for i: int in 2:
+		_string_parts.append(_box(_bow, STRING))
+	_arrow = Node3D.new()
+	_arrow.name = "Arrow"
+	_bow.add_child(_arrow)
+	_arrow_shaft = _box(_arrow, WOOD)
+	var head := _box(_arrow, STEEL, Vector3(0.022, 0.022, 0.07))
+	head.position = Vector3(0.0, 0.0, -0.4)
+	var fletch := _box(_arrow, FLETCHING, Vector3(0.05, 0.005, 0.1))
+	fletch.position = Vector3(0.0, 0.0, 0.33)
+	_crossbow = Node3D.new()
+	_crossbow.name = "Crossbow"
+	_crossbow.top_level = true
+	add_child(_crossbow)
+	_stock = _box(_crossbow, DARK_WOOD, Vector3(0.06, 0.08, 0.78))
+	_stock.position = Vector3(0.0, -0.02, -0.05)
+	_prod = _box(_crossbow, STEEL, Vector3(0.62, 0.03, 0.045))
+	_prod.position = Vector3(0.0, 0.03, -0.4)
+	_bolt = Node3D.new()
+	_bolt.name = "Bolt"
+	_crossbow.add_child(_bolt)
+	_bolt_shaft = _box(_bolt, WOOD, Vector3(0.016, 0.016, 0.42))
+	var bolt_head := _box(_bolt, STEEL, Vector3(0.026, 0.026, 0.06))
+	bolt_head.position = Vector3(0.0, 0.0, -0.22)
+	_bolt.position = Vector3(0.0, 0.05, -0.2)
+	for i: int in 2:
+		_bolt_string.append(_box(_crossbow, STRING))
+	_quiver = Node3D.new()
+	_quiver.name = "Quiver"
+	_quiver.top_level = true
+	add_child(_quiver)
+	var tube := _box(_quiver, LEATHER, Vector3(0.14, 0.52, 0.14))
+	tube.position = Vector3(0.0, 0.0, 0.0)
+	for i: int in 4:
+		var shaft := _box(_quiver, FLETCHING, Vector3(0.02, 0.2, 0.02))
+		shaft.position = Vector3(-0.04 + 0.027 * i, 0.34, 0.0)
+	_bow.visible = false
+	_crossbow.visible = false
+	_quiver.visible = false
+
+
+func _place_quiver() -> void:
+	if not _quiver.visible:
+		return
+	var body := _unit.global_transform
+	var tilt := Basis(Vector3.FORWARD, deg_to_rad(-18.0)) * Basis(Vector3.RIGHT, deg_to_rad(10.0))
+	_quiver.global_transform = Transform3D(body.basis * tilt, body * Vector3(0.12, 1.25, 0.24))
+
+
+## Puts a box mesh of unit size between two points (it is `thickness` wide).
+func _segment(part: MeshInstance3D, from: Vector3, to: Vector3, thickness: float) -> void:
+	var length := from.distance_to(to)
+	if length < 0.0001:
+		part.visible = false
+		return
+	part.visible = true
+	var direction := (to - from) / length
+	var up := Vector3.UP if absf(direction.y) < 0.98 else Vector3.RIGHT
+	var basis := Basis.looking_at(direction, up) * Basis.from_scale(Vector3(thickness, thickness, length))
+	part.transform = Transform3D(basis, (from + to) * 0.5)
+
+
+func _pose_bow(tension: float, nock_distance: float, drawing: bool) -> void:
+	# The bow frame is the node's own: limbs along y, the archer at +z.
+	var tip_z := BRACE + 0.12 * tension
+	var mid_z := 0.03 + 0.05 * tension
+	var top := Vector3(0.0, LIMB_HALF_LENGTH, tip_z)
+	var bottom := Vector3(0.0, -LIMB_HALF_LENGTH, tip_z)
+	var top_mid := Vector3(0.0, LIMB_HALF_LENGTH * 0.5, mid_z)
+	var bottom_mid := Vector3(0.0, -LIMB_HALF_LENGTH * 0.5, mid_z)
+	var origin := Vector3.ZERO
+	_segment(_limbs[0], origin, top_mid, 0.045)
+	_segment(_limbs[1], top_mid, top, 0.03)
+	_segment(_limbs[2], origin, bottom_mid, 0.045)
+	_segment(_limbs[3], bottom_mid, bottom, 0.03)
+	var nock := Vector3(0.0, 0.0, nock_distance)
+	_segment(_string_parts[0], top, nock, 0.008)
+	_segment(_string_parts[1], nock, bottom, 0.008)
+	_arrow.visible = drawing and _unit.ranged.ammo_left() > 0
+	if _arrow.visible:
+		_arrow.position = nock + Vector3(0.0, 0.0, -0.4)
+		_arrow_shaft.mesh.set("size", Vector3(0.012, 0.012, 0.8))
+
+
+func _pose_crossbow(ranged: UnitRanged) -> void:
+	var loaded := ranged.loaded
+	var rest_z := -0.4
+	var cocked_z := 0.0 if loaded else rest_z
+	if ranged.state == UnitRanged.State.RELOADING:
+		cocked_z = lerpf(rest_z, 0.0, ranged.reload_progress())
+	var left := Vector3(-0.31, 0.03, rest_z)
+	var right := Vector3(0.31, 0.03, rest_z)
+	var nock := Vector3(0.0, 0.05, cocked_z)
+	_segment(_bolt_string[0], left, nock, 0.008)
+	_segment(_bolt_string[1], nock, right, 0.008)
+	_bolt.visible = loaded
