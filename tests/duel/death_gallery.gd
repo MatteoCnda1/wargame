@@ -1,52 +1,73 @@
 extends DemoStage
-## Ten deaths of the mannequin, one after the other, each filmed from two angles: hit from the front,
-## the back, the left and the right, light and heavy blows, a fighter killed in the middle of its own
-## swing, a parry after a broken guard, on a slope and against a wall. The sword leaves the hand and
-## falls; the shield stays on the forearm.
-##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/death_gallery.tscn <dir> 900 30
+## The deaths of the mannequin, one after the other, each filmed from two angles with its caption: where
+## the blow came from, which zone, how hard, and (once it is dead) the variant that was chosen. Every
+## variant of the death profile is shown, plus a runner, a fighter killed in the middle of its own
+## swing, a parry after a broken guard, and a death without a blow. The sword leaves the hand and falls;
+## the shield stays on the forearm.
+##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/death_gallery.tscn 2500 <dir> morts_galerie 30 6
+## DEATH_SERIES=1 plays only the series used for the before/after comparison (DEATH_TAG prefixes the
+## caption). The scene only uses what the old visual also has: it runs on older commits.
 
-const SLOT_TICKS: int = 190
+const SLOT_TICKS: int = 170
+const SERIES_SLOT_TICKS: int = 150
 const BLOW_TICK: int = 45
 const SPACING: float = 12.0
+const FRONT := Vector2(0.0, -1.2)
+const BACK := Vector2(0.0, 1.2)
+const LEFT := Vector2(-1.2, 0.0)
+const RIGHT := Vector2(1.2, 0.0)
+const SIDE_NAMES := {"front": FRONT, "back": BACK, "left": LEFT, "right": RIGHT}
 
-## [title, direction the attacker comes from (x, z), heavy blow, victim script kind, setting]
+## [title, where the attacker stands (x, z), heavy blow, zone (Unit.Zone), victim script kind]
 const SCENARIOS: Array[Dictionary] = [
-	{"title": "From the front, light blow", "from": Vector2(0.0, -1.2), "heavy": false},
-	{"title": "From the front, heavy blow", "from": Vector2(0.0, -1.2), "heavy": true},
-	{"title": "From behind, light blow", "from": Vector2(0.0, 1.2), "heavy": false},
-	{"title": "From the left, heavy blow", "from": Vector2(-1.2, 0.0), "heavy": true},
-	{"title": "From the right, light blow", "from": Vector2(1.2, 0.0), "heavy": false},
-	{"title": "Killed in the middle of its own swing", "from": Vector2(0.0, -1.2), "heavy": true, "victim": "swinging"},
-	{"title": "Parry, guard broken, then the killing blow", "from": Vector2(0.0, -1.2), "heavy": true, "victim": "guard"},
-	{"title": "On a slope", "from": Vector2(0.0, -1.2), "heavy": true, "setting": "slope"},
-	{"title": "Against a wall", "from": Vector2(0.0, -1.2), "heavy": true, "setting": "wall"},
-	{"title": "Running when the blow lands", "from": Vector2(0.0, -1.2), "heavy": false, "victim": "running"},
+	{"title": "Blow from the front, light", "from": FRONT, "heavy": false},
+	{"title": "Blow from the front, heavy", "from": FRONT, "heavy": true},
+	{"title": "Blow from behind, light", "from": BACK, "heavy": false},
+	{"title": "Blow from behind, heavy", "from": BACK, "heavy": true},
+	{"title": "Blow from the left, light", "from": LEFT, "heavy": false},
+	{"title": "Blow from the left, heavy", "from": LEFT, "heavy": true},
+	{"title": "Blow from the right, light", "from": RIGHT, "heavy": false},
+	{"title": "Blow from the right, heavy", "from": RIGHT, "heavy": true},
+	{"title": "Head blow, from the front", "from": FRONT, "heavy": false, "zone": 0},
+	{"title": "Head blow, from the left", "from": LEFT, "heavy": false, "zone": 0},
+	{"title": "Legs blow, from the front", "from": FRONT, "heavy": false, "zone": 3},
+	{"title": "Legs blow, from the right", "from": RIGHT, "heavy": false, "zone": 3},
+	{"title": "Running when the blow lands (from the front)", "from": FRONT, "heavy": false, "victim": "running"},
+	{"title": "Running when the blow lands (from behind)", "from": BACK, "heavy": false, "victim": "running"},
+	{"title": "Killed in the middle of its own swing", "from": FRONT, "heavy": true, "victim": "swinging"},
+	{"title": "Parry, guard broken, then the killing blow", "from": FRONT, "heavy": true, "victim": "guard"},
+	{"title": "No blow at all (kill)", "from": FRONT, "heavy": false, "victim": "kill"},
 ]
+
+## The same eight blows for the before/after comparison.
+const SERIES: Array[int] = [0, 1, 2, 4, 6, 8, 10, 12]
 
 var _victims: Array[Unit] = []
 var _attackers: Array[Unit] = []
+var _slots: Array[int] = []
+var _tag: String = ""
+var _slot_ticks: int = SLOT_TICKS
 
 
 func _ready() -> void:
 	super()
-	for i: int in SCENARIOS.size():
+	_tag = OS.get_environment("DEATH_TAG")
+	if OS.get_environment("DEATH_SERIES") != "":
+		_slots = SERIES.duplicate()
+		_slot_ticks = SERIES_SLOT_TICKS
+	else:
+		for i: int in SCENARIOS.size():
+			_slots.append(i)
+	for i: int in _slots.size():
 		_victims.append(null)
 		_attackers.append(null)
 
 
-func _stage(i: int) -> void:
-	var scenario: Dictionary = SCENARIOS[i]
-	var origin := Vector3(float(i) * SPACING, 0.0, 0.0)
+func _stage(slot: int) -> void:
+	var scenario: Dictionary = SCENARIOS[_slots[slot]]
+	var origin := Vector3(float(slot) * SPACING, 0.0, 0.0)
 	var from: Vector2 = scenario["from"]
 	var attacker_at := origin + Vector3(from.x, 0.0, from.y)
-	if scenario.get("setting", "") == "slope":
-		# A ramp whose middle crosses the ground where the victim stands.
-		var angle := 18.0
-		var normal := Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(angle))
-		add_box(origin - normal * 0.25, Vector3(10.0, 0.5, 14.0), Vector3(angle, 0.0, 0.0), Color(0.6, 0.55, 0.45))
-		attacker_at.y = -tan(deg_to_rad(angle)) * from.y * -1.0 # on the slope too
-	if scenario.get("setting", "") == "wall":
-		add_box(origin + Vector3(0.0, 1.5, 0.7), Vector3(6.0, 3.0, 0.4))
 	var victim_script := ScriptedController.new().look(0, 0.0)
 	var kind: String = scenario.get("victim", "")
 	match kind:
@@ -59,33 +80,55 @@ func _stage(i: int) -> void:
 	var health := 10.0
 	if kind == "guard":
 		health = 30.0
-	var victim := spawn(origin, 0.0, 100 + i, 0, victim_script, health)
+	var victim := spawn(origin, 0.0, 100 + slot, 0, victim_script, health)
 	var attack_script := ScriptedController.new().look(0, yaw_towards(attacker_at, origin)).attack(BLOW_TICK - 22, 40 if scenario["heavy"] else 1)
-	var attacker := spawn(attacker_at, yaw_towards(attacker_at, origin), 200 + i, 1, attack_script, 1000.0)
+	var attacker := spawn(attacker_at, yaw_towards(attacker_at, origin), 200 + slot, 1, attack_script, 1000.0)
 	if kind == "guard":
 		victim.stamina.value = 3.0
-	victim.died.connect(func(_info: HitInfo) -> void: print("death %d (%s) at tick %d, local %d" % [i + 1, scenario["title"], tick(), tick() - i * SLOT_TICKS]))
-	_victims[i] = victim
-	_attackers[i] = attacker
+	_victims[slot] = victim
+	_attackers[slot] = attacker
+
+
+func _describe(scenario: Dictionary) -> String:
+	var side := "front"
+	for key: String in SIDE_NAMES:
+		if SIDE_NAMES[key] == scenario["from"]:
+			side = key
+	var zones := ["head", "torso", "arms", "legs"]
+	return "blow from the %s, %s, %s" % [side, zones[scenario.get("zone", 1)], "heavy" if scenario["heavy"] else "light"]
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	var slot := mini(tick() / SLOT_TICKS, SCENARIOS.size() - 1)
-	var local := tick() - slot * SLOT_TICKS
+	var slot := mini(tick() / _slot_ticks, _slots.size() - 1)
+	var local := tick() - slot * _slot_ticks
 	if _victims[slot] == null:
 		_stage(slot) # each death starts with fresh units, so the scripts begin at tick 0
-	var scenario: Dictionary = SCENARIOS[slot]
-	caption("%d / %d   %s" % [slot + 1, SCENARIOS.size(), scenario["title"]])
+	var scenario: Dictionary = SCENARIOS[_slots[slot]]
+	var victim := _victims[slot]
+	var line := "%d / %d   %s" % [slot + 1, _slots.size(), scenario["title"]]
+	if _tag != "":
+		line = "%s   %s" % [_tag, scenario["title"]]
+	if scenario.get("victim", "") != "kill":
+		line += "\n" + _describe(scenario)
+	if victim.is_dead and victim.visual != null and victim.visual.has_method("death_variant"):
+		var variant: Variant = victim.visual.call("death_variant")
+		if variant != null:
+			line += "  ->  " + String(variant.label)
+	caption(line)
 	# The staged blow: if the swing has not killed the victim by now, the killing blow lands.
-	if local == BLOW_TICK + 22 and not _victims[slot].is_dead:
-		var victim := _victims[slot]
-		var direction := Vector3(-scenario["from"].x, 0.0, -scenario["from"].y).normalized()
-		victim.combat.receive_hit(_attackers[slot], Unit.Zone.TORSO, victim.global_position + Vector3.UP * 1.2, direction,
-				Unit.AttackKind.HEAVY if scenario["heavy"] else Unit.AttackKind.LIGHT, 0, _attackers[slot].equipment.weapon)
+	if local == BLOW_TICK + 22 and not victim.is_dead:
+		if scenario.get("victim", "") == "kill":
+			victim.combat.kill()
+		else:
+			var direction := Vector3(-scenario["from"].x, 0.0, -scenario["from"].y).normalized()
+			var zone: int = scenario.get("zone", Unit.Zone.TORSO)
+			var height: float = [1.65, 1.2, 1.0, 0.4][zone]
+			victim.combat.receive_hit(_attackers[slot], zone, victim.global_position + Vector3.UP * height, direction,
+					Unit.AttackKind.HEAVY if scenario["heavy"] else Unit.AttackKind.LIGHT, 0, _attackers[slot].equipment.weapon)
 	# Camera: two angles per death.
-	var centre := _victims[slot].global_position + Vector3(0.0, 0.9, 0.0)
-	if local < SLOT_TICKS / 2:
+	var centre := victim.global_position + Vector3(0.0, 0.9, 0.0)
+	if local < _slot_ticks / 2:
 		look_camera(centre + Vector3(3.4, 1.3, 4.2), centre)
 	else:
 		look_camera(centre + Vector3(-3.8, 1.0, -3.2), centre)

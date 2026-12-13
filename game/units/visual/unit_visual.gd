@@ -180,6 +180,7 @@ func _ready() -> void:
 	_build_sockets()
 	_apply_grip()
 	_build_tree(-1.0, -1.0, -1.0)
+	_apply_proximity_fade()
 	_zones = HumanoidHitZones.new()
 	set_physics_process(true)
 
@@ -394,6 +395,22 @@ func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
 	_head_stale = true
 	_apply_head_scale()
+	_apply_proximity_fade()
+
+
+## The camera must never end up inside a body: the body and the gear dissolve below a distance from the
+## camera (ProximityFade). The unit the camera looks through has its own, larger distances for the body
+## (its shoulders and upper arms are right behind the lens during a blow) and smaller for the gear.
+func _apply_proximity_fade() -> void:
+	if _skeleton == null:
+		return
+	var body: Vector2 = Vector2(tuning.own_body_fade_min_distance, tuning.own_body_fade_max_distance) if _first_person \
+			else Vector2(tuning.fade_min_distance, tuning.fade_max_distance)
+	var gear: Vector2 = Vector2(tuning.own_gear_fade_min_distance, tuning.own_gear_fade_max_distance) if _first_person \
+			else Vector2(tuning.fade_min_distance, tuning.fade_max_distance)
+	ProximityFade.apply(_skeleton, body.x, body.y)
+	ProximityFade.apply(_weapon_socket, gear.x, gear.y)
+	ProximityFade.apply(_shield_socket, gear.x, gear.y)
 
 
 func _apply_head_scale() -> void:
@@ -700,7 +717,7 @@ func _away_from_attacker(info: Variant) -> Vector3:
 func _choose_death(info: Variant) -> void:
 	_facts = _gather_death_facts(info)
 	_variant = death_profile.choose(_facts)
-	_death_impulse = _push_from(info) * _variant.push_scale
+	_death_impulse = death_profile.varied_push(_push_from(info), _facts.seed_value) * _variant.push_scale
 	_locate_impact(info)
 	if _state == &"Death":
 		_death_restart = true # the fallback clip already started: play the chosen one from its first frame

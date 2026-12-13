@@ -1,0 +1,304 @@
+extends TestSuite
+## Deaths according to the fatal blow (docs/TECH.md §5.2): which variant a blow picks (the table of
+## rules, on plain facts and on real units), how the corpse ends up lying (on its back after a blow
+## from the front, on its belly after a blow from the back), and what must keep working (no NaN, the
+## ragdoll cap, the freeze, the sword that falls).
+
+const LIBRARY_PATH := "res://assets/animations/humanoid_v1.res"
+const HEAD := 0
+const TORSO := 1
+const ARMS := 2
+const LEGS := 3
+const Sector = DeathRule.Sector
+
+var fx: Phase2Fixture
+var profile: DeathProfile
+var _spot: int = 0
+
+
+func before_all() -> void:
+	fx = Phase2Fixture.new()
+	await fx.setup(tree)
+	profile = load("res://game/data/visual/death_profile.tres") as DeathProfile
+
+
+func after_all() -> void:
+	await fx.teardown()
+
+
+func _origin() -> Vector3:
+	_spot += 1
+	return Vector3(-2500.0 + float(_spot) * 30.0, 0.0, 0.0)
+
+
+func _stats(health: float) -> UnitStats:
+	var stats := UnitStats.new()
+	stats.max_health = health
+	return stats
+
+
+func _facts(sector: int, zone: int = TORSO, heavy: bool = false, moving: bool = false, seed_value: int = 0) -> DeathFacts:
+	var facts := DeathFacts.new()
+	facts.has_blow = true
+	facts.sector = sector
+	facts.zone = zone
+	facts.heavy = heavy
+	facts.moving = moving
+	facts.seed_value = seed_value
+	return facts
+
+
+# --- The table of rules on plain facts --------------------------------------------------------------
+
+func test_the_profile_is_complete() -> bool:
+	check(profile != null, "death_profile.tres loads")
+	if profile == null:
+		return true
+	check(profile.variants.size() >= 8, "at least 8 variants (%d)" % profile.variants.size())
+	var library := load(LIBRARY_PATH) as AnimationLibrary
+	var seen: Dictionary = {}
+	for variant: DeathVariant in profile.variants:
+		check(not seen.has(variant.id), "variant id %s is unique" % variant.id)
+		seen[variant.id] = true
+		check(library.has_animation(variant.clip), "%s plays a clip of the library (%s)" % [variant.id, variant.clip])
+		if library.has_animation(variant.clip):
+			var length: float = library.get_animation(variant.clip).length
+			check(variant.ragdoll_at > 0.0 and variant.ragdoll_at < length, "%s hands over to the ragdoll inside its clip (%.2f of %.2f s)" % [variant.id, variant.ragdoll_at, length])
+		check(variant.push_scale > 0.0 and variant.impact_share >= 0.0 and variant.impact_share <= 1.0, "%s has a sane push" % variant.id)
+	check(profile.variant(profile.fallback) != null, "the fallback variant exists")
+	for rule: DeathRule in profile.rules:
+		for id: StringName in rule.variants:
+			check(profile.variant(id) != null, "a rule names a variant that exists (%s)" % id)
+	check(profile.clips().size() >= 8, "at least 8 different clips (%d)" % profile.clips().size())
+	# The last rule accepts everything: whatever the facts, something is chosen.
+	for sector: int in [Sector.FRONT, Sector.BACK, Sector.LEFT, Sector.RIGHT]:
+		for zone: int in [HEAD, TORSO, ARMS, LEGS]:
+			for heavy: bool in [false, true]:
+				for moving: bool in [false, true]:
+					check(profile.choose(_facts(sector, zone, heavy, moving)) != null, "a variant for sector %d zone %d heavy %s moving %s" % [sector, zone, heavy, moving])
+	return true
+
+
+func test_the_variant_follows_the_direction_of_the_blow() -> bool:
+	var light := {Sector.FRONT: &"from_front", Sector.BACK: &"from_back", Sector.LEFT: &"from_left", Sector.RIGHT: &"from_right"}
+	var heavy := {Sector.FRONT: &"heavy_front", Sector.BACK: &"heavy_back", Sector.LEFT: &"heavy_left", Sector.RIGHT: &"heavy_right"}
+	for sector: int in light:
+		check_eq(profile.choose(_facts(sector, TORSO, false)).id, light[sector], "light torso blow, sector %d" % sector)
+		check_eq(profile.choose(_facts(sector, ARMS, false)).id, light[sector], "light arm blow, sector %d" % sector)
+		check_eq(profile.choose(_facts(sector, TORSO, true)).id, heavy[sector], "heavy torso blow, sector %d" % sector)
+	# The sides share the clips but a heavy blow shoves harder and hands over sooner.
+	check(profile.variant(&"heavy_left").push_scale > profile.variant(&"from_left").push_scale, "a heavy blow from the left shoves harder")
+	check(profile.variant(&"heavy_left").ragdoll_at < profile.variant(&"from_left").ragdoll_at, "...and hands over sooner")
+	return true
+
+
+func test_the_variant_follows_the_zone_and_the_state() -> bool:
+	for sector: int in [Sector.FRONT, Sector.BACK, Sector.LEFT, Sector.RIGHT]:
+		check(String(profile.choose(_facts(sector, HEAD)).id).begins_with("head_"), "a head blow collapses the head (sector %d)" % sector)
+		check(String(profile.choose(_facts(sector, HEAD, true)).id).begins_with("head_"), "...heavy or not (sector %d)" % sector)
+		check(String(profile.choose(_facts(sector, LEGS)).id).begins_with("legs_"), "a legs blow drops the knees (sector %d)" % sector)
+		check(String(profile.choose(_facts(sector, TORSO, false, true)).id).begins_with("run_"), "a runner keeps its momentum (sector %d)" % sector)
+	# A runner hit on the legs or the head still dies by the zone (the more telling of the two).
+	check(String(profile.choose(_facts(Sector.FRONT, LEGS, false, true)).id).begins_with("legs_"), "a runner hit on the legs falls on its knees")
+	var none := DeathFacts.new() # kill(): no blow
+	check_eq(profile.choose(none).id, &"collapse", "a death without a blow is a plain collapse")
+	# Sides: the fall goes away from the blow.
+	check_eq(profile.choose(_facts(Sector.LEFT, HEAD)).id, &"head_left", "head blow from the left")
+	check_eq(profile.choose(_facts(Sector.RIGHT, HEAD)).id, &"head_right", "head blow from the right")
+	check_eq(profile.choose(_facts(Sector.LEFT, LEGS)).id, &"legs_left", "legs blow from the left")
+	check_eq(profile.choose(_facts(Sector.RIGHT, LEGS)).id, &"legs_right", "legs blow from the right")
+	return true
+
+
+func test_the_choice_is_deterministic_and_the_seed_varies_it() -> bool:
+	var ids: Dictionary = {}
+	for seed_value: int in 20:
+		var a := profile.choose(_facts(Sector.FRONT, TORSO, false, true, seed_value))
+		var b := profile.choose(_facts(Sector.FRONT, TORSO, false, true, seed_value))
+		check_eq(a.id, b.id, "same facts, same variant (seed %d)" % seed_value)
+		ids[a.id] = true
+	check(ids.size() >= 2, "the seed picks among the equivalent variants (%s)" % [ids.keys()])
+	var push := Vector3(0, 0, 1)
+	check_eq(profile.varied_push(push, 7), profile.varied_push(push, 7), "the fine variation of a push is seeded")
+	var lengths: Array[float] = []
+	for seed_value: int in 30:
+		var varied: Vector3 = profile.varied_push(push, seed_value)
+		lengths.append(varied.length())
+		check(varied.length() >= 1.0 - profile.push_scale_jitter - 0.001 and varied.length() <= 1.0 + profile.push_scale_jitter + 0.001, "the push stays within its scale jitter")
+		check(rad_to_deg(varied.angle_to(push)) <= profile.push_yaw_jitter_degrees + 0.01, "...and its angle jitter")
+	check(lengths.max() - lengths.min() > 0.05, "different seeds give different pushes")
+	# The seed of a real blow is a function of the unit and of the tick, never of a random generator.
+	check_eq(hash([5, 100]), hash([5, 100]), "hash of (unit, tick) is stable")
+	return true
+
+
+func test_sectors_are_read_from_the_facing_of_the_victim() -> bool:
+	# The victim looks along -Z (yaw 0); a blow pushes the body away from the attacker.
+	check_eq(profile.sector_of(Vector3(0, 0, 1), 0.0), Sector.FRONT, "attacker ahead (push towards +Z)")
+	check_eq(profile.sector_of(Vector3(0, 0, -1), 0.0), Sector.BACK, "attacker behind")
+	check_eq(profile.sector_of(Vector3(1, 0, 0), 0.0), Sector.LEFT, "attacker on the left (-X) pushes towards +X")
+	check_eq(profile.sector_of(Vector3(-1, 0, 0), 0.0), Sector.RIGHT, "attacker on the right")
+	# Turn the victim: the same world blow reads differently.
+	check_eq(profile.sector_of(Vector3(0, 0, 1), PI), Sector.BACK, "victim turned around: the same blow now hits its back")
+	var quarter: int = profile.sector_of(Vector3(0, 0, 1), PI * 0.5)
+	check(quarter == Sector.LEFT or quarter == Sector.RIGHT, "a quarter turn gives a side")
+	# A sweeping slash bends the push towards the side it sweeps to, a vertical chop does not.
+	var swept: Vector3 = profile.push_direction(Vector3(1, 0, 0), Vector3(0, 0, 1))
+	check(swept.x > 0.3 and swept.z > 0.3, "blade sweeping to +X from an attacker at -Z pushes diagonally")
+	var chop: Vector3 = profile.push_direction(Vector3(0.0, -1.0, 0.05), Vector3(0, 0, 1))
+	check(chop.distance_to(Vector3(0, 0, 1)) < 0.01, "a vertical chop pushes straight away from the attacker")
+	check_eq(profile.push_direction(Vector3.ZERO, Vector3.ZERO), Vector3.ZERO, "no attacker, no sweep: no push")
+	return true
+
+
+# --- Real units ------------------------------------------------------------------------------------
+
+## A victim facing -Z and an attacker `offset` away from it; the lethal blow lands at once.
+func _die(offset: Vector3, zone: int, kind: int, point_height: float = 1.2) -> Array:
+	var origin := _origin()
+	var victim := fx.spawn(origin, 0.0, 400 + _spot, null, 0, _stats(10.0), false)
+	var attacker := fx.spawn(origin + offset, DemoStage.yaw_towards(origin + offset, origin), 600 + _spot, null, 1, _stats(1000.0), false)
+	await fx.run_ticks(3)
+	victim.combat.receive_hit(attacker, zone, origin + Vector3.UP * point_height, (origin - attacker.global_position).normalized(), kind, 0, attacker.equipment.weapon)
+	await fx.run_ticks(2)
+	return [victim, attacker]
+
+
+func test_real_blows_pick_the_variant_of_their_direction() -> bool:
+	var cases: Array = [
+		[Vector3(0, 0, -1.2), TORSO, Unit.AttackKind.LIGHT, &"from_front"],
+		[Vector3(0, 0, 1.2), TORSO, Unit.AttackKind.LIGHT, &"from_back"],
+		[Vector3(-1.2, 0, 0), TORSO, Unit.AttackKind.LIGHT, &"from_left"],
+		[Vector3(1.2, 0, 0), TORSO, Unit.AttackKind.LIGHT, &"from_right"],
+		[Vector3(0, 0, -1.2), TORSO, Unit.AttackKind.HEAVY, &"heavy_front"],
+		[Vector3(0, 0, 1.2), TORSO, Unit.AttackKind.HEAVY, &"heavy_back"],
+		[Vector3(0, 0, -1.2), LEGS, Unit.AttackKind.LIGHT, &"legs_"],
+		[Vector3(0, 0, -1.2), HEAD, Unit.AttackKind.LIGHT, &"head_"],
+	]
+	for row: Array in cases:
+		var pair: Array = await _die(row[0], row[1], row[2], 0.4 if row[1] == LEGS else 1.2)
+		var victim: Unit = pair[0]
+		var visual := victim.visual as UnitVisual
+		var id := String(visual.death_variant().id)
+		check(id == String(row[3]) or (String(row[3]).ends_with("_") and id.begins_with(String(row[3]))), "blow from %s, zone %d, kind %d -> %s (wanted %s)" % [row[0], row[1], row[2], id, row[3]])
+		check_eq(visual.current_state(), &"Death", "the death clip plays")
+		check(visual.death_facts().has_blow, "the facts remember there was a blow")
+		(pair[1] as Unit).free()
+		victim.free()
+		await fx.run_ticks(2)
+	return true
+
+
+func test_the_impact_bone_is_the_one_that_was_hit() -> bool:
+	for row: Array in [[1.65, [&"Head"]], [1.2, [&"Chest", &"Spine"]], [0.35, [&"LeftLowerLeg", &"RightLowerLeg", &"LeftUpperLeg", &"RightUpperLeg", &"LeftFoot", &"RightFoot"]]]:
+		var pair: Array = await _die(Vector3(0, 0, -1.2), TORSO, Unit.AttackKind.LIGHT, row[0])
+		var visual := (pair[0] as Unit).visual as UnitVisual
+		check(visual.impact_bone() in row[1], "a blow at %.2f m hits %s (wanted one of %s)" % [row[0], visual.impact_bone(), row[1]])
+		(pair[1] as Unit).free()
+		(pair[0] as Unit).free()
+		await fx.run_ticks(2)
+	return true
+
+
+func test_a_death_without_a_blow_collapses() -> bool:
+	var origin := _origin()
+	var victim := fx.spawn(origin, 0.0, 700, null, 0, _stats(10.0), false)
+	await fx.run_ticks(3)
+	victim.combat.kill()
+	await fx.run_ticks(2)
+	var visual := victim.visual as UnitVisual
+	check_eq(visual.death_variant().id, &"collapse", "kill() plays the plain collapse")
+	await fx.run_ticks(180)
+	check(visual.global_position.is_finite(), "it ends without NaN")
+	victim.free()
+	return true
+
+
+# --- How the corpse lies ---------------------------------------------------------------------------
+
+## Where the front of the body points in the world once the ragdoll rests: +1 = up (lying on the
+## back), -1 = down (on the belly). Measured on the hips, against their rest orientation.
+func _belly_y(visual: UnitVisual, bone_name: String = "Hips") -> float:
+	var skeleton := visual.find_child("GeneralSkeleton", true, false) as Skeleton3D
+	var hips: int = skeleton.find_bone(bone_name)
+	var turned: Basis = skeleton.get_bone_global_pose(hips).basis * skeleton.get_bone_global_rest(hips).basis.inverse()
+	return (skeleton.global_basis * turned * Vector3(0, 0, 1)).y
+
+
+## Kills `count` victims one after the other, from `offset` with `kind`, and returns what the ragdolls
+## look like once they lie: [belly_y of each, any non-finite value, all frozen].
+func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO) -> Dictionary:
+	var victims: Array[Unit] = []
+	var attackers: Array[Unit] = []
+	for i: int in count:
+		var origin := _origin()
+		victims.append(fx.spawn(origin, 0.0, 800 + _spot, null, 0, _stats(10.0), false))
+		var visual := victims[-1].visual as UnitVisual
+		visual.tuning = visual.tuning.duplicate()
+		visual.tuning.ragdoll_freeze_after = 1.0 # the default 6 s would need a very long test
+		attackers.append(fx.spawn(origin + offset, 0.0, 900 + _spot, null, 1, _stats(1000.0), false))
+	await fx.run_ticks(3)
+	for i: int in count:
+		var victim := victims[i]
+		var attacker := attackers[i]
+		victim.combat.receive_hit(attacker, zone, victim.global_position + Vector3.UP * 1.2, (victim.global_position - attacker.global_position).normalized(), kind, 0, attacker.equipment.weapon)
+	await fx.run_ticks(420)
+	var result := {"belly": [], "finite": true, "settled": true, "low": true}
+	for victim: Unit in victims:
+		var visual := victim.visual as UnitVisual
+		result["belly"].append(_belly_y(visual))
+		if OS.get_environment("DEATH_DEBUG") != "":
+			print("DBG hips %.2f spine %.2f chest %.2f head %.2f variant %s" % [_belly_y(visual), _belly_y(visual, "Spine"), _belly_y(visual, "Chest"), _belly_y(visual, "Head"), visual.death_variant().id])
+		result["finite"] = result["finite"] and victim.global_position.is_finite() and is_finite(_belly_y(visual))
+		result["settled"] = result["settled"] and visual.is_corpse_settled()
+	for unit: Unit in victims + attackers:
+		unit.free()
+	await fx.run_ticks(2)
+	return result
+
+
+func _share(values: Array, predicate: Callable) -> float:
+	var count: int = 0
+	for value: float in values:
+		if predicate.call(value):
+			count += 1
+	return float(count) / maxf(1.0, float(values.size()))
+
+
+func test_a_blow_from_the_front_lays_the_body_on_its_back() -> bool:
+	for kind: int in [Unit.AttackKind.LIGHT, Unit.AttackKind.HEAVY]:
+		var result: Dictionary = await _batch(Vector3(0, 0, -1.2), kind, 10)
+		var share: float = _share(result["belly"], func(y: float) -> bool: return y > 0.25)
+		check(share >= 0.7, "blow from the front (kind %d): %.0f%% of the corpses lie on their back (belly.y %s)" % [kind, share * 100.0, _fmt(result["belly"])])
+		check(result["finite"], "no NaN (front, kind %d)" % kind)
+		check(result["settled"], "every corpse is frozen after 7 s (front, kind %d)" % kind)
+	return true
+
+
+func test_a_blow_from_the_back_lays_the_body_on_its_belly() -> bool:
+	for kind: int in [Unit.AttackKind.LIGHT, Unit.AttackKind.HEAVY]:
+		var result: Dictionary = await _batch(Vector3(0, 0, 1.2), kind, 10)
+		var share: float = _share(result["belly"], func(y: float) -> bool: return y < -0.25)
+		check(share >= 0.7, "blow from the back (kind %d): %.0f%% of the corpses lie on their belly (belly.y %s)" % [kind, share * 100.0, _fmt(result["belly"])])
+		check(result["finite"], "no NaN (back, kind %d)" % kind)
+		check(result["settled"], "every corpse is frozen after 7 s (back, kind %d)" % kind)
+	return true
+
+
+func test_blows_from_the_sides_finish_without_nan() -> bool:
+	for offset: Vector3 in [Vector3(-1.2, 0, 0), Vector3(1.2, 0, 0)]:
+		var result: Dictionary = await _batch(offset, Unit.AttackKind.LIGHT, 6)
+		check(result["finite"], "no NaN (side %s)" % offset)
+		check(result["settled"], "every corpse is frozen (side %s)" % offset)
+	for zone: int in [HEAD, LEGS]:
+		var result: Dictionary = await _batch(Vector3(0, 0, -1.2), Unit.AttackKind.LIGHT, 6, zone)
+		check(result["finite"], "no NaN (zone %d)" % zone)
+		check(result["settled"], "every corpse is frozen (zone %d)" % zone)
+	return true
+
+
+func _fmt(values: Array) -> String:
+	var parts: PackedStringArray = []
+	for value: float in values:
+		parts.append("%.1f" % value)
+	return ",".join(parts)

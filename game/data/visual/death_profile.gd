@@ -25,6 +25,12 @@ extends Resource
 @export var front_half_angle_degrees: float = 55.0
 @export var back_half_angle_degrees: float = 55.0
 
+@export_group("Fine variation")
+## Two bodies killed the same way must not fall identically: the push is turned by up to this many
+## degrees and scaled by up to this fraction, both drawn from the seed of the blow (unit id and tick).
+@export var push_yaw_jitter_degrees: float = 12.0
+@export var push_scale_jitter: float = 0.15
+
 @export_group("Force and state")
 ## A blow of at least this damage counts as heavy, whatever the attack was (heavy attacks always do).
 @export var heavy_damage: float = 60.0
@@ -91,6 +97,15 @@ static func blow_angle_degrees(push: Vector3, facing_yaw: float) -> float:
 	# `local` is where the body is pushed to; the blow comes from the opposite side. The victim looks
 	# along -Z and its right is +X.
 	return rad_to_deg(atan2(-local.x, local.z))
+
+
+## Seeded fine variation of a push: the same facts always give the same result.
+func varied_push(push: Vector3, seed_value: int) -> Vector3:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var yaw: float = deg_to_rad(rng.randf_range(-push_yaw_jitter_degrees, push_yaw_jitter_degrees))
+	var scale: float = 1.0 + rng.randf_range(-push_scale_jitter, push_scale_jitter)
+	return push.rotated(Vector3.UP, yaw) * scale
 
 
 func is_heavy(damage: float, attack_kind: int) -> bool:
