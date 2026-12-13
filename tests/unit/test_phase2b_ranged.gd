@@ -228,6 +228,244 @@ func _sway(shooter: Unit, units: Array[Unit], ticks: int) -> float:
 	return worst
 
 
+# --- Shield, pick up, cap ----------------------------------------------------------------------------------
+
+func test_a_raised_shield_stops_the_arrow_and_holds_it() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, -0.0136).attack(2, 112)
+	var guard := ScriptedController.new().look(0, PI).block(0, true)
+	var units := _duel(28.0, Unit.WeaponSlot.BOW, script)
+	units[1].set_controller(guard).free()
+	var impacts: Array = []
+	_collect(impacts)
+	var blocked: Array = []
+	units[1].blocked.connect(func(info: HitInfo) -> void: blocked.append(info))
+	var health_before := units[1].health_value
+	var lowest: Array = [units[1].stamina_value]
+	units[1].stamina_changed.connect(func(value: float, _max: float) -> void: lowest[0] = minf(lowest[0], value))
+	var stamina_before := units[1].stamina_value
+	fx.step(units, 260)
+	check_eq(impacts.size(), 1, "one impact")
+	if impacts.is_empty():
+		_free(units)
+		return true
+	check_eq(impacts[0][1], ProjectileSystem.Fate.SHIELD, "it hit the shield")
+	check_eq(blocked.size(), 1, "the bearer is told")
+	if not blocked.is_empty():
+		check(blocked[0].blocked and blocked[0].projectile, "a blocked projectile")
+	check_eq(units[1].health_value, health_before, "no wound")
+	check(lowest[0] < stamina_before, "the shield pays a little stamina (%.2f)" % (stamina_before - lowest[0]))
+	check_eq(ProjectileSystem.stuck.size(), 1, "the arrow is stuck")
+	if not ProjectileSystem.stuck.is_empty():
+		var item: ProjectileSystem.Stuck = ProjectileSystem.stuck[0]
+		check_eq(item.host_kind, ProjectileSystem.HostKind.SHIELD, "in the shield")
+		var pose := ProjectileSystem.stuck_pose(item)
+		var before_move: Vector3 = pose[0]
+		# The arrow follows the shield: the unit steps aside and the tip goes with it.
+		units[1].global_position += Vector3(1.0, 0.0, 0.0)
+		var moved: Vector3 = ProjectileSystem.stuck_pose(item)[0]
+		check(absf((moved - before_move).x - 1.0) < 0.001, "it follows the shield")
+		units[1].global_position -= Vector3(1.0, 0.0, 0.0)
+	# The enemy cannot pull it out of a living shield; the bearer can, and gets the arrow back.
+	units[0].ranged.reset()
+	check_eq(ProjectileSystem.pick_up(units[0]), 0, "an enemy does not take it back from a living hostile")
+	var held := units[1].ranged.ammo_count(&"arrow")
+	check_eq(ProjectileSystem.pick_up(units[1]), 1, "its bearer pulls it out")
+	check_eq(units[1].ranged.ammo_count(&"arrow"), held + 1, "and the arrow is in the quiver")
+	check(ProjectileSystem.stuck.is_empty(), "nothing stuck any more")
+	_free(units)
+	return true
+
+
+func test_an_arrow_in_a_dead_body_can_be_pulled_out_by_anyone() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 112)
+	var weak := UnitStats.new()
+	weak.max_health = 1.0
+	var units := _duel(28.0, Unit.WeaponSlot.BOW, script, 1, weak)
+	units[1].auto_tick = false
+	var died: Array = []
+	units[1].died.connect(func(info: HitInfo) -> void: died.append(info))
+	fx.step(units, 260)
+	check_eq(died.size(), 1, "the arrow killed (one health point)")
+	if not died.is_empty():
+		check(died[0].projectile and died[0].lethal, "a lethal projectile hit")
+	check(units[1].is_dead, "dead")
+	check_eq(ProjectileSystem.stuck.size(), 1, "the arrow is in the body")
+	# The shooter stands next to the body, presses interact.
+	units[0].global_position = units[1].global_position + Vector3(0.0, 0.0, 1.0)
+	var before := units[0].ranged.ammo_count(&"arrow")
+	check_eq(ProjectileSystem.pick_up(units[0]), 1, "taken out of the dead")
+	check_eq(units[0].ranged.ammo_count(&"arrow"), before + 1, "and returned")
+	_free(units)
+	return true
+
+
+func test_interact_takes_the_arrows_in_reach_and_stops_at_a_full_quiver() -> bool:
+	var origin := _begin()
+	var script := ScriptedController.new()
+	var shooter := _ranged_unit(origin, 0.0, 1, script, 0, Unit.WeaponSlot.BOW)
+	var data := load("res://game/data/ranged/arrow_war.tres") as ProjectileData
+	var units: Array[Unit] = [shooter]
+	for i: int in 5:
+		ProjectileSystem.launch(shooter, data, origin + Vector3(0.2 * i - 0.4, 1.0, -0.6), Vector3(0.0, -20.0, -1.0), i, 1.0)
+	fx.step(units, 30)
+	check_eq(ProjectileSystem.stuck.size(), 5, "five arrows in the ground")
+	var capacity := shooter.ranged.ammo_capacity(&"arrow")
+	shooter.ranged.set_ammo(&"arrow", capacity - 3)
+	script.at(shooter.sim_tick + 1, {"interact": true})
+	fx.step(units, 4)
+	check_eq(shooter.ranged.ammo_count(&"arrow"), capacity, "the quiver is full again")
+	check_eq(ProjectileSystem.stuck.size(), 2, "the two it had no room for stay on the ground")
+	_free(units)
+	return true
+
+
+func test_the_oldest_stuck_arrows_disappear_beyond_the_cap() -> bool:
+	var origin := _begin()
+	var shooter := _ranged_unit(origin, 0.0, 1, DummyController.new(), 0, Unit.WeaponSlot.BOW)
+	var data := load("res://game/data/ranged/arrow_war.tres") as ProjectileData
+	var rules := ProjectileSystem.rules
+	var saved := rules.max_stuck
+	rules.max_stuck = 7
+	var removed: Array = []
+	_listen(ProjectileSystem.events.stuck_removed, func(item: ProjectileSystem.Stuck) -> void: removed.append(item.seq))
+	var units: Array[Unit] = [shooter]
+	for i: int in 12:
+		ProjectileSystem.launch(shooter, data, origin + Vector3(1.0 * i, 1.0, -5.0), Vector3(0.0, -20.0, -1.0), i, 1.0)
+	fx.step(units, 30)
+	rules.max_stuck = saved
+	check_eq(ProjectileSystem.stuck.size(), 7, "capped at 7")
+	check_eq(removed.size(), 5, "five went")
+	var seqs: Array = ProjectileSystem.stuck.map(func(item: ProjectileSystem.Stuck) -> int: return item.seq)
+	check(seqs.min() > removed.max(), "the ones that went were the oldest (kept %s, gone %s)" % [seqs, removed])
+	_free(units)
+	return true
+
+
+# --- Crossbow ----------------------------------------------------------------------------------------------
+
+func test_the_crossbow_shoots_then_reloads_for_its_full_time() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, -0.01).attack(2).attack(3)
+	var units := _duel(30.0, Unit.WeaponSlot.CROSSBOW, script)
+	var shooter := units[0]
+	var data := shooter.equipment.crossbow
+	var bolts := shooter.ranged.ammo_count(&"bolt")
+	var shots: Array = []
+	shooter.projectile_loosed.connect(func(_i: int, _t: float, _m: Vector3, velocity: Vector3) -> void: shots.append([shooter.sim_tick, velocity.length()]))
+	var finished: Array = []
+	shooter.reload_finished.connect(func() -> void: finished.append(shooter.sim_tick))
+	var hits: Array = []
+	units[1].hit_received.connect(func(info: HitInfo) -> void: hits.append(info))
+	check(shooter.ranged.loaded, "it starts with a bolt on the string")
+	fx.step(units, 40)
+	check_eq(shots.size(), 1, "one bolt shot")
+	if not shots.is_empty():
+		check(shots[0][1] >= data.full_speed * 0.99, "at its full speed (%.1f m/s)" % shots[0][1])
+	check_eq(shooter.ranged.ammo_count(&"bolt"), bolts, "the bolt of the string was already out of the quiver")
+	check(not shooter.ranged.loaded, "the string is slack")
+	check_eq(shooter.ranged.state, UnitRanged.State.RELOADING, "winding up")
+	fx.step(units, 100)
+	check(shooter.ranged.reload_progress() > 0.3 and shooter.ranged.reload_progress() < 0.8, "half way (%.2f)" % shooter.ranged.reload_progress())
+	check_eq(shots.size(), 1, "a second click does nothing while reloading")
+	fx.step(units, 200)
+	check_eq(finished.size(), 1, "the reload finished")
+	if not finished.is_empty() and not shots.is_empty():
+		var took: int = finished[0] - shots[0][0]
+		check(took >= data.reload_ticks and took <= data.reload_ticks + data.recovery_ticks + 12, "after the reload time (%d ticks for %d)" % [took, data.reload_ticks])
+	check(shooter.ranged.loaded, "loaded again")
+	check_eq(shooter.ranged.ammo_count(&"bolt"), bolts - 1, "one bolt out of the quiver")
+	check_eq(hits.size(), 1, "the bolt hit")
+	_free(units)
+	return true
+
+
+func test_a_jump_interrupts_the_reload_and_the_winding_starts_again() -> bool:
+	var script := ScriptedController.new().attack(2).attack(3)
+	var units := _duel(30.0, Unit.WeaponSlot.CROSSBOW, script)
+	var shooter := units[0]
+	var data := shooter.equipment.crossbow
+	var interrupted: Array = [0]
+	shooter.reload_interrupted.connect(func() -> void: interrupted[0] += 1)
+	var finished: Array = []
+	shooter.reload_finished.connect(func() -> void: finished.append(shooter.sim_tick))
+	fx.step(units, 150)
+	check_eq(shooter.ranged.state, UnitRanged.State.RELOADING, "winding up")
+	script.at(shooter.sim_tick + 1, {"jump": true})
+	var interrupted_at := shooter.sim_tick + 1
+	fx.step(units, 4)
+	check_eq(interrupted[0], 1, "told that the reload was interrupted")
+	check(shooter.ranged.reload_progress() < 0.1, "the progress is lost (%.2f)" % shooter.ranged.reload_progress())
+	fx.step(units, data.reload_ticks + 120)
+	check_eq(finished.size(), 1, "it finishes after starting over")
+	if not finished.is_empty():
+		check(finished[0] - interrupted_at >= data.reload_ticks, "a whole new reload (%d ticks)" % (finished[0] - interrupted_at))
+	_free(units)
+	return true
+
+
+func test_a_stagger_or_a_change_of_weapon_also_stops_the_reload() -> bool:
+	var script := ScriptedController.new().attack(2).attack(3)
+	var units := _duel(30.0, Unit.WeaponSlot.CROSSBOW, script)
+	var shooter := units[0]
+	var interrupted: Array = [0]
+	shooter.reload_interrupted.connect(func() -> void: interrupted[0] += 1)
+	fx.step(units, 120)
+	check_eq(shooter.ranged.state, UnitRanged.State.RELOADING, "winding up")
+	script.at(shooter.sim_tick + 1, {"select_weapon": Unit.WeaponSlot.SWORD})
+	fx.step(units, 60)
+	check_eq(interrupted[0], 1, "the change of weapon stopped it")
+	check_eq(shooter.equipment.slot, Unit.WeaponSlot.SWORD, "the sword is in the hand")
+	check_eq(shooter.ranged.state, UnitRanged.State.NONE, "no ranged state with the sword")
+	check(shooter.solid.has_shield, "and the shield is back in the simulation")
+	_free(units)
+	return true
+
+
+func test_no_guard_and_no_sword_with_a_bow_in_the_hands() -> bool:
+	var script := ScriptedController.new().block(0, true).attack(30)
+	var units := _duel(30.0, Unit.WeaponSlot.BOW, script)
+	var shooter := units[0]
+	fx.step(units, 60)
+	check(not shooter.combat.is_blocking(), "no guard with a bow")
+	check_eq(shooter.combat_state, Unit.CombatState.IDLE, "still idle (a click draws the string, it does not swing a sword)")
+	check(not shooter.solid.has_shield, "no shield in the simulation")
+	_free(units)
+	return true
+
+
+# --- Armour ------------------------------------------------------------------------------------------------
+
+func test_a_bolt_goes_through_armour_better_than_an_arrow() -> bool:
+	var rules := load("res://game/data/combat/damage_rules.tres") as DamageRules
+	var arrow := load("res://game/data/ranged/arrow_war.tres") as ProjectileData
+	var bolt := load("res://game/data/ranged/bolt_quarrel.tres") as ProjectileData
+	var bare := DamageModel.compute_projectile(arrow, 45.0, rules, null, Unit.Zone.TORSO).damage
+	check(bare > 0.0, "an arrow hurts an unarmoured man (%.1f)" % bare)
+	var last_ratio := 2.0
+	for path: String in ["gambeson", "mail", "plate_partial", "plate_full"]:
+		var armor := load("res://game/data/combat/%s.tres" % path) as ArmorData
+		var arrow_damage := DamageModel.compute_projectile(arrow, 45.0, rules, armor, Unit.Zone.TORSO).damage
+		var bolt_damage := DamageModel.compute_projectile(bolt, 45.0, rules, armor, Unit.Zone.TORSO).damage
+		var bolt_bare := DamageModel.compute_projectile(bolt, 45.0, rules, null, Unit.Zone.TORSO).damage
+		check(arrow_damage <= bare, "%s: armour never makes an arrow worse (%.2f)" % [path, arrow_damage])
+		check(bolt_damage / bolt_bare >= arrow_damage / bare - 0.0001, "%s: the bolt keeps a larger share of its damage than the arrow (%.2f against %.2f)" % [path, bolt_damage / bolt_bare, arrow_damage / bare])
+		check(bolt_damage > arrow_damage, "%s: and does more in absolute (%.1f against %.1f)" % [path, bolt_damage, arrow_damage])
+		last_ratio = arrow_damage / bare
+	check(last_ratio < 1.0, "full plate stops some of an arrow (%.2f kept)" % last_ratio)
+	var slow := DamageModel.compute_projectile(arrow, 20.0, rules, null, Unit.Zone.TORSO).damage
+	check(slow < bare, "a slow arrow hurts less (%.1f against %.1f)" % [slow, bare])
+	return true
+
+
+func test_a_shot_to_the_head_hurts_more_than_one_to_the_leg() -> bool:
+	var rules := load("res://game/data/combat/damage_rules.tres") as DamageRules
+	var arrow := load("res://game/data/ranged/arrow_war.tres") as ProjectileData
+	var head := DamageModel.compute_projectile(arrow, 50.0, rules, null, Unit.Zone.HEAD).damage
+	var torso := DamageModel.compute_projectile(arrow, 50.0, rules, null, Unit.Zone.TORSO).damage
+	var legs := DamageModel.compute_projectile(arrow, 50.0, rules, null, Unit.Zone.LEGS).damage
+	check(head > torso and torso > legs, "head %.1f > torso %.1f > legs %.1f" % [head, torso, legs])
+	return true
+
+
 func _free(units: Array[Unit]) -> void:
 	for unit: Unit in units:
 		unit.free()
