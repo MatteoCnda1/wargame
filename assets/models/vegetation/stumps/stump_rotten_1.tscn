@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_rotten_1_lod0.res" id="1_0gx04"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_rotten_1_lod1.res" id="2_bjpyx"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_rotten_1_lod2.res" id="3_k2g47"]
+
+[node name="StumpRotten1" type="Node3D" unique_id=238829725]
+metadata/trunk_radius = 0.4473345771431923
+metadata/bole_height = 0.5779932
+
+[node name="StumpRotten1LOD0" type="MeshInstance3D" parent="." unique_id=274742735]
+mesh = ExtResource("1_0gx04")
+
+[node name="StumpRotten1LOD1" type="MeshInstance3D" parent="." unique_id=2046386076]
+mesh = ExtResource("2_bjpyx")
+
+[node name="StumpRotten1LOD2" type="MeshInstance3D" parent="." unique_id=713044087]
+mesh = ExtResource("3_k2g47")

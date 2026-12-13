@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_broken_0_lod0.res" id="1_31jev"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_broken_0_lod1.res" id="2_wixgx"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_broken_0_lod2.res" id="3_r0gu2"]
+
+[node name="StumpBroken0" type="Node3D" unique_id=628051080]
+metadata/trunk_radius = 0.3255071371793747
+metadata/bole_height = 1.0292597
+
+[node name="StumpBroken0LOD0" type="MeshInstance3D" parent="." unique_id=112018168]
+mesh = ExtResource("1_31jev")
+
+[node name="StumpBroken0LOD1" type="MeshInstance3D" parent="." unique_id=631647491]
+mesh = ExtResource("2_wixgx")
+
+[node name="StumpBroken0LOD2" type="MeshInstance3D" parent="." unique_id=1672792848]
+mesh = ExtResource("3_r0gu2")

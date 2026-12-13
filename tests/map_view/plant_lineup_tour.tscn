@@ -6,5 +6,5 @@
 [node name="PlantLineupTour" type="Node3D"]
 script = ExtResource("1_tour")
 map_scene = ExtResource("2_lineup")
-viewpoints = PackedVector3Array(2.5, 1.4, 4, 2.5, 0.8, -3, 2.5, 1.0, -4, 2.5, 0.5, -10, 2.5, 0.8, -9, 2.5, 0.3, -16, 2.5, 0.8, -15, 2.5, 0.2, -22)
+viewpoints = PackedVector3Array(2.5, 1.5, 4, 2.5, 0.35, -2, 2.5, 1.2, 1.5, 2.5, 0.4, -4, 9, 1.6, -4, 9, 1.0, -9, 3, 1.6, -12, 3, 1.0, -18)
 settle_frames = 20

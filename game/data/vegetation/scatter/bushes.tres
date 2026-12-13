@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/bush_0.tscn" id="2_bush"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/bush_1.tscn" id="3_bush"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/bush_2.tscn" id="4_bush"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/trees/bush_3.tscn" id="5_bush"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "bushes"
+scenes = Array[PackedScene]([ExtResource("2_bush"), ExtResource("3_bush"), ExtResource("4_bush"), ExtResource("5_bush")])
+scale_min = 0.5
+scale_max = 0.85
+forest_density = 55.0
+open_density = 9.0
+clustering = 0.9
+forest_clustering = 0.7
+spacing = 3.2
+slope_max = 30.0
+road_clearance = 4.0
+water_clearance = 8.0
+cave_clearance = 14.0
+sink = 0.1
+footprint_scale = 0.0
+lod_ranges = PackedFloat32Array(45, 100, 220)
+last_shadow_lod = 0
+shadow_impostor = 0
+fade_margin = 10.0
+collision = false
+forest_edge_only = true
