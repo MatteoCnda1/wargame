@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/buttercup_2_lod0.res" id="1_g25d6"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/buttercup_2_lod1.res" id="2_dl7fx"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/buttercup_2_lod2.res" id="3_u2cu3"]
+
+[node name="Buttercup2" type="Node3D" unique_id=1535963938]
+metadata/plant_height = 0.41476038
+
+[node name="Buttercup2LOD0" type="MeshInstance3D" parent="." unique_id=21937687]
+cast_shadow = 0
+mesh = ExtResource("1_g25d6")
+
+[node name="Buttercup2LOD1" type="MeshInstance3D" parent="." unique_id=922869634]
+cast_shadow = 0
+mesh = ExtResource("2_dl7fx")
+
+[node name="Buttercup2LOD2" type="MeshInstance3D" parent="." unique_id=255016659]
+cast_shadow = 0
+mesh = ExtResource("3_u2cu3")

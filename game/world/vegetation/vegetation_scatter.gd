@@ -32,6 +32,8 @@ var expected: Dictionary[String, float] = {}
 var placed: Dictionary[String, int] = {}
 
 var _rng := RandomNumberGenerator.new()
+## Patch noise of the rule being scattered (see ScatterRule.patch_frequency).
+var _patches := FastNoiseLite.new()
 var _cluster := FastNoiseLite.new()
 var _tuft := FastNoiseLite.new()
 ## Occupancy grid: per cell, (x, z, spacing) of the instances placed in it.
@@ -57,6 +59,9 @@ func scatter(rules: Array[ScatterRule]) -> void:
 		if rule.scenes.is_empty():
 			continue
 		_rng.seed = builder.layout.seed * 7919 + r * 104729
+		_patches.seed = builder.layout.seed * 3571 + r * 8191
+		_patches.frequency = maxf(rule.patch_frequency, 0.001)
+		_patches.fractal_octaves = 2
 		var variant_batches: Array[Batch] = []
 		var meta: Array[Vector2] = []
 		for scene in rule.scenes:
@@ -143,7 +148,7 @@ func _density(rule: ScatterRule, p: Vector2) -> float:
 	var slope := builder.slope_at(i)
 	if altitude <= 0.0 or slope > rule.slope_max or slope < rule.slope_min:
 		return 0.0
-	if _blocked(rule, i):
+	if _blocked(rule, i, p):
 		return 0.0
 	var forest := builder.forest_mask(p)
 	var forest_weight := forest
@@ -151,9 +156,12 @@ func _density(rule: ScatterRule, p: Vector2) -> float:
 		forest_weight = 4.0 * forest * (1.0 - forest)
 	var cluster := 1.0
 	if rule.clustering > 0.0:
-		var noise := _cluster.get_noise_2dv(p) * 0.5 + 0.5
+		var noise := (_patches if rule.patch_frequency > 0.0 else _cluster).get_noise_2dv(p) * 0.5 + 0.5
 		# Keeps the mean density about the same while gathering instances.
-		cluster = lerpf(1.0, 2.5 * smoothstep(0.45, 0.75, noise), rule.clustering)
+		if rule.patch_frequency > 0.0:
+			cluster = lerpf(1.0, 3.0 * smoothstep(rule.patch_threshold, rule.patch_threshold + 0.2, noise), rule.clustering)
+		else:
+			cluster = lerpf(1.0, 2.5 * smoothstep(0.45, 0.75, noise), rule.clustering)
 	var forest_cluster := 1.0
 	if rule.forest_clustering > 0.0:
 		var tuft_noise := _tuft.get_noise_2dv(p) * 0.5 + 0.5
@@ -166,12 +174,25 @@ func _density(rule: ScatterRule, p: Vector2) -> float:
 
 
 ## Roads, river and caves keep their surroundings clear.
-func _blocked(rule: ScatterRule, i: int) -> bool:
+func _blocked(rule: ScatterRule, i: int, p: Vector2) -> bool:
 	var layout := builder.layout
 	for r in layout.roads.size():
 		if builder.road_fields[r].distance[i] < layout.roads[r].width * 0.5 + rule.road_clearance:
 			return true
-	if layout.river != null and builder.river_field.distance[i] < layout.river.width + rule.water_clearance:
+	if layout.river != null:
+		var river_distance := builder.river_field.distance[i]
+		if rule.near_water:
+			# Distance from the water edge: negative inside the water.
+			var from_edge := river_distance - layout.river.width * 0.5
+			if from_edge < -rule.water_inside or from_edge > rule.water_outside:
+				return true
+		elif river_distance < layout.river.width + rule.water_clearance:
+			return true
+		if rule.ford_clearance > 0.0:
+			for ford in layout.river.fords:
+				if p.distance_to(ford.position) < ford.length * 0.5 + rule.ford_clearance:
+					return true
+	elif rule.near_water:
 		return true
 	for cave in builder.caves:
 		if cave.field.distance[i] < rule.cave_clearance:

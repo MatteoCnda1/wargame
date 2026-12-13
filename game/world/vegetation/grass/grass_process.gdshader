@@ -6,6 +6,8 @@
 shader_type particles;
 render_mode disable_velocity, disable_force;
 
+#include "res://game/world/vegetation/wind.gdshaderinc"
+
 // This is an example particle shader designed to procedurally place
 // particles like grass, small rocks, and other ground effects, on the terrain
 // surface by reading the Terrain3D data maps. It works in tandem with the
@@ -31,11 +33,9 @@ uniform vec3 min_scale = vec3(1.0);
 uniform vec3 max_scale = vec3(1.0);
 
 group_uniforms wind;
-uniform float noise_scale = 0.0041;
-uniform float wind_speed = 0.025;
-uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 1.0;
+// Meters of random offset on the world position the wind is read at, so that
+// neighbouring blades do not all bend the same amount.
 uniform float wind_dithering = 4.0;
-uniform vec2 wind_direction = vec2(1.0,1.0);
 
 group_uniforms shaping;
 uniform float clod_scale_boost = 3.0;
@@ -43,6 +43,22 @@ uniform float clod_min_threshold : hint_range(0.0, 1.0, 0.001) = 0.2;
 uniform float clod_max_threshold : hint_range(0.0, 1.0, 0.001) = 0.5;
 uniform float patch_min_threshold : hint_range(0.0, 1.0, 0.001) = 0.025;
 uniform float patch_max_threshold : hint_range(0.0, 1.0, 0.001) = 0.2;
+
+group_uniforms species;
+// Colour multiplier of this species over the ground colour.
+uniform vec3 tint = vec3(1.0);
+// Patches: the species grows where a noise (features of 1 / patch_scale meters,
+// moved by patch_offset) is above patch_from, fully from patch_to. Both 0: no
+// patches.
+uniform float patch_scale = 0.025;
+uniform float patch_from = 0.0;
+uniform float patch_to = 0.0;
+uniform vec2 patch_offset = vec2(0.0);
+// Ground that stays bare of grass (roads, fords, cave entrances): 1 where cleared,
+// over the world rectangle clearing_rect (x, z, width, depth).
+uniform sampler2D clearing : filter_linear, repeat_disable;
+uniform vec4 clearing_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float has_clearing = 0.0;
 
 group_uniforms filtering;
 // Per terrain texture id: grass density (0..1) and linear albedo average, so
@@ -291,9 +307,25 @@ void start() {
 		pos.y = 0. / 0.;
 		pos.xz = vec2(100000.0);
 	}
+	// Patches of a species that does not cover the whole meadow.
+	if (patch_to > patch_from) {
+		float patch_noise = textureLod(main_noise, (pos.xz + patch_offset) * patch_scale * 0.135, 0.0).r;
+		if (r.z * 0.999 >= smoothstep(patch_from, patch_to, patch_noise)) {
+			pos.y = 0. / 0.;
+			pos.xz = vec2(100000.0);
+		}
+	}
+	// Roads, fords and cave entrances.
+	if (has_clearing > 0.5) {
+		vec2 clear_uv = (pos.xz - clearing_rect.xy + 0.5) / clearing_rect.zw;
+		if (textureLod(clearing, clear_uv, 0.0).r > 0.5) {
+			pos.y = 0. / 0.;
+			pos.xz = vec2(100000.0);
+		}
+	}
 	// Sparse grass is also shorter.
 	scale.y *= mix(0.6, 1.0, density);
-	COLOR.rgb = mix(texture_color[base], texture_color[over], blend) * color_map.rgb;
+	COLOR.rgb = mix(texture_color[base], texture_color[over], blend) * color_map.rgb * tint;
 
 	if (length(camera_position - pos) > max_dist || get_index_coord(pos.xz).z < 0) {
 		pos.y = 0. / 0.;
@@ -320,7 +352,8 @@ void start() {
 
 void process() {
 	// Extract world space UV from Transform Matrix
-	vec2 uv = (TRANSFORM[3].xz + CUSTOM.rg * wind_dithering) * noise_scale;
-	// Scaled wind noise, updated per instance, at process FPS. Passed to Vertex()
-	CUSTOM[2] = textureLod(main_noise, uv + TIME * wind_speed * normalize(wind_direction), 0.0).r * wind_strength;
+	vec2 world_xz = TRANSFORM[3].xz + CUSTOM.rg * wind_dithering;
+	// The shared wind (steady wind plus the gusts travelling across the map), per
+	// instance, at process FPS. Passed to vertex() of the blade shader.
+	CUSTOM[2] = wind_force(world_xz, TIME);
 }

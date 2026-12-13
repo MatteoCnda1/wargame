@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/bush_0_lod0.res" id="1_t3otq"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/bush_0_lod1.res" id="2_5n3en"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/trees/bush_0_lod2.res" id="3_ns88o"]
+
+[node name="Bush0" type="Node3D" unique_id=828410910]
+metadata/tree_height = 1.3388281
+metadata/trunk_radius = 0.03
+metadata/bole_height = 0.0535531234741211
+
+[node name="BushLOD0" type="MeshInstance3D" parent="." unique_id=787634156]
+mesh = ExtResource("1_t3otq")
+
+[node name="BushLOD1" type="MeshInstance3D" parent="." unique_id=258978030]
+mesh = ExtResource("2_5n3en")
+
+[node name="BushLOD2" type="MeshInstance3D" parent="." unique_id=1294422391]
+mesh = ExtResource("3_ns88o")

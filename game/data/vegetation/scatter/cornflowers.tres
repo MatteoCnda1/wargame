@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="ScatterRule" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/scatter_rule.gd" id="1_rule"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/plants/cornflower_0.tscn" id="2_p"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/plants/cornflower_1.tscn" id="3_p"]
+[ext_resource type="PackedScene" path="res://assets/models/vegetation/plants/cornflower_2.tscn" id="4_p"]
+
+[resource]
+script = ExtResource("1_rule")
+rule_name = "cornflowers"
+scenes = Array[PackedScene]([ExtResource("2_p"), ExtResource("3_p"), ExtResource("4_p")])
+scale_min = 1.35
+scale_max = 2.0
+open_density = 170
+clustering = 1.0
+patch_frequency = 0.055
+patch_threshold = 0.62
+spacing = 0.8
+slope_max = 18.0
+road_clearance = 6.0
+water_clearance = 10.0
+cave_clearance = 20.0
+sink = 0.02
+footprint_scale = 0.0
+lod_ranges = PackedFloat32Array(26, 52, 90)
+last_shadow_lod = 0
+shadow_impostor = 0
+fade_margin = 5.0
+cast_shadows = false
+collision = false

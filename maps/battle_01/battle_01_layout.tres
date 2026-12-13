@@ -14,10 +14,22 @@
 [ext_resource type="NavigationMesh" path="res://game/data/navigation/infantry_navmesh.tres" id="12_nav"]
 [ext_resource type="Resource" path="res://game/data/navigation/infantry_movement.tres" id="13_move"]
 [ext_resource type="Resource" path="res://game/data/terrain/erosion_temperate.tres" id="14_erosion"]
+[ext_resource type="Resource" path="res://game/data/terrain/ground_temperate.tres" id="20_ground"]
+[ext_resource type="Script" path="res://game/world/vegetation/grass/grass_species.gd" id="21_grass"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/slope_rocks.tres" id="15_rocks"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/ferns.tres" id="14_ferns"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/dead_branches.tres" id="16_branches"]
 [ext_resource type="Resource" path="res://game/data/vegetation/scatter/stumps.tres" id="17_stumps"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/reeds.tres" id="30_reeds"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/cattails.tres" id="30_cattails"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/daisies.tres" id="30_daisies"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/buttercups.tres" id="30_buttercups"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/cornflowers.tres" id="30_cornflowers"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/poppies.tres" id="30_poppies"]
+[ext_resource type="Resource" path="res://game/data/vegetation/grass/meadow.tres" id="40_meadow"]
+[ext_resource type="Resource" path="res://game/data/vegetation/grass/tall_dry.tres" id="40_tall_dry"]
+[ext_resource type="Resource" path="res://game/data/vegetation/grass/fine_tufts.tres" id="40_fine_tufts"]
+[ext_resource type="Resource" path="res://game/data/vegetation/scatter/bushes.tres" id="30_bushes"]
 [ext_resource type="Resource" path="res://game/data/caves/natural_cleft.tres" id="18_cleft"]
 [ext_resource type="Resource" path="res://game/data/caves/timbered.tres" id="19_timbered"]
 
@@ -189,7 +201,9 @@ roads = Array[ExtResource("7_path")]([SubResource("road_main")])
 forests = Array[ExtResource("2_zone")]([SubResource("forest_west"), SubResource("forest_southwest"), SubResource("forest_ridge_north"), SubResource("copse_ridge_foot"), SubResource("copse_south"), SubResource("forest_east_south"), SubResource("forest_east_north")])
 caves = Array[ExtResource("8_cave")]([SubResource("cave_ridge"), SubResource("grotto_west")])
 erosion = ExtResource("14_erosion")
-vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("10_pine"), ExtResource("15_rocks"), ExtResource("17_stumps"), ExtResource("16_branches"), ExtResource("14_ferns")])
+ground = ExtResource("20_ground")
+grass = Array[ExtResource("21_grass")]([ExtResource("40_meadow"), ExtResource("40_tall_dry"), ExtResource("40_fine_tufts")])
+vegetation = Array[ExtResource("11_rule")]([ExtResource("9_oak"), ExtResource("10_pine"), ExtResource("15_rocks"), ExtResource("17_stumps"), ExtResource("16_branches"), ExtResource("14_ferns"), ExtResource("30_reeds"), ExtResource("30_cattails"), ExtResource("30_daisies"), ExtResource("30_buttercups"), ExtResource("30_cornflowers"), ExtResource("30_poppies"), ExtResource("30_bushes")])
 rock_slope_start = 34.0
 rock_slope_full = 46.0
 nav_margin = 40.0

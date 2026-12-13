@@ -19,8 +19,6 @@ const CAVE_ROOT_MATERIAL := "res://game/world/map/materials/cave_root.tres"
 const CAVE_TIMBER_MATERIAL := "res://game/world/map/materials/cave_timber.tres"
 ## Side of the cells the cave collision is split into, in meters.
 const CAVE_COLLISION_CHUNK := 12.0
-const GRASS_PROCESS_MATERIAL := "res://game/world/vegetation/grass/grass_process.tres"
-const GRASS_BLADE_MATERIAL := "res://game/world/vegetation/grass/grass_blade.tres"
 const TEXTURE_NAMES: Array[String] = ["grass", "rock", "dirt", "mud", "riverbed", "forest_floor", "worn_grass", "scree", "rocky_grass", "mossy_rock"]
 ## Per texture: uv_scale, detiling rotation, detiling shift, normal depth, ao strength.
 const TEXTURE_SETTINGS: Array[Array] = [
@@ -35,8 +33,6 @@ const TEXTURE_SETTINGS: Array[Array] = [
 	[0.1, 0.5, 0.3, 1.0, 0.5],
 	[0.06, 0.25, 0.2, 1.2, 0.6],
 ]
-## Per texture: share of the grass clumps kept (GrassField).
-const GRASS_DENSITY: Array[float] = [1.0, 0.0, 0.0, 0.05, 0.0, 0.2, 0.55, 0.05, 0.6, 0.0]
 
 
 ## The builder of the run, for the helpers that need the finished terrain.
@@ -158,9 +154,13 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 	terrain.region_size = layout.region_size as Terrain3D.RegionSize
 	terrain.vertex_spacing = 1.0
 	terrain.assets = _make_assets(scatter)
-	terrain.material = _make_material()
+	var ground := layout.ground if layout.ground != null else GroundStyle.new()
+	terrain.material = _make_material(ground)
 	root.add_child(terrain)
 	await process_frame
+	# The shader exists once the material is in a Terrain3D in the tree: its
+	# parameters set before that are lost (the saved file keeps none of them).
+	_tune_material(terrain.material, ground)
 	var half := layout.half_size()
 	terrain.data.import_images([height_img, control_img, color_img], Vector3(-half, 0.0, -half), 0.0, 1.0)
 	for id in scatter.batches.size():
@@ -171,6 +171,9 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 
 	var assets_path := map_dir.path_join("terrain_assets.tres")
 	var material_path := map_dir.path_join("terrain_material.tres")
+	# The Graphics autoload turned dual scaling on when the terrain entered the tree
+	# (high preset): the saved material has it off, the preset decides at load.
+	terrain.material.dual_scaling_enabled = false
 	var err := ResourceSaver.save(terrain.assets, assets_path)
 	err = maxi(err, ResourceSaver.save(terrain.material, material_path))
 	print("terrain saved: ", data_dir, " (", DirAccess.get_files_at(data_dir).size(), " regions)")
@@ -263,16 +266,23 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 			if e != null:
 				_build_entrance(e, cave_builder, cave, generated_dir, world, nav_baker)
 
-	var grass := GrassField.new()
-	grass.name = "Grass"
-	grass.terrain = terrain
-	grass.process_material = load(GRASS_PROCESS_MATERIAL)
-	grass.blade_material = load(GRASS_BLADE_MATERIAL)
-	grass.texture_density = PackedFloat32Array(GRASS_DENSITY)
-	grass.texture_colors = _texture_average_colors()
-	grass.seed = layout.seed
-	world.add_child(grass)
-	grass.owner = world
+	# No grass on roads, fords and cave entrances: one mask shared by every species.
+	var clearing := _save_resource(ImageTexture.create_from_image(builder.make_clearing_image()), generated_dir.path_join("grass_clearing.res")) as Texture2D
+	var grass_colors := _texture_average_colors()
+	for k in layout.grass.size():
+		var species := layout.grass[k]
+		var grass := GrassField.new()
+		# The first species keeps the name of the single grass field of the old maps.
+		grass.name = "Grass" if k == 0 else "Grass_" + species.species_name
+		grass.terrain = terrain
+		grass.species = species
+		grass.texture_colors = grass_colors
+		grass.clearing = clearing
+		grass.clearing_rect = builder.image_rect()
+		# Species differ in layout: one seed each, so that they do not line up.
+		grass.seed = layout.seed + k * 7919
+		world.add_child(grass)
+		grass.owner = world
 
 	var trees := TreeColliders.new()
 	trees.name = "TreeCollision"
@@ -533,7 +543,7 @@ func _make_assets(scatter: VegetationScatter) -> Terrain3DAssets:
 		var mesh_asset := Terrain3DMeshAsset.new()
 		mesh_asset.name = batch.scene.resource_path.get_file().get_basename()
 		mesh_asset.scene_file = batch.scene
-		mesh_asset.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON
+		mesh_asset.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON if rule.cast_shadows else RenderingServer.SHADOW_CASTING_SETTING_OFF
 		for lod in rule.lod_ranges.size():
 			mesh_asset.set_lod_range(lod, rule.lod_ranges[lod])
 		mesh_asset.last_lod = rule.lod_ranges.size() - 1
@@ -571,17 +581,32 @@ func _texture_average_colors() -> PackedColorArray:
 	return colors
 
 
-func _make_material() -> Terrain3DMaterial:
+func _make_material(ground: GroundStyle) -> Terrain3DMaterial:
 	var material := Terrain3DMaterial.new()
 	# Noise hills beyond the map edges so the horizon is not empty (no collision there).
 	material.world_background = Terrain3DMaterial.NOISE
 	material.auto_shader_enabled = false
 	material.macro_variation_enabled = true
 	material.projection_enabled = true
-	material.set_shader_param("blend_sharpness", 0.6)
-	material.set_shader_param("world_noise_height", 70.0)
-	material.set_shader_param("world_noise_scale", 4.0)
+	# Off in the saved material: the graphics preset turns it on (high only), so the
+	# shader is not generated twice at load in the low preset.
+	material.dual_scaling_enabled = false
 	return material
+
+
+## The textures repeat: macro colour variation (two noises) hides it close up,
+## dual scaling at a distance, a sharper height blend breaks the transitions.
+func _tune_material(material: Terrain3DMaterial, ground: GroundStyle) -> void:
+	material.set_shader_param("blend_sharpness", ground.blend_sharpness)
+	material.set_shader_param("macro_variation1", ground.macro_variation_1)
+	material.set_shader_param("macro_variation2", ground.macro_variation_2)
+	material.set_shader_param("noise1_scale", ground.macro_scale_1)
+	material.set_shader_param("noise2_scale", ground.macro_scale_2)
+	material.set_shader_param("macro_variation_slope", ground.macro_slope)
+	material.set_shader_param("dual_scale_texture", ground.dual_scale_texture)
+	material.set_shader_param("dual_scale_near", ground.dual_scale_near)
+	material.set_shader_param("dual_scale_far", ground.dual_scale_far)
+	material.set_shader_param("dual_scale_reduction", ground.dual_scale_reduction)
 
 
 func _clear_dir(dir: String) -> void:

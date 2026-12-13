@@ -32,6 +32,14 @@ extends Resource
 @export var volumetric_fog_density := 0.0015
 @export var glow := true
 
+@export_group("Terrain")
+## Two scales of the ground texture of the map's `dual_scale_texture`, blended with
+## the distance to hide its repetition: one more texture read per pixel. Measured
+## on the RTX 2050 at the bench (docs/TECH.md §3): 1.1 ms in the low preset, 2.1 ms
+## in the high one. Off in low. The saved map material has it off; Graphics turns
+## it on when the high preset enters the tree.
+@export var terrain_dual_scaling := true
+
 @export_group("Grass")
 @export var grass_spacing := 0.35
 ## Cells of grass around the camera per side (odd).

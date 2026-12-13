@@ -8,7 +8,8 @@ shader_type spatial;
 
 render_mode skip_vertex_transform, cull_disabled, blend_mix, diffuse_burley;
 
-uniform vec2 wind_direction = vec2(1.0, 0.35);
+#include "res://game/world/vegetation/wind.gdshaderinc"
+
 // Brightness of the blades relative to the ground they grow on.
 uniform float brightness = 1.0;
 uniform float tip_lightening = 0.35;
@@ -29,9 +30,9 @@ void vertex() {
 	float force = INSTANCE_CUSTOM[2] * data[2] * scale;
 	force -= fract(force * 256.0) * force * 0.05;
 	force = pow(max(force, 0.0), 0.707);
-	float lateral_wobble = sin(TIME * 2.0 * (1.0 + data.r + data.g)) * 0.25 * (1.0 - INSTANCE_CUSTOM[2]);
-	vec2 direction = normalize(wind_direction);
-	w_vertex.xz -= (vec2(-direction.y, direction.x) * lateral_wobble + direction) * force * 0.5;
+	float lateral_wobble = sin(TIME * 2.0 * (1.0 + data.r + data.g)) * 0.25 * (1.0 - INSTANCE_CUSTOM[2]) * (0.4 + wind_flutter);
+	vec2 direction = wind_dir();
+	w_vertex.xz += (vec2(-direction.y, direction.x) * lateral_wobble + direction) * force * 0.5;
 	w_vertex.y -= INSTANCE_CUSTOM[2] * force * data[2] * 0.5;
 	data[3] = force;
 

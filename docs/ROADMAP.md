@@ -85,15 +85,15 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 **Sans le PC maison** (technique, possible tout de suite sur le portable) :
 - [x] **Érosion** hydraulique par gouttes dans `TerrainBuilder` (`TerrainErosion`, réglages dans `game/data/terrain/erosion_temperate.tres`), sur le relief naturel avant la rivière, les routes et les grottes. Elle produit les masques d'écoulement et de dépôt qui pilotent les textures ([TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel)). Pas d'érosion thermique : elle aurait aplani les falaises voulues. Reste en option : partir d'un vrai relief de l'IGN (RGE ALTI, Licence Ouverte).
-- [~] **Sol** :
+- [x] **Sol** :
   - [x] trois couches CC0 de plus : éboulis dans les ravines et au pied des pentes, herbe caillouteuse sur les pentes décapées, roche moussue sur les faces nord ;
-  - mélange par hauteur et anti-répétition de Terrain3D ;
-  - variation macro et carte de couleur tirée des masques d'érosion ;
-  - terre humide près de l'eau.
+  - [x] mélange par hauteur et anti-répétition de Terrain3D (variation macro, « dual scaling » en préréglage haut seulement : 1,1 ms en bas) ;
+  - [x] variation de couleur à grande échelle tirée des masques d'érosion (herbe sèche et grasse, dépôts, zones arrachées) ;
+  - [x] terre humide et sombre près de l'eau et aux gués, plaques d'herbe usée discrètes (`GroundStyle`, [TECH.md §2.6](TECH.md#26-terrain-destruction-et-voxel)).
 - [x] **Falaises et rochers** : environ 320 rochers scannés CC0 (Poly Haven) sur les pentes de 20 à 55°, avec collision et découpe du navmesh (règle `slope_rocks`).
-- [~] **Atmosphère** : ciel procédural avec cumulus et cirrus sur un dôme courbé, disque solaire, étalonnage par LUT 3D (Gemini, relu par Codex). Restent : un vent commun à l'herbe et aux arbres (paramètres globaux de shader), et le sous-bois presque noir en préréglage haut, à cause de SDFGI (en cours).
-- [~] **Rivière** : courant en deux couches selon la profondeur, lit visible au gué, fin liseré d'écume, reflets du ciel (Codex, relu et contre-relu par Fable). Restent les roseaux.
-- [~] **Végétation basse** : environ 11 500 fougères en touffes, souches et branches mortes en forêt (Codex puis Sonnet, relu par Fable). Restent : un vrai buisson (`shrub_02` se lit comme des brindilles, retiré de la carte), des souches plus lisibles, les fleurs et plusieurs espèces d'herbe, et des plaques d'herbe usée moins visibles.
+- [x] **Atmosphère** : ciel procédural avec cumulus et cirrus sur un dôme courbé, disque solaire, étalonnage par LUT 3D (Gemini, relu par Codex). Vent commun à l'herbe, aux roseaux, aux fleurs, aux fougères et aux arbres : paramètres globaux de shader, réglés par `wind_temperate.tres`, avec des rafales qui traversent la carte. Le sous-bois presque noir en préréglage haut (SDFGI) est réglé.
+- [x] **Rivière** : courant en deux couches selon la profondeur, lit visible au gué, fin liseré d'écume, reflets du ciel (Codex, relu et contre-relu par Fable). Roseaux et massettes le long des berges, jamais dans le gué (générés, `PlantGenerator`).
+- [x] **Végétation basse** : environ 11 500 fougères en touffes (Codex puis Sonnet, relu par Fable) ; sur la carte de la 1b : trois espèces d'herbe (prairie, herbe sèche haute, fines touffes) sans herbe sur les routes, gués et entrées de grotte, quatre fleurs en plaques, un vrai buisson (336, aux lisières), des souches procédurales qui se voient (97) et les branches mortes.
 - [ ] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (en cours).
 - [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget. **Reporté.** Une première version (branche `t3/octahedral-tree-impostors`, non fusionnée) a été jugée « à refaire » par la relecture : arbres à l'envers, trop sombres, trop étroits, en double avec le LOD2, cuisson non reproductible. Mesure : sur `battle_01` (≈ 1 700 arbres), elle ne fait gagner aucun temps GPU. À reprendre quand les forêts seront plus denses ou quand le bench le justifiera, avec les 16 remarques de la relecture (`docs/REVIEWS.md`, 11/12/2026). À vérifier avant : le fondu entre LOD des arbres actuels marche-t-il vraiment ? Nos shaders écrivent `ALPHA`, ce qui peut écraser le tramage de Godot.
 

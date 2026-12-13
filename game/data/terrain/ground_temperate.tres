@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="GroundStyle" format=3]
+
+[ext_resource type="Script" path="res://game/world/map/ground_style.gd" id="1_ground"]
+
+[resource]
+script = ExtResource("1_ground")
+worn_patch_strength = 0.16
+worn_patch_frequency = 2.6
+damp_reach = 22.0
+damp_fray = 6.0
+damp_height_from = 1.6
+damp_height_to = 4.5
+damp_tint = Color(0.5, 0.47, 0.41, 1)
+damp_tint_strength = 0.85
+damp_roughness = 0.34
+damp_mud = 0.5
+ford_reach = 34.0
+ford_mud = 0.8
+color_frequency_large = 0.0045
+color_frequency_fine = 0.022
+dry_tint = Color(1.0, 0.84, 0.62, 1)
+dry_strength = 0.5
+lush_tint = Color(0.72, 1.0, 0.7, 1)
+lush_strength = 0.5
+fine_variation = 0.12
+deposit_from = 0.15
+deposit_to = 1.5
+deposit_tint = Color(0.74, 0.88, 0.68, 1)
+deposit_strength = 0.5
+carve_from = 1.5
+carve_to = 4.5
+carve_tint = Color(1.0, 0.92, 0.76, 1)
+carve_strength = 0.4
+macro_variation_1 = Color(0.9, 0.9, 0.7, 1)
+macro_variation_2 = Color(0.86, 0.92, 0.86, 1)
+macro_scale_1 = 0.03
+macro_scale_2 = 0.085
+macro_slope = 0.45
+blend_sharpness = 0.7
+dual_scaling = true
+dual_scale_texture = 0
+dual_scale_near = 45.0
+dual_scale_far = 160.0
+dual_scale_reduction = 0.37

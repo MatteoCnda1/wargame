@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/poppy_2_lod0.res" id="1_1yyv6"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/poppy_2_lod1.res" id="2_a53w1"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/poppy_2_lod2.res" id="3_cb3yy"]
+
+[node name="Poppy2" type="Node3D" unique_id=368444949]
+metadata/plant_height = 0.52565676
+
+[node name="Poppy2LOD0" type="MeshInstance3D" parent="." unique_id=2067070011]
+cast_shadow = 0
+mesh = ExtResource("1_1yyv6")
+
+[node name="Poppy2LOD1" type="MeshInstance3D" parent="." unique_id=46840916]
+cast_shadow = 0
+mesh = ExtResource("2_a53w1")
+
+[node name="Poppy2LOD2" type="MeshInstance3D" parent="." unique_id=1660398511]
+cast_shadow = 0
+mesh = ExtResource("3_cb3yy")

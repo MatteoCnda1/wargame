@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WindSettings" format=3]
+
+[ext_resource type="Script" path="res://game/world/environment/wind_settings.gd" id="1_wind"]
+
+[resource]
+script = ExtResource("1_wind")
+heading = 70.0
+strength = 0.28
+gust_strength = 0.6
+gust_speed = 9.0
+gust_scale = 0.009
+sway_speed = 1.5
+flutter = 0.5

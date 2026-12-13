@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/cornflower_1_lod0.res" id="1_ix327"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/cornflower_1_lod1.res" id="2_vov28"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/cornflower_1_lod2.res" id="3_df8dx"]
+
+[node name="Cornflower1" type="Node3D" unique_id=109824002]
+metadata/plant_height = 0.58304805
+
+[node name="Cornflower1LOD0" type="MeshInstance3D" parent="." unique_id=1601787035]
+cast_shadow = 0
+mesh = ExtResource("1_ix327")
+
+[node name="Cornflower1LOD1" type="MeshInstance3D" parent="." unique_id=1185238177]
+cast_shadow = 0
+mesh = ExtResource("2_vov28")
+
+[node name="Cornflower1LOD2" type="MeshInstance3D" parent="." unique_id=901661956]
+cast_shadow = 0
+mesh = ExtResource("3_df8dx")

@@ -67,10 +67,13 @@ func _configure(node: Node) -> void:
 		var sun := node as DirectionalLight3D
 		sun.directional_shadow_max_distance = preset.sun_shadow_distance
 		sun.directional_shadow_mode = preset.sun_shadow_mode
+	elif node is Terrain3D:
+		var material := (node as Terrain3D).material
+		if material != null and material.dual_scaling_enabled != preset.terrain_dual_scaling:
+			material.dual_scaling_enabled = preset.terrain_dual_scaling
 	elif node is GrassField:
 		var grass := node as GrassField
-		grass.instance_spacing = preset.grass_spacing
-		grass.grid_width = preset.grass_grid
+		grass.set_density(preset.grass_spacing, preset.grass_grid)
 
 
 func _configure_environment(env: Environment) -> void:

@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/world/vegetation/grass/grass_blade.gdshader" id="1_blade"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_blade")
+shader_parameter/brightness = 1.05
+shader_parameter/tip_lightening = 0.55
+shader_parameter/base_darkening = 0.35
+shader_parameter/transmission = Color(0.36, 0.3, 0.1, 1)

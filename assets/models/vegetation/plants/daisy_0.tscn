@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/daisy_0_lod0.res" id="1_78pbn"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/daisy_0_lod1.res" id="2_j1yte"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/daisy_0_lod2.res" id="3_1mcgf"]
+
+[node name="Daisy0" type="Node3D" unique_id=1335339534]
+metadata/plant_height = 0.35718971
+
+[node name="Daisy0LOD0" type="MeshInstance3D" parent="." unique_id=1252008034]
+cast_shadow = 0
+mesh = ExtResource("1_78pbn")
+
+[node name="Daisy0LOD1" type="MeshInstance3D" parent="." unique_id=2092804375]
+cast_shadow = 0
+mesh = ExtResource("2_j1yte")
+
+[node name="Daisy0LOD2" type="MeshInstance3D" parent="." unique_id=333785313]
+cast_shadow = 0
+mesh = ExtResource("3_1mcgf")

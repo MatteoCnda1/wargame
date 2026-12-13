@@ -22,6 +22,8 @@ const CAVE_ROCK_SLOPE_FROM := 12.0
 const CAVE_ROCK_SLOPE_FULL := 26.0
 
 var layout: MapLayout
+## Ground painting settings (the layout's, or the defaults).
+var ground: GroundStyle
 var n: int
 var origin: Vector2
 var heights := PackedFloat32Array()
@@ -48,6 +50,12 @@ var ford_along := PackedFloat32Array()
 ## erosion.
 var erosion_delta := PackedFloat32Array()
 var erosion_flow := PackedFloat32Array()
+## How damp the ground is along the river and around the fords, 0..1 per pixel.
+## `churn` is the part of it that comes from the fords (trampled banks), the
+## rest comes from the water alone. Empty without a river; built on first use
+## (see damp_at).
+var damp := PackedFloat32Array()
+var churn := PackedFloat32Array()
 var warnings := PackedStringArray()
 ## Problems that make the result unusable (build_map.gd stops on them).
 var errors := PackedStringArray()
@@ -56,10 +64,13 @@ var _macro := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _warp := FastNoiseLite.new()
 var _rock := FastNoiseLite.new()
+var _tint_large := FastNoiseLite.new()
+var _tint_fine := FastNoiseLite.new()
 
 
 func _init(map_layout: MapLayout) -> void:
 	layout = map_layout
+	ground = layout.ground if layout.ground != null else GroundStyle.new()
 	n = layout.size
 	origin = Vector2(-layout.half_size(), -layout.half_size())
 
@@ -172,6 +183,54 @@ func _road_shoulder(i: int) -> float:
 			m = maxf(m, 1.0 - smoothstep(half_w + 1.0, half_w + 4.5, d))
 	return m
 
+
+## Dampness (0..1) of the ground at a pixel: soil next to the water and on the
+## banks of the fords. Built for the whole map on first use.
+func damp_at(i: int) -> float:
+	if damp.is_empty():
+		_build_damp()
+	return maxf(damp[i], churn[i])
+
+
+## Share of the mud texture the damp ground gets at a pixel.
+func damp_mud_at(i: int) -> float:
+	if damp.is_empty():
+		_build_damp()
+	return maxf(damp[i] * ground.damp_mud, churn[i] * ground.ford_mud)
+
+
+## Low ground within `damp_reach` meters of the water edge (frayed by noise),
+## plus the churned banks around each ford. High ground stays dry: the damp
+## fades between `damp_height_from` and `damp_height_to` above the water.
+func _build_damp() -> void:
+	damp.resize(n * n)
+	damp.fill(0.0)
+	churn.resize(n * n)
+	churn.fill(0.0)
+	if layout.river == null:
+		return
+	var river := layout.river
+	var half_w := river.width * 0.5
+	var fords: Array[Vector2] = []
+	for ford in river.fords:
+		fords.append(ford.position)
+	for i in n * n:
+		var d := river_field.distance[i]
+		if d == INF:
+			continue
+		var wx := origin.x + i % n
+		var wz := origin.y + i / n
+		var above := heights[i] - river.water_level
+		var low := 1.0 - smoothstep(ground.damp_height_from, ground.damp_height_to, above)
+		var reach := maxf(ground.damp_reach + _warp.get_noise_2d(wx * 0.9 + 77.0, wz * 0.9) * ground.damp_fray, 1.0)
+		damp[i] = (1.0 - smoothstep(half_w, half_w + reach, d)) * low
+		# Banks of the fords: livestock and boots churn them into mud.
+		for f in fords:
+			var df := Vector2(wx, wz).distance_to(f)
+			if df < ground.ford_reach:
+				var near := (1.0 - smoothstep(ground.ford_reach * 0.45, ground.ford_reach, df)) * (1.0 - smoothstep(half_w + 14.0, half_w + 26.0, d)) * low
+				churn[i] = maxf(churn[i], near)
+
 #endregion
 
 
@@ -192,6 +251,17 @@ func _setup_noise() -> void:
 	_rock.frequency = 0.035
 	_rock.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	_rock.fractal_octaves = 4
+	# Colour noises (after the others: their seeds do not move the relief).
+	_tint_large.seed = layout.seed * 131 + 4
+	_tint_large.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_tint_large.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_tint_large.fractal_octaves = 3
+	_tint_large.frequency = ground.color_frequency_large
+	_tint_fine.seed = layout.seed * 131 + 5
+	_tint_fine.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_tint_fine.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_tint_fine.fractal_octaves = 2
+	_tint_fine.frequency = ground.color_frequency_fine
 
 
 func _build_fields() -> void:
@@ -828,6 +898,45 @@ func _covered_in_3d(e: CaveEntrance, x: float, y: float, u: float) -> bool:
 
 #region Images
 
+## Ground where no GPU grass may grow, 255 per pixel (0 elsewhere): the road surface
+## and its edge, the ford (and the water around it) and the approach to the caves.
+## Meters from the road edge, around each ford, and from a cave's floor line:
+const CLEARING_ROAD_MARGIN := 0.6
+const CLEARING_FORD_MARGIN := 3.0
+const CLEARING_CAVE_REACH := 7.0
+
+
+## Area covered by the images (control, color, clearing): origin and size in meters.
+func image_rect() -> Rect2:
+	return Rect2(origin, Vector2(n, n))
+
+
+func make_clearing_image() -> Image:
+	var bytes := PackedByteArray()
+	bytes.resize(n * n)
+	var half_w := layout.river.width * 0.5 if layout.river != null else 0.0
+	for i in n * n:
+		if is_cleared(i, half_w):
+			bytes[i] = 255
+	return Image.create_from_data(n, n, false, Image.FORMAT_R8, bytes)
+
+
+## Whether grass is kept off the pixel `i` (see make_clearing_image).
+func is_cleared(i: int, half_river_width: float) -> bool:
+	for r in layout.roads.size():
+		if road_fields[r].distance[i] < layout.roads[r].width * 0.5 + CLEARING_ROAD_MARGIN:
+			return true
+	for cave in caves:
+		if cave.field.distance[i] < CLEARING_CAVE_REACH:
+			return true
+	if layout.river != null and river_field.distance[i] < half_river_width + 10.0:
+		var here := Vector2(origin.x + i % n, origin.y + i / n)
+		for ford in layout.river.fords:
+			if here.distance_to(ford.position) < ford.length * 0.5 + CLEARING_FORD_MARGIN:
+				return true
+	return false
+
+
 func make_height_image() -> Image:
 	return Image.create_from_data(n, n, false, Image.FORMAT_RF, heights.to_byte_array())
 
@@ -876,12 +985,17 @@ func make_control_image() -> Image:
 		weights[Tex.DIRT] = road_mask(i)
 		weights[Tex.FOREST_FLOOR] = forest_mask(p)
 		# Worn grass: road shoulders and scattered patches in the open.
-		var patches := smoothstep(0.15, 0.6, _warp.get_noise_2d(wx * 1.6 - 900.0, wz * 1.6) + jitter * 0.15)
-		weights[Tex.WORN_GRASS] = maxf(maxf(_road_shoulder(i), patches * 0.4), weights[Tex.WORN_GRASS]) * (1.0 - weights[Tex.FOREST_FLOOR])
+		var f := ground.worn_patch_frequency
+		var patches := smoothstep(0.15, 0.6, _warp.get_noise_2d(wx * f - 900.0, wz * f) + jitter * 0.15)
+		weights[Tex.WORN_GRASS] = maxf(maxf(_road_shoulder(i), patches * ground.worn_patch_strength), weights[Tex.WORN_GRASS]) * (1.0 - weights[Tex.FOREST_FLOOR])
 		if layout.river != null and river_field.distance[i] != INF:
 			var d := river_field.distance[i]
 			weights[Tex.RIVERBED] = 1.0 - smoothstep(river_half - 1.5, river_half + 0.5, d)
 			weights[Tex.MUD] = (1.0 - smoothstep(river_half + 1.0, river_half + 5.0 + jitter * 3.0, d)) * (1.0 - weights[Tex.RIVERBED])
+			# Damp soil further out: patches of mud among the grass, more around
+			# the fords. The road keeps its own surface.
+			var damp_weight := damp_mud_at(i) * clampf(0.75 + jitter * 0.9, 0.0, 1.0) * (1.0 - road_mask(i))
+			weights[Tex.MUD] = maxf(weights[Tex.MUD], damp_weight * (1.0 - weights[Tex.RIVERBED]))
 		if not cave_wet.is_empty() and cave_wet[i] > 0.0:
 			# Damp, dark ground in front of the cave openings.
 			weights[Tex.MUD] = maxf(weights[Tex.MUD], cave_wet[i] * (1.0 - weights[Tex.ROCK] - weights[Tex.MOSSY_ROCK]))
@@ -926,22 +1040,41 @@ func make_color_image() -> Image:
 	for i in n * n:
 		var wx := origin.x + i % n
 		var wz := origin.y + i / n
-		var dry := clampf(_warp.get_noise_2d(wx * 1.5 + 500.0, wz * 1.5) * 1.4 + 0.2, 0.0, 1.0)
-		var tint := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.95, 0.82), dry * 0.35)
 		var rough := 0.5
+		# Large-scale variation: dry, thin ground and lush ground, at two scales.
+		var large := _tint_large.get_noise_2d(wx, wz)
+		var forest := forest_mask(Vector2(wx, wz))
+		var wet := 0.0
+		if layout.river != null and river_field.distance[i] != INF:
+			wet = damp_at(i)
+		# The dry tint stays off the forest floor and the wet soil: there it
+		# only turned the ground to rust.
+		var dry := clampf(large * 1.6, 0.0, 1.0) * (1.0 - forest) * (1.0 - wet)
+		var lush := clampf(-large * 1.6, 0.0, 1.0)
+		var tint := Color(1.0, 1.0, 1.0).lerp(ground.dry_tint, dry * ground.dry_strength)
+		tint = tint.lerp(ground.lush_tint, lush * ground.lush_strength)
+		var fine := 1.0 + _tint_fine.get_noise_2d(wx, wz) * ground.fine_variation
+		tint = Color(tint.r * fine, tint.g * fine, tint.b * fine)
 		# Shade under the canopy.
-		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest_mask(Vector2(wx, wz)) * 0.8)
+		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest * 0.8)
+		# Erosion: richer where soil settled, thinner and paler where it was
+		# carried away.
+		if not erosion_delta.is_empty():
+			var settled := smoothstep(ground.deposit_from, ground.deposit_to, erosion_delta[i])
+			var removed := smoothstep(ground.carve_from, ground.carve_to, -erosion_delta[i])
+			tint = tint.lerp(ground.deposit_tint, settled * ground.deposit_strength)
+			tint = tint.lerp(ground.carve_tint, removed * ground.carve_strength)
 		# Gullies on the slopes stay damp: a little darker and less rough. Not
 		# in the flat hollows, where a smooth patch only mirrors the blue sky.
 		if not erosion_flow.is_empty():
-			var damp := smoothstep(layout.gully_flow - 0.1, layout.gully_flow + 0.25, erosion_flow[i]) \
+			var gully := smoothstep(layout.gully_flow - 0.1, layout.gully_flow + 0.25, erosion_flow[i]) \
 				* smoothstep(layout.scree_slope_start * 0.5, layout.scree_slope_start, slope_at(i))
-			tint = tint.lerp(Color(0.82, 0.82, 0.78), damp * 0.4)
-			rough = lerpf(rough, 0.45, damp)
-		if layout.river != null and river_field.distance[i] != INF:
-			var wet := 1.0 - smoothstep(layout.river.width * 0.5, layout.river.width * 0.5 + 6.0, river_field.distance[i])
-			tint = tint.lerp(Color(0.72, 0.72, 0.7), wet * 0.6)
-			rough = lerpf(0.5, 0.3, wet)
+			tint = tint.lerp(Color(0.82, 0.82, 0.78), gully * 0.4)
+			rough = lerpf(rough, 0.45, gully)
+		if wet > 0.0:
+			# Dark, wet soil along the water and around the fords.
+			tint = tint.lerp(tint * ground.damp_tint, wet * ground.damp_tint_strength)
+			rough = lerpf(rough, ground.damp_roughness, wet)
 		bytes[i * 4] = int(clampf(tint.r, 0.0, 1.0) * 255.0)
 		bytes[i * 4 + 1] = int(clampf(tint.g, 0.0, 1.0) * 255.0)
 		bytes[i * 4 + 2] = int(clampf(tint.b, 0.0, 1.0) * 255.0)

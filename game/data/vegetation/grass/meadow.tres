@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GrassSpecies" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/grass/grass_species.gd" id="1_species"]
+[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_process.tres" id="2_process"]
+[ext_resource type="Material" path="res://game/world/vegetation/grass/grass_blade.tres" id="3_blade"]
+
+[resource]
+script = ExtResource("1_species")
+species_name = "meadow"
+process_material = ExtResource("2_process")
+blade_material = ExtResource("3_blade")
+texture_density = PackedFloat32Array(1, 0, 0, 0.05, 0, 0.2, 0.8, 0.05, 0.6, 0)
+spacing_scale = 1.0
+patch_size = 40.0
+patch_from = 0.0
+patch_to = 0.0
+patch_offset = Vector2(0, 0)
+blades_per_clump = 3
+blade_width = 0.045
+blade_segments = 3
+blade_height_min = 0.75
+blade_height_max = 1.0
+blade_lean_min = 0.12
+blade_lean_max = 0.35

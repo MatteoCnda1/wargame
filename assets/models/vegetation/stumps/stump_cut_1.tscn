@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_cut_1_lod0.res" id="1_bh25u"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_cut_1_lod1.res" id="2_y0opm"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/stumps/stump_cut_1_lod2.res" id="3_7v1bq"]
+
+[node name="StumpCut1" type="Node3D" unique_id=1388223402]
+metadata/trunk_radius = 0.4095281168818474
+metadata/bole_height = 0.6506869
+
+[node name="StumpCut1LOD0" type="MeshInstance3D" parent="." unique_id=257780864]
+mesh = ExtResource("1_bh25u")
+
+[node name="StumpCut1LOD1" type="MeshInstance3D" parent="." unique_id=873963101]
+mesh = ExtResource("2_y0opm")
+
+[node name="StumpCut1LOD2" type="MeshInstance3D" parent="." unique_id=57160929]
+mesh = ExtResource("3_7v1bq")
