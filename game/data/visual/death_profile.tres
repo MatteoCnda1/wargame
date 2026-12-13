@@ -1,0 +1,218 @@
+[gd_resource type="Resource" script_class="DeathProfile" format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/death_rule.gd" id="1_kr81k"]
+[ext_resource type="Script" path="res://game/data/visual/death_profile.gd" id="2_0tkcr"]
+[ext_resource type="Script" path="res://game/data/visual/death_variant.gd" id="3_nyyfp"]
+
+[sub_resource type="Resource" id="Resource_qs6xp"]
+script = ExtResource("1_kr81k")
+blow = 2
+variants = Array[StringName]([&"collapse"])
+
+[sub_resource type="Resource" id="Resource_tyg42"]
+script = ExtResource("1_kr81k")
+zone = 3
+sector = 3
+variants = Array[StringName]([&"legs_left"])
+
+[sub_resource type="Resource" id="Resource_tlrfg"]
+script = ExtResource("1_kr81k")
+zone = 3
+sector = 4
+variants = Array[StringName]([&"legs_right"])
+
+[sub_resource type="Resource" id="Resource_pc4qs"]
+script = ExtResource("1_kr81k")
+zone = 3
+variants = Array[StringName]([&"legs_left", &"legs_right"])
+
+[sub_resource type="Resource" id="Resource_pmx1k"]
+script = ExtResource("1_kr81k")
+zone = 0
+sector = 3
+variants = Array[StringName]([&"head_left"])
+
+[sub_resource type="Resource" id="Resource_sp8js"]
+script = ExtResource("1_kr81k")
+zone = 0
+sector = 4
+variants = Array[StringName]([&"head_right"])
+
+[sub_resource type="Resource" id="Resource_6kanf"]
+script = ExtResource("1_kr81k")
+zone = 0
+variants = Array[StringName]([&"head_left", &"head_right"])
+
+[sub_resource type="Resource" id="Resource_ysfqw"]
+script = ExtResource("1_kr81k")
+moving = 1
+variants = Array[StringName]([&"run_left", &"run_right"])
+
+[sub_resource type="Resource" id="Resource_qqhxi"]
+script = ExtResource("1_kr81k")
+sector = 1
+heavy = 1
+variants = Array[StringName]([&"heavy_front"])
+
+[sub_resource type="Resource" id="Resource_wgysd"]
+script = ExtResource("1_kr81k")
+sector = 2
+heavy = 1
+variants = Array[StringName]([&"heavy_back"])
+
+[sub_resource type="Resource" id="Resource_ysill"]
+script = ExtResource("1_kr81k")
+sector = 3
+heavy = 1
+variants = Array[StringName]([&"heavy_left"])
+
+[sub_resource type="Resource" id="Resource_c2s51"]
+script = ExtResource("1_kr81k")
+sector = 4
+heavy = 1
+variants = Array[StringName]([&"heavy_right"])
+
+[sub_resource type="Resource" id="Resource_30np4"]
+script = ExtResource("1_kr81k")
+sector = 1
+variants = Array[StringName]([&"from_front"])
+
+[sub_resource type="Resource" id="Resource_nwtrl"]
+script = ExtResource("1_kr81k")
+sector = 2
+variants = Array[StringName]([&"from_back"])
+
+[sub_resource type="Resource" id="Resource_urqct"]
+script = ExtResource("1_kr81k")
+sector = 3
+variants = Array[StringName]([&"from_left"])
+
+[sub_resource type="Resource" id="Resource_78uvp"]
+script = ExtResource("1_kr81k")
+sector = 4
+variants = Array[StringName]([&"from_right"])
+
+[sub_resource type="Resource" id="Resource_h3wy8"]
+script = ExtResource("1_kr81k")
+variants = Array[StringName]([&"collapse"])
+
+[sub_resource type="Resource" id="Resource_a65hh"]
+script = ExtResource("3_nyyfp")
+label = "Collapse (no blow)"
+ragdoll_at = 0.3
+push_scale = 0.6
+impact_share = 0.3
+
+[sub_resource type="Resource" id="Resource_pcte0"]
+script = ExtResource("3_nyyfp")
+id = &"from_front"
+label = "Blow from the front"
+clip = &"death_front"
+
+[sub_resource type="Resource" id="Resource_mfati"]
+script = ExtResource("3_nyyfp")
+id = &"from_back"
+label = "Blow from the back"
+clip = &"death_back"
+ragdoll_at = 0.35
+
+[sub_resource type="Resource" id="Resource_b21vt"]
+script = ExtResource("3_nyyfp")
+id = &"from_left"
+label = "Blow from the left"
+clip = &"death_from_left"
+
+[sub_resource type="Resource" id="Resource_hgfh0"]
+script = ExtResource("3_nyyfp")
+id = &"from_right"
+label = "Blow from the right"
+clip = &"death_from_right"
+
+[sub_resource type="Resource" id="Resource_i0tc7"]
+script = ExtResource("3_nyyfp")
+id = &"heavy_front"
+label = "Heavy blow, front"
+clip = &"death_heavy_front"
+ragdoll_at = 0.55
+push_scale = 1.5
+impact_share = 0.6
+
+[sub_resource type="Resource" id="Resource_1k8mt"]
+script = ExtResource("3_nyyfp")
+id = &"heavy_back"
+label = "Heavy blow, back"
+clip = &"death_heavy_back"
+ragdoll_at = 0.55
+push_scale = 1.5
+impact_share = 0.6
+
+[sub_resource type="Resource" id="Resource_kcb15"]
+script = ExtResource("3_nyyfp")
+id = &"heavy_left"
+label = "Heavy blow, left"
+clip = &"death_from_left"
+ragdoll_at = 0.25
+push_scale = 1.6
+impact_share = 0.6
+
+[sub_resource type="Resource" id="Resource_mq3m0"]
+script = ExtResource("3_nyyfp")
+id = &"heavy_right"
+label = "Heavy blow, right"
+clip = &"death_from_right"
+ragdoll_at = 0.25
+push_scale = 1.6
+impact_share = 0.6
+
+[sub_resource type="Resource" id="Resource_ul2ti"]
+script = ExtResource("3_nyyfp")
+id = &"head_left"
+label = "Head blow, from the left"
+clip = &"death_head"
+ragdoll_at = 0.2
+push_scale = 0.8
+impact_share = 0.4
+
+[sub_resource type="Resource" id="Resource_j5j1p"]
+script = ExtResource("3_nyyfp")
+id = &"head_right"
+label = "Head blow, from the right"
+clip = &"death_head_m"
+ragdoll_at = 0.2
+push_scale = 0.8
+impact_share = 0.4
+
+[sub_resource type="Resource" id="Resource_rr5xe"]
+script = ExtResource("3_nyyfp")
+id = &"legs_left"
+label = "Legs blow, from the left"
+clip = &"death_legs"
+push_scale = 2.2
+
+[sub_resource type="Resource" id="Resource_ixxk5"]
+script = ExtResource("3_nyyfp")
+id = &"legs_right"
+label = "Legs blow, from the right"
+clip = &"death_legs_m"
+push_scale = 2.2
+
+[sub_resource type="Resource" id="Resource_mlbnj"]
+script = ExtResource("3_nyyfp")
+id = &"run_left"
+label = "Running (clip A)"
+clip = &"death_run"
+ragdoll_at = 0.55
+impact_share = 0.4
+
+[sub_resource type="Resource" id="Resource_rxkyk"]
+script = ExtResource("3_nyyfp")
+id = &"run_right"
+label = "Running (clip B, mirrored)"
+clip = &"death_run_m"
+ragdoll_at = 0.55
+impact_share = 0.4
+
+[resource]
+script = ExtResource("2_0tkcr")
+variants = Array[ExtResource("3_nyyfp")]([SubResource("Resource_a65hh"), SubResource("Resource_pcte0"), SubResource("Resource_mfati"), SubResource("Resource_b21vt"), SubResource("Resource_hgfh0"), SubResource("Resource_i0tc7"), SubResource("Resource_1k8mt"), SubResource("Resource_kcb15"), SubResource("Resource_mq3m0"), SubResource("Resource_ul2ti"), SubResource("Resource_j5j1p"), SubResource("Resource_rr5xe"), SubResource("Resource_ixxk5"), SubResource("Resource_mlbnj"), SubResource("Resource_rxkyk")])
+rules = Array[ExtResource("1_kr81k")]([SubResource("Resource_qs6xp"), SubResource("Resource_tyg42"), SubResource("Resource_tlrfg"), SubResource("Resource_pc4qs"), SubResource("Resource_pmx1k"), SubResource("Resource_sp8js"), SubResource("Resource_6kanf"), SubResource("Resource_ysfqw"), SubResource("Resource_qqhxi"), SubResource("Resource_wgysd"), SubResource("Resource_ysill"), SubResource("Resource_c2s51"), SubResource("Resource_30np4"), SubResource("Resource_nwtrl"), SubResource("Resource_urqct"), SubResource("Resource_78uvp"), SubResource("Resource_h3wy8")])

@@ -66,10 +66,12 @@ EOF
 	missing=$(run_ps <<<"Set-Location '$REPO'; git lfs ls-files -l | Where-Object { \$_ -match ' - ' } | ForEach-Object { \$_.Split(' ')[0] }")
 	if [[ -n "$missing" ]]; then
 		# One tar for all missing objects: one scp instead of one per file.
-		local oid tarball n=0
+		local oid tarball n=0 lfs_store
 		local -a rel=()
+		# In a git worktree `.git` is a file: the LFS objects live in the common git directory.
+		lfs_store="$(cd "$PROJECT_DIR" && realpath "$(git rev-parse --git-common-dir)")/lfs/objects"
 		for oid in $missing; do
-			if [[ -f "$PROJECT_DIR/.git/lfs/objects/${oid:0:2}/${oid:2:2}/$oid" ]]; then
+			if [[ -f "$lfs_store/${oid:0:2}/${oid:2:2}/$oid" ]]; then
 				rel+=("${oid:0:2}/${oid:2:2}/$oid")
 				n=$((n + 1))
 			else
@@ -78,7 +80,7 @@ EOF
 		done
 		if [[ $n -gt 0 ]]; then
 			tarball=$(mktemp --suffix=.tar)
-			tar -cf "$tarball" -C "$PROJECT_DIR/.git/lfs/objects" "${rel[@]}"
+			tar -cf "$tarball" -C "$lfs_store" "${rel[@]}"
 			scp -q -o BatchMode=yes "$tarball" "$HOST:/${LOGS//\\//}/lfs.tar"
 			rm -f "$tarball"
 		fi

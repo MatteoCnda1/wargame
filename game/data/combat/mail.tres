@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ArmorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/armor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Mail hauberk"
+material = 2
+resist_slash = PackedFloat32Array(0.50, 0.55, 0.45, 0.35)
+resist_blunt = PackedFloat32Array(0.10, 0.15, 0.10, 0.05)
+resist_pierce = PackedFloat32Array(0.25, 0.30, 0.20, 0.15)
+speed_mult = 0.97
+stamina_cost_mult = 1.08
+stamina_regen_mult = 0.97

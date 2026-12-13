@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ArmorData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/armor_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Gambeson"
+material = 1
+resist_slash = PackedFloat32Array(0.10, 0.12, 0.10, 0.08)
+resist_blunt = PackedFloat32Array(0.30, 0.35, 0.30, 0.25)
+resist_pierce = PackedFloat32Array(0.05, 0.08, 0.05, 0.04)
+speed_mult = 1.0
+stamina_cost_mult = 1.0
+stamina_regen_mult = 1.0

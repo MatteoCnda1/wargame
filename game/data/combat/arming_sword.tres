@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Arming sword"
+slash_damage = 30.0
+blunt_damage = 0.0
+pierce_damage = 0.0
+light_damage_mult = PackedFloat32Array(1.0, 1.0, 1.35)
+heavy_damage_mult = 2.2
+light_windup_ticks = PackedInt32Array(10, 10, 14)
+light_active_ticks = PackedInt32Array(6, 6, 7)
+light_recovery_ticks = PackedInt32Array(16, 16, 34)
+combo_window_ticks = 12
+heavy_hold_threshold_ticks = 18
+heavy_windup_ticks = 24
+heavy_max_hold_ticks = 60
+heavy_active_ticks = 9
+heavy_recovery_ticks = 40
+light_stamina_cost = PackedFloat32Array(10.0, 10.0, 14.0)
+heavy_extra_stamina_cost = 16.0
+light_move_mult = 0.5
+heavy_move_mult = 0.35
+grip_length = 0.2
+blade_length = 0.9
+fallback_windup_ticks = 10
+fallback_active_ticks = 6
+fallback_recovery_ticks = 16
+fallback_stamina_cost = 10.0
+fallback_attack_multiplier = 1.0

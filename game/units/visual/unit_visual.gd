@@ -1,0 +1,1636 @@
+class_name UnitVisual
+extends Node3D
+## Presentation of a unit: humanoid mannequin, AnimationTree, sockets, hit zones, ragdoll.
+##
+## Contract with the simulation: docs/TECH.md §5.1 / §5.2. The unit calls `bind_unit(self)` in its
+## `_ready`, and `advance_pose()` at the end of every `simulate_tick()`; nothing else drives the
+## pose. The visual only reads the unit (never writes to it) and reacts to its signals.
+##
+## The AnimationTree runs in manual mode, advanced by `advance_pose()` (so the blade is where the
+## last tick left it, whatever the frame rate, with no frame of latency). Without a bound unit that
+## calls `advance_pose()`, the visual ticks itself from `_physics_process` (showcase, tools).
+##
+## Read from the unit (all through get(), so a missing member is only a missing animation):
+##   velocity, is_on_floor(), is_crouching, is_sprinting, look_yaw, combat_state, attack_kind,
+##   combo_index, state_progress, dodge_direction (Vector2: x right, y forward), unit_id, stats
+##   (UnitStats: walk/run/crouch speed), equipment.weapon (grip_length, blade_length).
+## Signals used: attack_started, attack_upgraded, hit_received, jumped, landed, died,
+##   combat_state_changed.
+
+signal ragdoll_started
+
+## Mirrors the `CombatState` enum of the contract (same order): only the integers are compared.
+enum CombatState { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, BLOCK_IMPACT, DODGING, STAGGERED, DEAD }
+enum AttackKind { LIGHT, HEAVY }
+
+const TICK_DELTA: float = 1.0 / 60.0
+const DEFAULT_TUNING: UnitVisualTuning = preload("res://game/data/visual/unit_visual_tuning.tres")
+const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_humanoid.tres")
+const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
+const DEFAULT_VIEW: FirstPersonView = preload("res://game/data/visual/first_person_view.tres")
+const DEFAULT_DEATH: DeathProfile = preload("res://game/data/visual/death_profile.tres")
+const SWORD_SCENE: PackedScene = preload("res://game/units/visual/greybox_sword.tscn")
+const SHIELD_SCENE: PackedScene = preload("res://game/units/visual/greybox_shield.tscn")
+const HANDS_CLIP: StringName = &"hands_grip"
+## The sword scene is modelled for the reference weapon (WeaponData grip 0.2 m + blade 0.9 m).
+const SWORD_GRIP: float = 0.2
+const SWORD_BLADE: float = 0.9
+const LIGHT_STATES: Array[StringName] = [&"Attack1", &"Attack2", &"Attack3"]
+
+enum Ragdoll { NONE, SIMULATING, FROZEN }
+enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
+
+@export var tuning: UnitVisualTuning = DEFAULT_TUNING
+@export var ragdoll_profile: RagdollProfile = DEFAULT_RAGDOLL
+@export var gear_profile: DroppedGearProfile = DEFAULT_GEAR
+## How this unit dies: the variants and the rules that pick one (game/data/visual/death_profile.tres).
+@export var death_profile: DeathProfile = DEFAULT_DEATH
+## Where the shield and the sword sit in front of the camera in first person.
+@export var first_person_view: FirstPersonView = DEFAULT_VIEW
+@export var show_weapon: bool = true
+@export var show_shield: bool = true
+
+## Simulated ragdolls, oldest first (TECH §2.2: 20 at most, further deaths play the death clip).
+static var _active_ragdolls: Array[UnitVisual] = []
+static var _marker_cache: Dictionary = {}
+
+var _unit: Object
+var _unit_id: int = 0
+var _skeleton: Skeleton3D
+var _tree: AnimationTree
+var _player: AnimationPlayer
+var _pivot: Node3D
+var _model: Node3D
+var _twist: StrafeTwistModifier
+var _library: AnimationLibrary
+var _playback: AnimationNodeStateMachinePlayback
+var _simulator: PhysicalBoneSimulator3D
+var _zones: HumanoidHitZones
+
+var _sockets: Dictionary = {}
+var _socket_bones: Dictionary = {} # socket name -> [bone index, local transform]
+var _trace_points: Array[Node3D] = []
+var _weapon_socket: Node3D
+var _shield_socket: Node3D
+var _sword: Node3D
+var _shield_node: Node3D
+## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
+var _hand_velocity: Vector3 = Vector3.ZERO
+var _dropped: Array[DroppedGear] = []
+var _shield_size: Vector2 = Vector2(0.66, 0.66)
+var _weapon_grip: float = SWORD_GRIP
+var _weapon_blade: float = SWORD_BLADE
+
+var _walk_speed: float = 0.0
+var _run_speed: float = 0.0
+var _crouch_speed: float = 0.0
+
+var _externally_driven: bool = false
+var _tick: int = 0
+var _state: StringName = &"Locomotion"
+var _machine: StringName = &"Locomotion"
+var _lod: int = 0
+var _pending_ticks: int = 0
+var _dirty: bool = true
+var _params: Dictionary = {}
+
+var _reaction_state: StringName = &""
+var _reaction_until: int = 0
+var _reaction_restart: bool = false
+var _jump_until: int = 0
+var _land_until: int = 0
+var _twist_value: float = 0.0
+var _lean: Vector2 = Vector2.ZERO
+var _first_person: bool = false
+var _head_stale: bool = true
+
+# Unit inputs of the current evaluation, read once per tick.
+var _in_velocity: Vector3 = Vector3.ZERO
+var _in_yaw: float = 0.0
+var _in_pitch: float = 0.0
+## First person arms: how much of the right arm, of the left arm and of the shield raise (0..1) the
+## view pose has taken over from the animation.
+var _fp_right: float = 0.0
+var _fp_left: float = 0.0
+var _fp_block: float = 0.0
+var _fp_shield: Transform3D = Transform3D.IDENTITY
+var _in_progress: float = 0.0
+var _in_kind: int = 0
+var _in_combo: int = 0
+var _in_crouch: bool = false
+var _in_floor: bool = true
+var _in_sprint: Variant = null
+
+var _last_seek: float = 0.0
+var _last_seek_clip: String = ""
+var _blade_from: float = -1.0
+var _grip_bones: PackedInt32Array = PackedInt32Array()
+## What weapon_blade_samples() needs: the seek state of the last ACTIVE evaluation and the clip times
+## of the previous and of the current tick (empty state = no samples).
+var _sample_state: StringName = &""
+var _sample_to: float = 0.0
+## The unit's own transform at the end of the previous tick and of this one (a swing is traced while
+## the unit also moves and turns): the blade samples interpolate both.
+var _global_before: Transform3D = Transform3D.IDENTITY
+var _global_now: Transform3D = Transform3D.IDENTITY
+var _global_tracked: bool = false
+var _threat_hold: int = 0
+## Physics frame of the last advance_pose(): the visual never steps twice in a frame.
+var _advanced_frame: int = -1
+
+var _dead: bool = false
+var _died: bool = false
+var _corpse: Corpse = Corpse.ALIVE
+var _death_ticks: int = 0
+var _death_impulse: Vector3 = Vector3.ZERO
+## The death chosen when the unit died (a fallback one until `died` arrives), the bone the blow hit and
+## where on it (bone space), and what decided it (facts of the last death, kept for tools and tests).
+var _variant: DeathVariant
+var _impact_bone: StringName = &""
+var _impact_local: Vector3 = Vector3.ZERO
+## Change of speed (m/s) that the push gave to the bone that was hit, once capped (tests).
+var _impact_speed: float = 0.0
+var _facts: DeathFacts
+var _death_restart: bool = false
+## Combat state of the last tick the unit was alive in (the state it was in when the blow landed).
+## World transforms of the ragdoll's bones at the last two evaluations of the death clip, and the ticks
+## of those evaluations: what the bodies inherit when physics takes over.
+var _body_bones: PackedInt32Array = PackedInt32Array()
+var _pose_before: Dictionary = {}
+var _pose_now: Dictionary = {}
+var _pose_before_tick: int = -1
+var _pose_now_tick: int = -1
+var _ragdoll: Ragdoll = Ragdoll.NONE
+var _ragdoll_ticks: int = 0
+var _rest_ticks: int = 0
+
+
+func _ready() -> void:
+	_pivot = $Pivot
+	_model = $Pivot/Model
+	_player = $AnimationPlayer
+	_tree = $AnimationTree
+	_skeleton = _model.find_child("GeneralSkeleton", true, false) as Skeleton3D
+	assert(_skeleton != null, "UnitVisual: the model needs a Skeleton3D named GeneralSkeleton (humanoid retarget)")
+	# Manual: poses are advanced by advance_pose(), the AnimationTree and the modifiers together.
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_library = _player.get_animation_library(&"")
+	assert(death_profile != null and death_profile.is_complete(), "UnitVisual: the death profile needs variants and a fallback variant that exists")
+	if not death_profile.is_complete():
+		push_error("UnitVisual: the death profile has no variant named '%s': deaths use a plain collapse" % death_profile.fallback)
+	for clip_name: String in death_profile.clips():
+		if not _library.has_animation(clip_name):
+			push_error("UnitVisual: the death profile uses the clip '%s' which the animation library does not have" % clip_name)
+	_twist = StrafeTwistModifier.new()
+	_twist.name = "StrafeTwist"
+	_skeleton.add_child(_twist)
+	_build_sockets()
+	_apply_grip()
+	_build_tree(-1.0, -1.0, -1.0)
+	_apply_proximity_fade()
+	_zones = HumanoidHitZones.new()
+	set_physics_process(true)
+
+
+func _exit_tree() -> void:
+	_active_ragdolls.erase(self)
+	_set_threat(false)
+
+
+func _build_tree(walk: float, run: float, crouch: float) -> void:
+	_walk_speed = walk if walk > 0.0 else tuning.walk_ring_speed
+	_run_speed = run if run > 0.0 else tuning.run_ring_speed
+	_crouch_speed = crouch if crouch > 0.0 else tuning.crouch_ring_speed
+	_tree.tree_root = UnitAnimationTree.get_root(tuning, _walk_speed, _run_speed, _crouch_speed, death_profile.clips())
+	_tree.anim_player = _tree.get_path_to(_player)
+	_tree.root_node = _tree.get_path_to(_model)
+	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_tree.active = true
+	_params.clear()
+	_playback = _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	_playback.start(&"Locomotion", true)
+	_state = &"Locomotion"
+	_machine = &"Locomotion"
+
+
+## Finger poses of the sword hand and the shield hand (a one-frame clip of the library).
+func _apply_grip() -> void:
+	if not _library.has_animation(HANDS_CLIP):
+		return
+	var clip: Animation = _library.get_animation(HANDS_CLIP)
+	for i: int in clip.get_track_count():
+		var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
+		if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			_skeleton.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(i, 0.0))
+
+
+# ---------------------------------------------------------------- sockets
+
+func _build_sockets() -> void:
+	# Right hand: the grip, with the greybox sword. The socket origin is the pommel, the blade runs
+	# along +Y: guard at grip_length, tip at grip_length + blade_length (the WeaponData geometry).
+	_weapon_socket = _make_socket(&"weapon_r", "RightHand", Transform3D(Basis.from_euler(tuning.weapon_rotation_degrees * PI / 180.0), tuning.weapon_offset))
+	_sword = SWORD_SCENE.instantiate()
+	_sword.visible = show_weapon
+	_weapon_socket.add_child(_sword)
+	_trace_points = [_sword.get_node("TraceGuard") as Node3D, _sword.get_node("TraceTip") as Node3D]
+	_sockets[&"weapon_guard"] = _trace_points[0]
+	_sockets[&"weapon_tip"] = _trace_points[1]
+	# Left forearm: the shield on the outside of the arm.
+	_shield_socket = _make_socket(&"shield_l", "LeftLowerArm", Transform3D(Basis.from_euler(tuning.shield_rotation_degrees * PI / 180.0), tuning.shield_offset))
+	_shield_node = SHIELD_SCENE.instantiate()
+	_shield_node.visible = show_shield
+	_shield_node.scale = Vector3(_shield_size.x, _shield_size.y, 1.0)
+	_shield_socket.add_child(_shield_node)
+	# Eyes: first person camera anchor, on the Neck bone (the Head bone is scaled down in first
+	# person). The offset is given in model space from the Head bone at rest.
+	var neck: int = _skeleton.find_bone("Neck")
+	var head: int = _skeleton.find_bone("Head")
+	var neck_rest: Transform3D = _skeleton.get_bone_global_rest(neck)
+	var eye_world := Transform3D(Basis.IDENTITY, _skeleton.get_bone_global_rest(head).origin + tuning.eye_offset)
+	_make_socket(&"head", "Neck", neck_rest.affine_inverse() * eye_world)
+
+
+func _make_socket(socket_name: StringName, bone_name: String, local: Transform3D) -> Node3D:
+	var socket := Node3D.new()
+	socket.name = String(socket_name)
+	_skeleton.add_child(socket)
+	_sockets[socket_name] = socket
+	_socket_bones[socket_name] = [_skeleton.find_bone(bone_name), local]
+	return socket
+
+
+## Puts the sockets on their bones. BoneAttachment3D would follow one frame late, after the
+## physics tick that reads the blade: the sockets are placed by hand here.
+func _update_sockets(elapsed: float = TICK_DELTA) -> void:
+	var hand_before: Vector3 = _weapon_socket.position
+	_place_socket(&"weapon_r")
+	_hand_velocity = (_weapon_socket.position - hand_before) / maxf(elapsed, 0.0001)
+	_place_socket(&"shield_l")
+	if _lod == 0 or _head_stale: # eyes of the camera: LOD 1 and 2 only refresh them on demand
+		_head_stale = false
+		_place_socket(&"head")
+
+
+func _place_socket(socket_name: StringName) -> void:
+	var entry: Array = _socket_bones[socket_name]
+	(_sockets[socket_name] as Node3D).transform = _skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D)
+
+
+## The `head` socket is the eye point of the first person camera, not the head bone: it keeps the
+## height and the heading of the neck but never leaves a cylinder of `eye_max_offset` around the
+## axis of the unit's capsule, whatever the animation does with the upper body (a lunge, a dodge,
+## a fall), so the camera does not go through a wall the capsule stands against. The head bone and
+## the head hit zone stay free. A dead unit is not limited: its camera follows the falling head. Call
+## after the pivot lean is applied (it moves the skeleton).
+func _stabilize_eyes() -> void:
+	if _dead:
+		return # a dying player's camera goes where the head goes (the body has left the capsule's axis)
+	var eyes: Node3D = _sockets[&"head"]
+	var origin: Vector3 = eyes.global_position
+	var axis: Vector3 = global_position
+	var flat := Vector2(origin.x - axis.x, origin.z - axis.z)
+	if flat.length_squared() > tuning.eye_max_offset * tuning.eye_max_offset:
+		flat = flat.limit_length(tuning.eye_max_offset)
+		eyes.global_position = Vector3(axis.x + flat.x, origin.y, axis.z + flat.y)
+
+
+func _update_weapon_socket() -> void:
+	var entry: Array = _socket_bones[&"weapon_r"]
+	_weapon_socket.transform = _skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D)
+
+
+## Sizes the sword from the weapon data (node transforms: the meshes are shared resources).
+## Sizes the shield from its data (the shield model is a disc of 1 m).
+func _set_shield(width: float, height: float) -> void:
+	if width > 0.0 and height > 0.0:
+		_shield_size = Vector2(width, height)
+		_shield_node.scale = Vector3(width, height, 1.0)
+
+
+func _set_blade(grip: float, blade: float) -> void:
+	DroppedGear.fit_sword(_sword, grip, blade, _trace_points)
+
+
+## Socket node by name: `weapon_r` (right hand, origin at the pommel), `shield_l` (left forearm),
+## `head` (eyes). Also `weapon_guard` and `weapon_tip`. Null when unknown. Their transforms are
+## up to date as soon as `advance_pose()` returns.
+func get_socket(socket_name: StringName) -> Node3D:
+	return _sockets.get(socket_name) as Node3D
+
+
+## Guard and tip of the blade, tracked by the weapon traces.
+func weapon_trace_points() -> Array[Node3D]:
+	return _trace_points
+
+
+## `count` blades between the pose of the previous tick and the pose of this one, as world positions
+## [guard, tip] x count, oldest first, the final pose excluded (that one is `weapon_trace_points()`).
+## This is the optional interface of the weapon trace (docs/TECH.md §5.1): the swept blade follows the
+## real arc of the clip instead of a straight interpolation. Only while the swing is ACTIVE and the
+## pose was evaluated this tick (animation LOD 0); empty otherwise (the unit then interpolates). The
+## clip is sampled again between the two times and put back, so this costs a few tree evaluations
+## per swinging unit, once per tick.
+func weapon_blade_samples(count: int) -> PackedVector3Array:
+	var samples := PackedVector3Array()
+	if count < 1 or _sample_state == &"" or _blade_from < 0.0 or _blade_from >= _sample_to:
+		return samples
+	var seek: StringName = UnitAnimationTree.seek_path(_sample_state)
+	var guard_local: Vector3 = _sword.transform * _trace_points[0].position
+	var tip_local: Vector3 = _sword.transform * _trace_points[1].position
+	# Every advance of the tree puts back the pose of the clips on every bone it animates: the fingers
+	# (grip) and the arms the first person view poses are not its own, so they are saved here and
+	# restored with the pose of the tick (a fist opened and a forearm jumping during every swing).
+	var kept_bones: PackedInt32Array = _bones_outside_the_tree()
+	var kept: Array[Quaternion] = []
+	for bone: int in kept_bones:
+		kept.append(_skeleton.get_bone_pose_rotation(bone))
+	for k: int in range(1, count + 1):
+		_tree.set(seek, lerpf(_blade_from, _sample_to, float(k) / float(count + 1)))
+		_tree.advance(0.0)
+		if _twist.active:
+			_skeleton.advance(0.0)
+		_update_weapon_socket()
+		# The blade in the unit's space, carried by the unit's place between the two ticks.
+		var in_unit: Transform3D = global_transform.affine_inverse() * _weapon_socket.global_transform
+		var world: Transform3D = _global_before.interpolate_with(global_transform, float(k) / float(count + 1)) * in_unit
+		samples.append(world * guard_local)
+		samples.append(world * tip_local)
+	_tree.set(seek, _sample_to)
+	_tree.advance(0.0)
+	if _twist.active:
+		_skeleton.advance(0.0)
+	for i: int in kept_bones.size():
+		_skeleton.set_bone_pose_rotation(kept_bones[i], kept[i])
+	_skeleton.force_update_all_bone_transforms()
+	_update_weapon_socket()
+	return samples
+
+
+## Bones whose pose is not the tree's: the fingers (`hands_grip`) and, while the first person view
+## holds an arm, that arm. Cached: the finger list is the same for every evaluation.
+func _bones_outside_the_tree() -> PackedInt32Array:
+	if _grip_bones.is_empty():
+		var clip: Animation = _library.get_animation(HANDS_CLIP)
+		for i: int in clip.get_track_count():
+			var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
+			if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+				_grip_bones.append(bone)
+	var bones: PackedInt32Array = _grip_bones.duplicate()
+	if _fp_right > 0.001:
+		bones.append_array(ArmReach.bones_of(_skeleton, "Right"))
+	if _fp_left > 0.001:
+		bones.append_array(ArmReach.bones_of(_skeleton, "Left"))
+	return bones
+
+
+## Bone name -> hit zone (`Unit.Zone` value).
+func hitbox_bones() -> Dictionary:
+	return HumanoidHitZones.zone_by_bone(tuning.hit_zones)
+
+
+## The `Hitbox` areas on collision layer 4 (built at bind, or on first call).
+func create_hitboxes() -> Array[Node3D]:
+	if _zones.nodes.is_empty():
+		_zones.build(_skeleton, tuning.hit_zones, _unit)
+	return _zones.nodes
+
+
+## First person: the head is scaled away (the arms and the weapon stay in view) and the `head`
+## socket, on the Neck, stays where the eyes are.
+func set_first_person(enabled: bool) -> void:
+	_first_person = enabled
+	_head_stale = true
+	_apply_head_scale()
+	_apply_proximity_fade()
+
+
+## The camera must never end up inside a body: the body and the gear dissolve below a distance from the
+## camera (ProximityFade). The unit the camera looks through has its own, larger distances for the body
+## (its shoulders and upper arms are right behind the lens during a blow) and smaller for the gear.
+func _apply_proximity_fade() -> void:
+	if _skeleton == null:
+		return
+	var body: Vector2 = Vector2(tuning.own_body_fade_min_distance, tuning.own_body_fade_max_distance) if _first_person \
+			else Vector2(tuning.fade_min_distance, tuning.fade_max_distance)
+	var gear: Vector2 = Vector2(tuning.own_gear_fade_min_distance, tuning.own_gear_fade_max_distance) if _first_person \
+			else Vector2(tuning.fade_min_distance, tuning.fade_max_distance)
+	ProximityFade.apply(_skeleton, body.x, body.y)
+	ProximityFade.apply(_weapon_socket, gear.x, gear.y)
+	ProximityFade.apply(_shield_socket, gear.x, gear.y)
+
+
+func _apply_head_scale() -> void:
+	var head: int = _skeleton.find_bone("Head")
+	var factor: float = tuning.first_person_head_scale if _first_person else 1.0
+	_skeleton.set_bone_pose_scale(head, Vector3.ONE * factor)
+
+
+## Animation level of detail (docs/TECH.md §3). 0: evaluated every tick. 1: every
+## `lod_manual_interval_ticks` ticks, staggered by unit id, no strafe twist, the blade moves in
+## steps. 2: pose frozen, nothing evaluated (the death countdown still runs).
+func set_animation_lod(level: int) -> void:
+	if level == _lod:
+		return
+	_lod = level
+	_pending_ticks = 0
+	_dirty = true
+	_twist.active = level == 0
+	if _ragdoll == Ragdoll.NONE and _corpse != Corpse.DONE:
+		_tree.active = level < 2
+
+
+func get_animation_lod() -> int:
+	return _lod
+
+
+func get_skeleton() -> Skeleton3D:
+	return _skeleton
+
+
+func get_animation_tree() -> AnimationTree:
+	return _tree
+
+
+## Logical state being played (the V1 list, e.g. "Attack2", "Block"); see UnitAnimationTree.LOGICAL.
+func current_state() -> StringName:
+	return _state
+
+
+## Library clip played by that state ("" while a blend of several plays).
+func current_clip() -> StringName:
+	if _state == &"Death" and _variant != null:
+		return _variant.clip
+	return StringName(UnitAnimationTree.clip_of(_state))
+
+
+## The death this unit plays (null while alive), and the facts that decided it.
+func death_variant() -> DeathVariant:
+	return _variant if _dead else null
+
+
+## Change of speed the push of the fatal blow gave to the bone it hit, after the cap (m/s).
+func impact_speed() -> float:
+	return _impact_speed
+
+
+## The push (N·s) chosen for the fatal blow, before the ragdoll starts (tests).
+func death_impulse() -> Vector3:
+	return _death_impulse
+
+
+## Bone the fatal blow hit (empty before a death, or for a death without a blow).
+func impact_bone() -> StringName:
+	return _impact_bone
+
+
+func death_facts() -> DeathFacts:
+	return _facts
+
+
+func hit_zones() -> HumanoidHitZones:
+	return _zones
+
+
+# ---------------------------------------------------------------- binding
+
+## Starts reading `unit` (contract: docs/TECH.md §5.1), connects its signals, takes the speeds of
+## its UnitStats and the blade of its weapon, and builds the hit zones (before returning, so the
+## unit finds them).
+func bind_unit(unit: Object) -> void:
+	unbind()
+	_unit = unit
+	_unit_id = int(_read(&"unit_id", 0))
+	_dead = false
+	_died = false
+	_corpse = Corpse.ALIVE
+	for pair: Array in _signal_table():
+		if unit.has_signal(pair[0]):
+			unit.connect(pair[0], pair[1])
+	var stats: Object = _read(&"stats") as Object
+	if stats != null and float(stats.get(&"walk_speed")) > 0.0:
+		_build_tree(float(stats.get(&"walk_speed")), float(stats.get(&"run_speed")), float(stats.get(&"crouch_speed")))
+	var equipment: Object = _read(&"equipment") as Object
+	var weapon: Object = equipment.get(&"weapon") as Object if equipment != null else null
+	if weapon != null:
+		_weapon_grip = float(weapon.get(&"grip_length"))
+		_weapon_blade = float(weapon.get(&"blade_length"))
+		_set_blade(_weapon_grip, _weapon_blade)
+	var shield: Object = equipment.get(&"shield") as Object if equipment != null else null
+	if shield != null:
+		_set_shield(float(shield.get(&"width")), float(shield.get(&"height")))
+	create_hitboxes()
+	for node: Node3D in _zones.nodes:
+		node.set(&"unit", unit)
+	_dirty = true
+	_prime_pose()
+	# Sockets last, so the first tick already finds them on their bones (not at the unit's feet).
+	_update_sockets()
+	_stabilize_eyes()
+
+
+## Poses the skeleton once from the tree as it stands (idle, time zero), so that the binding pose (a T)
+## is never drawn before the first tick. The tree does not move on: the first tick finds it where it was.
+func _prime_pose() -> void:
+	if not _tree.active:
+		return
+	_tree.advance(0.0)
+	if _twist.active:
+		_skeleton.advance(0.0)
+	_apply_grip()
+
+
+func unbind() -> void:
+	if _unit == null:
+		return
+	if is_instance_valid(_unit):
+		for pair: Array in _signal_table():
+			if _unit.has_signal(pair[0]) and _unit.is_connected(pair[0], pair[1]):
+				_unit.disconnect(pair[0], pair[1])
+	_unit = null
+
+
+func _signal_table() -> Array:
+	return [[&"jumped", _on_jumped], [&"landed", _on_landed], [&"hit_received", _on_hit_received],
+			[&"died", _on_died], [&"combat_state_changed", _on_combat_state_changed],
+			[&"attack_started", _on_attack_started], [&"attack_upgraded", _on_attack_upgraded]]
+
+
+func _read(property: StringName, default: Variant = null) -> Variant:
+	if _unit == null or not is_instance_valid(_unit):
+		return default
+	var value: Variant = _unit.get(property)
+	return default if value == null else value
+
+
+func _combat_state() -> int:
+	var value: Variant = _read(&"combat_state", 0)
+	if value is String or value is StringName:
+		return CombatState.get(String(value), 0)
+	return int(value)
+
+
+func _ticks(seconds: float) -> int:
+	return maxi(1, ceili(seconds * 60.0 - 0.001))
+
+
+func _on_jumped() -> void:
+	_jump_until = _tick + _ticks(tuning.jump_start_time)
+	_land_until = 0
+	_dirty = true
+
+
+func _on_landed(fall_speed: float = 0.0) -> void:
+	_jump_until = 0
+	var duration: float = tuning.land_min_time
+	if absf(fall_speed) > tuning.land_hard_speed:
+		duration *= tuning.land_hard_factor
+	_land_until = _tick + _ticks(duration)
+	_dirty = true
+
+
+func _on_attack_started(_kind: int = 0, _combo: int = 0) -> void:
+	_dirty = true
+
+
+func _on_attack_upgraded(_kind: int = 1) -> void:
+	_dirty = true
+
+
+func _on_combat_state_changed(state: int) -> void:
+	_dirty = true
+	if state == CombatState.DEAD and not _dead:
+		_dead = true
+		_enter_dead()
+
+
+## `hit_received` arrives for blocked hits too (info.blocked) and, for the blow that kills, after
+## `combat_state_changed(DEAD)` and before `died`: it then still steers the ragdoll push.
+func _on_hit_received(info: Variant) -> void:
+	_dirty = true
+	if _dead:
+		# The fatal blow steers the push until `died`; any later blow (a corpse struck again) is ignored.
+		if _ragdoll == Ragdoll.NONE and not _died:
+			_death_impulse = _push_from(info)
+		return
+	if _info_get(info, &"blocked") == true:
+		return
+	var state_name: String = CombatState.keys()[_combat_state()]
+	if tuning.hit_ignored_states.has(state_name):
+		return
+	_reaction_state = _hit_state(_info_direction(info))
+	_reaction_until = _tick + _ticks(tuning.hit_reaction_time)
+	_reaction_restart = true
+
+
+func _on_died(info: Variant = null) -> void:
+	_died = true
+	if not _dead:
+		_dead = true
+		_enter_dead()
+	if _ragdoll == Ragdoll.NONE:
+		_choose_death(info)
+	_drop_gear()
+
+
+## The sword leaves the hand when the unit dies and falls as a rigid body, with the velocity of the
+## blade plus a share of the death push. The shield stays strapped to the forearm: it follows the
+## ragdoll (or the death clip) with its bone. Visual only: nothing here touches the simulation.
+func _drop_gear() -> void:
+	if not show_weapon or not _sword.visible or gear_profile == null:
+		return
+	var parent: Node = _gear_parent()
+	if parent == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_unit_id, 11])
+	var launch: Vector3 = _unit_velocity() + (_skeleton.global_basis * _hand_velocity) * gear_profile.hand_velocity_share \
+			+ _death_impulse / ragdoll_profile.total_mass() * gear_profile.push_velocity_scale
+	var tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.sword_spin
+	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform, _weapon_grip, _weapon_blade, launch, tumble, gear_profile))
+	_sword.visible = false
+
+
+func _gear_parent() -> Node:
+	if _unit is Node and (_unit as Node).get_parent() != null:
+		return (_unit as Node).get_parent()
+	return get_parent()
+
+
+func _release_gear() -> void:
+	for piece: DroppedGear in _dropped:
+		if is_instance_valid(piece):
+			piece.queue_free()
+	_dropped.clear()
+	_sword.visible = show_weapon
+
+
+func _enter_dead() -> void:
+	_fp_right = 0.0
+	_fp_left = 0.0
+	_fp_block = 0.0
+	_corpse = Corpse.DYING
+	_death_ticks = 0
+	_variant = death_profile.fallback_variant()
+	_pose_before.clear()
+	_pose_now.clear()
+	_pose_before_tick = -1
+	_pose_now_tick = -1
+	_set_threat(false)
+	_threat_hold = 0
+	_zones.set_active(false) # a corpse is not hit again (the simulation also switches the zones off)
+	_dirty = true
+	# The simulation stops ticking a corpse once it has settled: the visual finishes its own death
+	# (clip, ragdoll, freeze) from its physics process.
+	set_physics_process(true)
+
+
+func _info_get(info: Variant, key: StringName) -> Variant:
+	if info is Dictionary:
+		return (info as Dictionary).get(key)
+	if info is Object and is_instance_valid(info):
+		return (info as Object).get(key)
+	return null
+
+
+func _info_direction(info: Variant) -> Vector3:
+	var value: Variant = _info_get(info, &"direction")
+	return value if value is Vector3 else Vector3.ZERO
+
+
+## Momentum of the fatal blow, always with a horizontal push (a chop from above would only drive
+## the body into the floor). The horizontal direction is the one of DeathProfile.push_direction (the
+## way from the attacker plus the way the blade travelled). Zero without a blow (`kill()` with no
+## info): the body just collapses.
+func _push_from(info: Variant) -> Vector3:
+	if info == null:
+		return Vector3.ZERO
+	var direction: Vector3 = _info_direction(info).normalized()
+	var flat: Vector3 = death_profile.push_direction(direction, _away_from_attacker(info))
+	var flat_length: float = Vector3(direction.x, 0.0, direction.z).length()
+	if flat == Vector3.ZERO:
+		# Neither an attacker nor a sweep: the way the unit was facing.
+		flat = global_basis * Vector3.FORWARD
+		flat.y = 0.0
+		flat = flat.normalized()
+		flat_length = 0.0
+	var share: float = tuning.ragdoll_min_horizontal
+	var horizontal: Vector3 = flat * maxf(flat_length, share)
+	var vertical: float = maxf(direction.y, -0.2) * (1.0 if flat_length >= share else 0.4)
+	return (horizontal + Vector3.UP * vertical).normalized() * tuning.ragdoll_impulse
+
+
+## The way from the attacker to this unit, or zero when the attacker is not known.
+func _away_from_attacker(info: Variant) -> Vector3:
+	var attacker: Variant = _info_get(info, &"attacker")
+	if attacker is Node3D and is_instance_valid(attacker):
+		return global_position - (attacker as Node3D).global_position
+	return Vector3.ZERO
+
+
+# ---------------------------------------------------------------- how it dies
+
+## Picks the death from the fatal blow and the state of the victim, and aims the push. Deterministic: the
+## same blow on the same unit always gives the same death (docs/TECH.md §5.2).
+func _choose_death(info: Variant) -> void:
+	_facts = _gather_death_facts(info)
+	_variant = death_profile.choose(_facts)
+	_death_impulse = death_profile.varied_push(_push_from(info), _facts.seed_value) * _variant.push_scale
+	_locate_impact(info)
+	if _state == &"Death":
+		_death_restart = true # the fallback clip already started: play the chosen one from its first frame
+	_dirty = true
+
+
+func _gather_death_facts(info: Variant) -> DeathFacts:
+	var facts := DeathFacts.new()
+	facts.has_blow = info != null
+	var blow_tick: Variant = _info_get(info, &"tick") if info != null else null
+	var tick_of_blow: int = int(blow_tick) if blow_tick != null else 0
+	facts.seed_value = hash([_unit_id, tick_of_blow])
+	if info == null:
+		return facts
+	var zone: Variant = _info_get(info, &"zone")
+	if zone != null:
+		facts.zone = int(zone)
+	var damage: Variant = _info_get(info, &"damage")
+	facts.damage = float(damage) if damage != null else 0.0
+	var kind: Variant = _info_get(info, &"attack_kind")
+	facts.heavy = death_profile.is_heavy(facts.damage, int(kind) if kind != null else 0)
+	facts.push = death_profile.push_direction(_info_direction(info).normalized(), _away_from_attacker(info))
+	if facts.push != Vector3.ZERO:
+		facts.sector = death_profile.sector_of(facts.push, float(_read(&"look_yaw", global_rotation.y)))
+	facts.moving = _horizontal_velocity().length() >= death_profile.run_speed
+	return facts
+
+
+## The bone the blow hit and where on it, from the world point of the impact (the pose is still the
+## living one: the ragdoll has not started). Without a point, the first bone of the hit zone.
+func _locate_impact(info: Variant) -> void:
+	_impact_bone = &""
+	_impact_local = Vector3.ZERO
+	if info == null:
+		return
+	var point: Variant = _info_get(info, &"point")
+	if point is Vector3 and (point as Vector3).is_finite():
+		var local_point: Vector3 = _skeleton.global_transform.affine_inverse() * (point as Vector3)
+		var best: float = INF
+		for body: RagdollBodyData in ragdoll_profile.bodies:
+			var bone: int = _skeleton.find_bone(String(body.bone))
+			if bone < 0:
+				continue
+			var from: Vector3 = _skeleton.get_bone_global_pose(bone).origin
+			var length: float = UnitRagdoll.body_length(_skeleton, bone, body)
+			var to: Vector3 = _skeleton.get_bone_global_pose(bone) * Vector3(0.0, length, 0.0)
+			var closest: Vector3 = Geometry3D.get_closest_point_to_segment(local_point, from, to)
+			var distance: float = closest.distance_to(local_point) - body.radius
+			if distance < best:
+				best = distance
+				_impact_bone = body.bone
+				# On the surface of the body: a point far from the bone would give the push an arm of
+				# lever that no blow has.
+				var on_surface: Vector3 = closest + (local_point - closest).limit_length(body.radius)
+				_impact_local = _skeleton.get_bone_global_pose(bone).affine_inverse() * on_surface
+		return
+	var zone: Variant = _info_get(info, &"zone")
+	for data: HitZoneData in tuning.hit_zones:
+		if zone != null and data.zone == int(zone):
+			_impact_bone = data.bone
+			_impact_local = Vector3(0.0, 0.1, 0.0)
+			return
+
+
+## Hit reaction for a blow travelling along `direction` (world space): front, back, sides.
+func _hit_state(direction: Vector3) -> StringName:
+	if direction.length() < 0.01:
+		return &"HitFront"
+	var local: Vector3 = _facing_basis().inverse() * (-direction.normalized())
+	# local points to where the blow comes from; the unit looks along -Z.
+	if absf(local.z) >= absf(local.x):
+		return &"HitFront" if local.z < 0.0 else &"HitBack"
+	return &"HitRight" if local.x > 0.0 else &"HitLeft"
+
+
+func _facing_basis() -> Basis:
+	return Basis(Vector3.UP, float(_read(&"look_yaw", global_rotation.y)))
+
+
+# ---------------------------------------------------------------- per tick
+
+func _physics_process(_delta: float) -> void:
+	if _externally_driven:
+		# Driven by the unit while it lives. A dead body is no longer ticked for long (the unit
+		# settles after `corpse_settle_ticks`), but its ragdoll and its death clip must go on to the
+		# end: the visual steps itself, except in a frame where the unit already did.
+		if not _dead or _corpse == Corpse.DONE or _ragdoll == Ragdoll.FROZEN:
+			set_physics_process(false)
+			return
+		if _advanced_frame == Engine.get_physics_frames():
+			return
+	_step()
+
+
+## Called by the unit at the end of every tick (and by anything that ticks the visual itself).
+## When it returns the pose, the sockets, the trace points and the hit zones are those of the tick.
+func advance_pose() -> void:
+	if not _externally_driven:
+		_externally_driven = true
+		set_physics_process(_dead)
+	_advanced_frame = Engine.get_physics_frames()
+	_step()
+
+
+func _step() -> void:
+	_tick += 1
+	if _ragdoll != Ragdoll.NONE:
+		_ragdoll_step()
+		return
+	if _unit == null or not is_instance_valid(_unit):
+		return
+	_sample_state = &""
+	var combat: int = _combat_state()
+	_track_threat(combat)
+	if combat == CombatState.WINDUP or combat == CombatState.ACTIVE:
+		_global_before = _global_now if _global_tracked else global_transform
+		_global_now = global_transform
+		_global_tracked = true
+	else:
+		_global_tracked = false
+	if _corpse != Corpse.ALIVE:
+		_death_step()
+		if _corpse == Corpse.DONE or _ragdoll != Ragdoll.NONE:
+			return
+	if _lod >= 2:
+		# The pose is frozen, but the unit stays hittable next to a blade: its zones wake up where
+		# the frozen pose has them.
+		if _unit != null and not _dead and (not UnitThreats.attackers.is_empty() or _zones.active):
+			_update_zones()
+		return
+	_pending_ticks += 1
+	if _lod == 1 and not _dirty and (_tick + _unit_id) % maxi(tuning.lod_manual_interval_ticks, 1) != 0:
+		return
+	_evaluate(combat)
+
+
+## Registers the bound unit as somebody who can hit the units next to it. The real `Unit` does it
+## itself (whatever its visual); this covers stand-ins of the unit that only the visual sees.
+func _track_threat(combat: int) -> void:
+	_set_threat((combat == CombatState.WINDUP or combat == CombatState.ACTIVE) and not _dead)
+
+
+func _set_threat(threatening: bool) -> void:
+	if _unit is Node3D:
+		UnitThreats.set_threat(_unit as Node3D, threatening)
+
+
+## Reads what the evaluation needs from the unit, once.
+func _pull() -> void:
+	var u: Object = _unit
+	var v: Variant = u.get(&"velocity")
+	_in_velocity = v if v is Vector3 else Vector3.ZERO
+	_in_velocity.y = 0.0
+	_in_yaw = float(u.get(&"look_yaw"))
+	_in_pitch = float(u.get(&"look_pitch"))
+	_in_progress = float(u.get(&"state_progress"))
+	_in_kind = int(u.get(&"attack_kind"))
+	_in_combo = int(u.get(&"combo_index"))
+	_in_crouch = bool(u.get(&"is_crouching"))
+	_in_sprint = u.get(&"is_sprinting")
+	_in_floor = bool(u.call(&"is_on_floor")) if u.has_method(&"is_on_floor") else true
+
+
+func _evaluate(combat: int) -> void:
+	_pull()
+	var delta: float = TICK_DELTA * _pending_ticks
+	_pending_ticks = 0
+	_dirty = false
+	var state: StringName = _desired_state(combat)
+	var restart: bool = (_reaction_restart and state == _reaction_state) or (_death_restart and state == &"Death")
+	_reaction_restart = false
+	_death_restart = false
+	if state != _state or restart or not _playback.is_playing():
+		_enter_state(state, restart)
+	var seek_time: float = _drive_parameters(state, combat, delta)
+	if combat == CombatState.ACTIVE and _lod == 0 and UnitAnimationTree.SEEK_STATES.has(state):
+		_sample_state = state
+		_sample_to = seek_time
+	_tree.advance(delta)
+	if _twist.active:
+		_skeleton.advance(0.0) # runs the strafe twist and settles the bone poses
+	_apply_grip() # the mixer puts the fingers back to their rest pose at every advance
+	# The hit zones follow the pose of the animation, never the arms the first person view places
+	# in front of the camera: whatever the camera mode, the same unit has the same zones (multiplayer).
+	_update_zones()
+	var view_active: bool = _drive_first_person(combat, delta)
+	_update_sockets(delta)
+	if view_active:
+		_place_first_person_shield()
+	_apply_shakes(state, combat)
+	_stabilize_eyes()
+	if _dead and _ragdoll == Ragdoll.NONE:
+		_record_body_pose()
+
+
+## Moves the tree to a logical state: the pick of its machine state, then the machine state itself
+## (cross-fade through the graph). `restart` plays the same clip again (a second hit).
+func _enter_state(state: StringName, restart: bool) -> void:
+	var machine_name: StringName = UnitAnimationTree.machine_state(state)
+	var pick: String = UnitAnimationTree.pick_of(state)
+	if state == &"Death" and _variant != null:
+		pick = String(_variant.clip)
+	if pick != "":
+		_tree.set(UnitAnimationTree.pick_path(machine_name), pick) # not cached: the same pick again restarts it
+	if machine_name != _machine or not _playback.is_playing():
+		_playback.travel(machine_name)
+	elif restart:
+		_playback.start(machine_name, true)
+	_machine = machine_name
+	_state = state
+
+
+func _desired_state(combat: int) -> StringName:
+	if _dead:
+		return &"Death"
+	var progress: float = _in_progress
+	var kind: int = _in_kind
+	match combat:
+		CombatState.WINDUP:
+			_reaction_until = 0
+			if kind == AttackKind.HEAVY:
+				return &"HeavyHold" if progress >= 0.999 else &"HeavyCharge"
+			return _light_state()
+		CombatState.ACTIVE, CombatState.RECOVERY:
+			_reaction_until = 0
+			return &"HeavyStrike" if kind == AttackKind.HEAVY else _light_state()
+		CombatState.BLOCKING, CombatState.BLOCK_IMPACT:
+			_reaction_until = 0
+			return &"Block"
+		CombatState.DODGING:
+			_reaction_until = 0
+			return _dodge_state()
+		CombatState.STAGGERED:
+			_reaction_until = 0
+			return &"Stunned"
+		CombatState.DEAD:
+			return &"Death"
+	# IDLE: reactions, air, ground locomotion.
+	if _reaction_until > _tick:
+		return _reaction_state
+	if not _in_floor:
+		return &"JumpStart" if _jump_until > _tick else &"Fall"
+	var speed: float = _in_velocity.length()
+	if _land_until > _tick and speed < tuning.land_cancel_speed:
+		return &"Land"
+	if _in_crouch:
+		return &"Crouch"
+	if _is_sprinting(speed):
+		return &"Sprint"
+	return &"Locomotion"
+
+
+func _light_state() -> StringName:
+	return LIGHT_STATES[clampi(_in_combo, 0, 2)]
+
+
+func _on_floor() -> bool:
+	if _unit.has_method(&"is_on_floor"):
+		return bool(_unit.call(&"is_on_floor"))
+	return true
+
+
+func _horizontal_velocity() -> Vector3:
+	var v: Variant = _read(&"velocity", Vector3.ZERO)
+	var velocity: Vector3 = v if v is Vector3 else Vector3.ZERO
+	velocity.y = 0.0
+	return velocity
+
+
+func _is_sprinting(speed: float) -> bool:
+	var flag: Variant = _in_sprint
+	if flag != null:
+		return bool(flag) and speed > tuning.idle_speed_threshold
+	return speed > tuning.sprint_speed_threshold
+
+
+## Dodge direction as (right, forward): the contract's Vector2 has forward = +y.
+func _dodge_direction() -> Vector2:
+	var value: Variant = _read(&"dodge_direction", Vector2.ZERO)
+	return value if value is Vector2 else Vector2.ZERO
+
+
+func _dodge_state() -> StringName:
+	var d: Vector2 = _dodge_direction()
+	if d.length() < 0.1:
+		return &"DodgeBack"
+	if absf(d.y) >= absf(d.x):
+		return &"DodgeForward" if d.y > 0.0 else &"DodgeBack"
+	return &"DodgeRight" if d.x > 0.0 else &"DodgeLeft"
+
+
+func _set_param(path: StringName, value: Variant) -> void:
+	if _params.get(path) != value:
+		_params[path] = value
+		_tree.set(path, value)
+
+
+## Writes the tree parameters of `state`; returns the clip time of a seek-driven state (else -1).
+func _drive_parameters(state: StringName, combat: int, delta: float) -> float:
+	var velocity: Vector3 = _in_velocity
+	var speed: float = velocity.length()
+	var local: Vector3 = Basis(Vector3.UP, _in_yaw).inverse() * velocity
+	var right: float = local.x
+	var forward: float = -local.z
+	var twist_target: float = 0.0
+	var seek_time: float = -1.0
+	var lean := Vector2.ZERO
+	match state:
+		&"Locomotion":
+			_set_param(UnitAnimationTree.P_LOCOMOTION_SPACE, Vector2(right, forward).snappedf(0.01))
+			_set_param(UnitAnimationTree.P_LOCOMOTION_SCALE, _loco_scale(speed))
+			twist_target = _strafe_twist(right, forward, speed)
+		&"Block":
+			_set_param(UnitAnimationTree.P_BLOCK_SPACE, Vector2(right, forward).snappedf(0.01))
+			_set_param(UnitAnimationTree.P_BLOCK_SCALE, _loco_scale(speed))
+			twist_target = _strafe_twist(right, forward, speed)
+			var raise: float = 1.0 if combat == CombatState.BLOCK_IMPACT else _in_progress
+			_set_param(UnitAnimationTree.P_BLOCK_RAISE, clampf(raise, 0.0, 1.0))
+		&"Crouch":
+			_set_param(UnitAnimationTree.P_CROUCH_SPACE, minf(speed, _crouch_speed))
+			_set_param(UnitAnimationTree.P_CROUCH_SCALE, _clip_scale(speed, tuning.crouch_clip_speed, tuning.crouch_max_time_scale))
+			twist_target = _strafe_twist(right, forward, speed)
+		&"Sprint":
+			_set_param(UnitAnimationTree.P_SPRINT_SCALE, _clip_scale(speed, tuning.sprint_clip_speed, tuning.max_time_scale))
+			twist_target = _strafe_twist(right, forward, speed)
+	if UnitAnimationTree.SEEK_STATES.has(state):
+		seek_time = _seek_time(state, combat)
+		_set_seek(state, seek_time)
+		if state == &"DodgeLeft" or state == &"DodgeRight":
+			twist_target = deg_to_rad(tuning.dodge_twist_degrees) * (-1.0 if state == &"DodgeRight" else 1.0)
+		if state.begins_with("Dodge"):
+			var lean_amount: float = sin(PI * clampf(_in_progress, 0.0, 1.0)) * deg_to_rad(tuning.dodge_lean_degrees)
+			match state:
+				&"DodgeForward": lean = Vector2(-lean_amount, 0.0)
+				&"DodgeBack": lean = Vector2(lean_amount, 0.0)
+				&"DodgeLeft": lean = Vector2(0.0, lean_amount)
+				&"DodgeRight": lean = Vector2(0.0, -lean_amount)
+	if twist_target != 0.0 or _twist_value != 0.0:
+		var k: float = 1.0 - exp(-delta / maxf(tuning.twist_smoothing, 0.001))
+		_twist_value = lerpf(_twist_value, twist_target, k)
+		if absf(_twist_value) < 0.0005:
+			_twist_value = 0.0
+		_twist.twist = _twist_value
+		_twist.spine_counter = tuning.twist_spine_counter
+	if lean != Vector2.ZERO or _lean != Vector2.ZERO:
+		var k_lean: float = 1.0 - exp(-delta / maxf(tuning.pivot_smoothing, 0.001))
+		_lean = _lean.lerp(lean, k_lean)
+		if _lean.length_squared() < 0.0000001:
+			_lean = Vector2.ZERO
+	return seek_time
+
+
+func _set_seek(state: StringName, time: float) -> void:
+	var clip: String = UnitAnimationTree.SEEK_STATES[state]
+	_blade_from = _last_seek if clip == _last_seek_clip else -1.0
+	_last_seek_clip = clip
+	_last_seek = time
+	_tree.set(UnitAnimationTree.seek_path(state), time)
+
+
+func _clip_scale(speed: float, clip_speed: float, max_scale: float) -> float:
+	if speed < tuning.idle_speed_threshold:
+		return 1.0
+	return clampf(speed / clip_speed, tuning.min_time_scale, max_scale)
+
+
+## Playback speed of the locomotion blend: the clips of the two rings cover different speeds.
+func _loco_scale(speed: float) -> float:
+	if speed < tuning.idle_speed_threshold:
+		return 1.0
+	var reference: float = tuning.walk_clip_speed
+	if speed > _walk_speed:
+		var t: float = clampf((speed - _walk_speed) / maxf(_run_speed - _walk_speed, 0.01), 0.0, 1.0)
+		reference = lerpf(tuning.walk_clip_speed, tuning.run_clip_speed, t)
+	return clampf(speed / reference, tuning.min_time_scale, tuning.max_time_scale)
+
+
+## Pelvis yaw (radians, model space) for sideways and diagonal movement.
+func _strafe_twist(right: float, forward: float, speed: float) -> float:
+	if speed < tuning.idle_speed_threshold:
+		return 0.0
+	var angle: float = atan2(right, forward)
+	if absf(angle) > PI * 0.5:
+		angle -= signf(angle) * PI
+	var limit: float = deg_to_rad(tuning.twist_max_degrees)
+	# The model faces +Z: turning towards the unit's right is a negative yaw.
+	return -clampf(angle * tuning.twist_factor, -limit, limit)
+
+
+## Clip time of a seek-driven state from the combat state and `state_progress`: the weapon and
+## shield data, not the clip, decide how long things last. Attacks use the clip markers
+## `windup_end` and `active_end`.
+func _seek_time(state: StringName, combat: int) -> float:
+	var clip_name: String = UnitAnimationTree.SEEK_STATES[state]
+	var clip: Animation = _library.get_animation(clip_name)
+	var progress: float = clampf(_in_progress, 0.0, 1.0)
+	var t: float
+	if state == &"Stunned" or state.begins_with("Dodge"):
+		t = clip.length * progress
+	else:
+		var marks: Vector2 = _markers(clip_name, clip)
+		match combat:
+			CombatState.WINDUP:
+				t = lerpf(0.0, marks.x, progress)
+			CombatState.ACTIVE:
+				t = lerpf(marks.x, marks.y, progress)
+			_:
+				t = lerpf(marks.y, clip.length, progress)
+		if state == &"HeavyHold":
+			t = marks.x
+	return clampf(t, 0.0, clip.length - 0.001)
+
+
+## (windup_end, active_end) of an attack clip, cached.
+func _markers(clip_name: String, clip: Animation) -> Vector2:
+	if not _marker_cache.has(clip_name):
+		var windup: float = clip.get_marker_time(&"windup_end") if clip.has_marker(&"windup_end") else clip.length * 0.3
+		var active: float = clip.get_marker_time(&"active_end") if clip.has_marker(&"active_end") else clip.length * 0.6
+		_marker_cache[clip_name] = Vector2(windup, active)
+	return _marker_cache[clip_name]
+
+
+# ---------------------------------------------------------------- first person arms
+
+## First person: the arms are not the animation's but the view's. The sword hand and the shield hand
+## go to the places of the FirstPersonView (rest, parry) in front of the camera: the shield low on the
+## left of the screen, raised in the middle in parry, the sword and its hand low on the right. During
+## an attack the right arm is the animation's again (the blow keeps its authored path), then goes
+## back to the view's. Returns true when the view holds the shield this tick.
+func _drive_first_person(combat: int, delta: float) -> bool:
+	var view: FirstPersonView = first_person_view
+	var active: bool = _first_person and not _dead and view != null and _lod == 0
+	var holding: bool = combat == CombatState.BLOCKING or combat == CombatState.BLOCK_IMPACT
+	var right_target: float = 1.0 if active and (combat == CombatState.IDLE or holding) else 0.0
+	var left_target: float = 1.0 if active and combat != CombatState.DODGING and combat != CombatState.STAGGERED else 0.0
+	var block_target: float = 1.0 if active and holding else 0.0
+	if view == null:
+		return false
+	_fp_right = move_toward(_fp_right, right_target, delta / maxf(view.blend_in_seconds if right_target > _fp_right else view.blend_out_seconds, 0.001))
+	_fp_left = move_toward(_fp_left, left_target, delta / maxf(view.blend_in_seconds if left_target > _fp_left else view.blend_out_seconds, 0.001))
+	_fp_block = move_toward(_fp_block, block_target, delta / maxf(view.parry_raise_seconds if block_target > _fp_block else view.parry_lower_seconds, 0.001))
+	if _fp_right <= 0.001 and _fp_left <= 0.001:
+		return false
+	var view_basis := Basis.from_euler(Vector3(_in_pitch, _in_yaw, 0.0))
+	var head_entry: Array = _socket_bones[&"head"]
+	var eyes: Vector3 = _skeleton.global_transform * ((_skeleton.get_bone_global_pose(head_entry[0]) * (head_entry[1] as Transform3D)).origin)
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	if _fp_right > 0.001:
+		var tilt: Vector3 = view.sword_rest_tilt_degrees.lerp(view.sword_parry_tilt_degrees, _fp_block) * PI / 180.0
+		var pommel: Vector3 = eyes + view_basis * view.sword_rest_position.lerp(view.sword_parry_position, _fp_block)
+		var socket_local: Transform3D = (_socket_bones[&"weapon_r"] as Array)[1]
+		var hand_basis: Basis = view_basis * Basis.from_euler(tilt) * socket_local.basis.inverse()
+		_pose_arm("Right", pommel - hand_basis * socket_local.origin, hand_basis, 1.0, view_basis, _fp_right, to_model)
+	if _fp_left > 0.001:
+		_fp_shield = _first_person_shield_transform(view_basis, eyes)
+		var hand_target: Vector3 = _fp_shield.origin + view_basis * view.shield_hand_offset
+		var left_hand: int = _skeleton.find_bone("LeftHand")
+		var hand_basis: Basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(left_hand).basis
+		_pose_arm("Left", hand_target, hand_basis, -1.0, view_basis, _fp_left, to_model)
+	return _fp_left > 0.001
+
+
+func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transform3D:
+	var view: FirstPersonView = first_person_view
+	var tilt: Vector3 = view.shield_rest_tilt_degrees.lerp(view.shield_parry_tilt_degrees, _fp_block) * PI / 180.0
+	var facing := Basis(Vector3.UP, PI) # the front of the shield (+Z of its model) looks away from the player
+	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * view.shield_rest_position.lerp(view.shield_parry_position, _fp_block))
+
+
+## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
+func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D) -> void:
+	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
+	var animated: Array[Quaternion] = []
+	for bone: int in bones:
+		animated.append(_skeleton.get_bone_pose_rotation(bone))
+	var view: FirstPersonView = first_person_view
+	var hint: Vector3 = view_basis * Vector3(view.elbow_hint.x * mirror, view.elbow_hint.y, view.elbow_hint.z)
+	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint, view.collar_share, view.collar_max_degrees)
+	if weight < 0.999:
+		for i: int in bones.size():
+			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
+		_skeleton.force_update_all_bone_transforms()
+
+
+## The shield socket follows the view pose (mixed with the forearm's while the arm is handed over).
+func _place_first_person_shield() -> void:
+	var bone_pose: Transform3D = _shield_socket.global_transform
+	_shield_socket.global_transform = bone_pose.interpolate_with(_fp_shield, _fp_left)
+
+
+# ---------------------------------------------------------------- body motion
+
+## Block impact: the shield jerks back and tilts, the body recoils. Dodge: the body leans.
+func _apply_shakes(state: StringName, combat: int) -> void:
+	var amount: float = 0.0
+	if combat == CombatState.BLOCK_IMPACT:
+		amount = pow(1.0 - clampf(_in_progress, 0.0, 1.0), 2.0)
+	if amount > 0.001:
+		var forward: Vector3 = global_basis * Vector3.FORWARD
+		var right: Vector3 = global_basis * Vector3.RIGHT
+		var g: Transform3D = _shield_socket.global_transform
+		g.basis = Basis(right, -deg_to_rad(tuning.block_shake_degrees) * amount) * g.basis
+		g.origin -= forward * tuning.block_shake_distance * amount
+		_shield_socket.global_transform = g
+		_pivot.position = Vector3(0.0, 0.0, tuning.block_recoil_distance * amount)
+	elif _pivot.position != Vector3.ZERO:
+		_pivot.position = Vector3.ZERO
+	var rotation_target := Vector3(_lean.x, 0.0, _lean.y)
+	if _pivot.rotation != rotation_target:
+		_pivot.rotation = rotation_target
+
+
+# ---------------------------------------------------------------- hit zones
+
+## The zones follow their bones only while somebody who can hit this unit is winding up or swinging
+## close to it: closer than the reach of that attacker's weapon plus `hit_zone_alert_margin`
+## (UnitThreats: the attacker needs no UnitVisual). They stay on `hit_zone_hold_ticks` after that.
+## No `force_update_transform()` here: the physics server must see this tick's pose only at the end
+## of the frame, like every other unit, or the order in which units tick would decide who hits whom
+## (docs/TECH.md §5.1, resolver at the end of the tick).
+func _update_zones() -> void:
+	if _zones.nodes.is_empty():
+		return
+	var near: bool = false
+	if _dead:
+		_threat_hold = 0
+	else:
+		near = _threat_near()
+	if near:
+		_threat_hold = tuning.hit_zone_hold_ticks
+	elif _threat_hold > 0:
+		_threat_hold -= 1
+		near = true
+	if near:
+		if _zones.active:
+			_zones.update()
+		else:
+			_zones.set_active(true)
+	elif _zones.active:
+		_zones.set_active(false)
+
+
+func _threat_near() -> bool:
+	var here: Vector3 = global_position
+	for threat: Node3D in UnitThreats.attackers:
+		if threat == _unit or not is_instance_valid(threat):
+			continue
+		var reach: float = UnitThreats.reach_of(threat, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach)
+		var radius: float = reach + tuning.hit_zone_alert_margin
+		if here.distance_squared_to(threat.global_position) < radius * radius:
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- death and ragdoll
+
+func is_ragdoll_active() -> bool:
+	return _ragdoll == Ragdoll.SIMULATING
+
+
+func is_dead() -> bool:
+	return _dead
+
+
+## True once the body no longer moves (frozen ragdoll, or the death clip played to its end).
+func is_corpse_settled() -> bool:
+	return _ragdoll == Ragdoll.FROZEN or _corpse == Corpse.DONE
+
+
+## Death countdown (it runs whatever the animation LOD): the death clip of the variant, then the ragdoll
+## at the moment the variant says if there is room for one, else the clip alone to its end.
+func _death_step() -> void:
+	if not _died and _corpse == Corpse.DYING:
+		return # the ragdoll waits for `died`, never for DEAD alone
+	_death_ticks += 1
+	match _corpse:
+		Corpse.DYING:
+			if not tuning.death_ragdoll_enabled:
+				_corpse = Corpse.CLIP_ONLY
+			elif _death_ticks >= _ticks(_variant.ragdoll_at):
+				if _active_ragdolls.size() < tuning.max_active_ragdolls:
+					start_ragdoll(_death_impulse)
+				else:
+					_corpse = Corpse.CLIP_ONLY # over the cap: the clip plays out and the body stays down
+		Corpse.CLIP_ONLY:
+			var clip: Animation = _library.get_animation(_variant.clip)
+			if _death_ticks >= _ticks(clip.length + tuning.death_clip_hold):
+				_corpse = Corpse.DONE
+				_tree.active = false
+				_zones.set_active(false)
+
+
+## Remembers where the bodies of the ragdoll are (world transforms of their bones) at the last two
+## evaluations of the death clip: the speed of the fall that physics takes over.
+func _record_body_pose() -> void:
+	if _body_bones.is_empty():
+		for body: RagdollBodyData in ragdoll_profile.bodies:
+			var bone: int = _skeleton.find_bone(String(body.bone))
+			if bone >= 0:
+				_body_bones.append(bone)
+	_pose_before = _pose_now
+	_pose_before_tick = _pose_now_tick
+	_pose_now = {}
+	_pose_now_tick = _tick
+	var to_world: Transform3D = _skeleton.global_transform
+	for bone: int in _body_bones:
+		_pose_now[bone] = to_world * _skeleton.get_bone_global_pose(bone)
+
+
+## Hands the body over to physics from its current pose. `impulse` is a momentum (N·s). The bodies start
+## with the speed the clip had (a fall already begun goes on), and the share of the push the variant
+## puts on the bone that was hit is applied there, at the point of impact; the rest of the push is
+## shared by the whole body. Without a death variant (a ragdoll started by hand) the body starts from
+## the unit's velocity and the push topples the chest.
+func start_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
+	if _ragdoll != Ragdoll.NONE:
+		return
+	_ragdoll = Ragdoll.SIMULATING
+	_dead = true
+	_corpse = Corpse.DYING
+	_ragdoll_ticks = 0
+	_rest_ticks = 0
+	_set_threat(false)
+	_zones.set_active(false)
+	var inherited: Dictionary = _clip_motion()
+	_tree.active = false
+	_twist.active = false
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	if _simulator == null:
+		_simulator = UnitRagdoll.build(_skeleton, ragdoll_profile)
+	_simulator.physical_bones_start_simulation()
+	var mass: float = ragdoll_profile.total_mass()
+	var by_variant: bool = _variant != null and _died and _impact_bone != &""
+	var impact_share: float = _variant.impact_share if by_variant else tuning.ragdoll_chest_push_share
+	var spread: Vector3 = impulse * (1.0 - impact_share) / mass if by_variant else impulse / mass
+	var carried: float = _variant.inherit_share if _variant != null else 1.0
+	var unit_velocity: Vector3 = _unit_velocity()
+	var bodies: Array[PhysicalBone3D] = []
+	var hit_body: PhysicalBone3D = null
+	for child: Node in _simulator.get_children():
+		var body := child as PhysicalBone3D
+		if body == null:
+			continue
+		bodies.append(body)
+		var rid: RID = body.get_rid()
+		var velocity: Vector3 = unit_velocity + spread
+		var spin: Vector3 = Vector3.ZERO
+		var motion: Array = inherited.get(body.bone_name, []) as Array
+		if not motion.is_empty():
+			velocity = unit_velocity.lerp(motion[0] as Vector3, carried) + spread
+			spin = (motion[1] as Vector3) * carried
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, velocity)
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, spin)
+		# Thin limbs fall fast: continuous detection keeps them from sinking into the ground.
+		PhysicsServer3D.body_set_enable_continuous_collision_detection(rid, true)
+		if by_variant:
+			if body.bone_name == _impact_bone:
+				hit_body = body
+		elif body.bone_name == "Chest":
+			# Shoulder-high push: topples the torso the way the blow went.
+			PhysicsServer3D.body_apply_impulse(rid, impulse * tuning.ragdoll_chest_push_share, Vector3(0.0, tuning.ragdoll_chest_push_height, 0.0))
+	_impact_speed = 0.0
+	if hit_body != null:
+		_push_the_hit_body(hit_body, bodies, impulse * impact_share, mass)
+	_active_ragdolls.append(self)
+	ragdoll_started.emit()
+
+
+## The share of the push that lands on the bone that was hit, at the point of impact. The change of speed
+## of that bone is capped (`death_impact_max_speed`, spin `death_impact_max_spin`): a light forearm or a
+## foot would be flung at 13 to 24 m/s by a heavy blow. The momentum that the cap holds back is given to
+## the whole body instead, so the push of the blow is the same, only better shared.
+func _push_the_hit_body(hit: PhysicalBone3D, bodies: Array[PhysicalBone3D], impulse: Vector3, total_mass: float) -> void:
+	var rid: RID = hit.get_rid()
+	var bone: int = _skeleton.find_bone(String(hit.bone_name))
+	var offset: Vector3 = _skeleton.global_basis * (_skeleton.get_bone_global_pose(bone).basis * (_impact_local - hit.body_offset.origin))
+	# The impulse is applied by hand (the physics server only adds it at its next step, too late to cap it).
+	var change: Vector3 = impulse / hit.mass
+	var kept: Vector3 = change.limit_length(tuning.death_impact_max_speed)
+	var applied: Vector3 = kept * hit.mass
+	var velocity: Vector3 = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, velocity + kept)
+	var inertia: Basis = PhysicsServer3D.body_get_direct_state(rid).inverse_inertia_tensor
+	var turn: Vector3 = inertia * offset.cross(applied)
+	var spin: Vector3 = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY) + turn.limit_length(tuning.death_impact_max_spin)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, spin)
+	_impact_speed = kept.length()
+	if kept != change:
+		var held_back: Vector3 = (change - kept) * hit.mass # momentum (N·s) the cap kept from this bone
+		for body: PhysicalBone3D in bodies:
+			var other: RID = body.get_rid()
+			var other_velocity: Vector3 = PhysicsServer3D.body_get_state(other, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+			PhysicsServer3D.body_set_state(other, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, other_velocity + held_back / total_mass)
+
+
+## Velocity and spin of every body of the ragdoll as the death clip moved it: {bone name: [linear, angular]},
+## or empty when the clip was not evaluated twice (a unit at the lowest animation detail, a ragdoll
+## started by hand). The speed of a body is the one of its centre; both are capped (tuning).
+func _clip_motion() -> Dictionary:
+	var motion: Dictionary = {}
+	if _pose_before_tick < 0 or _pose_now_tick <= _pose_before_tick or not _dead:
+		return motion
+	var dt: float = float(_pose_now_tick - _pose_before_tick) * TICK_DELTA
+	for body: RagdollBodyData in ragdoll_profile.bodies:
+		var bone: int = _skeleton.find_bone(String(body.bone))
+		if bone < 0 or not _pose_now.has(bone) or not _pose_before.has(bone):
+			continue
+		var now: Transform3D = _pose_now[bone]
+		var before: Transform3D = _pose_before[bone]
+		var length: float = UnitRagdoll.body_length(_skeleton, bone, body)
+		var centre := Vector3(0.0, length * 0.5, 0.0)
+		var velocity: Vector3 = ((now * centre) - (before * centre)) / dt
+		var turn: Quaternion = (now.basis.orthonormalized() * before.basis.orthonormalized().inverse()).get_rotation_quaternion()
+		var angle: float = turn.get_angle()
+		if angle > PI:
+			angle -= TAU
+		var spin: Vector3 = turn.get_axis() * (angle / dt) if turn.is_normalized() and angle != 0.0 else Vector3.ZERO
+		if not velocity.is_finite():
+			velocity = Vector3.ZERO
+		if not spin.is_finite():
+			spin = Vector3.ZERO
+		motion[body.bone] = [velocity.limit_length(tuning.death_inherit_max_speed), spin.limit_length(tuning.death_inherit_max_spin)]
+	return motion
+
+
+func _unit_velocity() -> Vector3:
+	var v: Variant = _read(&"velocity", Vector3.ZERO)
+	return v if v is Vector3 else Vector3.ZERO
+
+
+## Pose of every bone in skeleton space as the simulated bodies hold it. `get_bone_global_pose()`
+## cannot be used while the ragdoll runs: it still returns the pose of the clip, the simulator only
+## changes what is drawn. The bones with a body take the transform of the body (its offset removed);
+## the others (hands, neck, toes, fingers) keep their local pose under their parent.
+func _ragdoll_globals() -> Array[Transform3D]:
+	var count: int = _skeleton.get_bone_count()
+	var globals: Array[Transform3D] = []
+	globals.resize(count)
+	var known := PackedByteArray()
+	known.resize(count)
+	var to_skeleton: Transform3D = _skeleton.global_transform.affine_inverse()
+	for body: PhysicalBone3D in ragdoll_bodies():
+		var bone: int = _skeleton.find_bone(body.bone_name)
+		if bone >= 0:
+			var pose: Transform3D = to_skeleton * body.global_transform * body.body_offset.affine_inverse()
+			pose.basis = pose.basis.orthonormalized()
+			globals[bone] = pose
+			known[bone] = 1
+	var remaining: int = count
+	for bone: int in count:
+		remaining -= known[bone]
+	var guard: int = 0
+	while remaining > 0 and guard < count:
+		guard += 1
+		for bone: int in count:
+			if known[bone] == 1:
+				continue
+			var parent: int = _skeleton.get_bone_parent(bone)
+			if parent < 0:
+				globals[bone] = _skeleton.get_bone_pose(bone)
+			elif known[parent] == 1:
+				globals[bone] = globals[parent] * _skeleton.get_bone_pose(bone)
+			else:
+				continue
+			known[bone] = 1
+			remaining -= 1
+	return globals
+
+
+## Keeps the sockets (shield, eyes) on their bones while the bodies move.
+func _follow_ragdoll_sockets() -> void:
+	var globals: Array[Transform3D] = _ragdoll_globals()
+	for socket_name: StringName in [&"shield_l", &"head", &"weapon_r"]:
+		var entry: Array = _socket_bones[socket_name]
+		(_sockets[socket_name] as Node3D).transform = globals[entry[0]] * (entry[1] as Transform3D)
+	_stabilize_eyes()
+
+
+## Keeps the ragdoll where it lies, stops simulating it and frees the simulator (a frozen corpse
+## costs nothing).
+func freeze_ragdoll() -> void:
+	if _ragdoll != Ragdoll.SIMULATING:
+		return
+	_ragdoll = Ragdoll.FROZEN
+	_active_ragdolls.erase(self)
+	var globals: Array[Transform3D] = _ragdoll_globals()
+	_simulator.physical_bones_stop_simulation()
+	_simulator.queue_free()
+	_simulator = null
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	# Bake the lying pose into the bone poses so nothing has to be simulated or evaluated again.
+	for bone: int in globals.size():
+		var parent: int = _skeleton.get_bone_parent(bone)
+		var local: Transform3D = globals[bone] if parent < 0 else globals[parent].affine_inverse() * globals[bone]
+		_skeleton.set_bone_pose_position(bone, local.origin)
+		_skeleton.set_bone_pose_rotation(bone, local.basis.orthonormalized().get_rotation_quaternion())
+		_skeleton.set_bone_pose_scale(bone, Vector3.ONE)
+	_apply_head_scale() # the head hidden in first person stays hidden on the frozen corpse
+	_update_sockets()
+	_stabilize_eyes()
+	set_physics_process(not _externally_driven)
+
+
+## Simulated bodies (empty before the ragdoll starts).
+func ragdoll_bodies() -> Array[PhysicalBone3D]:
+	var bodies: Array[PhysicalBone3D] = []
+	if _simulator != null:
+		for child: Node in _simulator.get_children():
+			if child is PhysicalBone3D:
+				bodies.append(child)
+	return bodies
+
+
+## Largest linear speed (m/s) among the ragdoll bodies.
+func ragdoll_max_speed() -> float:
+	var fastest: float = 0.0
+	for body: PhysicalBone3D in ragdoll_bodies():
+		var v: Vector3 = PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+		fastest = maxf(fastest, v.length())
+	return fastest
+
+
+func _ragdoll_step() -> void:
+	if _ragdoll != Ragdoll.SIMULATING:
+		return
+	_follow_ragdoll_sockets()
+	_ragdoll_ticks += 1
+	if _ragdoll_ticks >= _ticks(tuning.ragdoll_max_time):
+		freeze_ragdoll()
+		return
+	if _ragdoll_ticks % 6 != 0:
+		return
+	if ragdoll_max_speed() < tuning.ragdoll_rest_speed:
+		_rest_ticks += 6
+		if _rest_ticks >= _ticks(tuning.ragdoll_freeze_after):
+			freeze_ragdoll()
+	else:
+		_rest_ticks = 0
+
+
+## Back to a living pose (the unit respawned): ragdoll stopped, pose reset, zones back.
+func reset_visual() -> void:
+	_release_gear()
+	if _simulator != null:
+		_simulator.physical_bones_stop_simulation()
+		_simulator.queue_free()
+		_simulator = null
+	_active_ragdolls.erase(self)
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_skeleton.reset_bone_poses()
+	_apply_grip()
+	_apply_head_scale()
+	_ragdoll = Ragdoll.NONE
+	_corpse = Corpse.ALIVE
+	_dead = false
+	_died = false
+	_death_ticks = 0
+	_death_impulse = Vector3.ZERO
+	_variant = null
+	_impact_local = Vector3.ZERO
+	_impact_speed = 0.0
+	_facts = null
+	_impact_bone = &""
+	_death_restart = false
+	_pose_before.clear()
+	_pose_now.clear()
+	_pose_before_tick = -1
+	_pose_now_tick = -1
+	_reaction_until = 0
+	_jump_until = 0
+	_land_until = 0
+	_twist_value = 0.0
+	_lean = Vector2.ZERO
+	_pivot.position = Vector3.ZERO
+	_pivot.rotation = Vector3.ZERO
+	_pending_ticks = 0
+	_sample_state = &""
+	_hand_velocity = Vector3.ZERO
+	_fp_right = 0.0
+	_fp_left = 0.0
+	_fp_block = 0.0
+	_advanced_frame = -1
+	_twist.active = _lod == 0
+	_tree.active = _lod < 2
+	_params.clear()
+	_playback.start(&"Locomotion", true)
+	_state = &"Locomotion"
+	_machine = &"Locomotion"
+	_dirty = true
+	_zones.set_active(false, true) # the respawn has just switched every zone on: back to the gating
+	_threat_hold = 0
+	_last_seek_clip = ""
+	_set_threat(false)
+	set_physics_process(not _externally_driven)
+	_head_stale = true
+	_prime_pose()
+	_update_sockets()
+	_stabilize_eyes()

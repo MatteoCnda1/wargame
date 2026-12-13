@@ -1,0 +1,146 @@
+class_name UnitVisualTuning
+extends Resource
+## Presentation tuning for UnitVisual: blend times, animation speeds, reactions, ragdoll, hit zones.
+## Lives in a .tres (game/data/visual/unit_visual_tuning.tres); nothing here is gameplay.
+## Durations are in seconds unless the name says ticks (the simulation runs at 60 ticks/s).
+
+@export_group("Blending")
+## Default cross-fade between two animation states, in seconds.
+@export var xfade_default: float = 0.12
+## Per destination state overrides (state name of the animation tree -> seconds). The states of the
+## tree are Locomotion, Crouch, Sprint, Block, Air, Attack, Dodge, Hit, Stunned, Death, ShieldBash.
+@export var xfade_overrides: Dictionary = {}
+## Cross-fade between two clips inside one state of several clips (Air, Attack, Dodge, Hit), seconds.
+@export var pick_xfade_overrides: Dictionary = {}
+
+@export_group("Locomotion")
+## Ground speed (m/s) that each clip covers at 1x, measured on the planted feet (tools/measure_clip_speeds.gd), to keep them from sliding.
+@export var walk_clip_speed: float = 1.05
+@export var run_clip_speed: float = 5.2
+@export var sprint_clip_speed: float = 8.0
+@export var crouch_clip_speed: float = 0.55
+## Speeds of the two rings of the locomotion blend space and of the crouch space (m/s). A bound
+## unit overrides them with its own UnitStats (walk, run, crouch speed): these are the fallback.
+@export var walk_ring_speed: float = 1.7
+@export var run_ring_speed: float = 4.2
+@export var crouch_ring_speed: float = 1.6
+## Above this horizontal speed (m/s) the unit is drawn sprinting, for a unit without `is_sprinting`.
+@export var sprint_speed_threshold: float = 5.0
+@export var min_time_scale: float = 0.6
+@export var max_time_scale: float = 1.6
+## The crouch clip is slow: the unit's crouch speed needs a faster playback.
+@export var crouch_max_time_scale: float = 3.0
+## Below this horizontal speed (m/s) the unit counts as standing still.
+@export var idle_speed_threshold: float = 0.15
+
+@export_group("Strafe twist")
+## How much of the movement angle (against the look direction) turns the pelvis, 0..1.
+@export var twist_factor: float = 0.55
+@export var twist_max_degrees: float = 50.0
+## Smoothing of the twist, in seconds.
+@export var twist_smoothing: float = 0.10
+## Share of the twist that the three spine bones take back (so the torso keeps facing the target).
+@export var twist_spine_counter: float = 1.0
+## Smoothing of the body lean while dodging, in seconds.
+@export var pivot_smoothing: float = 0.04
+
+@export_group("Air and landing")
+## Time the JumpStart clip plays before the fall loop takes over.
+@export var jump_start_time: float = 0.35
+## Minimum landing animation time; moving cancels the rest after this.
+@export var land_min_time: float = 0.25
+@export var land_hard_speed: float = 6.0
+## Landing lasts this much longer after a fall faster than `land_hard_speed`.
+@export var land_hard_factor: float = 1.8
+## Moving faster than this (m/s) cancels the landing animation.
+@export var land_cancel_speed: float = 1.5
+
+@export_group("Reactions")
+## Time a hit reaction stays on screen before locomotion can resume.
+@export var hit_reaction_time: float = 0.35
+## Hits arriving while the unit is in these combat states are not drawn as a flinch.
+@export var hit_ignored_states: PackedStringArray = ["WINDUP", "ACTIVE", "DODGING", "DEAD", "STAGGERED", "BLOCKING", "BLOCK_IMPACT"]
+## BLOCK_IMPACT: the shield jerks back this far (m), tilts by this much (degrees), the body recoils.
+@export var block_shake_distance: float = 0.07
+@export var block_shake_degrees: float = 9.0
+@export var block_recoil_distance: float = 0.04
+## Dodge: the body leans into the step by this much (degrees).
+@export var dodge_lean_degrees: float = 14.0
+## Sideways dodge: the pelvis turns this far (degrees) towards the step.
+@export var dodge_twist_degrees: float = 70.0
+
+@export_group("Death and ragdoll")
+## False: no ragdoll at all, the death clip is all there is (a low-end setting). When true, the death
+## variant (game/data/visual/death_profile.tres) says when the body is handed to physics.
+@export var death_ragdoll_enabled: bool = true
+## Strength (N·s) of the push along the fatal blow. A death without a blow (`kill()` with no
+## info) gets no push: the body just collapses.
+@export var ragdoll_impulse: float = 40.0
+## The push keeps at least this horizontal share, so a vertical chop does not drive the body into the ground.
+@export var ragdoll_min_horizontal: float = 0.6
+## Cap of the speed (m/s) and of the spin (rad/s) a body takes over from the death clip when physics starts.
+@export var death_inherit_max_speed: float = 7.0
+@export var death_inherit_max_spin: float = 14.0
+## The push of a lethal blow on the bone that was hit never changes its speed by more than this (m/s) nor
+## spins it faster than `death_impact_max_spin` (rad/s): a light forearm or a foot hit by a heavy blow
+## would otherwise be flung. What the cap holds back is shared by the whole body.
+@export var death_impact_max_speed: float = 6.0
+@export var death_impact_max_spin: float = 20.0
+## A ragdoll started without a death variant (`start_ragdoll()` called by hand): share of the impulse applied
+## at shoulder height (topples the torso the way the blow went) and its height (m).
+@export var ragdoll_chest_push_share: float = 0.2
+@export var ragdoll_chest_push_height: float = 0.18
+## Simulated ragdolls at most (TECH §2.2). Further deaths play their death clip to the end instead.
+@export var max_active_ragdolls: int = 20
+## A ragdoll slower than `ragdoll_rest_speed` (m/s) for this long is frozen where it lies...
+@export var ragdoll_freeze_after: float = 6.0
+@export var ragdoll_rest_speed: float = 0.15
+## ...and any ragdoll is frozen after this long.
+@export var ragdoll_max_time: float = 14.0
+## Extra time after the death clip ends before the corpse stops being evaluated.
+@export var death_clip_hold: float = 0.3
+
+@export_group("Animation level of detail")
+## Level 1 (beyond about 40 m, TECH §3): the pose advances every N ticks (staggered by unit id).
+@export var lod_manual_interval_ticks: int = 4
+
+@export_group("Hit zones and blade")
+## Zones are only kept up to date while a unit that is winding up or swinging is close: closer than
+## the reach of its weapon (grip + blade + `hit_zone_arm_reach`) plus `hit_zone_alert_margin` (m),
+## which covers the steps it takes during the swing. `hit_zone_default_reach` for a unit with no weapon.
+@export var hit_zone_arm_reach: float = 0.7
+@export var hit_zone_alert_margin: float = 1.8
+@export var hit_zone_default_reach: float = 2.0
+## Ticks the zones stay on after the last close threat (a swing may still be in flight).
+@export var hit_zone_hold_ticks: int = 20
+@export var hit_zones: Array[HitZoneData] = []
+
+@export_group("Sockets")
+## Eye position relative to the Head bone at rest, in model space (+Z is forward in the glTF).
+@export var eye_offset: Vector3 = Vector3(0.0, 0.085, 0.09)
+## The `head` socket (eyes of the first person camera) never goes farther than this from the axis
+## of the unit's capsule, horizontally (m): the camera must not go through a wall the capsule stands
+## against. The Head bone and the head hit zone are not limited.
+@export var eye_max_offset: float = 0.30
+## Grip in the hand (the socket origin is the pommel; the grip centre sits 0.1 m along the blade): offset from the Hand bone and rotation (Euler degrees) in bone space.
+@export var weapon_offset: Vector3 = Vector3(-0.1, 0.08, 0.03)
+@export var weapon_rotation_degrees: Vector3 = Vector3(0.0, 0.0, -90.0)
+## Shield on the outside of the left forearm: offset along the bone and rotation.
+@export var shield_offset: Vector3 = Vector3(-0.075, 0.13, 0.0)
+@export var shield_rotation_degrees: Vector3 = Vector3(0.0, -90.0, 0.0)
+## First person: the Head bone is scaled down to this (the arms and the weapon stay).
+@export var first_person_head_scale: float = 0.001
+
+@export_group("Proximity fade")
+## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens
+## never ends up inside a body (ProximityFade). A `max` of 0 switches the fade off.
+## The bodies of the others: nothing is drawn within 0.25 m of the camera.
+@export var fade_min_distance: float = 0.25
+@export var fade_max_distance: float = 0.6
+## The body of the player in first person (the arms of the animation during a blow: shoulders and upper
+## arms right behind the camera). The arms the view holds (sword, shield) stay beyond `max`.
+@export var own_body_fade_min_distance: float = 0.32
+@export var own_body_fade_max_distance: float = 0.5
+## The sword and the shield of the player in first person.
+@export var own_gear_fade_min_distance: float = 0.12
+@export var own_gear_fade_max_distance: float = 0.25

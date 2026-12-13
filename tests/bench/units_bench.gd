@@ -1,0 +1,148 @@
+extends SceneTree
+## Micro-bench of the unit simulation (not a blocking test; to keep for the phase 3 "150 soldiers" bench).
+##   godot --headless --path . --script res://tests/bench/units_bench.gd [-- scenario ...]
+## 150 greybox units, six scenarios: standing, walking, a tight formation, two blocks that run into
+## each other, fighting (75 pairs, swords traced against hitboxes) and corpses.
+## Reports the CPU time of Unit.simulate_tick (all units, per 60 Hz tick) and the engine's own
+## physics-process monitor. Headless: no rendering cost, no animation, no physics-server step time.
+## With scenario names after `--` only those run (`standing`, `walking`, `formation`, `blocks`,
+## `fighting`, `corpses`, `mixed`), and `mannequin` runs them on the real unit scene (UnitVisual).
+## The combat resolver (end-of-tick hit resolution) runs inside the physics frame but outside
+## Unit.simulate_tick: its cost is reported apart when it exists ("resolver" column).
+
+const UNIT_COUNT: int = 150
+const WARMUP_TICKS: int = 60
+const MEASURED_TICKS: int = 300
+const ALL_SCENARIOS: Array[String] = ["standing", "walking", "formation", "blocks", "fighting", "corpses", "mixed"]
+
+var _root: Node3D
+## The greybox unit by default (simulation cost only); `mannequin` after `--` uses the real unit scene.
+var _scene: PackedScene = UnitSpawner.GREYBOX_SCENE
+
+
+func _initialize() -> void:
+	await process_frame
+	var wanted: Array[String] = []
+	for arg: String in OS.get_cmdline_user_args():
+		if ALL_SCENARIOS.has(arg):
+			wanted.append(arg)
+		elif arg == "mannequin":
+			_scene = UnitSpawner.UNIT_SCENE
+	if wanted.is_empty():
+		wanted = ALL_SCENARIOS
+	print("Units bench: %d %s units, %d measured ticks per scenario" % [UNIT_COUNT, "mannequin" if _scene == UnitSpawner.UNIT_SCENE else "greybox", MEASURED_TICKS])
+	for scenario: String in wanted:
+		await _run_scenario(scenario)
+	quit()
+
+
+func _run_scenario(scenario: String) -> void:
+	_root = Node3D.new()
+	root.add_child(_root)
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1000.0, 1.0, 1000.0)
+	shape.shape = box
+	floor_body.add_child(shape)
+	floor_body.position = Vector3(0.0, -0.5, 0.0)
+	_root.add_child(floor_body)
+	var tough := UnitStats.new()
+	tough.max_health = 1.0e9
+	tough.max_stamina = 1.0e9
+	var units: Array[Unit] = _spawn(scenario, tough)
+	for i: int in WARMUP_TICKS:
+		await physics_frame
+	Unit.profiling = true
+	Unit.profile_usec = 0
+	Unit.profile_ticks = 0
+	_reset_resolver_profile()
+	var monitor_sum := 0.0
+	var monitor_max := 0.0
+	var hits: Array[int] = [0]
+	for unit: Unit in units:
+		unit.hit_landed.connect(func(_info: HitInfo) -> void: hits[0] += 1)
+	for i: int in MEASURED_TICKS:
+		await physics_frame
+		var value := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		monitor_sum += value
+		monitor_max = maxf(monitor_max, value)
+	Unit.profiling = false
+	var per_tick_ms := float(Unit.profile_usec) / 1000.0 / float(MEASURED_TICKS)
+	var resolver_ms := _resolver_ms()
+	print("  %-9s simulate_tick: %.3f ms per tick for %d units (%.1f us per unit)%s | engine physics_process monitor: avg %.3f ms, max %.3f ms%s" % [
+		scenario, per_tick_ms, units.size(), per_tick_ms * 1000.0 / float(units.size()),
+		(" | resolver %.3f ms" % resolver_ms) if resolver_ms >= 0.0 else "",
+		monitor_sum / float(MEASURED_TICKS), monitor_max,
+		(" | %d hits landed" % hits[0]) if scenario == "fighting" or scenario == "mixed" else ""])
+	_root.queue_free()
+	await process_frame
+
+
+func _spawn_unit(parent: Node, position: Vector3, yaw: float, unit_id: int, army_id: int, controller: UnitController, player_id: int, auto_tick: bool, stats: UnitStats) -> Unit:
+	return UnitSpawner.spawn(parent, position, yaw, unit_id, army_id, controller, player_id, auto_tick, stats, _scene)
+
+
+func _spawn(scenario: String, tough: UnitStats) -> Array[Unit]:
+	var units: Array[Unit] = []
+	match scenario:
+		"fighting", "mixed":
+			for i: int in UNIT_COUNT / 2:
+				var origin := Vector3(float(i % 10) * 6.0 - 30.0, 0.0, float(i / 10) * 8.0)
+				var script := ScriptedController.new()
+				for swing: int in 12:
+					script.attack(10 + swing * 40)
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i * 2, 0, script, 0, true, tough))
+				units.append(_spawn_unit(_root, origin + Vector3(0.0, 0.0, -1.4), PI, 1001 + i * 2, 1, ScriptedController.new().block(0, true), 0, true, tough))
+		"formation":
+			# Touching capsules (0.75 m apart), all walking the same way: the physics pushes constantly.
+			for i: int in UNIT_COUNT:
+				var origin := Vector3(float(i % 15) * 0.75 - 5.0, 0.0, float(i / 15) * 0.75)
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, 0, ScriptedController.new().move(0, Vector2(0.0, 1.0)), 0, true, null))
+		"blocks":
+			# Two blocks of 75 walking into each other (they meet around the 60th tick and then shove).
+			for i: int in UNIT_COUNT:
+				var block := i % 2
+				var index := i / 2
+				var column := float(index % 15) * 0.75 - 5.0
+				var row := float(index / 15) * 0.75
+				var origin := Vector3(column, 0.0, -10.0 - row if block == 0 else 10.0 + row)
+				var yaw := 0.0 if block == 0 else PI
+				var direction := Vector2(0.0, 1.0)
+				units.append(_spawn_unit(_root, origin, yaw, 1000 + i, block, ScriptedController.new().move(0, direction), 0, true, null))
+		"corpses":
+			for i: int in UNIT_COUNT:
+				var origin := Vector3(float(i % 15) * 3.0 - 21.0, 0.0, float(i / 15) * 3.0)
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, i % 2, ScriptedController.new(), 0, true, null))
+			for unit: Unit in units:
+				unit.combat.kill()
+		_:
+			for i: int in UNIT_COUNT:
+				var origin := Vector3(float(i % 15) * 3.0 - 21.0, 0.0, float(i / 15) * 3.0)
+				var script := ScriptedController.new()
+				if scenario == "walking":
+					script.move(0, Vector2(0.0, 1.0))
+				units.append(_spawn_unit(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, null))
+	if scenario == "mixed":
+		# The "150 soldiers" mix of the mannequin: 30 units evaluated every tick (LOD 0), 70 every few ticks
+		# (LOD 1), 50 frozen (LOD 2); the fights go on around them.
+		for i: int in units.size():
+			var visual: Node = units[i].visual
+			if visual.has_method(&"set_animation_lod"):
+				visual.call(&"set_animation_lod", 0 if i < 30 else (1 if i < 100 else 2))
+	return units
+
+
+## Time spent by the end-of-tick hit resolver in the measured window (ms per tick), or -1 when the
+## build has no resolver.
+func _resolver_ms() -> float:
+	var script := load("res://game/combat/combat_resolver.gd") as GDScript if ResourceLoader.exists("res://game/combat/combat_resolver.gd") else null
+	if script == null:
+		return -1.0
+	return float(script.get("profile_usec")) / 1000.0 / float(MEASURED_TICKS)
+
+
+func _reset_resolver_profile() -> void:
+	if ResourceLoader.exists("res://game/combat/combat_resolver.gd"):
+		(load("res://game/combat/combat_resolver.gd") as GDScript).set("profile_usec", 0)

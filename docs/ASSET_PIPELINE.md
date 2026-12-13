@@ -128,19 +128,42 @@ Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_br
   - **Machine** : il tourne sur le PC maison (Python 3.11, PyTorch, GPU).
   - **Licence des poids** pré-entraînés (Hugging Face `VAST-AI/UniRig`) : à vérifier avant le premier usage.
 - **Sources gratuites** :
-  - **Quaternius**, *Universal Animation Library* (CC0).
+  - **Quaternius**, *Universal Animation Library* 1 et 2 (CC0) : **retenues en phase 2** (voir la liste ci-dessous).
   - **Mixamo** : gratuit avec un compte Adobe, libre de droits, mais en simple maintenance. On récupère ce qu'il faut tôt.
   - **Animation faite main dans Blender** pour les attaques spécifiques.
-- **Liste des animations V1**, à figer en phase 2 :
+- **Retargeting réalisé en phase 2** : le mannequin provisoire et les animations des deux bibliothèques Quaternius sont rattachés au profil `SkeletonProfileHumanoid` de Godot par une `BoneMap` (un squelette `GeneralSkeleton`, des pistes `%GeneralSkeleton:<Os du profil>`). Un nouveau squelette (Mixamo, soldat MPFB2 de la phase 4) n'a besoin que de sa propre `BoneMap` et des mêmes options d'import : ses animations joueront sur le même profil, et celles de la bibliothèque joueront sur lui.
+- **Commandes** (depuis le dossier du projet, voir `tools/`) :
+  1. `python3 -I tools/fetch_animation_assets.py <dossier_temporaire>` : télécharge les deux archives CC0 (miroir OpenGameArt), **vérifie leur SHA-256** (épinglé dans le script), les extrait sans suivre de chemin suspect, puis **copie elle-même** `ual1.glb`, `ual2.glb` dans `assets/animations/source/` et `mannequin.glb` dans `assets/models/characters/mannequin/` (le mannequin est celui de la bibliothèque 2, sans ses animations à l'import).
+  2. `assets/animations/source/` est **hors dépôt** (`.gitignore`) : les sources brutes se retéléchargent à volonté. Restent dans Git (LFS) : `mannequin.glb` et `humanoid_v1.res`, qui suffisent à jouer le jeu. L'historique ancien contient encore les deux `.glb` bruts ; les purger (réécriture d'historique) est une décision du propriétaire du dépôt.
+  3. `godot --headless --path . --import`, puis `godot --headless --path . --script res://tools/setup_mannequin_import.gd` (écrit les `BoneMap` et les options d'import), puis `godot --headless --path . --import` de nouveau.
+  4. `godot --headless --path . --script res://tools/build_animation_library.gd` : assemble `assets/animations/humanoid_v1.res` (découpe, enchaînement de clips, suppression du mouvement du `Root`). Le tableau `CLIPS` du script est la liste ci-dessous.
+  5. Aperçu d'un clip, sans fenêtre : `tools/render_offscreen.sh run res://tools/preview/anim_sheet.tscn 20 -- --clips u1:Walk,v1:attack_light_1 --out <dossier>`.
+- **Liste des animations V1 (figée le 12/12/2026)**. Source : Quaternius, *Universal Animation Library* 1 (**UAL1**) et 2 (**UAL2**), versions *Standard*, licence **CC0** (vérifiée dans `License.txt` des archives et sur les pages quaternius.com / OpenGameArt). Les noms de clips ci-dessous sont ceux de `humanoid_v1.res`. **Couverte** = la source fait ce qu'on veut ; **approchée** = on prend la plus proche, avec le repli indiqué ; **manquante** = rien de convenable, solution notée.
 
-| Catégorie | Animations |
-|---|---|
-| Locomotion | Repos, marche dans 8 directions, course, sprint, accroupi (repos et marche), saut (départ, chute, réception) |
-| Épée et bouclier | 3 attaques légères enchaînées, attaque lourde (charge puis frappe), blocage (entrée, maintien, impact), esquive dans 4 directions, coup de bouclier |
-| Arc | Encocher, bander, maintenir, tirer |
-| Arbalète | Viser, tirer, recharger |
-| Réactions | Touché (avant, arrière, côtés), étourdi, mort (ensuite le ragdoll prend le relais) |
-| Divers | Ramasser, ouvrir un coffre, gestes d'ordre (en avant, halte, repli), cri de ralliement |
+| Catégorie | Animation (clip) | Source (fichier, clip, licence) | État et repli |
+|---|---|---|---|
+| Locomotion | Repos (`idle`, `idle_armed`) | UAL1 `Idle_Loop`, `Sword_Idle` (CC0) | Couverte. Le repos armé est la garde de combat. |
+| Locomotion | Marche, 8 directions (`walk`) | UAL1 `Walk_Loop` (CC0) | **Approchée** : seule la marche avant existe. Arrière = clip joué à l'envers. Côtés et diagonales = marche avant avec torsion du bassin (`StrafeTwistModifier`) et blend space 2D. Manquantes : vrais pas chassés. Solution : Mixamo ou Blender en phase 4. |
+| Locomotion | Course, 8 directions (`run`) | UAL1 `Jog_Fwd_Loop` (CC0) | **Approchée**, même repli que la marche. |
+| Locomotion | Sprint (`sprint`) | UAL1 `Sprint_Loop` (CC0) | Couverte (avant seulement ; torsion du bassin pour les côtés). |
+| Locomotion | Accroupi : repos, marche (`crouch_idle`, `crouch_walk`) | UAL1 `Crouch_Idle_Loop`, `Crouch_Fwd_Loop` (CC0) | Couverte pour l'avant ; autres directions par torsion du bassin. |
+| Locomotion | Saut : départ, chute, réception (`jump_start`, `jump_fall`, `jump_land`) | UAL1 `Jump_Start` (tranche 0,10 à 0,55 s), `Jump_Loop`, `Jump_Land` (CC0) | Couverte. |
+| Épée et bouclier | Attaque légère 1, 2, 3 (`attack_light_1..3`) | UAL2 `Sword_Regular_A` + `A_Rec`, `Sword_Regular_B` + `B_Rec`, `Sword_Regular_C` (CC0) | Couverte. Mouvements amples d'arts martiaux, épée en main ; la durée vient de l'arme (voir TECH §5.2). |
+| Épée et bouclier | Attaque lourde : charge, maintien, frappe (`attack_heavy`) | UAL1 `Sword_Attack` (CC0) | **Approchée** : un seul clip, découpé en temps (charge 0 à 0,30 s, maintien = pose figée à 0,30 s, frappe 0,30 à 1,53 s). Pas de maintien animé (tremblement). |
+| Épée et bouclier | Blocage : entrée, maintien, impact (`block_enter`, `block_hold`, `block_impact`) | UAL2 `Sword_Block` (0 à 0,40 s ; 0,25 à 0,80 s), `Idle_Shield_Loop` (CC0) | **Approchée** : l'impact est un tressaillement du clip d'entrée, pas un clip propre. |
+| Épée et bouclier | Esquive, 4 directions (`dodge_roll`) | UAL1 `Roll` (CC0) | **Approchée** : une seule roulade, tournée vers la direction voulue. `Sword_Dash_RM` et `Shield_Dash_RM` (UAL2) existent mais ne servent pas. Manquants : pas de côté et saut arrière. |
+| Épée et bouclier | Coup de bouclier (`shield_bash`) | UAL2 `Shield_OneShot` (CC0) | Couverte. Prête dans l'`AnimationTree`, mais aucune commande ne la déclenche encore (compétence de l'épéiste, phase 5). |
+| Arc | Encocher, bander, maintenir, tirer | — | **Manquante** (phase 5). Ni UAL1 ni UAL2 n'ont d'animation d'arc. Solution : Mixamo (arc) ou Blender (Rigify). |
+| Arbalète | Viser, tirer, recharger | UAL1 `Pistol_Aim_Neutral/Up/Down`, `Pistol_Shoot`, `Pistol_Reload` (CC0) | **Approchée**, non importée en phase 2 : les clips pistolet servent de base provisoire. Solution : Mixamo (phase 5). |
+| Réactions | Touché devant (`hit_front`), à la tête (`hit_head`) | UAL1 `Hit_Chest`, `Hit_Head` (CC0) | Couverte. |
+| Réactions | Touché derrière (`hit_back`) | UAL2 `Hit_Knockback` (0 à 0,22 s) (CC0) | **Approchée** : début du clip de projection (le corps se plie en avant). |
+| Réactions | Touché sur les côtés | UAL1 `Hit_Head` (CC0) | **Approchée** : même clip pour la gauche et la droite. Manquants : vrais clips latéraux. |
+| Réactions | Étourdi (`stunned`) | UAL2 `Idle_Shield_Break` (CC0) | **Approchée** : titube bouclier en avant. |
+| Réactions | Morts (`death_*`, 9 clips dont 4 miroirs), puis ragdoll | Composés par `tools/death_clips.gd` (FK/IK sur le repos de UAL1) | Couverte : le clip de la variante choisie joue jusqu'à son `ragdoll_at`, puis `start_ragdoll` (voir TECH §5.2, `death_profile.tres`). |
+| Divers | Ramasser (`pickup`) | UAL1 `PickUp_Table` (CC0) | Couverte (importée, pas encore utilisée). |
+| Divers | Ouvrir un coffre (`chest_open`) | UAL2 `Chest_Open` (CC0) | Couverte (importée, pas encore utilisée). |
+| Divers | Geste d'ordre (`order_call`) | UAL2 `Idle_Rail_Call` (CC0) | **Approchée** : un seul geste d'appel. **Manquants** : en avant, halte, repli. |
+| Divers | Cri de ralliement | — | **Manquante** : solution provisoire, `order_call`. |
 
 ## 5. Effets visuels (Effekseer)
 
@@ -157,8 +180,37 @@ Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_br
 | Sonniss, *GameAudioGDC Bundle* (gratuit, chaque année) | Libre de droits | Gros volume d'effets sonores de qualité pro |
 | OpenGameArt | CC0 ou CC-BY | Musiques et effets |
 
-- **Formats** : `.wav` pour les effets courts, `.ogg` pour la musique et les ambiances.
+- **Formats** : `.wav` mono 16 bits (44,1 kHz) pour tous les effets courts. **Pas d'Ogg pour un effet joué souvent** : démarrer une lecture Ogg Vorbis coûte environ 300 µs de CPU dans Godot (mesuré), contre moins de 1 µs pour un WAV, et 150 soldats lancent plusieurs sons par tick. `.ogg` seulement pour la musique et les ambiances longues.
+- **Licences admises** : CC0 de préférence, CC-BY avec attribution exacte dans `assets/LICENSES.md`. **Refusés** : toute licence NC, le payant, une licence floue (« libre d'usage » sans texte). Sur Freesound, on vérifie la licence **de chaque fichier** et on évite le téléchargement qui demande un compte ; sur OpenGameArt, une page à double licence (par exemple OGA-BY ou CC0) est utilisée sous CC0.
+
 - **Placeholders** dès la phase 2, vraie passe audio en phase 6.
+
+### 6.1 Sons provisoires du combat (phase 2)
+
+Les sons de `assets/audio/` sont produits par script, jamais à la main :
+
+1. `python3 -I tools/fetch_audio_assets.py scratchpad/raw_assets` : télécharge les archives sources (Kenney *Impact Sounds* et *RPG Audio*, huit packs OpenGameArt), vérifie leur SHA-256 et les range dans `scratchpad/raw_assets/audio/<source>/`. Une somme qui change arrête le script : la source a bougé, il faut relire sa licence avant de mettre à jour la somme. Requêtes avec le User-Agent `asset-fetch/1.0`, sans donnée personnelle. Il faut `7z` pour les archives `.7z`.
+2. `python3 -I tools/prepare_audio_assets.py scratchpad/raw_assets` : applique la table de recettes (`build_recipes()`), c'est-à-dire pour chaque son final une ou plusieurs couches (fichier source, gain, retard, vitesse, découpe en secondes), puis :
+   - **par couche, avant le mixage** : coupe le silence ou le souffle d'avant l'attaque (sous −40 dB de la crête de la couche, 4 ms de pré-roll), pour qu'une couche tombe là où la recette la place (les parades `block_metal` frappaient 110 à 170 ms trop tard à cause du silence de tête des sources) ; une couche peut aussi avoir des fondus sur ses bords de découpe et une **réduction de bruit spectrale** mesurée sur une partie « bruit seul » du même fichier (les souffles : la source est à −23 dBFS avec un sifflement à −46 dB, le souffle n'est que 8 à 13 dB au-dessus) ;
+   - après le mixage : filtre passe-haut à 70 Hz, coupe le silence, fondu d'entrée de 3 ms et de sortie de 20 ms ;
+   - **normalise** : tous les fichiers à **−20 LUFS** (puissance pondérée K sur la partie active du son, à ±0 près), sauf si la crête vraie dépasserait −1 dBFS : la crête gagne (**11 fichiers** sortent plus bas, entre −20 et −24 LUFS : les six `step/earth_*`, deux `rustle_cloth`, `plate_pierce_01`, `fall_plate_01` et `land_02` ; le script les marque « peak-limited ») ;
+   - pour les souffles, affiche l'écart entre le souffle et le sifflement résiduel (31 à 38 dB) ;
+   - écrit un WAV mono 16 bits à 44,1 kHz par son, et supprime les fichiers qu'aucune recette ne produit plus.
+3. `python3 -I tools/build_sound_set.py` : met à jour `game/data/audio/infantry_sounds.tres` (le `UnitSoundSet`) à partir des fichiers présents : un rôle par préfixe de nom. Il ne réécrit **que les listes de fichiers** : volume, portée, priorité, taille et dispersion de hauteur de chaque rôle déjà dans le `.tres`, et toutes les autres propriétés du set, sont conservés, donc un réglage fait à l'oreille survit à une reconstruction. Les tables du script ne donnent que les valeurs de départ d'un rôle nouveau.
+4. `godot --headless --path . --import`. **Format importé** : les WAV sont des sources 16 bits PCM, mais Godot les importe en **QOA** (`compress/mode=2`, le réglage par défaut de l'importeur `wav` ; les 119 fichiers sont dans ce cas), pas en PCM. Le coût de démarrage d'un son reste inférieur à celui d'un Ogg, et le décodage se fait sur le fil audio.
+
+**Ajouter un son** :
+1. Ajouter la source à `SOURCES` dans `fetch_audio_assets.py` (URL, SHA-256) et vérifier sa licence **page par page** ; une ligne dans `assets/LICENSES.md` (auteur, URL, licence, fichiers concernés, attribution exacte si CC-BY).
+2. Ajouter une recette dans `prepare_audio_assets.py`. Le nom `catégorie/rôle_NN` décide du rôle : par exemple `impact/mail_slash_04` rejoint les coups de lame sur mailles.
+3. Relancer les étapes 2 à 4, puis les tests (`test_phase2_audio.gd` vérifie que chaque fichier de `assets/audio/` est utilisé et que chaque son du `.tres` se charge).
+4. Un **nouveau rôle** (un nouveau type de son) demande en plus un champ dans `UnitSoundSet` et la table `SIMPLE` de `build_sound_set.py` (valeurs de départ : niveau, portée, priorité).
+5. Les matériaux d'une armure ou d'un bouclier se déclarent dans leur `.tres` (`ArmorData.material`, `ShieldData.material`), pas dans le set de sons.
+
+**Scène sonore** : `tools/sound_scene/sound_scene.tscn` joue un duel scripté dans la vraie simulation avec une foule autour, et `SOUND_SCENE_RECORD=<fichier.wav> godot --headless --audio-driver Dummy --path . res://tools/sound_scene/sound_scene.tscn` en enregistre le mixage du Master (42 s en temps réel, rien ne sort sur les haut-parleurs). À refaire après chaque réglage de niveaux, de priorités ou de ducking.
+
+Les niveaux relatifs entre rôles (un pas plus discret qu'un impact, un souffle plus doux qu'un cri) sont dans le `.tres`, pas dans les fichiers : on règle l'équilibre sans toucher aux WAV.
+
+**Limite connue** : les voix n'ont pas été étiquetées à l'oreille. Le rôle de chaque cri (effort, saut, douleur, mort) vient de la description des packs et de la durée et du timbre mesurés. À réécouter et à réaffecter dans `build_recipes()` si un son tombe dans le mauvais rôle.
 
 ## 7. Registre des licences (`assets/LICENSES.md`)
 

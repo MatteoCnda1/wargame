@@ -1,0 +1,143 @@
+[gd_resource type="Resource" script_class="RagdollProfile" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/ragdoll_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://game/data/visual/ragdoll_body_data.gd" id="2_body"]
+
+[sub_resource type="Resource" id="body_0"]
+script = ExtResource("2_body")
+bone = &"Hips"
+to = &"Spine"
+radius = 0.13
+mass = 10.0
+joint = 0
+box = Vector3(0.3, 0.22, 0.2)
+
+[sub_resource type="Resource" id="body_1"]
+script = ExtResource("2_body")
+bone = &"Spine"
+to = &"Chest"
+radius = 0.12
+mass = 8.0
+joint = 1
+limits = Vector3(40, 30, 40)
+
+[sub_resource type="Resource" id="body_2"]
+script = ExtResource("2_body")
+bone = &"Chest"
+to = &"Neck"
+radius = 0.14
+mass = 14.0
+joint = 1
+limits = Vector3(45, 35, 45)
+box = Vector3(0.32, 0.32, 0.2)
+
+[sub_resource type="Resource" id="body_3"]
+script = ExtResource("2_body")
+bone = &"Head"
+radius = 0.1
+mass = 5.0
+joint = 1
+limits = Vector3(60, 75, 60)
+sphere = true
+length = 0.2
+
+[sub_resource type="Resource" id="body_4"]
+script = ExtResource("2_body")
+bone = &"LeftUpperArm"
+to = &"LeftLowerArm"
+radius = 0.05
+mass = 2.2
+joint = 1
+limits = Vector3(115, 80, 115)
+
+[sub_resource type="Resource" id="body_5"]
+script = ExtResource("2_body")
+bone = &"RightUpperArm"
+to = &"RightLowerArm"
+radius = 0.05
+mass = 2.2
+joint = 1
+limits = Vector3(115, 80, 115)
+
+[sub_resource type="Resource" id="body_6"]
+script = ExtResource("2_body")
+bone = &"LeftLowerArm"
+to = &"LeftHand"
+radius = 0.04
+mass = 1.6
+joint = 2
+flexion_range = Vector2(-10, 150)
+flexion_axis = Vector3(0, -1, 0)
+
+[sub_resource type="Resource" id="body_7"]
+script = ExtResource("2_body")
+bone = &"RightLowerArm"
+to = &"RightHand"
+radius = 0.04
+mass = 1.6
+joint = 2
+flexion_range = Vector2(-10, 150)
+flexion_axis = Vector3(0, 1, 0)
+
+[sub_resource type="Resource" id="body_8"]
+script = ExtResource("2_body")
+bone = &"LeftUpperLeg"
+to = &"LeftLowerLeg"
+radius = 0.075
+mass = 8.0
+joint = 1
+limits = Vector3(100, 60, 70)
+
+[sub_resource type="Resource" id="body_9"]
+script = ExtResource("2_body")
+bone = &"RightUpperLeg"
+to = &"RightLowerLeg"
+radius = 0.075
+mass = 8.0
+joint = 1
+limits = Vector3(100, 60, 70)
+
+[sub_resource type="Resource" id="body_10"]
+script = ExtResource("2_body")
+bone = &"LeftLowerLeg"
+to = &"LeftFoot"
+radius = 0.055
+mass = 4.0
+joint = 2
+flexion_range = Vector2(-10, 150)
+flexion_axis = Vector3(1, 0, 0)
+
+[sub_resource type="Resource" id="body_11"]
+script = ExtResource("2_body")
+bone = &"RightLowerLeg"
+to = &"RightFoot"
+radius = 0.055
+mass = 4.0
+joint = 2
+flexion_range = Vector2(-10, 150)
+flexion_axis = Vector3(1, 0, 0)
+
+[sub_resource type="Resource" id="body_12"]
+script = ExtResource("2_body")
+bone = &"LeftFoot"
+to = &"LeftToes"
+radius = 0.045
+mass = 1.2
+joint = 1
+limits = Vector3(45, 20, 25)
+
+[sub_resource type="Resource" id="body_13"]
+script = ExtResource("2_body")
+bone = &"RightFoot"
+to = &"RightToes"
+radius = 0.045
+mass = 1.2
+joint = 1
+limits = Vector3(45, 20, 25)
+
+[resource]
+script = ExtResource("1_profile")
+bodies = Array[ExtResource("2_body")]([SubResource("body_0"), SubResource("body_1"), SubResource("body_2"), SubResource("body_3"), SubResource("body_4"), SubResource("body_5"), SubResource("body_6"), SubResource("body_7"), SubResource("body_8"), SubResource("body_9"), SubResource("body_10"), SubResource("body_11"), SubResource("body_12"), SubResource("body_13")])
+linear_damp = 0.05
+angular_damp = 3.0
+friction = 0.9
