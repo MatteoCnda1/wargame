@@ -200,7 +200,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
   - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
 
   On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.
-- **Commandant IA v0** (scores d'utilité) : il choisit déjà entre tenir une position, attaquer de front et déborder, au lieu de foncer tout droit. Les manœuvres complètes viennent en phase 5b ([GDD §5.3](GDD.md#53-comportement-de-lia)).
+- **Commandant IA v0** (scores d'utilité) : il choisit déjà entre tenir une position, attaquer de front et déborder, au lieu de foncer tout droit. Les manœuvres complètes viennent en phase 5b ([GDD §5.3](GDD.md#53-comportement-de-lia)). Pour préparer le moral de la phase 5b, chaque coup sait déjà s'il vient de face, du flanc ou du dos, et chaque escouade compte ses pertes.
 - **Bataille rangée v0** : 2 armées de 75 soldats, victoire au dernier survivant. À sa mort, le joueur prend le contrôle d'un soldat.
 - **Bench « 150 soldats »** et premiers niveaux de détail (IA et animations).
 
@@ -246,9 +246,9 @@ Ajoutée le 13/12/2026 à la demande du développeur : des IA qui mènent de vra
 - **Variété** : pas toujours le même plan sur la même carte. Le hasard est tiré de la graine, pour que le multijoueur reste déterministe.
 - **Difficulté** : de l'IA qui choisit un plan simple et réagit tard à celle qui enchaîne feintes et réserves.
 - **Outils** : une vue de débogage qui affiche le plan choisi et ses scores ; des essais IA contre IA sur plusieurs cartes et graines, qui donnent le taux de victoire de chaque plan à forces égales et inégales.
-- **À décider avec le développeur** : le moral et la déroute (prévus en V2, [GDD §14](GDD.md#14-choix-par-défaut-validés-le-11122026)) donneraient tout leur poids aux prises à revers. On peut les avancer dans cette phase.
+- **Moral et déroute, version simple** (avancés ici le 13/12/2026, désactivables, [GDD §5.3](GDD.md#53-comportement-de-lia)) : un moral par escouade, avec quatre états (elle tient, elle vacille, elle fuit, elle se rallie). Il baisse avec les pertes, une attaque de flanc ou de dos, l'encerclement, la mort du capitaine, la fatigue et la vue d'alliés qui fuient ; il remonte près du commandant ou du roi. On le règle en même temps que l'IA stratégique, pour que ses plans en tiennent compte dès le départ (viser une escouade qui vacille, boucher une ligne qui cède, rallier). La signalisation doit être lisible (bannière, cris) et le joueur peut rallier ses hommes. Les fuyards qui sortent de la carte comptent comme éliminés.
 
-**Critères de fin** : à forces égales, une armée bien manœuvrée bat nettement une armée qui fonce tout droit ; on voit à l'écran l'ennemi fixer de front puis frapper un flanc ou le dos ; deux parties sur la même carte ne se jouent pas pareil ; le bench « 150 soldats » tient toujours la cible.
+**Critères de fin** : à forces égales, une armée bien manœuvrée bat nettement une armée qui fonce tout droit ; on voit à l'écran l'ennemi fixer de front puis frapper un flanc ou le dos, et l'escouade prise à revers vaciller puis fuir ; le joueur peut rallier une escouade qui vacille ; deux parties sur la même carte ne se jouent pas pareil ; le bench « 150 soldats » tient toujours la cible.
 
 ## Phase 6 — Son et musique
 
@@ -313,4 +313,4 @@ Ajoutée le 13/12/2026 à la demande du développeur ([GDD §2](GDD.md#mode-siè
 
 ## Plus tard
 
-Combat directionnel, cavalerie, moral et déroute (à moins de l'avancer en phase 5b), build Windows, campagne.
+Combat directionnel, cavalerie, build Windows, campagne.

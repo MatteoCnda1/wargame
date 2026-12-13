@@ -19,7 +19,7 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 
 | Priorité | Mode | Armées / équipes | Carte | Victoire |
 |---|---|---|---|---|
-| **P1** | **Bataille rangée** | 2 à 5 armées | ~1 × 1 km, faite main ou générée | La dernière armée qui a encore des survivants |
+| **P1** | **Bataille rangée** | 2 à 5 armées | ~1 × 1 km, faite main ou générée | La dernière armée qui a encore des survivants (avec le moral, phase 5b : qui tient encore le terrain, les fuyards sortis de la carte comptent comme éliminés) |
 | P2 | Arène | Duel 1 contre 1 (variantes 2v2 plus tard) | Arène d'environ 80 × 50 m | Premier à 0 PV, en 2 manches gagnantes |
 | P3 | Hunger Games | 3 à 5 équipes (escouades) | ~2 × 2 km | Dernier en vie. Zone qui se resserre, loot, sponsors |
 | P4 | Tournoi | Tableau à élimination | Enchaîne arènes et cartes de bataille | Vainqueur du tableau (duels, mêlées par équipes, batailles) |
@@ -152,7 +152,7 @@ L'armée est découpée en 3 à 5 escouades. On donne les ordres à toute l'arm�
 
   Elle ne joue pas toujours le même plan : le choix dépend de la carte, des forces en présence et d'une part de hasard tirée de la graine.
 - **Difficulté** : réaction, précision, qualité et finesse des plans du commandant.
-- **Moral et déroute** : idée pour la V2 (§14). Une prise à revers pèserait aussi sur le moral ; on peut avancer cette partie en phase 5b.
+- **Moral et déroute** (avancés en phase 5b le 13/12/2026, version simple, désactivables) : un moral par escouade, qui tient, vacille, fuit ou se rallie. Il baisse avec les pertes, une attaque de flanc ou de dos, l'encerclement, la mort du capitaine, la fatigue et la vue d'alliés qui fuient ; il remonte près du commandant ou du roi. C'est ce qui donne leur poids aux prises à revers. Le joueur voit quand une escouade vacille (bannière, cris) et peut la rallier.
 
 ## 6. Faveur du public et sponsors
 
@@ -300,6 +300,6 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Vue tactique | Temps réel, ralenti en option en solo | Pause active |
 | Faveur pour les IA | Oui (équité) | Réservée aux joueurs |
 | Gore | Sang oui, démembrement non | Démembrement |
-| Moral et déroute | V2, désactivable | Jamais (les soldats se battent jusqu'à la mort) |
+| Moral et déroute | V2, désactivable (avancé en phase 5b le 13/12/2026, en version simple) | Jamais (les soldats se battent jusqu'à la mort) |
 | Livraison des sponsors | Coffre lancé par les Maîtres du jeu (trébuchet) en Hunger Games, chariot ou écuyer en bataille | Le coffre apparaît simplement avec une bannière |
 | Composition des armées | Modèles prêts à l'emploi | Budget de points libre |
