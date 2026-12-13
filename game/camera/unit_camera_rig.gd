@@ -17,6 +17,9 @@ signal mode_changed(mode: Mode)
 @export var mode: Mode = Mode.THIRD_PERSON
 ## Every setting lives in this Resource (game/data/camera/unit_camera.tres by default).
 @export var settings: UnitCameraSettings
+## Personal preferences (field of view, distance, shoulder). Left empty, a rig that was given no
+## `settings` follows PlayerPreferences.current() live; a rig given its own `settings` keeps them.
+@export var preferences: PlayerPreferences
 
 var camera: Camera3D
 var _arm: SpringArm3D
@@ -31,7 +34,13 @@ var _shaking_visual: Object
 func _ready() -> void:
 	top_level = true
 	if settings == null:
-		settings = load("res://game/data/camera/unit_camera.tres") as UnitCameraSettings
+		# The default rig: its own copy of the shared settings, which the preferences then override.
+		settings = (load("res://game/data/camera/unit_camera.tres") as UnitCameraSettings).duplicate() as UnitCameraSettings
+		if preferences == null:
+			preferences = PlayerPreferences.current()
+	if preferences != null:
+		preferences.changed.connect(_apply_preferences)
+		_apply_preferences()
 	_arm = SpringArm3D.new()
 	_arm.name = "SpringArm"
 	var probe := SphereShape3D.new()
@@ -47,6 +56,19 @@ func _ready() -> void:
 	_arm.add_child(camera)
 	camera.current = true
 	set_mode(mode)
+
+
+## The player's preferences override the field of view, the distance and the shoulder of `settings`.
+## Called at start and on every `changed` of the preferences: the camera follows at once.
+func _apply_preferences() -> void:
+	if preferences == null or settings == null:
+		return
+	settings.fov = preferences.fov_third_person
+	settings.first_person_fov = preferences.fov_first_person
+	settings.arm_length = preferences.camera_distance
+	settings.shoulder_side = preferences.shoulder_side
+	if camera != null:
+		camera.fov = settings.first_person_fov if mode == Mode.FIRST_PERSON else settings.fov
 
 
 func set_target(new_target: Unit) -> void:

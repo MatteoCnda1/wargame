@@ -226,21 +226,28 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Choisir une escouade | F1 à F5 |
 | Ordres | 1 à 7, ou une roue d'ordres sur la touche C |
 
-**Manette** : disposition proposée (noms Xbox), à valider en phase 3.
+**Manette** : disposition **en place** depuis la phase 3 (noms Xbox). Le duel se joue en entier avec elle ; les lignes marquées « sans code » sont déclarées dans l'InputMap et reçoivent leur fonction avec les compétences, les ordres et la vue tactique.
 
-| Action | Manette (par défaut) |
-|---|---|
-| Se déplacer / caméra | Stick gauche / stick droit |
-| Attaque (maintenir = attaque lourde) | Gâchette droite |
-| Bloquer | Gâchette gauche |
-| Esquive | B + direction |
-| Courir / Sauter / S'accroupir | Clic du stick gauche / A / clic du stick droit |
-| Ramasser, interagir | X |
-| Changer de vue (1re ↔ 3e personne) | Y |
-| Compétences | Maintenir la gâchette haute droite, puis X, Y ou B |
-| Roue d'ordres | Maintenir la gâchette haute gauche, puis le stick droit |
-| Choisir une escouade | Croix directionnelle |
-| Vue tactique | Bouton Affichage |
+| Action | Manette (par défaut) | Action InputMap | État |
+|---|---|---|---|
+| Se déplacer | Stick gauche (l'inclinaison règle l'allure : demi-inclinaison = marche) | `move_*` | en place |
+| Caméra | Stick droit (vitesse propre, indépendante de l'écran) | `look_*` | en place |
+| Attaque (maintenir = attaque lourde) | Gâchette droite | `attack` | en place |
+| Bloquer | Gâchette gauche | `block` | en place |
+| Esquive | B + direction du stick gauche | `dodge` | en place |
+| Sauter | A | `jump` | en place |
+| Courir (sprint) / S'accroupir | Clic du stick gauche / clic du stick droit | `sprint` / `crouch` | en place |
+| Changer de vue (1re ↔ 3e personne) | Y | `toggle_view` | en place |
+| Ramasser, interagir | X | `interact` | sans code |
+| Compétences | Maintenir la gâchette haute droite (RB), puis X, Y ou B | `skill_modifier`, `skill_1` à `skill_3` | sans code |
+| Roue d'ordres | Maintenir la gâchette haute gauche (LB), puis le stick droit | `order_wheel` | sans code |
+| Choisir une escouade | Croix directionnelle (haut, droite, bas, gauche = escouades 1 à 4) | `squad_1` à `squad_4` | sans code |
+| Vue tactique | Bouton Affichage | `tactical_view` | sans code |
+| Menu / rendre la souris | Bouton Menu | `pause_menu` | en place |
+
+Le clavier garde les mêmes noms d'action : `skill_1` à `skill_3` sont A, R et F de la disposition AZERTY, c'est-à-dire les touches physiques Q, R et F (le A de QWERTY est déjà le déplacement à gauche) ; `squad_1` à `squad_4` sont F1 à F4 et `squad_5` F5 (la croix n'a que quatre directions : la cinquième escouade se choisit au clavier ; les touches 1 à 7 des ordres directs seront déclarées avec les ordres). Trois actions n'ont qu'un côté (quatre avec `squad_5`) : `look_*` n'a pas de liaison clavier-souris (la souris regarde par ses mouvements bruts, pas par une action) ; `walk_toggle` (Verr. Maj) n'a pas d'équivalent manette (l'allure suit l'inclinaison du stick) ; `skill_modifier` n'a pas de touche clavier (une touche par compétence). Les touches de débogage F6 à F10 (duel de test) et F12 (surcouche de performance) restent des touches brutes du clavier.
+
+Réglages techniques (zone morte, courbe, seuils des gâchettes) : `game/data/input/input_settings.tres`. **Préférences du joueur** (sensibilités, inversions, champ de vision, distance et épaule de la caméra, sprint et accroupi en maintien ou en bascule, secousse) : `game/data/input/player_preferences.tres`, modifiables en direct ; le menu d'options viendra en phase 9. Par défaut, le sprint et l'accroupi se **basculent** à la manette (clic de stick) et se **maintiennent** au clavier. Voir [TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3).
 
 ## 12. Progression
 

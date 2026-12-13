@@ -41,7 +41,7 @@ S, M, L, XL donnent l'effort relatif, pas une durée.
 - [x] Créer le projet : rendu Forward+, Jolt, avertissements de typage GDScript activés, `.gitignore`, `.gitattributes` pour Git LFS.
 - [x] Installer les plugins **Terrain3D 1.1.0**, **LimboAI 1.8.1** et **EffekseerForGodot4 1.80.7**, avec uniquement les binaires Linux et Windows x86_64.
 - [x] **Tester Effekseer** : 3 effets d'exemple s'affichent sous Godot 4.7.2 et Linux, sur la RTX 2050.
-- [x] Scène de test `tests/sandbox/sandbox.tscn` : caméra libre de debug, overlay de performance (F3), caisses Jolt, effets Effekseer.
+- [x] Scène de test `tests/sandbox/sandbox.tscn` : caméra libre de debug, overlay de performance (F12), caisses Jolt, effets Effekseer.
 - [x] Exécuteur de tests headless (`tests/run_tests.gd`) et suite de la phase 0 : 16 vérifications au vert.
 - [x] Rendu hors écran (`tools/render_offscreen.sh`) : vérifications visuelles sans ouvrir de fenêtre.
 - [ ] ~~Serveur MCP Godot~~ : reporté, voir [TECH.md §6](TECH.md#6-outils-de-développement).
@@ -184,12 +184,18 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
 - Escouades, formations (ligne, colonne, cercle, mur de boucliers), recherche de chemin par escouade.
 - **Ordres** : raccourcis clavier, roue d'ordres, **vue tactique** (clic sur la carte).
-- **Clavier-souris et manette** ([GDD §11](GDD.md#11-contrôles)). Toutes les actions du joueur passent par des actions nommées de l'InputMap, avec une liaison clavier-souris **et** une liaison manette :
-  - sticks avec zone morte et courbe de réponse ;
-  - caméra au stick droit, avec une sensibilité séparée de la souris ;
-  - attaque et parade sur les gâchettes ;
-  - roue d'ordres utilisable au stick ;
-  - curseur au stick dans la vue tactique.
+- **Clavier-souris et manette** ([GDD §11](GDD.md#11-contrôles), [TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)). Toutes les actions du joueur passent par des actions nommées de l'InputMap, avec une liaison clavier-souris **et** une liaison manette :
+  - [x] actions nommées avec les deux liaisons (touches physiques au clavier), actions des compétences, des ordres, des escouades et de la vue tactique déclarées sans code ;
+  - [x] sticks avec zone morte radiale et courbe de réponse, réglables dans un `.tres` ;
+  - [x] caméra au stick droit, avec une sensibilité séparée de la souris, indépendante du nombre d'images par seconde, accélération optionnelle, sans aide à la visée ;
+  - [x] attaque (maintenue = lourde) et blocage sur les gâchettes, seuil des gâchettes réglable ;
+  - [x] service « dernier appareil utilisé » (`device_changed`, avec un délai anti-clignotement), pour les touches affichées (phase 9) ;
+  - [x] gâchettes avec hystérésis (appui 0,4, relâchement 0,3) ; sprint et accroupi en maintien ou en bascule selon l'appareil ;
+  - [x] **préférences du joueur** dans une seule Resource (`PlayerPreferences` : sensibilités de la souris et du stick, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule, intensité de la secousse), appliquées en direct ([TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)) ;
+  - [ ] brancher la secousse de caméra sur `camera_shake_intensity` (après la fusion avec la branche des collisions) ;
+  - [ ] roue d'ordres utilisable au stick (avec les ordres) ;
+  - [ ] curseur au stick dans la vue tactique (avec la vue tactique) ;
+  - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
 
   On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.
 - Commandant IA (scores d'utilité).
@@ -250,6 +256,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 ## Phase 9 — Monde vivant et finitions
 
 - Cycle jour/nuit (Sky3D), météo (pluie, brouillard, effet sur la visibilité et la boue).
+- **Le menu d'options expose les préférences du joueur** (`PlayerPreferences` : sensibilités, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule du sprint et de l'accroupi, intensité de la secousse) et les enregistre dans `user://` ; il liste aussi les manettes (choix de la manette, filtre des périphériques fantômes sous Linux).
 - Options graphiques complètes, sauvegarde des réglages, reconfiguration des touches au **clavier, à la souris et à la manette**, avec la détection des conflits. Les touches affichées à l'écran suivent l'appareil utilisé en dernier (icônes de manette ou touches du clavier).
 - Passe de performance et de finition visuelle.
 - Envisager la montée de version vers Godot 4.8.x (ou la suivante).

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="InputSettings" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/input/input_settings.gd" id="1"]
+[ext_resource type="Script" path="res://game/input/stick_profile.gd" id="2"]
+
+[sub_resource type="Resource" id="move_profile"]
+script = ExtResource("2")
+inner_deadzone = 0.18
+outer_deadzone = 0.03
+response_exponent = 1.0
+
+[sub_resource type="Resource" id="look_profile"]
+script = ExtResource("2")
+inner_deadzone = 0.2
+outer_deadzone = 0.03
+response_exponent = 2.0
+
+[resource]
+script = ExtResource("1")
+move_stick = SubResource("move_profile")
+look_stick = SubResource("look_profile")
+trigger_press_threshold = 0.4
+trigger_release_threshold = 0.3
+acceleration_enabled = false
+acceleration_engage = 0.9
+acceleration_delay = 0.2
+acceleration_ramp = 0.5
+acceleration_max_multiplier = 1.6
+gamepad_axis_switch = 0.5
+mouse_switch_distance = 3.0
+device_switch_delay = 0.3

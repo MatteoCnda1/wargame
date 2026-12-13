@@ -20,4 +20,4 @@ tools/render_offscreen.sh capture res://tests/sandbox/sandbox.tscn /tmp/frames 6
 tools/render_offscreen.sh run res://tests/sandbox/sandbox.tscn 300                 # lancement de vérification
 ```
 
-Pour jouer soi-même à la scène de test : ouvrir le projet dans l'éditeur et lancer (F5). Clic droit maintenu pour regarder, ZQSD/WASD pour bouger, E/A pour monter/descendre, F3 pour l'overlay de performance.
+Pour jouer soi-même à la scène de test : ouvrir le projet dans l'éditeur et lancer (F5). Clic droit maintenu pour regarder, ZQSD/WASD pour bouger, E/A pour monter/descendre, F12 pour l'overlay de performance.
