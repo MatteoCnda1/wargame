@@ -1,6 +1,8 @@
 # Wargame — Plan d'action
 
 > Version 0.1 — 11/12/2026. Pas de deadline : on avance phase par phase, et **chaque phase se termine par quelque chose de jouable**, vérifié selon ses critères de fin.
+>
+> **Lots et dépendances** : depuis le 13/12/2026, le contenu des phases est découpé en lots dans [WORK_PLAN.md](WORK_PLAN.md). Un lot démarre dès que les lots dont il dépend sont faits, sans attendre la fin de la phase précédente (`python3 -I tools/work_plan.py` liste ce qui est prêt).
 
 ## Ce qui change par rapport à ton ordre initial
 
@@ -97,7 +99,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - [x] **Atmosphère** : ciel procédural avec cumulus et cirrus sur un dôme courbé, disque solaire, étalonnage par LUT 3D (Gemini, relu par Codex). Vent commun à l'herbe, aux roseaux, aux fleurs, aux fougères et aux arbres : paramètres globaux de shader, réglés par `wind_temperate.tres`, avec des rafales qui traversent la carte. Le sous-bois presque noir en préréglage haut (SDFGI) est réglé.
 - [x] **Rivière** : courant en deux couches selon la profondeur, lit visible au gué, fin liseré d'écume, reflets du ciel (Codex, relu et contre-relu par Fable). Roseaux et massettes le long des berges, jamais dans le gué (générés, `PlantGenerator`).
 - [x] **Végétation basse** : environ 11 500 fougères en touffes (Codex puis Sonnet, relu par Fable) ; sur la carte de la 1b : trois espèces d'herbe (prairie, herbe sèche haute, fines touffes) sans herbe sur les routes, gués et entrées de grotte, quatre fleurs en plaques, un vrai buisson (336, aux lisières), des souches procédurales qui se voient (97) et les branches mortes.
-- [ ] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (en cours).
+- [x] **Entrées de grotte** : ouvertures enfoncées dans une paroi rocheuse, profil irrégulier, surplomb de rochers, racines et fougères, brume, boisage pour le passage de la crête (fusionnées le 12/12/2026, `b8e63ac`).
 - [ ] **Impostors octaédriques** pour les arbres lointains : des forêts denses sans exploser le budget. **Reporté.** Une première version (branche `t3/octahedral-tree-impostors`, non fusionnée) a été jugée « à refaire » par la relecture : arbres à l'envers, trop sombres, trop étroits, en double avec le LOD2, cuisson non reproductible. Mesure : sur `battle_01` (≈ 1 700 arbres), elle ne fait gagner aucun temps GPU. À reprendre quand les forêts seront plus denses ou quand le bench le justifiera, avec les 16 remarques de la relecture (`docs/REVIEWS.md`, 11/12/2026). À vérifier avant : le fondu entre LOD des arbres actuels marche-t-il vraiment ? Nos shaders écrivent `ALPHA`, ce qui peut écraser le tramage de Godot.
 
 **Avec le PC maison** (Forge, TRELLIS.2 ; l'accès à distance prévu en phase 4 serait avancé) :
@@ -218,6 +220,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - **Un épéiste complet**, avec 2 variantes d'armure (gambison, cotte de mailles, plates) : il reprend les armes de la phase 2b, et le tabard et le blason sont paramétrables par armée. Le corps MPFB2 a peut-être déjà été préparé en phase 2b.
 - Remplacer les formes simples dans la bataille de la phase 3.
 - Créer `assets/LICENSES.md` et le tenir à jour.
+- **Modèles libres trouvés sur Sketchfab** (13/12/2026, 19 candidats en CC-BY téléchargés hors dépôt) : casques, gambison, armure, décor de camp (tente, charrette, tonneaux, palissade). Après le tri du développeur : échelle, allègement, niveaux de détail, une ligne par modèle dans `assets/LICENSES.md` et les crédits en jeu. Licences admises : CC0 et CC-BY seulement (le dépôt est public) ; pas de « Royalty Free » de CGTrader ni de modèle « usage personnel ».
 
 **Critères de fin** : la bataille de la phase 3 tourne avec de vrais soldats animés, et le bench tient toujours la cible ; le pipeline est documenté et rejouable.
 
