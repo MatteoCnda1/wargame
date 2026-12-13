@@ -17,10 +17,10 @@ Ton ordre : carte → modèles 3D → déplacements et actions → sons et musiq
 
 | Phase | Contenu | Taille |
 |---|---|---|
-| 0 | Fondations | S |
-| 1 | La carte | M |
+| 0 | Fondations ✅ | S |
+| 1 | La carte ✅ | M |
 | 1b | Rendu de la carte (en partie faite, reprise après la phase 2) | M |
-| 2 | Le joueur (formes simples) | M |
+| 2 | Le joueur (formes simples) ✅ | M |
 | 2b | Armes réalistes et tir à l'arc et à l'arbalète (formes simples) | M |
 | 3 | Armées et IA (formes simples) + bench 150 | L |
 | 4 | Pipeline d'assets et vrais soldats | L |
@@ -109,9 +109,9 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 **Critères de fin** : sur 5 points de vue de référence, les captures soutiennent la comparaison avec des captures de jeux récents du genre, jugées par l'utilisateur. Le budget de performance est tenu.
 
-## Phase 2 — Le joueur (formes simples)
+## Phase 2 — Le joueur (formes simples) ✅ (13/12/2026)
 
-> **En cours depuis le 12/12/2026**, branche `phase-2-joueur`.
+> **Phase close le 13/12/2026** par le développeur, après l'écoute des sons (« nickel »). Commencée le 12/12/2026, branche `phase-2-joueur`.
 
 **État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`). La relecture complète de fin de phase a conclu « la phase close après corrections » ; les corrections sont faites sur `t3/phase2-end-fixes` (3 580 tests réussis sous Linux, 0 échec) :
 - le cœur : unité, commandes, combat, résolveur de fin de tick, caméras ;
@@ -125,10 +125,10 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 Chaque partie a été relue par Fable. Depuis le 12/12 au soir, les relectures sont allégées, à la demande du développeur ; le détail est dans [REVIEWS.md](REVIEWS.md). Les vidéos et sons de démonstration sont rassemblés hors dépôt pour la revue humaine.
 
-Reste avant de clore la phase :
+Avant la clôture :
 - les tests Windows : **faits le 13/12/2026** sur le PC fixe (Windows 11, RTX 4070 Super, `WINDOWS_PC=n4 tools/windows_pc.sh sync <commit> && WINDOWS_PC=n4 tools/windows_pc.sh tests`) au commit `e6d05b4` : 5 662 sur 5 663. Le seul échec, « every corpse is frozen (side) » (`test_phase2_deaths.gd`, un pantin pas encore immobile après 7 s), ne se reproduit pas : 3 passages sur 3 de cette suite seule. C'est de la présentation (ragdoll Jolt), pas la simulation, mais le test est fragile sous charge : élargir sa fenêtre ou son seuil d'immobilité. Le déterminisme Linux / Windows reste à comparer (phase 3, tâche 6) ;
-- l'écoute et le visionnage par le développeur, qui tranche aussi **la garde de 1re personne** (par défaut, ou « bord sous les yeux », F10 dans `duel_greybox`) ;
-- les défauts connus : des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel lit l'adversaire avec un tick de retard garanti (indépendance à l'ordre) ; mesurée sur 3 fois plus de graines, sa défense est la même qu'avant (légers 15 / 25 / 41 % contre 15 / 27 / 42 %, lourds en difficile 71 % contre 64 %), les `.tres` n'ont pas bougé ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
+- l'écoute et le visionnage par le développeur : **faits le 13/12/2026**, sons validés. Reste à choisir **la garde de 1re personne par défaut** (actuelle, ou « bord sous les yeux », F10 dans `duel_greybox`) : ce n'est qu'un réglage, il ne bloque pas la clôture ;
+- les défauts connus, **reportés en phase 3** : le test fragile des pantins sous Windows ci-dessus ; des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel lit l'adversaire avec un tick de retard garanti (indépendance à l'ordre) ; mesurée sur 3 fois plus de graines, sa défense est la même qu'avant (légers 15 / 25 / 41 % contre 15 / 27 / 42 %, lourds en difficile 71 % contre 64 %), les `.tres` n'ont pas bougé ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
 
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
@@ -136,10 +136,12 @@ Reste avant de clore la phase :
 - **Combat V1 épée et bouclier** : attaque légère (3 coups enchaînés), attaque lourde, blocage, esquive, traces d'arme, hitboxes par zone, PV et endurance, dégâts par zone et par armure.
 - Mort avec ragdoll Jolt. Mannequin d'entraînement et adversaire simple.
   - [x] **Adversaire simple** : `DuelAIController` (perception → décision → action), trois difficultés en `.tres` (`game/data/ai/`), déterministe à la graine, intégré à `duel_greybox.tscn` (F8 : IA ou mannequin, F9 : difficulté) et démo IA contre IA (`tests/duel/duel_ai_vs_ai.tscn`). Voir [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel).
-- [~] Sons provisoires (impacts, pas, souffle) : **faits, à juger à l'oreille** (12/12/2026). 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.4](TECH.md#54-sons-du-combat-phase-2-provisoires)). Reste : écoute par l'utilisateur ; la vraie passe audio est en phase 6.
-- **Figer la liste des animations V1** ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
+- [x] Sons provisoires (impacts, pas, souffle) : **faits le 12/12/2026, validés à l'écoute le 13/12/2026**. 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.4](TECH.md#54-sons-du-combat-phase-2-provisoires)). La vraie passe audio est en phase 6.
+- [x] **Figer la liste des animations V1** : figée le 12/12/2026 ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
 
 **Critères de fin** : un duel contre un adversaire simple est jouable et lisible en 1re comme en 3e personne ; des tests headless couvrent le calcul des dégâts.
+
+**Phase terminée le 13/12/2026** : critères atteints. Le duel se joue en 1re et 3e personne, au clavier-souris comme à la manette, contre une IA à trois difficultés (`tests/duel/duel_greybox.tscn`). Les tests headless passent : 5 663 sous Linux, 5 662 sur 5 663 sous Windows (l'échec restant est le test fragile des pantins). La relecture de fin de phase est faite et ses corrections sont fusionnées.
 
 ## Phase 2b — Armes réalistes et tir (avancée le 13/12/2026)
 
@@ -181,6 +183,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 6. **Déterminisme Linux / Windows** : jamais comparé, ni en nombre de coups ni en traces. À tester avec un duel IA contre IA rejoué sur les deux machines.
 7. **Un `.tres` ne stocke que les valeurs qui diffèrent du défaut du script** : changer un défaut change l'équilibrage sans bruit. Écrire toutes les valeurs d'équilibrage dans les `.tres` (c'est fait pour `FirstPersonView`), ou un test qui compare chaque `.tres` à un instantané.
 8. **Interpolation de physique** (`physics/common/physics_interpolation`) : non activée aujourd'hui, la caméra avance à 60 Hz ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation)).
+9. **Test fragile des pantins** (`test_phase2_deaths.gd`, « every corpse is frozen ») : il a échoué une fois sur la suite complète sous Windows (pantin pas encore immobile après 7 s) et passe seul. Élargir sa fenêtre ou son seuil d'immobilité.
 
 - Scène `Unit` commune au joueur et aux bots, avec un contrôleur interchangeable.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
