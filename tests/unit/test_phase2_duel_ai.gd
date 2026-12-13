@@ -182,12 +182,15 @@ func test_harder_ai_blocks_or_dodges_more_of_the_hits() -> bool:
 	return true
 
 
-func _trace_fight(preset_a: String, preset_b: String, seed_a: int, seed_b: int, ticks: int) -> Dictionary:
+func _trace_fight(preset_a: String, preset_b: String, seed_a: int, seed_b: int, ticks: int, reverse: bool = false) -> Dictionary:
 	var units := _pair(Vector3(400.0, 0.0, 0.0), _ai(preset_a, seed_a), _ai(preset_b, seed_b))
+	var order: Array[Unit] = units
+	if reverse:
+		order = [units[1], units[0]]
 	var trace: Array = []
 	var finished := -1
 	for tick: int in ticks:
-		fx.step(units, 1)
+		fx.step(order, 1)
 		trace.append([units[0].combat_state, units[1].combat_state, units[0].health_value, units[1].health_value,
 			units[0].stamina_value, units[1].stamina_value,
 			snappedf(units[0].global_position.x, 0.0001), snappedf(units[0].global_position.z, 0.0001),
@@ -353,7 +356,9 @@ func test_perception_is_late_by_the_reaction_time() -> bool:
 	var attacker := units[1]
 	# Put the attacker in front of the AI so that it is visible and in range.
 	attacker.global_position = units[0].global_position + Vector3(0.0, 0.0, -1.4)
-	# The attacker is ticked first: the AI then sees its state as it is at the end of the same tick.
+	# The attacker is ticked first, which used to let the AI see it one tick fresher. Every reader now
+	# sees the state at the end of the previous round, in either order: the reaction time is
+	# `delay` ticks plus that round.
 	units.reverse()
 	var real: Array[int] = []
 	var seen: Array[int] = []
@@ -367,23 +372,83 @@ func test_perception_is_late_by_the_reaction_time() -> bool:
 	var compared := 0
 	for tick: int in range(40, 60):
 		compared += 1
-		if seen[tick] == real[tick - delays[tick]]:
+		if seen[tick] == real[tick - delays[tick] - 1]:
 			matches += 1
-	check_eq(matches, compared, "the AI sees the opponent's state exactly `delay` ticks late (delay %d..%d)" % [delays.min(), delays.max()])
+	check_eq(matches, compared, "the AI sees the opponent's state exactly `delay` ticks plus the previous round late (delay %d..%d)" % [delays.min(), delays.max()])
 	check(real.has(Unit.CombatState.WINDUP), "the opponent really attacked")
 	var first_real := real.find(Unit.CombatState.WINDUP)
 	var first_seen := seen.find(Unit.CombatState.WINDUP)
-	check_eq(first_seen - first_real, delays[first_seen], "the windup is noticed after the reaction time")
+	check_eq(first_seen - first_real, delays[first_seen] + 1, "the windup is noticed after the reaction time (plus the previous round)")
 	_free(units)
 	return true
 
 
 ## Nothing may depend on the order in which the tree ticks the units (docs/TECH.md 5): the same
 ## fights, ticked in the opposite order, must keep every property tested above.
+## The fight must not depend on which unit ticks first: same trace, tick by tick, in both orders
+## (positions, yaw, states, health, stamina), for the three difficulties against each other.
+func test_the_duel_trace_is_the_same_in_both_tick_orders() -> bool:
+	for pair: Array in [["hard", "normal", 900, 901], ["easy", "hard", 910, 911], ["normal", "normal", 920, 921], ["easy", "easy", 930, 931]]:
+		var forward := _trace_fight(pair[0], pair[1], pair[2], pair[3], 3000)
+		var backward := _trace_fight(pair[0], pair[1], pair[2], pair[3], 3000, true)
+		var label := "%s (seed %d) against %s (seed %d)" % [pair[0], pair[2], pair[1], pair[3]]
+		var differs := _first_difference(forward["trace"], backward["trace"])
+		check(differs == -1, "%s: the same trace in both tick orders (first difference at tick %d)" % [label, differs])
+		check_eq(forward["finished"], backward["finished"], "%s: the fight ends on the same tick in both orders" % label)
+		check_eq(forward["winner"], backward["winner"], "%s: the same winner in both orders" % label)
+		check(forward["finished"] > 60, "%s: a real fight (ended at tick %d)" % [label, forward["finished"]])
+	return true
+
+
+## The snapshot is the state at the end of the previous round for every reader: a unit that ticks
+## before its neighbour and one that ticks after read the same values.
+func test_a_unit_is_seen_as_it_was_at_the_end_of_the_previous_round() -> bool:
+	var walker := ScriptedController.new().move(0, Vector2(0.0, 1.0))
+	var watcher := DummyController.new()
+	var units := _pair(Vector3(700.0, 0.0, 0.0), walker, watcher)
+	var moved := units[0]
+	var first_reading: Array[Vector3] = []
+	var second_reading: Array[Vector3] = []
+	for tick: int in 6:
+		moved.simulate_tick() # ticked first: its new position exists before the other unit ticks
+		first_reading.append(moved.seen().position)
+		units[1].simulate_tick()
+		second_reading.append(moved.seen().position)
+		CombatResolver.end_tick()
+	for tick: int in 6:
+		check(first_reading[tick].is_equal_approx(second_reading[tick]), "tick %d: the neighbour sees the same position before and after it ticked" % tick)
+	check(first_reading[0].is_equal_approx(Vector3(700.0, 0.0, 0.0)), "the first tick shows the spawn position, not the one reached during it")
+	check(first_reading[3].distance_to(moved.global_position) > 0.01, "later the snapshot lags behind the live position (one round)")
+	check_eq(moved.seen().round_index, CombatResolver.tick - 1, "the snapshot is the one of the round that just closed")
+	_free(units)
+	return true
+
+
+## Equally distant enemies: the AI picks the lowest unit_id, whatever the order of the nodes.
+func test_equal_targets_are_chosen_by_unit_id_not_by_node_order() -> bool:
+	for reverse: bool in [false, true]:
+		var ai := _ai("normal", 5)
+		var me := fx.spawn(Vector3(800.0, 0.0, 0.0), 0.0, _id(), ai, 0)
+		var ids: Array[int] = [_id(), _id(), _id()]
+		var enemies: Array[Unit] = []
+		var offsets: Array[Vector3] = [Vector3(6.0, 0.0, 0.0), Vector3(-6.0, 0.0, 0.0), Vector3(0.0, 0.0, 6.0)]
+		for k: int in 3:
+			var index := (2 - k) if reverse else k
+			enemies.append(fx.spawn(Vector3(800.0, 0.0, 0.0) + offsets[index], 0.0, ids[index], null, 1))
+		var all: Array[Unit] = [me]
+		all.append_array(enemies)
+		fx.step(all, 1)
+		check(ai.target != null and ai.target.unit_id == ids[0], "%s: three enemies at the same distance, the lowest unit_id is the target (got %d)" % ["reversed" if reverse else "in order", ai.target.unit_id if ai.target != null else -1])
+		_free(all)
+	return true
+
+
 func test_results_hold_when_the_tick_order_is_reversed() -> bool:
+	# Each pair of seeds fights twice, once on each side, so that a bias of the side shows (a fighter
+	# that always wins would be a first-mover advantage, not luck).
 	var wins := [0, 0]
-	for s: int in 6:
-		var controllers: Array[DuelAIController] = [_ai("normal", 300 + s), _ai("normal", 400 + s)]
+	for s: int in 8:
+		var controllers: Array[DuelAIController] = [_ai("normal", 300 + s) if s % 2 == 0 else _ai("normal", 400 + s), _ai("normal", 400 + s) if s % 2 == 0 else _ai("normal", 300 + s)]
 		var units := _pair(Vector3(1100.0, 0.0, 0.0), controllers[0], controllers[1])
 		var reversed: Array[Unit] = [units[1], units[0]]
 		var ended := -1

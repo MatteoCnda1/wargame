@@ -25,7 +25,7 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 	cmd.look_yaw = unit.look_yaw
 	if target == null or target.is_dead:
 		return cmd
-	var off := target.global_position - unit.global_position
+	var off := target.seen().position - unit.global_position # the snapshot: the same in any tick order
 	var distance := Vector2(off.x, off.z).length()
 	if distance > 0.01:
 		cmd.look_yaw = atan2(-off.x, -off.z)

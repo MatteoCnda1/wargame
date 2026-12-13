@@ -62,6 +62,11 @@ var is_settled: bool = false
 
 var _dead_ticks: int = 0
 var _idle_command: UnitCommand = UnitCommand.new()
+## What the other units see of this one (see seen()): the state published at the end of this unit's
+## latest tick, and the one before it. False until the first tick (and again after respawn()).
+var _snap_now: UnitSnapshot = UnitSnapshot.new()
+var _snap_before: UnitSnapshot = UnitSnapshot.new()
+var _snap_ticked: bool = false
 
 @onready var locomotion: UnitLocomotion = $Locomotion
 @onready var health: UnitHealth = $Health
@@ -182,6 +187,9 @@ var stamina_value: float:
 func simulate_tick() -> void:
 	var started_usec := Time.get_ticks_usec() if profiling else 0
 	CombatResolver.begin_unit_tick(self)
+	if not _snap_ticked:
+		_snap_ticked = true
+		_snap_now.take(self, CombatResolver.tick - 1) # as it was before its first tick
 	if combat.state == CombatState.DEAD:
 		_tick_dead()
 	else:
@@ -196,10 +204,35 @@ func simulate_tick() -> void:
 		if visual.has_method("advance_pose"):
 			visual.call("advance_pose")
 		combat.capture_blade()
+	_publish_snapshot()
 	sim_tick += 1
 	if profiling:
 		profile_usec += Time.get_ticks_usec() - started_usec
 		profile_ticks += 1
+
+
+## The unit as the others may see it: its state at the end of the latest round that closed before the
+## current one (the end of the previous round, for a unit that ticks every round). Identical for every
+## reader, whether this unit has already ticked in the current round or not: nobody sees a neighbour
+## one tick fresher because of the processing order (docs/TECH.md 5.3). A unit that has not ticked yet is
+## read live (nothing changes it before its first tick).
+func seen() -> UnitSnapshot:
+	if not _snap_ticked:
+		_snap_before.take(self, CombatResolver.tick - 1)
+		return _snap_before
+	if _snap_now.round_index < CombatResolver.tick:
+		return _snap_now
+	return _snap_before
+
+
+## Publishes the state of this tick. The first publication of a round pushes the previous one back.
+func _publish_snapshot() -> void:
+	var round_now := CombatResolver.tick
+	if _snap_now.round_index != round_now:
+		var older := _snap_before
+		_snap_before = _snap_now
+		_snap_now = older
+	_snap_now.take(self, round_now)
 
 
 ## A corpse falls to the ground and plays its fall; once it has lain down (`corpse_settle_ticks`,
@@ -288,6 +321,7 @@ func respawn(at: Transform3D) -> void:
 	health.reset()
 	stamina.reset()
 	combat.reset()
+	_snap_ticked = false
 	UnitThreats.set_threat(self, false)
 	locomotion.reset()
 	hitboxes.set_enabled(true)
