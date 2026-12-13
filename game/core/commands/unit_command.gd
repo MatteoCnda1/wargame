@@ -76,12 +76,16 @@ static func from_array(data: Array) -> UnitCommand:
 	for index: int in FIELD_COUNT:
 		var expected: int = _FIELD_TYPES[index]
 		var found: int = typeof(data[index])
-		# Integers are accepted where floats are expected (a JSON round trip turns 1.0 into 1).
-		if found != expected and not (expected == TYPE_FLOAT and found == TYPE_INT):
+		if found == expected:
+			continue
+		# JSON has one number type: Godot reads every number back as a float, and a 1.0 may be written 1.
+		var number_ok: bool = (expected == TYPE_FLOAT and found == TYPE_INT) \
+				or (expected == TYPE_INT and found == TYPE_FLOAT and is_finite(data[index]) and floorf(data[index]) == data[index])
+		if not number_ok:
 			return null
 	var cmd := UnitCommand.new()
-	cmd.tick = data[0]
-	cmd.unit_id = data[1]
+	cmd.tick = int(data[0])
+	cmd.unit_id = int(data[1])
 	cmd.move = Vector2(data[2], data[3])
 	cmd.look_yaw = data[4]
 	cmd.look_pitch = data[5]
