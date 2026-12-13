@@ -110,34 +110,44 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 > **En cours depuis le 12/12/2026**, branche `phase-2-joueur`.
 
-**État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`), avec 3347 tests réussis sous Linux :
+**État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`). La relecture complète de fin de phase a conclu « la phase close après corrections » ; les corrections sont faites sur `t3/phase2-end-fixes` (3 580 tests réussis sous Linux, 0 échec) :
 - le cœur : unité, commandes, combat, résolveur de fin de tick, caméras ;
-- l'IA de duel ;
-- le mannequin humain `UnitVisual` : coups redessinés, ragdoll, armes qui tombent, vue 1re personne avec le bouclier ;
+- l'IA de duel, **indépendante de l'ordre de traitement des unités** (instantané de fin de tour, trace identique tick par tick dans les deux ordres) ;
+- le mannequin humain `UnitVisual` : coups redessinés, ragdoll, armes qui tombent, vue 1re personne avec le bouclier, **couleur des armées**, bouclier dessiné par-dessus le monde (la tête de l'adversaire ne le traverse plus) ;
 - les morts selon le coup mortel ;
 - les sons du combat ;
-- les corrections des grottes (phase 1b).
+- les corrections des grottes (phase 1b) ;
+- les corrections de fin de phase : un coup ne traverse plus un mur, les 10 mutations survivantes de la relecture sont tuées, benchs d'unités à type explicite (`greybox` ou `mannequin`), docs corrigées ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation), « Changements depuis 3712bba »).
 
 Chaque partie a été relue par Fable. Depuis le 12/12 au soir, les relectures sont allégées, à la demande du développeur ; le détail est dans [REVIEWS.md](REVIEWS.md). Les vidéos et sons de démonstration sont rassemblés hors dépôt pour la revue humaine.
 
 Reste avant de clore la phase :
-- la relecture complète de fin de phase ;
-- les tests Windows sur `e867974`, car le PC du réseau était éteint ;
-- l'écoute et le visionnage par le développeur ;
-- les défauts connus : la tête de l'adversaire traverse le bouclier en parade au contact, des morts encore raides (mannequin), 150 mannequins tous au LOD 0 trop chers (7,9 ms en LOD mélangés, à imposer en phase 3).
+- les tests Windows : **non faits**, le PC du réseau était injoignable le 13/12/2026 (« No route to host »). À lancer sur le dernier commit de la branche (`tools/windows_pc.sh sync <commit> && tools/windows_pc.sh tests`) dès qu'il est allumé ;
+- l'écoute et le visionnage par le développeur, qui tranche aussi **la garde de 1re personne** (par défaut, ou « bord sous les yeux », F10 dans `duel_greybox`) ;
+- les défauts connus : des morts encore raides (mannequin) ; **150 mannequins avec IA et niveaux de détail mélangés coûtent 13,8 à 15,0 ms par tick** (21,6 à 23,3 ms tous au niveau 0) : la cible n'est pas tenue, c'est la première tâche de la phase 3 ; l'IA de duel lit l'adversaire avec un tick de retard garanti (indépendance à l'ordre) ; mesurée sur 3 fois plus de graines, sa défense est la même qu'avant (légers 15 / 25 / 41 % contre 15 / 27 / 42 %, lourds en difficile 71 % contre 64 %), les `.tres` n'ont pas bougé ([TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)).
 
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
 - Locomotion : marche, course, sprint avec endurance, saut, accroupi.
 - **Combat V1 épée et bouclier** : attaque légère (3 coups enchaînés), attaque lourde, blocage, esquive, traces d'arme, hitboxes par zone, PV et endurance, dégâts par zone et par armure.
 - Mort avec ragdoll Jolt. Mannequin d'entraînement et adversaire simple.
-  - [x] **Adversaire simple** : `DuelAIController` (perception → décision → action), trois difficultés en `.tres` (`game/data/ai/`), déterministe à la graine, intégré à `duel_greybox.tscn` (F8 : IA ou mannequin, F9 : difficulté) et démo IA contre IA (`tests/duel/duel_ai_vs_ai.tscn`). Voir [TECH.md §5.2](TECH.md#52-ladversaire-simple-du-duel).
-- [~] Sons provisoires (impacts, pas, souffle) : **faits, à juger à l'oreille** (12/12/2026). 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.2](TECH.md)). Reste : écoute par l'utilisateur ; la vraie passe audio est en phase 6.
+  - [x] **Adversaire simple** : `DuelAIController` (perception → décision → action), trois difficultés en `.tres` (`game/data/ai/`), déterministe à la graine, intégré à `duel_greybox.tscn` (F8 : IA ou mannequin, F9 : difficulté) et démo IA contre IA (`tests/duel/duel_ai_vs_ai.tscn`). Voir [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel).
+- [~] Sons provisoires (impacts, pas, souffle) : **faits, à juger à l'oreille** (12/12/2026). 119 sons CC0 (pas sur herbe, terre et pierre ; swings léger et lourd ; chair, gambison, mailles et plaques sous une lame, un contondant ou une pointe ; coups bloqués sur bois ou métal ; efforts, douleur, mort, souffle d'épuisement ; saut, réception, chute du corps), bus `SFX`, `Voice`, `Ambient`, `Music` et `UI`, nœud `UnitAudio` sur chaque unité, plafond de voix par catégorie. Mesuré avec 150 unités : environ 0,14 ms par tick en marche, 0,05 ms au combat ([TECH.md §5.4](TECH.md#54-sons-du-combat-phase-2-provisoires)). Reste : écoute par l'utilisateur ; la vraie passe audio est en phase 6.
 - **Figer la liste des animations V1** ([ASSET_PIPELINE.md §4](ASSET_PIPELINE.md#4-squelette-et-animations)).
 
 **Critères de fin** : un duel contre un adversaire simple est jouable et lisible en 1re comme en 3e personne ; des tests headless couvrent le calcul des dégâts.
 
 ## Phase 3 — Armées et IA (formes simples)
+
+**Premières tâches, héritées de la relecture de fin de phase 2** (à faire avant d'ajouter des soldats, dans cet ordre : chacune conditionne la mesure de la suivante) :
+1. **Trajectoires de lame cuites par coup et par tick**, dans une Resource indépendante du niveau de détail (`tools/dump_attack_arcs.gd` en donne déjà les positions). Aujourd'hui une unité au LOD 2 touche 0,7 fois sur 1 contre 6,6 au LOD 0 : un coup ne doit pas dépendre de la distance à la caméra. La règle actuelle (« une unité qui frappe est au LOD 0 ») ne passe pas à 150.
+2. **Budget par tick.** Mannequin : 70 à 110 µs par unité et par tick, IA de duel : 23 µs ; le moteur joue 2 ticks par image à 30 fps. 150 mannequins avec IA coûtent 13,8 à 15,0 ms par tick de 16,7 ms avec les LOD mélangés (30 / 70 / 50) et 21,6 à 23,3 ms tous au niveau 0 (mesure de fin de phase 2, [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)) : décision à fréquence réduite, animation au LOD, bench de référence « mannequin + IA + LOD mélangés » (`tests/bench/duel_ai_bench.gd -- mannequin lods`).
+3. **Coûts en O(n²)** : `_threat_near` (`unit_visual.gd`, chaque unité parcourt les attaquants) et `stamina_changed` émis à chaque tick de régénération (un signal par unité et par tick, même sans personne pour l'écouter).
+4. **Une seule scène d'unité** (`unit.tscn` et `unit_greybox.tscn` sont dupliquées) ; le duel et les classes d'unité sortent de `tests/` pour devenir du code du jeu.
+5. **Zones de dégâts pour les avant-bras et les tibias** (7 formes aujourd'hui : un coup aux jambes touche la cuisse, jamais le tibia).
+6. **Déterminisme Linux / Windows** : jamais comparé, ni en nombre de coups ni en traces. À tester avec un duel IA contre IA rejoué sur les deux machines.
+7. **Un `.tres` ne stocke que les valeurs qui diffèrent du défaut du script** : changer un défaut change l'équilibrage sans bruit. Écrire toutes les valeurs d'équilibrage dans les `.tres` (c'est fait pour `FirstPersonView`), ou un test qui compare chaque `.tres` à un instantané.
+8. **Interpolation de physique** (`physics/common/physics_interpolation`) : non activée aujourd'hui, la caméra avance à 60 Hz ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation)).
 
 - Scène `Unit` commune au joueur et aux bots, avec un contrôleur interchangeable.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.

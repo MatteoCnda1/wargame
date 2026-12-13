@@ -28,6 +28,8 @@ extends Resource
 @export var push_velocity_scale: float = 3.0
 ## Random tumble (rad/s) given to a sword when it leaves the hand, seeded by the unit id.
 @export var sword_spin: float = 7.0
+## Mixed with the unit id to seed the tumble of the sword: the same unit always drops its sword the same way.
+@export var seed_salt: int = 11
 @export var shield_spin: float = 3.0
 ## Greybox visual: the shield has no arm to hang on, so it falls too.
 @export var drop_shield_without_arm: bool = true

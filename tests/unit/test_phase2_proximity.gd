@@ -78,7 +78,7 @@ func test_the_first_person_switch_changes_the_distances() -> bool:
 
 func test_the_faded_materials_are_shared_and_the_source_is_untouched() -> bool:
 	var a := fx.spawn(Vector3(-3060, 0, 0), 0.0, 3, null, 0, null, false)
-	var b := fx.spawn(Vector3(-3090, 0, 0), 0.0, 4, null, 1, null, false)
+	var b := fx.spawn(Vector3(-3090, 0, 0), 0.0, 4, null, 0, null, false) # same army: the army colour is shared too
 	await fx.run_ticks(2)
 	var mesh_a := ((a.visual as UnitVisual).find_child("GeneralSkeleton", true, false) as Node).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var mesh_b := ((b.visual as UnitVisual).find_child("GeneralSkeleton", true, false) as Node).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
@@ -87,7 +87,9 @@ func test_the_faded_materials_are_shared_and_the_source_is_untouched() -> bool:
 	check_eq(source.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_DISABLED, "the material of the mesh itself is not faded")
 	# Switching the fade off restores the mesh's own materials.
 	ProximityFade.apply(mesh_a.get_parent(), 0.0, 0.0)
-	check(mesh_a.get_active_material(0) == source, "a max distance of 0 switches the fade off")
+	var shown := mesh_a.get_active_material(0) as BaseMaterial3D
+	check_eq(shown.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_DISABLED, "a max distance of 0 switches the fade off...")
+	check(ArmyTint.original_of(shown) == source, "...and what is left is the army-coloured copy of the mesh's own material (the colour stays)")
 	a.free()
 	b.free()
 	return true

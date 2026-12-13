@@ -7,6 +7,8 @@ extends RefCounted
 ##    over, an opening appears).
 ##  - Visible condition: fatigue in three levels (breathing), wounds as a ratio.
 ## The opponent's `last_command`, its controller and any future state are never read.
+## The opponent is only looked at through `Unit.seen()`, its state at the end of the previous round:
+## the result never depends on which of the two units is processed first (docs/TECH.md 5.3).
 ## Pure perception: no decision, no command. Reused by the phase 3 behaviour trees.
 
 enum Fatigue { FRESH, WINDED, SPENT }
@@ -109,25 +111,25 @@ func apply_difficulty(difficulty: DuelAIDifficulty) -> void:
 func update(me: Unit, opp: Unit, tick: int) -> void:
 	if delay != _delay_goal:
 		delay += signi(_delay_goal - delay)
-	var off := opp.global_position - me.global_position
+	var seen := opp.seen()
+	var off := seen.position - me.global_position
 	var flat := Vector2(off.x, off.z)
 	distance = flat.length()
 	if distance > 0.001:
 		var to_opp_yaw := atan2(-off.x, -off.z)
 		bearing = wrapf(to_opp_yaw - me.look_yaw, -PI, PI)
-		facing_error = absf(wrapf(opp.look_yaw - (to_opp_yaw + PI), -PI, PI))
+		facing_error = absf(wrapf(seen.yaw - (to_opp_yaw + PI), -PI, PI))
 	else:
 		bearing = 0.0
 		facing_error = 0.0
 
-	# What the opponent's body shows right now goes into the ring; the brain reads it later.
-	# (The combat component is read directly: the Unit getters are one call deeper.)
-	var combat := opp.combat
+	# What the opponent's body showed at the end of the previous round goes into the ring; the brain
+	# reads it later.
 	var write := tick & RING_MASK
-	_ring_state[write] = combat.state
-	_ring_kind[write] = combat.attack_kind
-	_ring_combo[write] = combat.combo_index
-	_ring_progress[write] = combat.state_progress
+	_ring_state[write] = seen.combat_state
+	_ring_kind[write] = seen.attack_kind
+	_ring_combo[write] = seen.combo_index
+	_ring_progress[write] = seen.state_progress
 	var read := (tick - delay) & RING_MASK
 	opp_prev_state = opp_state
 	opp_prev_kind = opp_kind
@@ -154,19 +156,12 @@ func update(me: Unit, opp: Unit, tick: int) -> void:
 	# Breathing and wounds are visible without delay (refreshed every 4th tick: they change slowly).
 	if (tick & 3) == 0 or opp_weapon == null:
 		opp_weapon = opp.equipment.weapon
-		var stamina := opp.stamina
-		var stamina_ratio := stamina.value / maxf(1.0, stamina.max_value)
-		if stamina.exhausted or stamina_ratio < fatigue_spent_ratio:
+		if seen.exhausted or seen.stamina_ratio < fatigue_spent_ratio:
 			opp_fatigue = Fatigue.SPENT
-		elif stamina_ratio < fatigue_winded_ratio:
+		elif seen.stamina_ratio < fatigue_winded_ratio:
 			opp_fatigue = Fatigue.WINDED
 		else:
 			opp_fatigue = Fatigue.FRESH
-
-
-## True when the opponent keeps its swing raised: a heavy attack is coming, at a time of its choosing.
-func is_held_windup() -> bool:
-	return held_windup_ticks >= held_needed
 
 
 func opp_is_attacking() -> bool:

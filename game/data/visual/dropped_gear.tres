@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_profile")
+seed_salt = 11
 sounds = ExtResource("2_sounds")
 greybox_shield_size = Vector2(0.55, 0.7)
 greybox_sword_push_share = 0.5

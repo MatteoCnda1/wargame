@@ -34,9 +34,8 @@ func _init() -> void:
 		var unit := FakeUnit.new()
 		unit.unit_id = i + 1
 		unit.army_id = i % 2
-		unit.stats = FakeStats.new()
-		unit.equipment = FakeEquipment.new()
 		world.add_child(unit)
+		unit.give_gear()
 		unit.position = Vector3((i % 15) * 2.0 - 15.0, 0.0, (i / 15) * 2.0 - 10.0)
 		var visual: UnitVisual = VISUAL.instantiate()
 		visual.name = "Visual"
@@ -57,12 +56,12 @@ func _init() -> void:
 		if running:
 			unit.velocity = Vector3(0, 0, -4.0)
 	if config == "run_all_hb":
-		(units[0][0] as FakeUnit).set_combat_state(FakeUnit.CombatState.WINDUP, 0, 0)
+		(units[0][0] as FakeUnit).set_combat_state(Unit.CombatState.WINDUP, 0, 0)
 	if config == "mix_fight":
 		for i in 30:
 			var unit: FakeUnit = units[i][0]
-			unit.set_combat_state(FakeUnit.CombatState.ACTIVE, 0, i % 3)
-			unit.state_progress = 0.5
+			unit.set_combat_state(Unit.CombatState.ACTIVE, 0, i % 3)
+			unit.combat.state_progress = 0.5
 			unit.velocity = Vector3.ZERO
 	# Units stay in place (FakeUnit moves itself from velocity): undo it each frame.
 	var origin: Array = []

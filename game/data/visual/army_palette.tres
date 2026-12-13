@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ArmyPalette" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/army_palette.gd" id="1_palette"]
+
+[resource]
+script = ExtResource("1_palette")
+colors = Array[Color]([Color(0.2, 0.42, 0.9, 1), Color(0.86, 0.2, 0.2, 1), Color(0.25, 0.68, 0.3, 1), Color(0.95, 0.78, 0.15, 1), Color(0.92, 0.92, 0.88, 1)])
+body_mix = 1.0
+joints_mix = 0.0
+shield_mix = 0.9

@@ -36,6 +36,8 @@ class PendingHit extends RefCounted:
 
 ## Global simulation tick: the number of rounds closed so far. `HitInfo.tick` carries it.
 static var tick: int = 0
+## Incremented by new_game(): a unit whose last tick belongs to an older game counts as not yet ticked.
+static var game_epoch: int = 0
 ## Microseconds spent in end_tick() while Unit.profiling is on (benches).
 static var profile_usec: int = 0
 
@@ -89,6 +91,16 @@ static func end_tick() -> void:
 	tick += 1
 	if Unit.profiling:
 		profile_usec += Time.get_ticks_usec() - started_usec
+
+
+## Starts a new game: the global tick goes back to zero and nothing is pending. Call it when a match
+## begins, before its units tick: `HitInfo.tick` (and what is seeded from it, such as the way a unit
+## dies) then repeats from one game to the next instead of depending on how long the program has run.
+static func new_game() -> void:
+	_queue.clear()
+	_sequence = 0
+	tick = 0
+	game_epoch += 1 # units that already ticked in the previous game count as not yet ticked
 
 
 ## Forgets everything pending (tests that free their units between scenarios).

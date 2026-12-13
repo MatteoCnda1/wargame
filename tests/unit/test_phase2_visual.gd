@@ -30,7 +30,7 @@ const SIM_CLASS_NAMES: PackedStringArray = [
 	"Phase2Fixture", "DuelGreybox", "DuelHud",
 ]
 
-const S := FakeUnit.CombatState
+const S := Unit.CombatState
 ## Ticks to let a state change show up (travel + cross-fade).
 const SETTLE: int = 8
 
@@ -62,10 +62,9 @@ func _spawn(at: Vector3 = Vector3.ZERO, yaw: float = 0.0, id: int = 1, with_stat
 	unit.auto_tick = false
 	unit.unit_id = id
 	unit.look_yaw = yaw
-	if with_stats:
-		unit.stats = FakeStats.new()
-		unit.equipment = FakeEquipment.new()
 	_world.add_child(unit)
+	if with_stats:
+		unit.give_gear()
 	unit.position = at
 	var visual: UnitVisual = VISUAL_SCENE.instantiate()
 	visual.name = "Visual"
@@ -209,17 +208,18 @@ func test_class_names_do_not_collide_with_the_simulation() -> bool:
 
 # ------------------------------------------------------------------ contract
 
-func test_fake_unit_follows_the_contract() -> bool:
+func test_fake_unit_is_a_real_unit_that_follows_the_contract() -> bool:
 	var unit := FakeUnit.new()
-	for property: String in ["unit_id", "player_id", "army_id", "velocity", "is_crouching", "is_sprinting", "look_yaw", "look_pitch",
-			"combat_state", "attack_kind", "combo_index", "state_progress", "dodge_direction", "health", "stamina", "auto_tick"]:
+	check(unit is Unit, "the stand-in of the simulation is a Unit (the visual is typed on it)")
+	for property: String in ["unit_id", "player_id", "army_id", "velocity", "look_yaw", "look_pitch", "sim_tick", "auto_tick"]:
 		check(property in unit, "fake unit has property %s" % property)
-	check(unit.has_method("is_on_floor") and unit.has_method("simulate_tick"), "fake unit has is_on_floor() and simulate_tick()")
+	for component: String in ["Locomotion", "Health", "Stamina", "Equipment", "CombatController", "Hitboxes"]:
+		check(unit.has_node(component), "fake unit has the component %s" % component)
+	check(unit.has_method("simulate_tick"), "fake unit has simulate_tick()")
 	for signal_name: String in ["combat_state_changed", "attack_started", "attack_upgraded", "hit_landed", "hit_received", "blocked", "jumped",
 			"landed", "footstep", "health_changed", "stamina_changed", "exhausted", "died"]:
 		check(unit.has_signal(signal_name), "fake unit has signal %s" % signal_name)
-	check_eq(FakeUnit.CombatState.keys(), ["IDLE", "WINDUP", "ACTIVE", "RECOVERY", "BLOCKING", "BLOCK_IMPACT", "DODGING", "STAGGERED", "DEAD"], "CombatState order of the contract")
-	check_eq(UnitVisual.CombatState.keys(), FakeUnit.CombatState.keys(), "UnitVisual reads the same enum order")
+	check_eq(Unit.CombatState.keys(), ["IDLE", "WINDUP", "ACTIVE", "RECOVERY", "BLOCKING", "BLOCK_IMPACT", "DODGING", "STAGGERED", "DEAD"], "CombatState order of the contract")
 	unit.free()
 	var visual: UnitVisual = VISUAL_SCENE.instantiate()
 	for method: String in ["bind_unit", "advance_pose", "set_first_person", "reset_visual", "get_socket", "weapon_trace_points", "hitbox_bones", "start_ragdoll"]:
@@ -239,8 +239,8 @@ func test_sockets_exist_and_are_placed_by_advance_pose() -> bool:
 	var skeleton: Skeleton3D = visual.get_skeleton()
 	check_eq(visual.get_socket(&"weapon_r").get_parent(), skeleton, "sockets hang on the skeleton")
 	# Sockets follow the bones as soon as advance_pose() returns (no frame of delay).
-	unit.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 0.6
+	unit.set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 0.6
 	unit.simulate_tick()
 	var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
 	check(visual.get_socket(&"weapon_r").global_position.distance_to(hand) < 0.2, "weapon_r is at the right hand right after the tick (%.3f m)" % visual.get_socket(&"weapon_r").global_position.distance_to(hand))
@@ -263,7 +263,7 @@ func test_blade_geometry_comes_from_the_weapon_data() -> bool:
 	var pair: Array = _spawn(Vector3.ZERO, 0.0, 1, true)
 	var unit: FakeUnit = pair[0]
 	var visual: UnitVisual = pair[1]
-	# The default weapon of FakeEquipment is the arming sword (0.2 + 0.9).
+	# The default weapon of FakeUnit.give_gear() is the arming sword (0.2 + 0.9).
 	_ticks(unit, 2)
 	var points: Array[Node3D] = visual.weapon_trace_points()
 	var origin: Vector3 = visual.get_socket(&"weapon_r").global_position
@@ -274,11 +274,8 @@ func test_blade_geometry_comes_from_the_weapon_data() -> bool:
 	var long_pair: Array = []
 	var long_unit := FakeUnit.new()
 	long_unit.auto_tick = false
-	long_unit.stats = FakeStats.new()
-	long_unit.equipment = FakeEquipment.new()
-	(long_unit.equipment.weapon as FakeEquipment.Weapon).grip_length = 0.3
-	(long_unit.equipment.weapon as FakeEquipment.Weapon).blade_length = 1.2
 	_world.add_child(long_unit)
+	long_unit.give_gear(0.3, 1.2)
 	var long_visual: UnitVisual = VISUAL_SCENE.instantiate()
 	long_visual.name = "Visual"
 	long_unit.add_child(long_visual)
@@ -328,7 +325,7 @@ func test_hit_zones_are_hitboxes_on_layer_4_and_gated() -> bool:
 	check_eq(zones["Chest"], 1, "Chest -> TORSO (1)")
 	check_eq(zones["LeftUpperArm"], 2, "LeftUpperArm -> ARMS (2)")
 	check_eq(zones["RightUpperLeg"], 3, "RightUpperLeg -> LEGS (3)")
-	var areas: Array[Node3D] = visual.create_hitboxes()
+	var areas: Array[Hitbox] = visual.create_hitboxes()
 	check(areas.size() >= 7 and areas.size() <= 9, "a handful of shapes (%d)" % areas.size())
 	var kinds: Dictionary = {}
 	for area: Node3D in areas:
@@ -343,7 +340,7 @@ func test_hit_zones_are_hitboxes_on_layer_4_and_gated() -> bool:
 	for area: Node3D in areas:
 		check_eq((area as Area3D).collision_layer, 0, "zone %s is off while nobody threatens" % area.name)
 	# The rival winds up: the zones of the neighbour come on (layer 4 = value 8).
-	rival.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
+	rival.set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
 	_ticks(rival, 2)
 	_ticks(unit, 2)
 	for area: Node3D in areas:
@@ -359,7 +356,7 @@ func test_hit_zones_are_hitboxes_on_layer_4_and_gated() -> bool:
 		check_eq((area as Area3D).collision_layer, 0, "zone %s is off again once the swing is over" % area.name)
 	# Far away: a swing 30 m away does not wake the zones.
 	rival.position = Vector3(0, 0, -30.0)
-	rival.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
+	rival.set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
 	_ticks(rival, 2)
 	_ticks(unit, 2)
 	for area: Node3D in areas:
@@ -433,21 +430,21 @@ func test_combat_states_lead_to_the_expected_animation() -> bool:
 	check_eq(visual.current_state(), &"Locomotion", "idle unit -> Locomotion")
 	for combo in 3:
 		for phase: int in [S.WINDUP, S.ACTIVE, S.RECOVERY]:
-			unit.set_combat_state(phase, FakeUnit.AttackKind.LIGHT, combo)
-			unit.state_progress = 0.5
+			unit.set_combat_state(phase, Unit.AttackKind.LIGHT, combo)
+			unit.combat.state_progress = 0.5
 			_ticks(unit, SETTLE)
 			check_eq(visual.current_state(), StringName("Attack%d" % (combo + 1)), "light %d phase %d -> Attack%d" % [combo, phase, combo + 1])
-	unit.set_combat_state(S.WINDUP, FakeUnit.AttackKind.HEAVY)
-	unit.state_progress = 0.5
+	unit.set_combat_state(S.WINDUP, Unit.AttackKind.HEAVY)
+	unit.combat.state_progress = 0.5
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"HeavyCharge", "heavy windup -> HeavyCharge")
-	unit.state_progress = 1.0
+	unit.combat.state_progress = 1.0
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"HeavyHold", "heavy charged -> HeavyHold")
-	unit.set_combat_state(S.ACTIVE, FakeUnit.AttackKind.HEAVY)
+	unit.set_combat_state(S.ACTIVE, Unit.AttackKind.HEAVY)
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"HeavyStrike", "heavy active -> HeavyStrike")
-	unit.set_combat_state(S.RECOVERY, FakeUnit.AttackKind.HEAVY)
+	unit.set_combat_state(S.RECOVERY, Unit.AttackKind.HEAVY)
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"HeavyStrike", "heavy recovery -> HeavyStrike")
 	unit.set_combat_state(S.BLOCKING)
@@ -458,7 +455,7 @@ func test_combat_states_lead_to_the_expected_animation() -> bool:
 	check_eq(visual.current_state(), &"Block", "block impact stays on Block (the shield shakes)")
 	# Dodges: contract directions have forward = +y (x right); no direction means backwards.
 	for case: Array in [[Vector2(0, 1), &"DodgeForward"], [Vector2(0, -1), &"DodgeBack"], [Vector2(-1, 0), &"DodgeLeft"], [Vector2(1, 0), &"DodgeRight"], [Vector2.ZERO, &"DodgeBack"]]:
-		unit.set_combat_state(S.DODGING, FakeUnit.AttackKind.LIGHT, 0, case[0])
+		unit.set_combat_state(S.DODGING, Unit.AttackKind.LIGHT, 0, case[0])
 		_ticks(unit, SETTLE)
 		check_eq(visual.current_state(), case[1], "dodge %s -> %s" % [case[0], case[1]])
 	unit.set_combat_state(S.STAGGERED)
@@ -477,15 +474,15 @@ func test_locomotion_air_and_reactions() -> bool:
 	var visual: UnitVisual = pair[1]
 	_ticks(unit, 2)
 	unit.velocity = Vector3(0, 0, -5.8)
-	unit.is_sprinting = true
+	unit.locomotion.is_sprinting = true
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"Sprint", "fast movement -> Sprint")
-	unit.is_sprinting = false
+	unit.locomotion.is_sprinting = false
 	unit.velocity = Vector3(1.5, 0, 0)
-	unit.is_crouching = true
+	unit.locomotion.is_crouching = true
 	_ticks(unit, SETTLE)
 	check_eq(visual.current_state(), &"Crouch", "crouched -> Crouch")
-	unit.is_crouching = false
+	unit.locomotion.is_crouching = false
 	unit.velocity = Vector3.ZERO
 	unit.airborne = true
 	unit.jumped.emit()
@@ -538,21 +535,21 @@ func test_attack_clip_time_follows_state_progress_and_markers() -> bool:
 	var windup_end: float = clip.get_marker_time(&"windup_end")
 	var active_end: float = clip.get_marker_time(&"active_end")
 	var playback := visual.get_animation_tree().get("parameters/playback") as AnimationNodeStateMachinePlayback
-	unit.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
+	unit.set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
 	var previous: float = -1.0
 	for progress: float in [0.25, 0.5, 0.75, 1.0]:
-		unit.state_progress = progress
+		unit.combat.state_progress = progress
 		_ticks(unit, SETTLE)
 		var position: float = playback.get_current_play_position()
 		check(absf(position - windup_end * progress) < 0.04, "windup progress %.2f plays clip time %.3f (got %.3f)" % [progress, windup_end * progress, position])
 		check(position > previous, "clip time advances with progress")
 		previous = position
-	unit.set_combat_state(S.ACTIVE, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 1.0
+	unit.set_combat_state(S.ACTIVE, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 1.0
 	_ticks(unit, SETTLE)
 	check(absf(playback.get_current_play_position() - active_end) < 0.04, "end of ACTIVE plays the active_end marker (%.3f vs %.3f)" % [playback.get_current_play_position(), active_end])
-	unit.set_combat_state(S.RECOVERY, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 0.5
+	unit.set_combat_state(S.RECOVERY, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 0.5
 	_ticks(unit, SETTLE)
 	var expected: float = lerpf(active_end, clip.length, 0.5)
 	check(absf(playback.get_current_play_position() - expected) < 0.05, "recovery progress 0.5 plays clip time %.3f (got %.3f)" % [expected, playback.get_current_play_position()])
@@ -564,15 +561,15 @@ func test_blade_is_in_front_during_every_active_phase() -> bool:
 	var pair: Array = _spawn(Vector3(0, 0, 0))
 	var unit: FakeUnit = pair[0]
 	var visual: UnitVisual = pair[1]
-	for attack: Array in [["light 1", FakeUnit.AttackKind.LIGHT, 0], ["light 2", FakeUnit.AttackKind.LIGHT, 1], ["light 3", FakeUnit.AttackKind.LIGHT, 2], ["heavy", FakeUnit.AttackKind.HEAVY, 0]]:
+	for attack: Array in [["light 1", Unit.AttackKind.LIGHT, 0], ["light 2", Unit.AttackKind.LIGHT, 1], ["light 3", Unit.AttackKind.LIGHT, 2], ["heavy", Unit.AttackKind.HEAVY, 0]]:
 		unit.set_combat_state(S.WINDUP, attack[1], attack[2])
-		unit.state_progress = 1.0
+		unit.combat.state_progress = 1.0
 		_ticks(unit, SETTLE)
 		unit.set_combat_state(S.ACTIVE, attack[1], attack[2])
 		var deepest: float = 0.0
 		var widest: float = 0.0
 		for step in 6:
-			unit.state_progress = float(step + 1) / 6.0
+			unit.combat.state_progress = float(step + 1) / 6.0
 			unit.simulate_tick()
 			var tip: Vector3 = visual.weapon_trace_points()[1].global_position
 			deepest = maxf(deepest, -tip.z)
@@ -591,17 +588,17 @@ func test_blade_samples_lie_between_the_ticks() -> bool:
 	var pair: Array = _spawn()
 	var unit: FakeUnit = pair[0]
 	var visual: UnitVisual = pair[1]
-	unit.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 1.0
+	unit.set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 1.0
 	_ticks(unit, SETTLE)
 	unit.simulate_tick()
 	check(visual.weapon_blade_samples(3).is_empty(), "no samples outside ACTIVE")
-	unit.set_combat_state(S.ACTIVE, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 1.0 / 6.0
+	unit.set_combat_state(S.ACTIVE, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 1.0 / 6.0
 	unit.simulate_tick()
 	var before_guard: Vector3 = visual.weapon_trace_points()[0].global_position
 	var before_tip: Vector3 = visual.weapon_trace_points()[1].global_position
-	unit.state_progress = 3.0 / 6.0
+	unit.combat.state_progress = 3.0 / 6.0
 	unit.simulate_tick()
 	var after_tip: Vector3 = visual.weapon_trace_points()[1].global_position
 	var travelled: float = before_tip.distance_to(after_tip)
@@ -632,13 +629,13 @@ func test_blade_samples_follow_the_unit_when_it_moves() -> bool:
 	var pair: Array = _spawn()
 	var unit: FakeUnit = pair[0]
 	var visual: UnitVisual = pair[1]
-	unit.set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 1.0
+	unit.set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 1.0
 	_ticks(unit, SETTLE)
-	unit.set_combat_state(S.ACTIVE, FakeUnit.AttackKind.LIGHT, 0)
-	unit.state_progress = 1.0 / 6.0
+	unit.set_combat_state(S.ACTIVE, Unit.AttackKind.LIGHT, 0)
+	unit.combat.state_progress = 1.0 / 6.0
 	unit.simulate_tick()
-	unit.state_progress = 1.0 / 6.0 + 0.01 # the pose almost stays, the unit moves
+	unit.combat.state_progress = 1.0 / 6.0 + 0.01 # the pose almost stays, the unit moves
 	unit.position += Vector3(0.0, 0.0, -0.6)
 	unit.simulate_tick()
 	var samples: PackedVector3Array = visual.weapon_blade_samples(3)
@@ -703,7 +700,7 @@ func test_shield_is_raised_while_blocking_and_shakes_on_impact() -> bool:
 	unit.set_combat_state(S.BLOCKING)
 	var raised: Array[float] = []
 	for tick in 6:
-		unit.state_progress = float(tick + 1) / 6.0
+		unit.combat.state_progress = float(tick + 1) / 6.0
 		unit.simulate_tick()
 		raised.append(-visual.get_socket(&"shield_l").global_position.z)
 	_ticks(unit, 6)
@@ -717,20 +714,20 @@ func test_shield_is_raised_while_blocking_and_shakes_on_impact() -> bool:
 	check(absf(param - 1.0) < 0.01, "the raise blend is fully up once raised (%.2f)" % param)
 	# Impact: the shield jerks, then settles back where the guard is.
 	unit.set_combat_state(S.BLOCK_IMPACT)
-	unit.state_progress = 1.0 / 8.0
+	unit.combat.state_progress = 1.0 / 8.0
 	unit.simulate_tick()
 	var shaken: Vector3 = visual.get_socket(&"shield_l").global_position
 	check(shaken.distance_to(hold) > 0.03, "the shield jerks on impact (%.3f m)" % shaken.distance_to(hold))
 	check(unit.get_node("Visual/Pivot").position.length() > 0.005, "the body recoils on impact")
 	var before_state: StringName = visual.current_state()
-	unit.state_progress = 1.0
+	unit.combat.state_progress = 1.0
 	_ticks(unit, 1)
 	var settled: Vector3 = visual.get_socket(&"shield_l").global_position
 	check(settled.distance_to(hold) < 0.02, "the shield is back at the end of the impact (%.3f m)" % settled.distance_to(hold))
 	check_eq(visual.current_state(), before_state, "the pose stays on Block during the impact")
 	# Back to blocking, then down.
 	unit.set_combat_state(S.BLOCKING)
-	unit.state_progress = 1.0
+	unit.combat.state_progress = 1.0
 	_ticks(unit, 3)
 	unit.set_combat_state(S.IDLE)
 	_ticks(unit, 30)
@@ -746,11 +743,11 @@ func test_dodge_and_stun_follow_state_progress() -> bool:
 	var library := load(LIBRARY_PATH) as AnimationLibrary
 	var playback := visual.get_animation_tree().get("parameters/playback") as AnimationNodeStateMachinePlayback
 	for case: Array in [[Vector2(0, 1), "dodge_fwd"], [Vector2(0, -1), "dodge_back"], [Vector2(1, 0), "dodge_side"]]:
-		unit.set_combat_state(S.DODGING, FakeUnit.AttackKind.LIGHT, 0, case[0])
+		unit.set_combat_state(S.DODGING, Unit.AttackKind.LIGHT, 0, case[0])
 		var length: float = library.get_animation(case[1]).length
 		var previous: float = -1.0
 		for progress: float in [0.25, 0.5, 0.75, 1.0]:
-			unit.state_progress = progress
+			unit.combat.state_progress = progress
 			_ticks(unit, SETTLE)
 			var position: float = playback.get_current_play_position()
 			check(absf(position - length * minf(progress, 0.99)) < 0.04, "dodge %s at progress %.2f plays %.3f s (got %.3f)" % [case[0], progress, length * progress, position])
@@ -759,8 +756,8 @@ func test_dodge_and_stun_follow_state_progress() -> bool:
 		unit.set_combat_state(S.IDLE)
 		_ticks(unit, 20)
 	# Sideways dodge turns the pelvis towards the step, forward dodge does not.
-	unit.set_combat_state(S.DODGING, FakeUnit.AttackKind.LIGHT, 0, Vector2(1, 0))
-	unit.state_progress = 0.5
+	unit.set_combat_state(S.DODGING, Unit.AttackKind.LIGHT, 0, Vector2(1, 0))
+	unit.combat.state_progress = 0.5
 	_ticks(unit, 20)
 	check(absf(visual._twist_value) > 0.5, "a side dodge twists the pelvis (%.2f rad)" % visual._twist_value)
 	check(absf(visual.get_node("Pivot").rotation.z) > 0.05, "a side dodge leans the body (%.2f rad)" % visual.get_node("Pivot").rotation.z)
@@ -770,7 +767,7 @@ func test_dodge_and_stun_follow_state_progress() -> bool:
 	# Stunned: clip time follows the stagger duration.
 	var stun_length: float = library.get_animation("stunned").length
 	unit.set_combat_state(S.STAGGERED)
-	unit.state_progress = 0.5
+	unit.combat.state_progress = 0.5
 	_ticks(unit, SETTLE)
 	check(absf(playback.get_current_play_position() - stun_length * 0.5) < 0.05, "stun at progress 0.5 plays %.3f s (got %.3f)" % [stun_length * 0.5, playback.get_current_play_position()])
 	await _despawn(pair)
@@ -787,7 +784,7 @@ func test_animation_lod_staggers_and_freezes() -> bool:
 	_ticks(unit, 2)
 	visual.set_animation_lod(1)
 	unit.set_combat_state(S.STAGGERED)
-	unit.state_progress = 0.5
+	unit.combat.state_progress = 0.5
 	_ticks(unit, 12)
 	check_eq(visual.current_state(), &"Stunned", "LOD 1 still follows the unit")
 	# LOD 1 is evaluated one tick in `lod_manual_interval_ticks`, staggered by unit id.
@@ -795,7 +792,7 @@ func test_animation_lod_staggers_and_freezes() -> bool:
 	var evaluated: int = 0
 	for tick in interval * 4:
 		var before: float = visual.get_skeleton().get_bone_pose_rotation(visual.get_skeleton().find_bone("RightUpperArm")).x
-		unit.state_progress = fmod(unit.state_progress + 0.07, 1.0)
+		unit.combat.state_progress = fmod(unit.state_progress + 0.07, 1.0)
 		unit.simulate_tick()
 		var after: float = visual.get_skeleton().get_bone_pose_rotation(visual.get_skeleton().find_bone("RightUpperArm")).x
 		if absf(after - before) > 0.00001:
@@ -878,7 +875,7 @@ func test_fatal_blow_direction_survives_the_signal_order() -> bool:
 	var pair: Array = _spawn(Vector3(0, 0.02, 0))
 	var unit: FakeUnit = pair[0]
 	var visual: UnitVisual = pair[1]
-	var attacker := Node3D.new()
+	var attacker := FakeUnit.new()
 	_world.add_child(attacker)
 	attacker.position = Vector3(0, 0, -1)
 	unit.set_combat_state(S.DEAD)
@@ -902,7 +899,7 @@ func test_death_cuts_the_zones_and_reset_visual_restores_the_unit() -> bool:
 	var rival: Array = _spawn(Vector3(0, 0, -2), PI, 2)
 	var unit: FakeUnit = pair[0]
 	var visual: UnitVisual = pair[1]
-	(rival[0] as FakeUnit).set_combat_state(S.WINDUP, FakeUnit.AttackKind.LIGHT, 0)
+	(rival[0] as FakeUnit).set_combat_state(S.WINDUP, Unit.AttackKind.LIGHT, 0)
 	_ticks(rival[0], 2)
 	_ticks(unit, 3)
 	check_eq((visual.hit_zones().nodes[0] as Area3D).collision_layer, 8, "zones are on next to a swing")

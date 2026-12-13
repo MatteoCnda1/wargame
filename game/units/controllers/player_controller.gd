@@ -35,6 +35,14 @@ func on_detached(_unit: Unit) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+## Back on its feet with a new facing: the mouse angles start from it, and a button held at the time
+## of death is not a press.
+func on_respawn(unit: Unit) -> void:
+	_yaw = unit.look_yaw
+	_pitch = unit.look_pitch
+	_attack_down = false
+
+
 func is_local_player() -> bool:
 	return true
 

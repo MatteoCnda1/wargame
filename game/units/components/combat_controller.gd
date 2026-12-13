@@ -51,6 +51,8 @@ var _warned_no_trace: bool = false
 
 # Scratch objects of the trace, reused every tick.
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+## Attacker to impact point, against the scenery only (walls, trees, terrain).
+var _scenery_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _candidates: Dictionary = {}
 var _ray_order: int = 0
 
@@ -66,6 +68,8 @@ func setup(owner_unit: Unit) -> void:
 	_query.collide_with_areas = true
 	_query.collide_with_bodies = false
 	_query.hit_from_inside = true
+	_scenery_query.collide_with_areas = false
+	_scenery_query.collide_with_bodies = true
 
 
 func reset() -> void:
@@ -117,6 +121,9 @@ func tick(cmd: UnitCommand) -> void:
 		_apply_reaction()
 	else:
 		state_ticks += 1
+	if unit.equipment.weapon == null and (state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE \
+			or state == Unit.CombatState.RECOVERY):
+		_drop_swing() # the weapon went away in mid-swing (dropped, taken): there is nothing left to swing
 	if state == Unit.CombatState.ACTIVE:
 		_trace_weapon()
 	_register_inputs(cmd)
@@ -124,12 +131,20 @@ func tick(cmd: UnitCommand) -> void:
 	_update_progress()
 
 
+## The unit lost its weapon during a swing: the swing ends, the combo is forgotten, the unit is idle.
+func _drop_swing() -> void:
+	_clear_combo()
+	_pending_attack_age = -1
+	_swing_valid = false
+	_cur_valid = false
+	_set_state(Unit.CombatState.IDLE)
+
+
 func _apply_reaction() -> void:
+	# A reaction is only set by receive_hit(), at the end of a round, and the victim's state does not
+	# change before its next own tick: a BLOCK_IMPACT is always applied while the shield is still up.
 	var reaction := _reaction as Unit.CombatState
 	_reaction = -1
-	if reaction == Unit.CombatState.BLOCK_IMPACT and not is_blocking():
-		state_ticks += 1 # the shield went down in the meantime: nothing to absorb
-		return
 	_set_state(reaction)
 
 
@@ -436,8 +451,26 @@ func _sweep() -> void:
 	for id: int in ids:
 		var candidate: Array = _candidates[id]
 		var hitbox: Hitbox = candidate[2]
+		if _scenery_between(space, candidate[3] as Vector3):
+			# The blade went through a wall or a trunk to get there: no blow. The target stays
+			# hittable for the rest of the swing, should the blade find a way round.
+			continue
 		_hit_set[id] = true
 		_queue_hit(hitbox, candidate[3] as Vector3, motion)
+
+
+## True when scenery lies between the attacker's shoulders and the point the blade touched.
+func _scenery_between(space: PhysicsDirectSpaceState3D, point: Vector3) -> bool:
+	if rules.scenery_mask == 0:
+		return false
+	var from := unit.global_position + Vector3.UP * rules.scenery_ray_height
+	var back := from - point
+	var length := back.length()
+	_scenery_query.from = from
+	# Stops a little before the point (DamageRules.scenery_ray_margin); a point closer than that is not blocked.
+	_scenery_query.to = point + back * (minf(rules.scenery_ray_margin, length) / length) if length > 0.0001 else point
+	_scenery_query.collision_mask = rules.scenery_mask
+	return not space.intersect_ray(_scenery_query).is_empty()
 
 
 ## A blade between two poses: the guard slides, the blade direction turns along the shortest arc.
@@ -538,6 +571,7 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 	info.blocked = result.blocked
 	info.attack_kind = kind
 	info.combo_index = combo
+	info.friendly = attacker != null and attacker.army_id == unit.army_id
 
 	if result.blocked:
 		unit.stamina.consume(result.block_stamina_cost * unit.equipment.stamina_cost_mult())

@@ -17,4 +17,6 @@ shoulder_shrink_speed = 12.0
 shoulder_return_speed = 4.0
 first_person_fov = 85.0
 fallback_eye_height = 1.6
+near_plane = 0.05
+far_plane = 4000.0
 use_live_look = true

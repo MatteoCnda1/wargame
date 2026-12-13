@@ -17,6 +17,12 @@ const HUD_TEXT_DISTANCE: float = 2.5
 const WORLD_TEXT_STACK: float = 0.22
 
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
+## The first person guards F10 switches between: the shield up in front of the face (default), or its
+## upper edge just under the eyes, to look over the rim.
+const FIRST_PERSON_VIEWS: Array[String] = [
+	"res://game/data/visual/first_person_view.tres",
+	"res://game/data/visual/first_person_view_edge.tres",
+]
 
 @export var demo: bool = false
 ## The opponent starts under AI control (F8 switches to the training dummy).
@@ -31,6 +37,7 @@ const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 @onready var rig: UnitCameraRig = $CameraRig
 
 var _armor_index: int = 0
+var _view_index: int = 0
 var _dummy_dead_ticks: int = 0
 var _dummy_spawn: Transform3D
 var _player_dead_ticks: int = 0
@@ -53,6 +60,7 @@ func world_labels() -> Array[Label3D]:
 
 
 func _ready() -> void:
+	CombatResolver.new_game() # a duel is a new game: the global tick starts again from zero
 	_dummy_spawn = dummy.global_transform
 	_player_spawn = player.global_transform
 	rig.set_target(player)
@@ -121,12 +129,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if controller != null:
 			controller.block = not controller.block
 			print("Dummy blocks: ", controller.block)
+	elif key.keycode == KEY_F10:
+		set_first_person_view((_view_index + 1) % FIRST_PERSON_VIEWS.size())
 	elif key.keycode == KEY_F8 and _ai_controller != null:
 		_set_opponent_ai(dummy.controller != _ai_controller)
 	elif key.keycode == KEY_F9 and _ai_controller != null:
 		ai_difficulty = (ai_difficulty + 1) % DIFFICULTIES.size()
 		_ai_controller.set_difficulty(_load_difficulty(ai_difficulty))
 		print("AI difficulty: ", DIFFICULTIES[ai_difficulty])
+
+
+## Puts the first person guard number `index` of FIRST_PERSON_VIEWS on the player's unit.
+func set_first_person_view(index: int) -> void:
+	_view_index = clampi(index, 0, FIRST_PERSON_VIEWS.size() - 1)
+	var visual := player.visual as UnitVisual
+	if visual != null:
+		visual.first_person_view = load(FIRST_PERSON_VIEWS[_view_index]) as FirstPersonView
+	print("First person guard: ", FIRST_PERSON_VIEWS[_view_index].get_file())
 
 
 ## Damage numbers (presentation only: reacts to the hit signal). Far from the camera they float in

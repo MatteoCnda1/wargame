@@ -12,3 +12,6 @@ block_break_stagger_ticks = 60
 trace_substeps = 4
 trace_points_per_blade = 5
 trace_max_targets_per_ray = 4
+scenery_mask = 3
+scenery_ray_height = 1.3
+scenery_ray_margin = 0.05

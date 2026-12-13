@@ -32,6 +32,12 @@ extends Resource
 ## Used when the visual has no `head` socket (metres above the unit's origin).
 @export var fallback_eye_height: float = 1.6
 
+@export_group("Clipping planes")
+## Near and far plane of the camera (metres), for both views. Near is small so that the shield and the
+## sword held in front of the eyes are not cut; far covers the whole map.
+@export var near_plane: float = 0.05
+@export var far_plane: float = 4000.0
+
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.
 @export var use_live_look: bool = true

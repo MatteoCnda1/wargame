@@ -23,3 +23,15 @@ func check_eq(actual: Variant, expected: Variant, label: String) -> void:
 	else:
 		failed += 1
 		push_error("FAIL %s: expected %s, got %s" % [label, expected, actual])
+
+
+## Awaits frames until `condition` holds, or `timeout_sec` of real time have gone by. Returns whether it held.
+## For what depends on elapsed time (a timer, a decay): a fixed wait is too short on a loaded machine and
+## a fixed frame count means a different time on a fast one; a condition with a generous cap is neither.
+func wait_until(condition: Callable, timeout_sec: float = 5.0) -> bool:
+	var deadline: int = Time.get_ticks_msec() + int(timeout_sec * 1000.0)
+	while not condition.call():
+		if Time.get_ticks_msec() > deadline:
+			return false
+		await tree.process_frame
+	return true

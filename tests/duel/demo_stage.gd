@@ -11,6 +11,7 @@ var _tick: int = 0
 
 
 func _ready() -> void:
+	CombatResolver.new_game() # a demo is a new game: the global tick starts again from zero
 	_build_environment()
 	camera = Camera3D.new()
 	camera.fov = 55.0

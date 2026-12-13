@@ -24,8 +24,6 @@ extends Resource
 @export var walk_ring_speed: float = 1.7
 @export var run_ring_speed: float = 4.2
 @export var crouch_ring_speed: float = 1.6
-## Above this horizontal speed (m/s) the unit is drawn sprinting, for a unit without `is_sprinting`.
-@export var sprint_speed_threshold: float = 5.0
 @export var min_time_scale: float = 0.6
 @export var max_time_scale: float = 1.6
 ## The crouch clip is slow: the unit's crouch speed needs a faster playback.
@@ -95,6 +93,8 @@ extends Resource
 ## A ragdoll slower than `ragdoll_rest_speed` (m/s) for this long is frozen where it lies...
 @export var ragdoll_freeze_after: float = 6.0
 @export var ragdoll_rest_speed: float = 0.15
+## The rest speed of a ragdoll is checked every this many ticks (it is the costly part of watching it).
+@export var ragdoll_rest_check_ticks: int = 6
 ## ...and any ragdoll is frozen after this long.
 @export var ragdoll_max_time: float = 14.0
 ## Extra time after the death clip ends before the corpse stops being evaluated.
@@ -144,3 +144,16 @@ extends Resource
 ## The sword and the shield of the player in first person.
 @export var own_gear_fade_min_distance: float = 0.12
 @export var own_gear_fade_max_distance: float = 0.25
+## First person: the shield is drawn over the world, like the weapon of a first person shooter. At contact
+## the opponent's head, shoulder or blade reaches the plane of the shield (0.37 m from the eyes when it is
+## raised): without this the shield is cut by them and they show through its face.
+@export var own_shield_overdraw: bool = true
+## Draw order of the overdrawn shield (boss, face, rim in that order, one more each): above everything else.
+@export var own_shield_render_priority: int = 100
+## The overdrawn shield ignores the lights. The player sees its back, which the sun and the shadow of the
+## player's own body light or leave dark depending on where he looks: the disc went from brown to almost
+## black from one second to the next. Unshaded, its tint is the same in every direction.
+@export var own_shield_unshaded: bool = true
+## Multiplies the colour of the unshaded shield (an unshaded surface does not get the ambient and sun light
+## that made the lit one lighter).
+@export_range(0.5, 3.0, 0.05) var own_shield_brightness: float = 1.4

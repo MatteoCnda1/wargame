@@ -10,7 +10,9 @@ extends UnitController
 ## fight, tick for tick.
 ##
 ## The target is the nearest living unit of another army among the siblings of the unit, or the
-## unit given to set_target().
+## unit given to set_target(). Positions of other units are read from their snapshot (`Unit.seen()`)
+## and ties between equally distant targets go to the lowest `unit_id`: the choice never depends on the
+## order of the units in the scene tree or in the physics loop.
 
 const DEFAULT_DIFFICULTY: String = "res://game/data/ai/duel_ai_normal.tres"
 
@@ -137,18 +139,20 @@ func _acquire_target(unit: Unit, tick: int) -> void:
 		return
 	var best: Unit = null
 	var best_distance := INF
+	var origin := unit.global_position
 	if target != null and is_instance_valid(target) and not target.is_dead:
 		best = target
-		best_distance = unit.global_position.distance_to(target.global_position)
+		best_distance = origin.distance_to(target.seen().position)
 	var parent := unit.get_parent()
 	if parent != null:
 		for node: Node in parent.get_children():
 			var other := node as Unit
 			if other == null or other == unit or other == target or other.is_dead or other.army_id == unit.army_id:
 				continue
-			var distance := unit.global_position.distance_to(other.global_position)
+			var distance := origin.distance_to(other.seen().position)
 			# A new target must be clearly closer than the current one (no flip-flop between two).
-			if distance + (difficulty.target_switch_margin if best == target and best != null else 0.0) < best_distance:
+			var margin := difficulty.target_switch_margin if best == target and best != null else 0.0
+			if distance + margin < best_distance or (best != null and best != target and distance == best_distance and other.unit_id < best.unit_id):
 				best = other
 				best_distance = distance
 	if best != target:

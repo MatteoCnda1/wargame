@@ -11,6 +11,8 @@ enum AttackKind { LIGHT, HEAVY }
 enum Zone { HEAD, TORSO, ARMS, LEGS }
 enum DamageType { SLASH, BLUNT, PIERCE }
 
+## Physics layer 3 `units` (value 4): the capsule of a living unit. A corpse leaves it (collision_layer 0).
+const COLLISION_LAYER: int = 4
 const TICK_RATE: int = 60
 const TICK_DELTA: float = 1.0 / 60.0
 
@@ -62,6 +64,13 @@ var is_settled: bool = false
 
 var _dead_ticks: int = 0
 var _idle_command: UnitCommand = UnitCommand.new()
+## What the other units see of this one (see seen()): the state published at the end of this unit's
+## latest tick, and the one before it. False until the first tick (and again after respawn()).
+var _snap_now: UnitSnapshot = UnitSnapshot.new()
+var _snap_before: UnitSnapshot = UnitSnapshot.new()
+var _snap_ticked: bool = false
+## The game (CombatResolver.game_epoch) in which `_snap_ticked` was set: a new game makes every unit "not ticked yet" again.
+var _snap_epoch: int = 0
 
 @onready var locomotion: UnitLocomotion = $Locomotion
 @onready var health: UnitHealth = $Health
@@ -69,7 +78,7 @@ var _idle_command: UnitCommand = UnitCommand.new()
 @onready var equipment: UnitEquipment = $Equipment
 @onready var combat: UnitCombat = $CombatController
 @onready var hitboxes: UnitHitboxes = $Hitboxes
-@onready var visual: Node3D = $Visual
+@onready var visual: Node3D = get_node_or_null("Visual") as Node3D
 
 # Micro-profiling of the tick, enabled by benches only.
 static var profiling: bool = false
@@ -87,7 +96,7 @@ func _ready() -> void:
 	stamina.setup(self)
 	combat.setup(self)
 	hitboxes.setup(self)
-	if visual.has_method("bind_unit"):
+	if visual != null and visual.has_method("bind_unit"):
 		visual.call("bind_unit", self)
 	hitboxes.collect()
 	for child: Node in get_children():
@@ -182,6 +191,10 @@ var stamina_value: float:
 func simulate_tick() -> void:
 	var started_usec := Time.get_ticks_usec() if profiling else 0
 	CombatResolver.begin_unit_tick(self)
+	if not _has_ticked():
+		_snap_ticked = true
+		_snap_epoch = CombatResolver.game_epoch
+		_snap_now.take(self, CombatResolver.tick - 1) # as it was before its first tick
 	if combat.state == CombatState.DEAD:
 		_tick_dead()
 	else:
@@ -193,13 +206,43 @@ func simulate_tick() -> void:
 		combat.tick(cmd)
 		locomotion.tick(cmd)
 		stamina.tick()
-		if visual.has_method("advance_pose"):
+		if visual != null and visual.has_method("advance_pose"):
 			visual.call("advance_pose")
 		combat.capture_blade()
+	_publish_snapshot()
 	sim_tick += 1
 	if profiling:
 		profile_usec += Time.get_ticks_usec() - started_usec
 		profile_ticks += 1
+
+
+## The unit as the others may see it: its state at the end of the latest round that closed before the
+## current one (the end of the previous round, for a unit that ticks every round). Identical for every
+## reader, whether this unit has already ticked in the current round or not: nobody sees a neighbour
+## one tick fresher because of the processing order (docs/TECH.md 5.3). A unit that has not ticked yet is
+## read live (nothing changes it before its first tick).
+func seen() -> UnitSnapshot:
+	if not _has_ticked():
+		_snap_before.take(self, CombatResolver.tick - 1)
+		return _snap_before
+	if _snap_now.round_index < CombatResolver.tick:
+		return _snap_now
+	return _snap_before
+
+
+## Whether this unit has ticked in the current game (`CombatResolver.new_game()` starts a new one).
+func _has_ticked() -> bool:
+	return _snap_ticked and _snap_epoch == CombatResolver.game_epoch
+
+
+## Publishes the state of this tick. The first publication of a round pushes the previous one back.
+func _publish_snapshot() -> void:
+	var round_now := CombatResolver.tick
+	if _snap_now.round_index != round_now:
+		var older := _snap_before
+		_snap_before = _snap_now
+		_snap_now = older
+	_snap_now.take(self, round_now)
 
 
 ## A corpse falls to the ground and plays its fall; once it has lain down (`corpse_settle_ticks`,
@@ -208,7 +251,7 @@ func simulate_tick() -> void:
 func _tick_dead() -> void:
 	_dead_ticks += 1
 	locomotion.tick(_idle_command)
-	if visual.has_method("advance_pose"):
+	if visual != null and visual.has_method("advance_pose"):
 		visual.call("advance_pose")
 	if _dead_ticks >= stats.corpse_settle_ticks and is_on_floor() and velocity.length_squared() < 0.0001:
 		is_settled = true
@@ -281,17 +324,20 @@ func respawn(at: Transform3D) -> void:
 	global_transform = at
 	look_yaw = rotation.y
 	look_pitch = 0.0
-	collision_layer = 4
+	collision_layer = COLLISION_LAYER
 	_dead_ticks = 0
 	is_settled = false
 	set_physics_process(auto_tick)
 	health.reset()
 	stamina.reset()
 	combat.reset()
+	_snap_ticked = false
 	UnitThreats.set_threat(self, false)
 	locomotion.reset()
 	hitboxes.set_enabled(true)
-	if visual.has_method("reset_visual"):
+	if controller != null:
+		controller.on_respawn(self)
+	if visual != null and visual.has_method("reset_visual"):
 		visual.call("reset_visual")
 
 

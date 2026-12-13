@@ -142,7 +142,7 @@ func test_the_same_duel_stepped_by_hand_matches_itself() -> bool:
 		fighter.free()
 		opponent.free()
 	check_eq(runs[0], runs[1], "two hand-stepped duels give exactly the same log")
-	var hit_count := (runs[0] as Array).filter(func(entry: Array) -> bool: return entry.size() == 11).size()
+	var hit_count := (runs[0] as Array).filter(func(entry: Array) -> bool: return entry.size() == HitInfo.new().to_array().size()).size()
 	check(hit_count >= 2, "and something actually happened (%d hits)" % hit_count)
 	return true
 

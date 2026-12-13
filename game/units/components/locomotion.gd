@@ -88,6 +88,12 @@ func tick(cmd: UnitCommand) -> void:
 	_after_move(vertical)
 
 
+## Floor contact after the last move: what the animation reads (the test stand-in of the unit
+## overrides it, `CharacterBody3D.is_on_floor()` cannot be overridden).
+func on_floor() -> bool:
+	return unit.is_on_floor()
+
+
 ## No ground contact for more than the grace period: attack and dodge wait for the landing.
 func is_airborne() -> bool:
 	return _jumping or _air_ticks > unit.stats.airborne_grace_ticks

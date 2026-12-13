@@ -10,14 +10,11 @@ extends RefCounted
 ## switched on and kept up to date while someone close is winding up or swinging a weapon
 ## (UnitVisual decides). Switched off, a zone is on no collision layer.
 
-const LAYER_HITBOXES: int = 8
-
-var nodes: Array[Node3D] = []
+var nodes: Array[Hitbox] = []
 var active: bool = false
 
 var _skeleton: Skeleton3D
 var _bones: PackedInt32Array = PackedInt32Array()
-var _zone_by_bone: Dictionary = {}
 
 
 ## Bone name -> zone (Unit.Zone value) for a zone table.
@@ -29,7 +26,7 @@ static func zone_by_bone(zones: Array[HitZoneData]) -> Dictionary:
 
 
 ## Builds the zones under `skeleton`. `unit` is stored on every zone (the simulation overwrites it).
-func build(skeleton: Skeleton3D, zones: Array[HitZoneData], unit: Object = null) -> void:
+func build(skeleton: Skeleton3D, zones: Array[HitZoneData], unit: Unit = null) -> void:
 	_skeleton = skeleton
 	for data: HitZoneData in zones:
 		var bone: int = skeleton.find_bone(String(data.bone))
@@ -38,8 +35,8 @@ func build(skeleton: Skeleton3D, zones: Array[HitZoneData], unit: Object = null)
 			continue
 		var area := Hitbox.new()
 		area.name = "HZ_%s" % data.bone
-		area.set(&"zone", data.zone)
-		area.set(&"unit", unit) # a stand-in of the unit (tests) is not a `Unit`: the zone then has none
+		area.zone = data.zone
+		area.unit = unit
 		area.set_meta(&"bone", data.bone)
 		area.collision_layer = 0 # off until a threat is close
 		var collision := CollisionShape3D.new()
@@ -64,12 +61,7 @@ func build(skeleton: Skeleton3D, zones: Array[HitZoneData], unit: Object = null)
 		skeleton.add_child(area)
 		nodes.append(area)
 		_bones.append(bone)
-		_zone_by_bone[String(data.bone)] = data.zone
 	update()
-
-
-func zone_table() -> Dictionary:
-	return _zone_by_bone.duplicate()
 
 
 ## Puts every zone on its bone (call once per tick while `active`).
@@ -84,16 +76,7 @@ func set_active(on: bool, force: bool = false) -> void:
 	if on == active and not force:
 		return
 	active = on
-	for node: Node3D in nodes:
-		if node.has_method(&"set_active"):
-			node.call(&"set_active", on)
-		else:
-			(node as CollisionObject3D).collision_layer = LAYER_HITBOXES if on else 0
+	for node: Hitbox in nodes:
+		node.set_active(on)
 	if on:
 		update()
-
-
-## Pushes the new transforms to the physics server now (the engine does it at the end of the frame).
-func flush() -> void:
-	for node: Node3D in nodes:
-		node.force_update_transform()

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Micro-bench of the combat sounds with 150 units (not a blocking test).
-##   godot --headless --path . --script res://tests/bench/audio_bench.gd
-## For walking and fighting, 150 greybox units run twice: with their UnitAudio and without. The
+##   godot --headless --path . --script res://tests/bench/audio_bench.gd -- mannequin
+## For walking and fighting, 150 mannequins (the argument names the kind, and only `mannequin` has sound; the output repeats it) run twice: with their UnitAudio and without. The
 ## difference of Unit.simulate_tick is the cost of all the sound handlers and hub requests, per
 ## 60 Hz tick. Headless, Dummy audio driver: nothing is audible, and the mixing thread is not
 ## measured (it runs on the audio thread, and the voice caps bound it: see CombatAudio).
@@ -11,16 +11,26 @@ const WARMUP_TICKS: int = 60
 const MEASURED_TICKS: int = 300
 
 var _root: Node3D
+var _scene: PackedScene
 
 
 func _initialize() -> void:
 	await process_frame
+	_scene = BenchUnitKind.scene_from_args(OS.get_cmdline_user_args())
+	if _scene == null:
+		quit(2)
+		return
+	if _scene != UnitSpawner.UNIT_SCENE:
+		# The greybox unit has no UnitAudio node: the "with sound" run would measure nothing.
+		push_error("The audio bench needs `mannequin`: the greybox unit has no UnitAudio node")
+		quit(2)
+		return
 	var hub := CombatAudio.of(self)
 	await process_frame
 	# MIN_VOICE_AGE=0 shows what the pool did before the protection of young voices (default: the budget's).
 	if OS.get_environment("MIN_VOICE_AGE") != "":
 		hub.budget.min_voice_age = float(OS.get_environment("MIN_VOICE_AGE"))
-	print("Audio bench: %d units, %d measured ticks per run, audio driver %s" % [UNIT_COUNT, MEASURED_TICKS, AudioServer.get_driver_name() if AudioServer.has_method("get_driver_name") else "?"])
+	print("Audio bench: %d %s units, %d measured ticks per run, audio driver %s" % [UNIT_COUNT, BenchUnitKind.name_of(_scene), MEASURED_TICKS, AudioServer.get_driver_name() if AudioServer.has_method("get_driver_name") else "?"])
 	for scenario: String in ["walking", "fighting"]:
 		var without: Dictionary = await _run(scenario, false, hub)
 		var with: Dictionary = await _run(scenario, true, hub)
@@ -60,14 +70,14 @@ func _run(scenario: String, with_audio: bool, hub: CombatAudio) -> Dictionary:
 			var script := ScriptedController.new()
 			for swing: int in 12:
 				script.attack(10 + swing * 40)
-			units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i * 2, 0, script, 0, true, tough))
-			units.append(UnitSpawner.spawn(_root, origin + Vector3(0.0, 0.0, -1.4), PI, 1001 + i * 2, 1, ScriptedController.new().block(0, true), 0, true, tough))
+			units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i * 2, 0, script, 0, true, tough, _scene))
+			units.append(UnitSpawner.spawn(_root, origin + Vector3(0.0, 0.0, -1.4), PI, 1001 + i * 2, 1, ScriptedController.new().block(0, true), 0, true, tough, _scene))
 	else:
 		for i: int in UNIT_COUNT:
 			var origin := Vector3(float(i % 15) * 3.0 - 21.0, 0.0, float(i / 15) * 3.0)
 			var script := ScriptedController.new()
 			script.move(0, Vector2(0.0, 1.0))
-			units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, tough))
+			units.append(UnitSpawner.spawn(_root, origin, 0.0, 1000 + i, i % 2, script, 0, true, tough, _scene))
 	if not with_audio:
 		for unit: Unit in units:
 			var audio := unit.get_node("Audio")

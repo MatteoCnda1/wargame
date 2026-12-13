@@ -38,8 +38,8 @@ func _ready() -> void:
 	add_child(_arm)
 	camera = Camera3D.new()
 	camera.name = "Camera"
-	camera.near = 0.05
-	camera.far = 4000.0
+	camera.near = settings.near_plane
+	camera.far = settings.far_plane
 	_arm.add_child(camera)
 	camera.current = true
 	set_mode(mode)
@@ -160,5 +160,5 @@ func _look_angles() -> Vector2:
 
 
 func _set_first_person(first: bool) -> void:
-	if target != null and is_instance_valid(target) and target.visual.has_method("set_first_person"):
+	if target != null and is_instance_valid(target) and target.visual != null and target.visual.has_method("set_first_person"):
 		target.visual.call("set_first_person", first)
