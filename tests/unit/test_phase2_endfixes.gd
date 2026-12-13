@@ -467,3 +467,45 @@ func test_the_collision_layer_constant_is_the_one_of_the_unit_scenes() -> bool:
 		check_eq(unit.collision_layer, Unit.COLLISION_LAYER, "%s: collision layer is Unit.COLLISION_LAYER" % path)
 		unit.free()
 	return true
+
+
+# --- Scenery ---------------------------------------------------------------------------------------
+
+## Two fighters 1.3 m apart, the first one swinging three times. `wall` is the box standing between
+## them (its size and its offset along the line between them), or null. Returns the blows that landed.
+func _swings_across(wall_size: Vector3, wall_offset: Vector3) -> int:
+	var origin := _origin()
+	var fighter := fx.spawn(origin, 0.0, 2200, ScriptedController.new().attack(2).attack(28).attack(54), 0, _stats(1.0e9))
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 2201, null, 1, _stats(1.0e9))
+	var wall: StaticBody3D = null
+	if wall_size != Vector3.ZERO:
+		wall = StaticBody3D.new()
+		wall.collision_layer = 1
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = wall_size
+		shape.shape = box
+		wall.add_child(shape)
+		wall.position = origin + Vector3(0.0, wall_size.y * 0.5, -0.65) + wall_offset
+		fx.root.add_child(wall)
+		await tree.physics_frame
+		await tree.physics_frame
+	var landed: Array[HitInfo] = []
+	fighter.hit_landed.connect(func(info: HitInfo) -> void: landed.append(info))
+	var units: Array[Unit] = [fighter, target]
+	fx.step(units, 100)
+	fighter.free()
+	target.free()
+	if wall != null:
+		wall.free()
+	return landed.size()
+
+
+func test_a_blade_does_not_cut_through_a_wall() -> bool:
+	var open := await _swings_across(Vector3.ZERO, Vector3.ZERO)
+	check(open >= 2, "with nothing between them the swings land (%d)" % open)
+	var through_wall := await _swings_across(Vector3(4.0, 3.0, 0.2), Vector3.ZERO)
+	check_eq(through_wall, 0, "with a 0.2 m wall between the two fighters, not one blow lands")
+	var beside := await _swings_across(Vector3(0.2, 3.0, 0.2), Vector3(2.0, 0.0, 0.0))
+	check(beside >= 2, "a pillar two metres to the side does not matter (%d)" % beside)
+	return true

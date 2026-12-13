@@ -21,6 +21,11 @@ extends Resource
 @export_range(2, 16) var trace_points_per_blade: int = 5
 ## A single ray can report several units lined up behind each other: at most this many.
 @export_range(1, 16) var trace_max_targets_per_ray: int = 4
+## A blow that reached a hitbox still does not land when scenery stands between the attacker and the
+## impact point: a ray goes from `scenery_ray_height` above the attacker's feet (about its shoulders) to
+## the impact point, against these physics layers (1 world, 2 vegetation).
+@export_flags_3d_physics var scenery_mask: int = 3
+@export_range(0.0, 3.0) var scenery_ray_height: float = 1.3
 
 
 func zone_multiplier(zone: int) -> float:

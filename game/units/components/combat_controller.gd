@@ -51,6 +51,8 @@ var _warned_no_trace: bool = false
 
 # Scratch objects of the trace, reused every tick.
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+## Attacker to impact point, against the scenery only (walls, trees, terrain).
+var _scenery_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _candidates: Dictionary = {}
 var _ray_order: int = 0
 
@@ -66,6 +68,8 @@ func setup(owner_unit: Unit) -> void:
 	_query.collide_with_areas = true
 	_query.collide_with_bodies = false
 	_query.hit_from_inside = true
+	_scenery_query.collide_with_areas = false
+	_scenery_query.collide_with_bodies = true
 
 
 func reset() -> void:
@@ -447,8 +451,22 @@ func _sweep() -> void:
 	for id: int in ids:
 		var candidate: Array = _candidates[id]
 		var hitbox: Hitbox = candidate[2]
+		if _scenery_between(space, candidate[3] as Vector3):
+			# The blade went through a wall or a trunk to get there: no blow. The target stays
+			# hittable for the rest of the swing, should the blade find a way round.
+			continue
 		_hit_set[id] = true
 		_queue_hit(hitbox, candidate[3] as Vector3, motion)
+
+
+## True when scenery lies between the attacker's shoulders and the point the blade touched.
+func _scenery_between(space: PhysicsDirectSpaceState3D, point: Vector3) -> bool:
+	if rules.scenery_mask == 0:
+		return false
+	_scenery_query.from = unit.global_position + Vector3.UP * rules.scenery_ray_height
+	_scenery_query.to = point
+	_scenery_query.collision_mask = rules.scenery_mask
+	return not space.intersect_ray(_scenery_query).is_empty()
 
 
 ## A blade between two poses: the guard slides, the blade direction turns along the shortest arc.
