@@ -4,7 +4,8 @@ extends Node3D
 ## measure how much of the screen the bodies cover (tools/measure_cover.py reads the frames).
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/first_person_contact.tscn 230 <dir> <name> 30
 ## FP_MEASURE (environment) turns the scene into a measure: everything but the two fighters is hidden and
-## the fighters are drawn flat, opponent in blue, the player's own body in green:
+## the fighters are drawn flat, opponent in blue (red in the "colors" modes), the player's own body in
+## green and its sword and shield in green with half blue (yellow in the "colors" modes):
 ##   before_distance / after_distance  the colour carries the distance to the camera (red channel, 2 m = 1);
 ##                                     "after" discards what the fade removes (nothing nearer than the
 ##                                     `min` distance of the production tuning is drawn), "before" keeps all
@@ -29,10 +30,13 @@ void fragment() {
 
 var _tick: int = 0
 var _mode: String = ""
+var _log: FileAccess
 
 
 func _ready() -> void:
 	_mode = OS.get_environment("FP_MEASURE")
+	if OS.get_environment("FP_LOG") != "":
+		_log = FileAccess.open(OS.get_environment("FP_LOG"), FileAccess.WRITE) # tick,player state,opponent state
 	var player := duel.player
 	var opponent := duel.dummy
 	player.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 4.9))
@@ -64,6 +68,8 @@ func _opponent_script() -> ScriptedController:
 
 func _physics_process(_delta: float) -> void:
 	_tick += 1
+	if _log != null:
+		_log.store_line("%d,%d,%d" % [_tick, duel.player.combat_state, duel.dummy.combat_state])
 	if _tick == 2 and _mode != "":
 		_measure_setup()
 
@@ -112,7 +118,8 @@ func _paint(unit: Unit, visual: UnitVisual) -> void:
 			if _mode.ends_with("distance"):
 				var shader_material := ShaderMaterial.new()
 				shader_material.shader = shader
-				shader_material.set_shader_parameter("tint", Vector3(0.0, 1.0, 0.0) if own else Vector3(0.0, 0.0, 1.0))
+				# Opponent: blue. Own body: green. Own gear (sword, shield): green with half blue.
+				shader_material.set_shader_parameter("tint", (Vector3(0.0, 1.0, 0.0) if is_body else Vector3(0.0, 1.0, 0.5)) if own else Vector3(0.0, 0.0, 1.0))
 				var fade_min: float = 0.0
 				if _mode.begins_with("after"):
 					fade_min = visual.tuning.own_body_fade_min_distance if own and is_body else (visual.tuning.own_gear_fade_min_distance if own else visual.tuning.fade_min_distance)
@@ -120,7 +127,7 @@ func _paint(unit: Unit, visual: UnitVisual) -> void:
 				painted = shader_material
 			else:
 				var flat := (source.duplicate() as StandardMaterial3D) # keeps the fade of the production material
-				flat.albedo_color = Color(0.0, 1.0, 0.0) if own else Color(1.0, 0.0, 0.0)
+				flat.albedo_color = (Color(0.0, 1.0, 0.0) if is_body else Color(1.0, 1.0, 0.0)) if own else Color(1.0, 0.0, 0.0)
 				flat.albedo_texture = null
 				flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				flat.vertex_color_use_as_albedo = false

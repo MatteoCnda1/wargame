@@ -81,7 +81,9 @@ func _stage(slot: int) -> void:
 	if kind == "guard":
 		health = 30.0
 	var victim := spawn(origin, 0.0, 100 + slot, 0, victim_script, health)
-	var attack_script := ScriptedController.new().look(0, yaw_towards(attacker_at, origin)).attack(BLOW_TICK - 22, 40 if scenario["heavy"] else 1)
+	var attack_script := ScriptedController.new().look(0, yaw_towards(attacker_at, origin))
+	if kind == "guard" or kind == "swinging":
+		attack_script.attack(BLOW_TICK - 22, 40 if scenario["heavy"] else 1) # a real swing: it is what is parried / what the victim is hit during
 	var attacker := spawn(attacker_at, yaw_towards(attacker_at, origin), 200 + slot, 1, attack_script, 1000.0)
 	if kind == "guard":
 		victim.stamina.value = 3.0
