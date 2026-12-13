@@ -144,3 +144,9 @@ extends Resource
 ## The sword and the shield of the player in first person.
 @export var own_gear_fade_min_distance: float = 0.12
 @export var own_gear_fade_max_distance: float = 0.25
+## First person: the shield is drawn over the world, like the weapon of a first person shooter. At contact
+## the opponent's head, shoulder or blade reaches the plane of the shield (0.37 m from the eyes when it is
+## raised): without this the shield is cut by them and they show through its face.
+@export var own_shield_overdraw: bool = true
+## Draw order of the overdrawn shield (rim, face, boss in that order, one more each): above everything else.
+@export var own_shield_render_priority: int = 100

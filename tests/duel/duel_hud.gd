@@ -68,7 +68,7 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_help.visible = show_help
 	_help.text = "WASD / ZQSD  move      Shift  sprint      Space  jump      Ctrl  crouch      Caps Lock  walk/run\n" \
 		+ "Left click  light attack (x3 chain), hold = heavy      Right click  block      Alt + direction  dodge\n" \
-		+ "V  first / third person      F6  cycle opponent armor      F7  dummy blocks      F8  AI / dummy      F9  AI difficulty      Esc  release mouse"
+		+ "V  first / third person      F6  cycle opponent armor      F7  dummy blocks      F8  AI / dummy      F9  AI difficulty      F10  first person guard (shield up / edge under the eyes)      Esc  release mouse"
 	for unit: Unit in [player, dummy]:
 		_connect_unit(unit)
 	_refresh_all()

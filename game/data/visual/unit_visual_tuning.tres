@@ -151,3 +151,5 @@ own_body_fade_min_distance = 0.32
 own_body_fade_max_distance = 0.5
 own_gear_fade_min_distance = 0.12
 own_gear_fade_max_distance = 0.25
+own_shield_overdraw = true
+own_shield_render_priority = 100

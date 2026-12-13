@@ -4,3 +4,19 @@
 
 [resource]
 script = ExtResource("1")
+shield_rest_position = Vector3(-0.4, -0.36, -0.62)
+shield_rest_tilt_degrees = Vector3(-8, 22, 6)
+shield_parry_position = Vector3(-0.1, -0.03, -0.37)
+shield_parry_tilt_degrees = Vector3(-4, 8, 0)
+shield_hand_offset = Vector3(0, -0.28, -0.15)
+parry_raise_seconds = 0.1
+parry_lower_seconds = 0.18
+sword_rest_position = Vector3(0.34, -0.34, -0.4)
+sword_rest_tilt_degrees = Vector3(-62, 0, -20)
+sword_parry_position = Vector3(0.34, -0.38, -0.36)
+sword_parry_tilt_degrees = Vector3(-50, 0, -10)
+blend_in_seconds = 0.12
+blend_out_seconds = 0.06
+elbow_hint = Vector3(0.6, -1, 0.3)
+collar_share = 0.6
+collar_max_degrees = 35.0

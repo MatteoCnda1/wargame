@@ -1,12 +1,12 @@
 extends SceneTree
 ## Micro-bench of the unit simulation (not a blocking test; to keep for the phase 3 "150 soldiers" bench).
-##   godot --headless --path . --script res://tests/bench/units_bench.gd [-- scenario ...]
-## 150 greybox units, six scenarios: standing, walking, a tight formation, two blocks that run into
+##   godot --headless --path . --script res://tests/bench/units_bench.gd -- greybox|mannequin [scenario ...]
+## 150 units (greybox or mannequin: the first argument says which, and the output repeats it), seven scenarios: standing, walking, a tight formation, two blocks that run into
 ## each other, fighting (75 pairs, swords traced against hitboxes) and corpses.
 ## Reports the CPU time of Unit.simulate_tick (all units, per 60 Hz tick) and the engine's own
 ## physics-process monitor. Headless: no rendering cost, no animation, no physics-server step time.
 ## With scenario names after `--` only those run (`standing`, `walking`, `formation`, `blocks`,
-## `fighting`, `corpses`, `mixed`), and `mannequin` runs them on the real unit scene (UnitVisual).
+## `fighting`, `corpses`, `mixed`).
 ## The combat resolver (end-of-tick hit resolution) runs inside the physics frame but outside
 ## Unit.simulate_tick: its cost is reported apart when it exists ("resolver" column).
 
@@ -16,21 +16,23 @@ const MEASURED_TICKS: int = 300
 const ALL_SCENARIOS: Array[String] = ["standing", "walking", "formation", "blocks", "fighting", "corpses", "mixed"]
 
 var _root: Node3D
-## The greybox unit by default (simulation cost only); `mannequin` after `--` uses the real unit scene.
-var _scene: PackedScene = UnitSpawner.GREYBOX_SCENE
+## `greybox` (simulation cost only) or `mannequin` (the real unit scene), from the command line.
+var _scene: PackedScene
 
 
 func _initialize() -> void:
 	await process_frame
 	var wanted: Array[String] = []
+	_scene = BenchUnitKind.scene_from_args(OS.get_cmdline_user_args())
+	if _scene == null:
+		quit(2)
+		return
 	for arg: String in OS.get_cmdline_user_args():
 		if ALL_SCENARIOS.has(arg):
 			wanted.append(arg)
-		elif arg == "mannequin":
-			_scene = UnitSpawner.UNIT_SCENE
 	if wanted.is_empty():
 		wanted = ALL_SCENARIOS
-	print("Units bench: %d %s units, %d measured ticks per scenario" % [UNIT_COUNT, "mannequin" if _scene == UnitSpawner.UNIT_SCENE else "greybox", MEASURED_TICKS])
+	print("Units bench: %d %s units, %d measured ticks per scenario" % [UNIT_COUNT, BenchUnitKind.name_of(_scene), MEASURED_TICKS])
 	for scenario: String in wanted:
 		await _run_scenario(scenario)
 	quit()

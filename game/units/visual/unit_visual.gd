@@ -413,6 +413,30 @@ func _apply_proximity_fade() -> void:
 	ProximityFade.apply(_skeleton, body.x, body.y)
 	ProximityFade.apply(_weapon_socket, gear.x, gear.y)
 	ProximityFade.apply(_shield_socket, gear.x, gear.y)
+	if _first_person and tuning.own_shield_overdraw:
+		_overdraw_own_shield()
+
+
+## The shield of the player drawn over the world (no depth test, late in the draw order), so that nothing
+## of the opponent shows through its face or in front of it. Each surface gets a material of its own (the
+## shared ones stay depth tested for everyone else); `set_first_person(false)` puts the shared ones back.
+func _overdraw_own_shield() -> void:
+	var order: int = 0
+	for node: Node in _shield_node.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface: int in mesh_instance.mesh.get_surface_count():
+			var shown := mesh_instance.get_active_material(surface) as BaseMaterial3D
+			if shown == null:
+				continue
+			var own := shown.duplicate() as BaseMaterial3D
+			own.no_depth_test = true
+			own.render_priority = clampi(tuning.own_shield_render_priority + order, -128, 127)
+			# Whatever is applied next starts again from the material this one was made from.
+			own.set_meta(ProximityFade.SOURCE_META, ProximityFade.original_of(shown))
+			mesh_instance.set_surface_override_material(surface, own)
+			order += 1
 
 
 func _apply_head_scale() -> void:

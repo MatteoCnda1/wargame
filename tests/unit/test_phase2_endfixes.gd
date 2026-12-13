@@ -509,3 +509,78 @@ func test_a_blade_does_not_cut_through_a_wall() -> bool:
 	var beside := await _swings_across(Vector3(0.2, 3.0, 0.2), Vector3(2.0, 0.0, 0.0))
 	check(beside >= 2, "a pillar two metres to the side does not matter (%d)" % beside)
 	return true
+
+
+# --- First person guards -----------------------------------------------------------------------------
+
+const VIEW_PATHS: Array[String] = [
+	"res://game/data/visual/first_person_view.tres",
+	"res://game/data/visual/first_person_view_edge.tres",
+]
+
+
+func test_the_first_person_guards_spell_out_every_value() -> bool:
+	# A .tres only stores what differs from the script's default: a changed default would silently move
+	# the view. Both guards write all of their exported fields.
+	var names: Array[String] = []
+	for property: Dictionary in FirstPersonView.new().get_property_list():
+		if int(property["usage"]) & PROPERTY_USAGE_STORAGE and not String(property["name"]).begins_with("resource_") and property["name"] != "script" \
+				and (int(property["usage"]) & PROPERTY_USAGE_EDITOR):
+			names.append(String(property["name"]))
+	check_eq(names.size(), 16, "FirstPersonView has 16 exported fields")
+	for path: String in VIEW_PATHS:
+		var text := FileAccess.get_file_as_string(path)
+		for field: String in names:
+			check(text.contains("\n%s = " % field), "%s sets %s" % [path.get_file(), field])
+	return true
+
+
+func test_the_edge_guard_looks_over_the_rim() -> bool:
+	var shield := load("res://game/data/combat/round_shield.tres") as ShieldData
+	var default_view := load(VIEW_PATHS[0]) as FirstPersonView
+	var edge := load(VIEW_PATHS[1]) as FirstPersonView
+	var default_top := default_view.shield_parry_position.y + shield.height * 0.5
+	var edge_top := edge.shield_parry_position.y + shield.height * 0.5
+	check(default_top > 0.2, "default guard: the shield rises above the eye line (rim at %.2f m)" % default_top)
+	check(edge_top < 0.0, "edge guard: the rim stays under the eyes (%.2f m)" % edge_top)
+	check(edge.shield_parry_position.z <= -0.4, "and the shield is not closer than the default one")
+	for field: String in ["shield_rest_position", "shield_rest_tilt_degrees", "sword_rest_position", "sword_parry_position", "parry_raise_seconds", "blend_out_seconds"]:
+		check_eq(edge.get(field), default_view.get(field), "the edge guard changes only the raised shield, not %s" % field)
+	check(edge.blend_out_seconds * 60.0 < 10.0, "the arm still hands back to the animation before the shortest windup")
+	return true
+
+
+func test_the_shield_of_the_first_person_view_is_drawn_over_the_world() -> bool:
+	var origin := _origin()
+	var mine := fx.spawn(origin, 0.0, 2300, null, 0, _stats(1000.0))
+	var other := fx.spawn(origin + Vector3(4.0, 0.0, 0.0), 0.0, 2301, null, 0, _stats(1000.0))
+	var surfaces := func(unit: Unit) -> Array[BaseMaterial3D]:
+		var found: Array[BaseMaterial3D] = []
+		for node: Node in (unit.visual as UnitVisual)._shield_node.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			found.append(mesh_instance.get_active_material(0) as BaseMaterial3D)
+		return found
+	var third: Array[BaseMaterial3D] = surfaces.call(mine)
+	check_eq(third.size(), 3, "the shield has three surfaces (rim, face, boss)")
+	check(third.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "third person: depth tested like everything")
+	(mine.visual as UnitVisual).set_first_person(true)
+	var first: Array[BaseMaterial3D] = surfaces.call(mine)
+	check(first.all(func(m: BaseMaterial3D) -> bool: return m.no_depth_test), "first person: no depth test, the shield covers what is behind and in front of it")
+	var priorities: Array = first.map(func(m: BaseMaterial3D) -> int: return m.render_priority)
+	check(priorities[0] >= 100 and priorities[1] == priorities[0] + 1 and priorities[2] == priorities[1] + 1, "drawn late, rim then face then boss (%s)" % [priorities])
+	check(first.all(func(m: BaseMaterial3D) -> bool: return m.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER), "and it still fades if the lens ever gets that close")
+	var others: Array[BaseMaterial3D] = surfaces.call(other)
+	check(others.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "another unit's shield is untouched")
+	check(others.all(func(m: BaseMaterial3D) -> bool: return not first.has(m)), "and shares nothing with the overdrawn one")
+	# Switching again and again does not pile anything up, and the way back restores the shared materials.
+	for i: int in 4:
+		(mine.visual as UnitVisual).set_first_person(true)
+		(mine.visual as UnitVisual).set_first_person(false)
+	var back: Array[BaseMaterial3D] = surfaces.call(mine)
+	check(back.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "back in third person: depth tested again")
+	check_eq(back, third, "...with the very same shared materials as before")
+	var tuning := (mine.visual as UnitVisual).tuning
+	check(tuning.own_shield_overdraw, "the shipped tuning turns it on")
+	mine.free()
+	other.free()
+	return true
