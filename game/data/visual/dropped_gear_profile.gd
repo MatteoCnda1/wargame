@@ -31,6 +31,11 @@ extends Resource
 @export var shield_spin: float = 3.0
 ## Greybox visual: the shield has no arm to hang on, so it falls too.
 @export var drop_shield_without_arm: bool = true
+## Greybox visual only: width and height (m) of the shield that falls, and the share of the death push
+## along the blow that the sword and the shield get (the sword also gets the speed of the hand).
+@export var greybox_shield_size: Vector2 = Vector2(0.55, 0.7)
+@export var greybox_sword_push_share: float = 0.5
+@export var greybox_shield_push_share: float = 0.4
 
 @export_group("Settling")
 ## The piece is frozen where it lies after sleeping this long (s), or after `max_seconds` anyway.

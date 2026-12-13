@@ -152,7 +152,8 @@ func _on_body_entered(_body: Node) -> void:
 	CombatAudio.of(get_tree()).request(role, global_position, base_db + linear_to_db(strength))
 
 
-## Freezes the piece where it lies: no more simulation, no more collision.
+## Freezes the piece where it lies: no more simulation. It stays a static collider (FREEZE_MODE_STATIC keeps
+## the collision shape on its layer), so a body or another piece can still lie on it.
 func _settle() -> void:
 	_settled = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC

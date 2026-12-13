@@ -489,3 +489,115 @@ func test_a_first_person_attacker_still_hits_at_sword_distance() -> bool:
 	attacker.free()
 	target.free()
 	return true
+
+
+# --- Review fixes: closed fists, same zones in both camera modes --------------------------------
+
+## Plays a blow-chain on a real unit and returns, over the ACTIVE ticks of every blow: the largest
+## angle (degrees) between a finger and the grip pose, and the largest gap between the left forearm and
+## its pose of the tick before the blow (the first person view holds that arm).
+func _fist_and_forearm(first_person: bool) -> Dictionary:
+	var origin := _origin()
+	_lane += 1
+	var attacker := fx.spawn(origin, 0.0, 850 + _lane, ScriptedController.new().look(0, 0.0).attack(40).attack(70, 30), 0, _stats(1.0e9))
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.2), PI, 870 + _lane, DummyController.new(), 1, _stats(1.0e9))
+	var visual := attacker.visual as UnitVisual
+	visual.set_first_person(first_person)
+	var skeleton := visual.get_skeleton()
+	var grip := (load("res://assets/animations/humanoid_v1.res") as AnimationLibrary).get_animation(&"hands_grip")
+	var forearm := skeleton.find_bone("LeftLowerArm")
+	var units: Array[Unit] = [attacker, target]
+	var worst_finger := 0.0
+	var worst_jump := 0.0
+	var active_ticks := 0
+	var held := Quaternion.IDENTITY
+	for tick: int in 200:
+		fx.step(units)
+		var active: bool = attacker.combat_state == Unit.CombatState.ACTIVE
+		if not active:
+			held = skeleton.get_bone_pose_rotation(forearm) # the pose just before the blow
+		if active:
+			active_ticks += 1
+			for i: int in grip.get_track_count():
+				var bone := skeleton.find_bone(str(grip.track_get_path(i)).get_slice(":", 1))
+				var wanted: Quaternion = grip.rotation_track_interpolate(i, 0.0)
+				worst_finger = maxf(worst_finger, rad_to_deg(skeleton.get_bone_pose_rotation(bone).angle_to(wanted)))
+			worst_jump = maxf(worst_jump, rad_to_deg(skeleton.get_bone_pose_rotation(forearm).angle_to(held)))
+	attacker.free()
+	target.free()
+	return {"finger": worst_finger, "jump": worst_jump, "active": active_ticks}
+
+
+func test_the_fists_stay_closed_and_the_forearm_steady_during_every_blow() -> bool:
+	for first_person: bool in [false, true]:
+		var mode := "first person" if first_person else "third person"
+		var probe := _fist_and_forearm(first_person)
+		check(probe["active"] >= 12, "%s: the blows are active for a while (%d ticks)" % [mode, probe["active"]])
+		check(probe["finger"] < 2.0, "%s: the fingers keep the grip during ACTIVE (worst %.1f degrees off)" % [mode, probe["finger"]])
+		check(probe["jump"] < 8.0, "%s: the left forearm stays where the view holds it during ACTIVE (worst %.1f degrees off)" % [mode, probe["jump"]])
+	return true
+
+
+func test_the_hit_zones_are_the_same_in_first_and_third_person() -> bool:
+	# Two identical duels far apart; the fighter of the second one has its first person arms on.
+	var duels: Array = []
+	for first_person: bool in [false, true]:
+		var origin := _origin()
+		_lane += 1
+		var fighter_script := ScriptedController.new().look(0, 0.0).attack(24).attack(52).block(90, true).block(120, false).attack(140, 24)
+		var fighter := fx.spawn(origin, 0.0, 890 + _lane, fighter_script, 0, _stats(1.0e9))
+		var rival_script := ScriptedController.new().look(0, PI).attack(10).attack(38).attack(70, 30)
+		var rival := fx.spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 910 + _lane, rival_script, 1, _stats(1.0e9))
+		(fighter.visual as UnitVisual).set_first_person(first_person)
+		duels.append([fighter, rival])
+	var units: Array[Unit] = []
+	for duel: Array in duels:
+		units.append_array(duel)
+	var worst := 0.0
+	var awake_ticks := 0
+	var layers_differ := 0
+	for tick: int in 220:
+		fx.step(units)
+		var third: Unit = duels[0][0]
+		var first: Unit = duels[1][0]
+		var zones_third := third.hitboxes.hitboxes
+		var zones_first := first.hitboxes.hitboxes
+		for i: int in zones_third.size():
+			if zones_third[i].collision_layer != zones_first[i].collision_layer:
+				layers_differ += 1
+			if zones_third[i].collision_layer == 0:
+				continue
+			awake_ticks += 1
+			var a: Transform3D = third.global_transform.affine_inverse() * zones_third[i].global_transform
+			var b: Transform3D = first.global_transform.affine_inverse() * zones_first[i].global_transform
+			worst = maxf(worst, a.origin.distance_to(b.origin) + a.basis.get_rotation_quaternion().angle_to(b.basis.get_rotation_quaternion()))
+	check(awake_ticks > 200, "the zones were awake for a good part of the fight (%d zone-ticks)" % awake_ticks)
+	check_eq(layers_differ, 0, "the same zones sleep and wake in both camera modes")
+	check(worst < 0.001, "every awake zone is in the same place in first and third person (worst %.4f)" % worst)
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+func test_a_first_person_corpse_keeps_its_head_hidden_and_its_eyes_follow_the_body() -> bool:
+	var origin := _origin()
+	var attacker := fx.spawn(origin + Vector3(0.0, 0.0, 1.0), 0.0, 935, null, 1, null, false)
+	var victim := fx.spawn(origin, 0.0, 936, null, 0, _stats(10.0), false)
+	await fx.run_ticks(3)
+	var visual := victim.visual as UnitVisual
+	visual.set_first_person(true)
+	_kill(victim, attacker, Vector3.FORWARD)
+	var farthest := 0.0
+	var frames := 0
+	while not visual.is_corpse_settled() and frames < 1200:
+		await fx.run_ticks(1)
+		frames += 1
+		var eyes := victim.get_socket(&"head").global_position - victim.global_position
+		farthest = maxf(farthest, Vector2(eyes.x, eyes.z).length())
+	check(visual.is_corpse_settled(), "the corpse settles (%d frames)" % frames)
+	var skeleton := visual.get_skeleton()
+	check(skeleton.get_bone_pose_scale(skeleton.find_bone("Head")).x < 0.01, "the head the player cannot see stays hidden on the frozen corpse")
+	check(farthest > visual.tuning.eye_max_offset + 0.1, "the eyes of a dying player leave the axis of the capsule with the body (%.2f m)" % farthest)
+	attacker.free()
+	victim.free()
+	return true

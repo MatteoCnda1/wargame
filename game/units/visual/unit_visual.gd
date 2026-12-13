@@ -121,6 +121,7 @@ var _in_sprint: Variant = null
 var _last_seek: float = 0.0
 var _last_seek_clip: String = ""
 var _blade_from: float = -1.0
+var _grip_bones: PackedInt32Array = PackedInt32Array()
 ## What weapon_blade_samples() needs: the seek state of the last ACTIVE evaluation and the clip times
 ## of the previous and of the current tick (empty state = no samples).
 var _sample_state: StringName = &""
@@ -253,8 +254,11 @@ func _place_socket(socket_name: StringName) -> void:
 ## height and the heading of the neck but never leaves a cylinder of `eye_max_offset` around the
 ## axis of the unit's capsule, whatever the animation does with the upper body (a lunge, a dodge,
 ## a fall), so the camera does not go through a wall the capsule stands against. The head bone and
-## the head hit zone stay free. Call after the pivot lean is applied (it moves the skeleton).
+## the head hit zone stay free. A dead unit is not limited: its camera follows the falling head. Call
+## after the pivot lean is applied (it moves the skeleton).
 func _stabilize_eyes() -> void:
+	if _dead:
+		return # a dying player's camera goes where the head goes (the body has left the capsule's axis)
 	var eyes: Node3D = _sockets[&"head"]
 	var origin: Vector3 = eyes.global_position
 	var axis: Vector3 = global_position
@@ -307,6 +311,13 @@ func weapon_blade_samples(count: int) -> PackedVector3Array:
 	var seek: StringName = UnitAnimationTree.seek_path(_sample_state)
 	var guard_local: Vector3 = _sword.transform * _trace_points[0].position
 	var tip_local: Vector3 = _sword.transform * _trace_points[1].position
+	# Every advance of the tree puts back the pose of the clips on every bone it animates: the fingers
+	# (grip) and the arms the first person view poses are not its own, so they are saved here and
+	# restored with the pose of the tick (a fist opened and a forearm jumping during every swing).
+	var kept_bones: PackedInt32Array = _bones_outside_the_tree()
+	var kept: Array[Quaternion] = []
+	for bone: int in kept_bones:
+		kept.append(_skeleton.get_bone_pose_rotation(bone))
 	for k: int in range(1, count + 1):
 		_tree.set(seek, lerpf(_blade_from, _sample_to, float(k) / float(count + 1)))
 		_tree.advance(0.0)
@@ -322,8 +333,28 @@ func weapon_blade_samples(count: int) -> PackedVector3Array:
 	_tree.advance(0.0)
 	if _twist.active:
 		_skeleton.advance(0.0)
+	for i: int in kept_bones.size():
+		_skeleton.set_bone_pose_rotation(kept_bones[i], kept[i])
+	_skeleton.force_update_all_bone_transforms()
 	_update_weapon_socket()
 	return samples
+
+
+## Bones whose pose is not the tree's: the fingers (`hands_grip`) and, while the first person view
+## holds an arm, that arm. Cached: the finger list is the same for every evaluation.
+func _bones_outside_the_tree() -> PackedInt32Array:
+	if _grip_bones.is_empty():
+		var clip: Animation = _library.get_animation(HANDS_CLIP)
+		for i: int in clip.get_track_count():
+			var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
+			if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+				_grip_bones.append(bone)
+	var bones: PackedInt32Array = _grip_bones.duplicate()
+	if _fp_right > 0.001:
+		bones.append_array(ArmReach.bones_of(_skeleton, "Right"))
+	if _fp_left > 0.001:
+		bones.append_array(ArmReach.bones_of(_skeleton, "Left"))
+	return bones
 
 
 ## Bone name -> hit zone (`Unit.Zone` value).
@@ -733,13 +764,15 @@ func _evaluate(combat: int) -> void:
 	if _twist.active:
 		_skeleton.advance(0.0) # runs the strafe twist and settles the bone poses
 	_apply_grip() # the mixer puts the fingers back to their rest pose at every advance
+	# The hit zones follow the pose of the animation, never the arms the first person view places
+	# in front of the camera: whatever the camera mode, the same unit has the same zones (multiplayer).
+	_update_zones()
 	var view_active: bool = _drive_first_person(combat, delta)
 	_update_sockets(delta)
 	if view_active:
 		_place_first_person_shield()
 	_apply_shakes(state, combat)
 	_stabilize_eyes()
-	_update_zones()
 
 
 ## Moves the tree to a logical state: the pick of its machine state, then the machine state itself
@@ -1242,6 +1275,7 @@ func freeze_ragdoll() -> void:
 		_skeleton.set_bone_pose_position(bone, local.origin)
 		_skeleton.set_bone_pose_rotation(bone, local.basis.orthonormalized().get_rotation_quaternion())
 		_skeleton.set_bone_pose_scale(bone, Vector3.ONE)
+	_apply_head_scale() # the head hidden in first person stays hidden on the frozen corpse
 	_update_sockets()
 	_stabilize_eyes()
 	set_physics_process(not _externally_driven)

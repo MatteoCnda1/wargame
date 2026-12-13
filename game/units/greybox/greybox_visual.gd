@@ -397,14 +397,14 @@ func _drop_gear(push: Vector3) -> void:
 	var hand_now: Vector3 = global_transform * _pose_transform(_pose).origin
 	var hand_before: Vector3 = global_transform * _pose_transform(_pose_previous).origin
 	var launch: Vector3 = unit.velocity + (hand_now - hand_before) * 60.0 * gear_profile.hand_velocity_share \
-			+ Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * 0.5
+			+ Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * gear_profile.greybox_sword_push_share
 	var tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.sword_spin
 	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform, grip, blade, launch, tumble, gear_profile))
 	_weapon_socket.visible = false
 	if gear_profile.drop_shield_without_arm:
-		var shield_launch: Vector3 = unit.velocity + Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * 0.4
+		var shield_launch: Vector3 = unit.velocity + Vector3(push.x, 0.0, push.z).normalized() * gear_profile.push_velocity_scale * gear_profile.greybox_shield_push_share
 		var shield_tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 0.3), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.shield_spin
-		_dropped.append(DroppedGear.drop_shield(parent, _shield_socket.global_transform, shield_launch, shield_tumble, gear_profile, Vector2(0.55, 0.7)))
+		_dropped.append(DroppedGear.drop_shield(parent, _shield_socket.global_transform, shield_launch, shield_tumble, gear_profile, gear_profile.greybox_shield_size))
 		_shield_socket.visible = false
 
 
