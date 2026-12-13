@@ -41,6 +41,9 @@ signal stamina_changed(value: float, max_value: float)
 signal exhausted
 signal died(info: HitInfo)
 signal controller_changed(controller: UnitController)
+## This unit's shield met the shield of `other` at speed (see UnitContacts). `point` is where, `strength` how hard
+## (1.0 is a clash at ContactRules.clash_reference_speed). Emitted on both units, at the end of the round.
+signal shield_clashed(other: Unit, point: Vector3, strength: float)
 
 @export var unit_id: int = 0
 @export var player_id: int = 0
@@ -57,6 +60,8 @@ var sim_tick: int = 0
 var round_seen: int = -1
 var last_command: UnitCommand = UnitCommand.new()
 var controller: UnitController
+## The solid gear of the unit (its shield), as the simulation knows it. See UnitSolid.
+var solid: UnitSolid = UnitSolid.new()
 ## Problems found when the unit was built (see validate_setup). Empty = the visual is complete.
 var setup_errors: PackedStringArray = PackedStringArray()
 ## True once a dead unit has stopped simulating for good (respawn() wakes it up).
@@ -95,6 +100,7 @@ func _ready() -> void:
 	health.setup(self)
 	stamina.setup(self)
 	combat.setup(self)
+	solid.setup(self)
 	hitboxes.setup(self)
 	if visual != null and visual.has_method("bind_unit"):
 		visual.call("bind_unit", self)
@@ -116,12 +122,14 @@ func _ready() -> void:
 		for message: String in setup_errors:
 			push_error(message)
 	combat_state_changed.connect(_on_state_for_threats)
+	UnitContacts.register(self)
 	CombatResolver.ensure(get_tree())
 	set_physics_process(auto_tick)
 
 
 func _exit_tree() -> void:
 	UnitThreats.set_threat(self, false)
+	UnitContacts.unregister(self)
 	if _owners.get(unit_id, 0) == get_instance_id():
 		_owners.erase(unit_id)
 
@@ -206,6 +214,7 @@ func simulate_tick() -> void:
 		combat.tick(cmd)
 		locomotion.tick(cmd)
 		stamina.tick()
+		solid.update()
 		if visual != null and visual.has_method("advance_pose"):
 			visual.call("advance_pose")
 		combat.capture_blade()
@@ -334,6 +343,7 @@ func respawn(at: Transform3D) -> void:
 	_snap_ticked = false
 	UnitThreats.set_threat(self, false)
 	locomotion.reset()
+	solid.reset()
 	hitboxes.set_enabled(true)
 	if controller != null:
 		controller.on_respawn(self)

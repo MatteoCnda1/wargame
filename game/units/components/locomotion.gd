@@ -15,6 +15,10 @@ var _air_ticks: int = 0
 var _jumping: bool = false
 var _step_distance: float = 0.0
 var _foot: int = 0
+## A push from outside (a blow, a clash), in m/s in the world: it moves the unit on top of what the unit does and fades.
+## Applied after the unit's own move and against the world only (a wall stops it); never part of the unit's `velocity`.
+var shove: Vector2 = Vector2.ZERO
+var _rules: ContactRules = UnitContacts.rules
 
 
 func setup(owner_unit: Unit) -> void:
@@ -33,6 +37,7 @@ func reset() -> void:
 	_air_ticks = 0
 	_jumping = false
 	_step_distance = 0.0
+	shove = Vector2.ZERO
 	unit.velocity = Vector3.ZERO
 
 
@@ -42,6 +47,8 @@ func tick(cmd: UnitCommand) -> void:
 	var state := combat.state
 	var on_floor := unit.is_on_floor()
 	var dead := state == Unit.CombatState.DEAD
+	if dead:
+		shove = Vector2.ZERO
 	var movable := not dead and state != Unit.CombatState.STAGGERED
 
 	if not dead:
@@ -77,7 +84,7 @@ func tick(cmd: UnitCommand) -> void:
 
 	# A unit standing still on the floor does not need the physics query every tick: it is only
 	# re-grounded every `idle_ground_check_interval` ticks (spread by unit id so the cost is not synchronized).
-	if on_floor and vertical == 0.0 and horizontal == Vector2.ZERO and state != Unit.CombatState.DODGING \
+	if on_floor and vertical == 0.0 and horizontal == Vector2.ZERO and state != Unit.CombatState.DODGING and shove == Vector2.ZERO \
 			and (unit.sim_tick + unit.unit_id) % maxi(1, stats.idle_ground_check_interval) != 0:
 		unit.velocity = Vector3.ZERO
 		_air_ticks = 0
@@ -86,6 +93,22 @@ func tick(cmd: UnitCommand) -> void:
 	unit.floor_snap_length = stats.sprint_floor_snap_length if is_sprinting else stats.floor_snap_length
 	unit.move_and_slide()
 	_after_move(vertical)
+	if shove != Vector2.ZERO:
+		_apply_shove()
+
+
+## Adds a push (m/s, world frame). The sum is capped: however many blows land, a body is never flung.
+func add_shove(push: Vector2) -> void:
+	if unit.combat.state == Unit.CombatState.DEAD:
+		return
+	shove = (shove + push).limit_length(_rules.shove_max_speed)
+
+
+func _apply_shove() -> void:
+	unit.move_and_collide(Vector3(shove.x, 0.0, shove.y) * Unit.TICK_DELTA)
+	shove *= _rules.shove_decay
+	if shove.length_squared() < _rules.shove_min_speed * _rules.shove_min_speed:
+		shove = Vector2.ZERO
 
 
 ## Floor contact after the last move: what the animation reads (the test stand-in of the unit

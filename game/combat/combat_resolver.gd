@@ -74,6 +74,7 @@ static func queue_hit(hit: PendingHit) -> void:
 ## Closes the current round: resolves the queued hits and moves the global tick forward.
 static func end_tick() -> void:
 	if _queue.is_empty():
+		UnitContacts.solve()
 		tick += 1
 		return
 	var started_usec := Time.get_ticks_usec() if Unit.profiling else 0
@@ -88,6 +89,7 @@ static func end_tick() -> void:
 		var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
 		if info != null:
 			hit.attacker.hit_landed.emit(info)
+	UnitContacts.solve()
 	tick += 1
 	if Unit.profiling:
 		profile_usec += Time.get_ticks_usec() - started_usec
@@ -99,6 +101,7 @@ static func end_tick() -> void:
 static func new_game() -> void:
 	_queue.clear()
 	_sequence = 0
+	UnitContacts.reset()
 	tick = 0
 	game_epoch += 1 # units that already ticked in the previous game count as not yet ticked
 
@@ -106,6 +109,7 @@ static func new_game() -> void:
 ## Forgets everything pending (tests that free their units between scenarios).
 static func reset() -> void:
 	_queue.clear()
+	UnitContacts.reset()
 	tick += 1 # every unit counts as not yet ticked in the new round
 
 

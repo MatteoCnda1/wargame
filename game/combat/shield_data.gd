@@ -22,5 +22,7 @@ enum ShieldMaterial { WOOD, METAL }
 ## Duration of the BLOCK_IMPACT reaction.
 @export var impact_ticks: int = 8
 @export var move_speed_mult: float = 0.5
+## Where the solid shield is in each state (the simulation never reads it from the animation). Null: the default stance.
+@export var stance: ShieldStance
 ## Stamina regeneration multiplier while blocking.
 @export var stamina_regen_mult: float = 0.4

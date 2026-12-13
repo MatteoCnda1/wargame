@@ -1,0 +1,95 @@
+class_name UnitSolid
+extends RefCounted
+## The solid gear of a unit, as the simulation knows it: where its shield is. A pose per state of the
+## SIMULATION (ShieldStance), followed with a limited speed, so the shield never jumps through somebody and
+## never depends on the animation on screen (level of detail, camera, no visual at all on a server).
+##
+## It is updated once per tick, at the end of the unit's own tick, from the unit's own state only: its value
+## cannot depend on the order in which units are processed. UnitContacts reads it, at the end of the round.
+
+const DEFAULT_STANCE: ShieldStance = preload("res://game/data/combat/shield_stance.tres")
+
+var unit: Unit
+var stance: ShieldStance = DEFAULT_STANCE
+## False without a shield: nothing but the capsule is solid then.
+var has_shield: bool = false
+## Centre of the shield face in the frame of the unit (x right, y up, z forward), and the way it looks (degrees).
+var position: Vector3 = Vector3.ZERO
+var yaw_degrees: float = 0.0
+var pitch_degrees: float = 0.0
+var half_width: float = 0.33
+var half_height: float = 0.33
+var _shield: ShieldData
+
+
+func setup(owner_unit: Unit) -> void:
+	unit = owner_unit
+	reset()
+
+
+## Puts the shield back in the carried position (spawn, respawn).
+func reset() -> void:
+	_refresh()
+	position = stance.carry_position
+	yaw_degrees = stance.carry_yaw_degrees
+	pitch_degrees = stance.carry_pitch_degrees
+
+
+## Reads the shield the unit carries now (a test or a pickup may change it).
+func _refresh() -> void:
+	_shield = unit.equipment.shield
+	has_shield = _shield != null
+	stance = _shield.stance if has_shield and _shield.stance != null else DEFAULT_STANCE
+	if has_shield:
+		half_width = maxf(_shield.width, 0.05) * 0.5
+		half_height = maxf(_shield.height, 0.05) * 0.5
+
+
+## Moves the shield one step towards the pose of the current combat state. Called at the end of the tick of the unit.
+func update() -> void:
+	if unit.equipment.shield != _shield:
+		_refresh()
+	if not has_shield:
+		return
+	var target := _target()
+	position = position.move_toward(target[0] as Vector3, stance.move_per_tick)
+	yaw_degrees = move_toward(yaw_degrees, target[1] as float, stance.turn_per_tick_degrees)
+	pitch_degrees = move_toward(pitch_degrees, target[2] as float, stance.turn_per_tick_degrees)
+
+
+## [position, yaw, pitch] the shield heads for in the current state.
+func _target() -> Array:
+	var where: Vector3 = stance.carry_position
+	var yaw: float = stance.carry_yaw_degrees
+	var pitch: float = stance.carry_pitch_degrees
+	match unit.combat.state:
+		Unit.CombatState.BLOCKING:
+			where = stance.raised_position
+			yaw = stance.raised_yaw_degrees
+			pitch = stance.raised_pitch_degrees
+		Unit.CombatState.BLOCK_IMPACT:
+			var left := 1.0 - clampf(unit.combat.state_progress, 0.0, 1.0)
+			where = stance.raised_position - Vector3(0.0, 0.0, stance.impact_pushback * left * left)
+			yaw = stance.raised_yaw_degrees
+			pitch = stance.raised_pitch_degrees
+		Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY:
+			where = stance.strike_position
+			yaw = stance.strike_yaw_degrees
+			pitch = stance.strike_pitch_degrees
+	if unit.locomotion.is_crouching:
+		where.y -= stance.crouch_drop
+	return [where, yaw, pitch]
+
+
+## The horizontal footprint of the shield in the frame of the unit: the centre (a to the right, f forward), the
+## unit direction along its face and its half length, and the half depth (half the thickness, plus what the tilt of
+## the disc adds). Writes the six numbers into `out` (centre a, centre f, tangent a, tangent f, half length,
+## half depth).
+func footprint(out: PackedFloat32Array) -> void:
+	var yaw := deg_to_rad(yaw_degrees)
+	out[0] = position.x
+	out[1] = position.z
+	out[2] = cos(yaw)
+	out[3] = sin(yaw)
+	out[4] = half_width
+	out[5] = stance.thickness * 0.5 + stance.tilt_depth_share * half_height * absf(sin(deg_to_rad(pitch_degrees)))

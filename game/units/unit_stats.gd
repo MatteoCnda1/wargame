@@ -32,6 +32,8 @@ extends Resource
 @export var radius: float = 0.35
 @export var stand_height: float = 1.8
 @export var crouch_height: float = 1.2
+## Mass of the body (kg), without armor: who gives way when two units push each other, and how far a clash throws them.
+@export var body_mass: float = 80.0
 
 @export_group("Stamina costs")
 @export var sprint_cost_per_second: float = 12.0

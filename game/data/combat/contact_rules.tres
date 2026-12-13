@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ContactRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/contact_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+cell_size = 2.0
+iterations = 3
+max_correction = 0.12
+stiffness = 0.1
+min_vertical_overlap = 0.15
+clash_min_speed = 0.7
+clash_gap = 0.03
+clash_facing = 0.6
+clash_cooldown_ticks = 20
+clash_restitution = 0.5
+clash_base_push = 0.8
+clash_stamina_base = 3.0
+clash_stamina_per_speed = 2.0
+clash_reference_speed = 3.0
+shove_decay = 0.88
+shove_min_speed = 0.05
+shove_max_speed = 4.0

@@ -12,3 +12,4 @@ resist_pierce = PackedFloat32Array(0.25, 0.30, 0.20, 0.15)
 speed_mult = 0.97
 stamina_cost_mult = 1.08
 stamina_regen_mult = 0.97
+mass = 12.0

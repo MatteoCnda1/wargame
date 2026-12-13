@@ -13,6 +13,8 @@ enum ArmorMaterial { AUTO, CLOTH, MAIL, PLATE }
 @export var resist_blunt: PackedFloat32Array = PackedFloat32Array([0.3, 0.3, 0.3, 0.3])
 @export var resist_pierce: PackedFloat32Array = PackedFloat32Array([0.05, 0.05, 0.05, 0.05])
 @export_group("Penalties")
+## Weight of the armor (kg), added to the mass of the body: a heavy man-at-arms is harder to push.
+@export var mass: float = 0.0
 @export var speed_mult: float = 1.0
 ## Multiplies the stamina cost of sprinting, attacking, dodging and blocking.
 @export var stamina_cost_mult: float = 1.0

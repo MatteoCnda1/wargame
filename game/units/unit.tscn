@@ -20,7 +20,7 @@ height = 1.8
 
 [node name="Unit" type="CharacterBody3D"]
 collision_layer = 4
-collision_mask = 7
+collision_mask = 3
 script = ExtResource("1")
 stats = ExtResource("9")
 

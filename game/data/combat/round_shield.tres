@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ShieldData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ShieldData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/combat/shield_data.gd" id="1"]
+[ext_resource type="Resource" path="res://game/data/combat/shield_stance.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -15,3 +16,4 @@ raise_ticks = 6
 impact_ticks = 8
 move_speed_mult = 0.5
 stamina_regen_mult = 0.4
+stance = ExtResource("2")
