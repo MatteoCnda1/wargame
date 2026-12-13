@@ -17,6 +17,7 @@ ssil = false
 sdfgi = false
 volumetric_fog = false
 glow = true
+terrain_dual_scaling = false
 grass_spacing = 0.45
 grass_grid = 3
 sky_cloud_steps = 1

@@ -19,6 +19,7 @@ sdfgi_energy = 1.25
 volumetric_fog = true
 volumetric_fog_density = 0.0015
 glow = true
+terrain_dual_scaling = true
 grass_spacing = 0.35
 grass_grid = 5
 sky_cloud_steps = 3
