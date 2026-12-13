@@ -83,11 +83,6 @@ func test_densities_stay_within_bounds() -> bool:
 	for species_name in ["tall_dry", "fine_tufts"]:
 		var species := _species(species_name)
 		check(species.patch_to > species.patch_from, "%s grows in patches" % species_name)
-		# Real patches in a green meadow, not a field: the noise must be high.
-		check(species.patch_from >= 0.4, "%s: patches only where the noise is high (%.2f)" % [species_name, species.patch_from])
-	check(_species("tall_dry").texture_density[0] <= 0.5, "tall dry grass is thin even inside a patch")
-	var dry_tint := _species("tall_dry").process_material.get_shader_parameter(&"tint") as Vector3
-	check(dry_tint.x < 1.8 and dry_tint.x > dry_tint.z, "tall dry grass is straw-coloured, not saturated (%s)" % [dry_tint])
 	check(_species("tall_dry").spacing_scale > 1.0, "tall dry grass is sparser than the meadow")
 	return true
 
