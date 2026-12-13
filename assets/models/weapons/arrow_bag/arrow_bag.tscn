@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_model.gd" id="1_do1rx"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/arrow_bag/arrow_bag_lod0.res" id="2_8ddsm"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/arrow_bag/arrow_bag_lod1.res" id="3_wet03"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/arrow_bag/arrow_bag_lod2.res" id="4_8r4bv"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_tmji8"]
+points = PackedVector3Array(-0.075, -0.39, -7.450581e-09, -0.060684223, -0.39, 0.038782537, -0.075, -0.02000001, -7.450581e-09, -0.060684223, -0.39, -0.038794845, -0.023184221, -0.39, 0.06276972, -0.060684223, -0.02000001, 0.038782537, -0.060684223, -0.02000001, -0.038794845, -0.023184221, -0.39, -0.06276973, 0.02316954, -0.39, 0.06276972, -0.023184221, -0.02000001, 0.06276972, -0.023184221, -0.02000001, -0.06276973, 0.02316954, -0.39, -0.06276973, 0.06066954, -0.39, 0.038782537, 0.02316954, -0.02000001, 0.06276972, 0.02316954, -0.02000001, -0.06276973, 0.06066954, -0.39, -0.038794845, 0.075, -0.39, -7.450581e-09, 0.06066954, -0.02000001, 0.038782537, 0.06066954, -0.02000001, -0.038794845, 0.075, -0.02000001, -7.450581e-09)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_hgc42"]
+points = PackedVector3Array(-0.05, 0, 0, -0.035356306, 0, -0.035356306, -0.035356306, 0, 0.03534651, -0.05, 0.4, 0, -0.035356306, 0.4, -0.035356306, 0, 0, -0.05, 0, 0, 0.05, -0.035356306, 0.4, 0.03534651, 0, 0.4, -0.05, 0.03534651, 0, -0.035356306, 0.03534651, 0, 0.03534651, 0, 0.4, 0.05, 0.03534651, 0.4, -0.035356306, 0.05, 0, 0, 0.03534651, 0.4, 0.03534651, 0.05, 0.4, 0)
+
+[node name="ArrowBag" type="Node3D" unique_id=1319239314]
+script = ExtResource("1_do1rx")
+weapon_id = &"arrow_bag"
+mass_kg = 0.9
+metadata/kind = "carrier"
+metadata/version = "V1"
+metadata/title = "Sac à flèches (lin et cuir) avec ses flèches"
+
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1103172986]
+visibility_range_end = 8.0
+visibility_range_end_margin = 0.4
+mesh = ExtResource("2_8ddsm")
+
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1103172987]
+visibility_range_begin = 8.0
+visibility_range_begin_margin = 0.4
+visibility_range_end = 25.0
+visibility_range_end_margin = 1.5
+mesh = ExtResource("3_wet03")
+
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1103172988]
+visibility_range_begin = 25.0
+visibility_range_begin_margin = 1.5
+mesh = ExtResource("4_8r4bv")
+
+[node name="Collision" type="StaticBody3D" parent="." unique_id=635576983]
+collision_layer = 0
+collision_mask = 0
+
+[node name="Bag" type="CollisionShape3D" parent="Collision" unique_id=209865683]
+shape = SubResource("ConvexPolygonShape3D_tmji8")
+
+[node name="Arrows" type="CollisionShape3D" parent="Collision" unique_id=2109507335]
+shape = SubResource("ConvexPolygonShape3D_hgc42")
+
+[node name="BeltLoop" type="Marker3D" parent="." unique_id=68852076]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, -0.04, -0.118)
+
+[node name="ArrowDraw" type="Marker3D" parent="." unique_id=1466915684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+
+[node name="Grip" type="Marker3D" parent="." unique_id=1103032701]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)

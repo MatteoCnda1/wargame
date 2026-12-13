@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_model.gd" id="1_hx3fj"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/shield_round/shield_round_lod0.res" id="2_dwt6u"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/shield_round/shield_round_lod1.res" id="3_ljgyv"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/shield_round/shield_round_lod2.res" id="4_bjqcg"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_24vlw"]
+points = PackedVector3Array(0, 0.31, -0.07000548, 0, 0.31, -0.099, -0.095828116, 0.29476702, -0.07000548, 0, 0.155, -0.01750137, 0.09576741, 0.29476702, -0.07000548, 0.09576741, 0.29476702, -0.099, -0.095828116, 0.29476702, -0.099, -0.09115505, 0.1253837, -0.01750137, -0.047944397, 0.14735317, -0.01750137, -0.18224941, 0.2507674, -0.07000548, 0, 0, -9.685755e-06, 0.04788372, 0.14735317, -0.01750137, 0.091094375, 0.1253837, -0.01750137, 0.18218872, 0.2507674, -0.07000548, 0.18218872, 0.2507674, -0.099, -0.18224941, 0.2507674, -0.099, -0.1254444, 0.091094375, -0.01750137, -0.25082812, 0.18218872, -0.07000548, 0.04788372, -0.14741386, -0.01750137, 0.091094375, -0.1254444, -0.01750137, 0.1253837, -0.09115505, -0.01750137, 0.14735317, -0.047944397, -0.01750137, 0.155, 0, -0.01750137, 0.14735317, 0.04788372, -0.01750137, 0.1253837, 0.091094375, -0.01750137, -0.14741386, 0.04788372, -0.01750137, -0.155, 0, -0.01750137, -0.14741386, -0.047944397, -0.01750137, -0.1254444, -0.09115505, -0.01750137, -0.09115505, -0.1254444, -0.01750137, -0.047944397, -0.14741386, -0.01750137, 0, -0.155, -0.01750137, 0.2507674, 0.18218872, -0.07000548, 0.2507674, 0.18218872, -0.099, -0.25082812, 0.18218872, -0.099, -0.29482773, 0.09576741, -0.07000548, 0.09576741, -0.29482773, -0.07000548, 0.18218872, -0.25082812, -0.07000548, 0.2507674, -0.18224941, -0.07000548, 0.29476702, -0.095828116, -0.07000548, 0.31, 0, -0.07000548, 0.29476702, 0.09576741, -0.07000548, -0.31, 0, -0.07000548, -0.29482773, -0.095828116, -0.07000548, -0.25082812, -0.18224941, -0.07000548, -0.18224941, -0.25082812, -0.07000548, -0.095828116, -0.29482773, -0.07000548, 0, -0.31, -0.07000548, 0.29476702, 0.09576741, -0.099, -0.29482773, 0.09576741, -0.099, 0.09576741, -0.29482773, -0.099, 0.18218872, -0.25082812, -0.099, 0.2507674, -0.18224941, -0.099, 0.29476702, -0.095828116, -0.099, 0.31, 0, -0.099, -0.31, 0, -0.099, -0.29482773, -0.095828116, -0.099, -0.25082812, -0.18224941, -0.099, -0.18224941, -0.25082812, -0.099, -0.095828116, -0.29482773, -0.099, 0, -0.31, -0.099)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_y04qj"]
+points = PackedVector3Array(0.030892707, 0.09510566, 0.004, 0, 7.450581e-09, 0.06, 0.08089272, 0.058761448, 0.004, -0.030912295, 0.09510566, 0.004, 0.030892707, -0.09510565, 0.004, 0.08089272, -0.058780055, 0.004, 0.1, 7.450581e-09, 0.004, -0.08091229, 0.058761448, 0.004, -0.1, 7.450581e-09, 0.004, -0.08091229, -0.058780055, 0.004, -0.030912295, -0.09510565, 0.004)
+
+[node name="ShieldRound" type="Node3D" unique_id=983394198]
+script = ExtResource("1_hx3fj")
+weapon_id = &"shield_round"
+mass_kg = 2.8
+metadata/kind = "shield"
+metadata/version = "V1"
+metadata/title = "Rondache (bouclier rond), forme à choisir"
+
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=458559346]
+visibility_range_end = 6.0
+visibility_range_end_margin = 0.4
+mesh = ExtResource("2_dwt6u")
+
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=458559347]
+visibility_range_begin = 6.0
+visibility_range_begin_margin = 0.4
+visibility_range_end = 20.0
+visibility_range_end_margin = 1.5
+mesh = ExtResource("3_ljgyv")
+
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=458559348]
+visibility_range_begin = 20.0
+visibility_range_begin_margin = 1.5
+mesh = ExtResource("4_bjqcg")
+
+[node name="Collision" type="StaticBody3D" parent="." unique_id=173610895]
+collision_layer = 0
+collision_mask = 0
+
+[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=846078426]
+shape = SubResource("ConvexPolygonShape3D_24vlw")
+
+[node name="Boss" type="CollisionShape3D" parent="Collision" unique_id=1003910584]
+shape = SubResource("ConvexPolygonShape3D_y04qj")
+
+[node name="Grip" type="Marker3D" parent="." unique_id=458419061]
+transform = Transform3D(0, 1, 4.3711392e-08, 1, 0, -4.3711392e-08, -4.3711392e-08, 4.3711392e-08, -1, 0, 0.02, -0.05329136)
+
+[node name="ArmStrap" type="Marker3D" parent="." unique_id=387189357]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, -0.12, -0.037)
+
+[node name="ShieldCentre" type="Marker3D" parent="." unique_id=999237373]

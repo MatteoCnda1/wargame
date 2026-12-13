@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://game/weapons/shield_paint.gdshader" id="1_k5vov"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/paint_base_albedo.jpg" id="2_qdr33"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/blazon_atlas.png" id="3_0d68g"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/paint_base_normal.jpg" id="4_in4b0"]
+[ext_resource type="Texture2D" path="res://assets/textures/weapons/paint_base_orm.jpg" id="5_kri6f"]
+
+[resource]
+resource_name = "shield_paint"
+render_priority = 0
+shader = ExtResource("1_k5vov")
+shader_parameter/ao_strength = null
+shader_parameter/edge_color = Color(0.85, 0.72, 0.52, 1)
+shader_parameter/edge_strength = 0.9
+shader_parameter/edge_roughness = 0.6
+shader_parameter/edge_metallic = 0.0
+shader_parameter/dirt_color = Color(0.14, 0.1, 0.06, 1)
+shader_parameter/dirt_strength = 0.8
+shader_parameter/dirt_roughness = null
+shader_parameter/dirt_metal_loss = 0.0
+shader_parameter/albedo_tex = ExtResource("2_qdr33")
+shader_parameter/normal_tex = ExtResource("4_in4b0")
+shader_parameter/orm_tex = ExtResource("5_kri6f")
+shader_parameter/blazon_atlas = ExtResource("3_0d68g")
+shader_parameter/paint_cover = null
+shader_parameter/blazon_size = null
+shader_parameter/blazon_offset = null
+shader_parameter/blazon_strength = null
+shader_parameter/normal_strength = null

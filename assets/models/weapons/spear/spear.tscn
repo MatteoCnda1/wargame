@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/weapons/weapon_model.gd" id="1_7vsd0"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/spear/spear_lod0.res" id="2_ydtgd"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/spear/spear_lod1.res" id="3_14uh4"]
+[ext_resource type="ArrayMesh" path="res://assets/models/weapons/spear/spear_lod2.res" id="4_7j5f7"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_ir7qh"]
+points = PackedVector3Array(0, 2.009941, 0.0185, -0.013081831, 2.009941, 0.013078209, 0, 0.029861495, 0.0185, 0.013078211, 2.009941, 0.013078209, 0.009340545, 2.0227747, 0.009340543, 0, 2.0227747, 0.013208594, -0.009344165, 2.0227747, 0.009340543, -0.018499998, 2.009941, 0, -0.013081831, 0.029861495, 0.013078209, -0.009344165, 0.017028192, 0.009340543, 0, 0.017028192, 0.013208594, 0.009340545, 0.017028192, 0.009340543, 0.013078211, 0.029861495, 0.013078209, 0.018499998, 2.009941, 0, 0, 2.0285, 0, 0.013208592, 2.0227747, 0, -0.013212215, 2.0227747, 0, -0.013081831, 2.009941, -0.013081833, -0.018499998, 0.029861495, 0, -0.009344165, 2.0227747, -0.009344166, -0.013212215, 0.017028192, 0, 0, 0.011500001, 0, 0.013208592, 0.017028192, 0, 0.018499998, 0.029861495, 0, 0.013078211, 2.009941, -0.013081833, 0.009340545, 2.0227747, -0.009344166, 0, 2.0227747, -0.013212217, 0, 2.009941, -0.0185, -0.013081831, 0.029861495, -0.013081833, -0.009344165, 0.017028192, -0.009344166, 0, 0.017028192, -0.013212217, 0.009340545, 0.017028192, -0.009344166, 0.013078211, 0.029861495, -0.013081833, 0, 0.029861495, -0.0185)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_k0jpa"]
+points = PackedVector3Array(-0.026, 2.1979737, -0.012003524, 0, 2.02, -0.022, -0.022004306, 2.02, 0, -0.026, 2.1979737, 0.011999216, 0, 2.4048, 0, 0.026, 2.1979737, -0.012003524, 0.021999218, 2.02, 0, 0, 2.02, 0.022, 0.026, 2.1979737, 0.011999216)
+
+[node name="Spear" type="Node3D" unique_id=1418200486]
+script = ExtResource("1_7vsd0")
+weapon_id = &"spear"
+mass_kg = 1.8
+metadata/kind = "polearm"
+metadata/version = "V2"
+metadata/title = "Lance d'infanterie (fer à douille et lames)"
+
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=560427528]
+visibility_range_end = 8.0
+visibility_range_end_margin = 0.4
+mesh = ExtResource("2_ydtgd")
+
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=560427529]
+visibility_range_begin = 8.0
+visibility_range_begin_margin = 0.4
+visibility_range_end = 25.0
+visibility_range_end_margin = 1.5
+mesh = ExtResource("3_14uh4")
+
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=560427530]
+visibility_range_begin = 25.0
+visibility_range_begin_margin = 1.5
+mesh = ExtResource("4_7j5f7")
+
+[node name="Collision" type="StaticBody3D" parent="." unique_id=589203429]
+collision_layer = 0
+collision_mask = 0
+
+[node name="Shaft" type="CollisionShape3D" parent="Collision" unique_id=468079661]
+shape = SubResource("ConvexPolygonShape3D_ir7qh")
+
+[node name="Head" type="CollisionShape3D" parent="Collision" unique_id=404237225]
+shape = SubResource("ConvexPolygonShape3D_k0jpa")
+
+[node name="Butt" type="Marker3D" parent="." unique_id=560111192]
+
+[node name="Grip" type="Marker3D" parent="." unique_id=560287243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+
+[node name="GripOff" type="Marker3D" parent="." unique_id=236057542]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.38, 0)
+
+[node name="TraceGuard" type="Marker3D" parent="." unique_id=1091416955]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.128, 0)
+
+[node name="TraceTip" type="Marker3D" parent="." unique_id=1008696565]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4048, 0)
