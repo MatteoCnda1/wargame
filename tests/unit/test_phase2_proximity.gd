@@ -91,3 +91,59 @@ func test_the_faded_materials_are_shared_and_the_source_is_untouched() -> bool:
 	a.free()
 	b.free()
 	return true
+
+
+## A box with one surface of the given material, under a plain Node3D.
+func _boxed(material: Material) -> Node3D:
+	var root := Node3D.new()
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.material = material
+	mesh_instance.mesh = box
+	root.add_child(mesh_instance)
+	return root
+
+
+func test_every_base_material_type_fades_and_other_types_are_left_alone() -> bool:
+	var orm := ORMMaterial3D.new()
+	var root := _boxed(orm)
+	ProximityFade.apply(root, 0.3, 0.9)
+	var mesh_instance := root.get_child(0) as MeshInstance3D
+	var shown := mesh_instance.get_active_material(0) as BaseMaterial3D
+	check(shown is ORMMaterial3D, "an ORMMaterial3D fades and stays an ORMMaterial3D")
+	check_eq(shown.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "the ORM variant dithers")
+	check(is_equal_approx(shown.distance_fade_max_distance, 0.9), "the ORM variant carries the max distance")
+	check_eq(orm.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_DISABLED, "the ORM source is untouched")
+	root.free()
+	# A shader material cannot fade: left in place, no override, no crash (one warning, see the log).
+	var shader_material := ShaderMaterial.new()
+	var shader_root := _boxed(shader_material)
+	ProximityFade.apply(shader_root, 0.3, 0.9)
+	var shader_mesh := shader_root.get_child(0) as MeshInstance3D
+	check(shader_mesh.get_active_material(0) == shader_material, "a ShaderMaterial is left as it is")
+	check(shader_mesh.get_surface_override_material(0) == null, "no override is made for a ShaderMaterial")
+	shader_root.free()
+	return true
+
+
+func test_a_surface_override_is_kept_and_fades() -> bool:
+	var own := StandardMaterial3D.new()
+	var tint := StandardMaterial3D.new()
+	tint.albedo_color = Color(0.8, 0.1, 0.1)
+	var root := _boxed(own)
+	var mesh_instance := root.get_child(0) as MeshInstance3D
+	mesh_instance.set_surface_override_material(0, tint)
+	ProximityFade.apply(root, 0.3, 0.9)
+	var shown := mesh_instance.get_active_material(0) as StandardMaterial3D
+	check_eq(shown.albedo_color, tint.albedo_color, "the colour of the override survives the fade")
+	check_eq(shown.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "and it fades")
+	# Other distances start from the override's source, never from the variant.
+	ProximityFade.apply(root, 0.1, 0.5)
+	shown = mesh_instance.get_active_material(0) as StandardMaterial3D
+	check(is_equal_approx(shown.distance_fade_max_distance, 0.5), "calling again changes the distances")
+	check(ProximityFade.original_of(shown) == tint, "the source of the variant is still the override")
+	# Off: the override comes back.
+	ProximityFade.apply(root, 0.0, 0.0)
+	check(mesh_instance.get_active_material(0) == tint, "a max distance of 0 gives the override back")
+	root.free()
+	return true
