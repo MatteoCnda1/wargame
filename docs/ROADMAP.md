@@ -108,14 +108,23 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 
 ## Phase 2 — Le joueur (formes simples)
 
-> **En cours depuis le 12/12/2026**, branche `phase-2-joueur`, en parallèle de la fin des grottes (phase 1b). Deux chantiers tournent en même temps : la simulation (unité, commandes, combat, caméras, en greybox) et le mannequin animé (squelette humanoïde, animations, ragdoll). Ils se branchent grâce au contrat de [TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation). Viendront ensuite : l'intégration (traces sur les os, hitboxes, ragdoll à la mort), l'adversaire simple et les sons provisoires.
+> **En cours depuis le 12/12/2026**, branche `phase-2-joueur`.
 
-État au 12/12/2026 à 1 h 30 : les deux chantiers sont terminés, chacun sur sa branche, mais aucun n'est encore relu ni fusionné.
-- `t3/phase2-core-unit-simulation` : unité, commandes, combat, caméras et duel greybox. 623 tests réussis. Sur le micro-bench de 150 unités, un tick coûte 2,9 ms à l'arrêt, 5,4 ms en marche et 4,4 ms au combat.
-- `t3/phase-2-mannequin-unitvisual` : mannequin Quaternius (CC0), AnimationTree de 26 états, sockets, hitboxes et ragdoll de 14 corps. Les 150 visuels coûtent 11 ms de CPU : c'est à optimiser.
-- `t3/battle01-cave-entrances` (phase 1b) : entrées de grottes « fissure naturelle » et « galerie boisée ».
+**État au 13/12/2026.** Tout le contenu de la phase est fusionné dans `phase-2-joueur` (`e867974`), avec 3347 tests réussis sous Linux :
+- le cœur : unité, commandes, combat, résolveur de fin de tick, caméras ;
+- l'IA de duel ;
+- le mannequin humain `UnitVisual` : coups redessinés, ragdoll, armes qui tombent, vue 1re personne avec le bouclier ;
+- les morts selon le coup mortel ;
+- les sons du combat ;
+- les corrections des grottes (phase 1b).
 
-Relecture Fable des grottes : « à fusionner après corrections ». Il n'y a pas de sol de collision au seuil, l'entaille est en remblai et se voit comme une butte, et il reste des trous visibles (détail dans [REVIEWS.md](REVIEWS.md)). Relecture Fable du mannequin : « à fusionner après corrections ». Le nom `UnitHitboxes` est en double avec la branche simulation, les coups ne touchent pas de façon fiable, la direction du coup mortel est perdue, le bouclier n'est pas levé au blocage, les durées des clips ne suivent pas la simulation, et il coûte 8,4 à 13,4 ms pour 150 unités. La relecture du cœur (simulation) n'est pas encore faite. Il faut la faire avant toute fusion.
+Chaque partie a été relue par Fable. Depuis le 12/12 au soir, les relectures sont allégées, à la demande du développeur ; le détail est dans [REVIEWS.md](REVIEWS.md). Les vidéos et sons de démonstration sont rassemblés hors dépôt pour la revue humaine.
+
+Reste avant de clore la phase :
+- la relecture complète de fin de phase ;
+- les tests Windows sur `e867974`, car le PC du réseau était éteint ;
+- l'écoute et le visionnage par le développeur ;
+- les défauts connus : la tête de l'adversaire traverse le bouclier en parade au contact, des morts encore raides (mannequin), 150 mannequins tous au LOD 0 trop chers (7,9 ms en LOD mélangés, à imposer en phase 3).
 
 - Mannequin provisoire (humanoïde CC0), avec un vrai squelette humanoïde dès le départ.
 - **Caméras 1re et 3e personne** avec changement à la volée. Choix entre une caméra maison et phantom-camera.
