@@ -68,12 +68,12 @@ if has shields; then
 fi
 if has bow; then
 	WEAPON_MODE=bow capture bow 4
-	sheet "$WORK/bow" "$OUT/bow_rest_drawn.jpg" --views 4 --cols 2 --width 2400 --title "Arc long : au repos (gauche, corde tendue) et bandé à 71 cm (droite)" --labels "profil,3/4,3/4 opposé,main et empennage"
+	sheet "$WORK/bow" "$OUT/bow_rest_drawn.jpg" --views 4 --cols 2 --width 2400 --title "Arc long : au repos (corde tendue, sans flèche) et bandé à 71 cm avec une flèche bodkin" --labels "profil,3/4,3/4 opposé,main et empennage"
 	echo "bow"
 fi
 if has crossbow; then
 	WEAPON_MODE=crossbow capture crossbow 4
-	sheet "$WORK/crossbow" "$OUT/crossbow_relaxed_spanned.jpg" --views 4 --cols 2 --width 2400 --title "Arbalète : corde au repos (gauche) et armée à la noix avec un carreau (droite)" --labels "arrière,dessus,3/4,noix et carreau"
+	sheet "$WORK/crossbow" "$OUT/crossbow_relaxed_spanned.jpg" --views 4 --cols 2 --width 2400 --title "Arbalète : corde au repos (sans carreau) et armée à la noix avec un carreau" --labels "arrière,dessus,3/4,noix et carreau"
 	echo "crossbow"
 fi
 if has video; then
