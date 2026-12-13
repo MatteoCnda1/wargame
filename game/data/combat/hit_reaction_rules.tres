@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-shove_light = 0.9
-shove_heavy = 2.4
+shove_light = 0.45
+shove_heavy = 1.2
 zone_shove_mult = PackedFloat32Array(1.0, 1.0, 0.6, 0.8)
 light_stun_ticks = 0
 parry_shove_light = 0.5

@@ -13,9 +13,12 @@ extends Resource
 
 @export_group("Victim of an unparried blow")
 ## Speed (m/s) the victim is shoved away from the attacker, by force. The distance is speed x 0.139 m with the
-## default decay of ContactRules (a 2.4 m/s shove is a third of a metre).
-@export var shove_light: float = 0.9
-@export var shove_heavy: float = 2.4
+## default decay of ContactRules (a 1.2 m/s shove is 17 cm). Measured against the duel AI: at twice these
+## values (0.9 / 2.4) the AI's defence rates on light spam fall from 14 / 26 / 43 % to 7 / 16 / 41 %
+## (easy / normal / hard) because every shoved fighter has to close in again; at these values they stay at
+## 13 / 24 / 40 %, the noise of the measure.
+@export var shove_light: float = 0.45
+@export var shove_heavy: float = 1.2
 ## Per zone [head, torso, arms, legs]: a blow to the arm barely moves the body, a blow to the chest does.
 @export var zone_shove_mult: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 0.6, 0.8])
 ## Ticks of stun (STAGGERED) a light blow causes. Heavy blows use DamageRules.stagger_ticks.
