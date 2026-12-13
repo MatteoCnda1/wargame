@@ -10,6 +10,8 @@ enum CombatState { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, BLOCK_IMPACT, DODGI
 enum AttackKind { LIGHT, HEAVY }
 enum Zone { HEAD, TORSO, ARMS, LEGS }
 enum DamageType { SLASH, BLUNT, PIERCE }
+## What is in the hands: the sword with the shield, the bow, the crossbow (UnitEquipment.slot).
+enum WeaponSlot { SWORD, BOW, CROSSBOW }
 
 ## Physics layer 3 `units` (value 4): the capsule of a living unit. A corpse leaves it (collision_layer 0).
 const COLLISION_LAYER: int = 4
@@ -44,6 +46,19 @@ signal controller_changed(controller: UnitController)
 ## This unit's shield met the shield of `other` at speed (see UnitContacts). `point` is where, `strength` how hard
 ## (1.0 is a clash at ContactRules.clash_reference_speed). Emitted on both units, at the end of the round.
 signal shield_clashed(other: Unit, point: Vector3, strength: float)
+## A bow or a crossbow was brought out (or the sword): `slot` is the new Unit.WeaponSlot, emitted half way through the change.
+signal weapon_slot_changed(slot: int)
+## The state of the bow or the crossbow changed (UnitRanged.State).
+signal ranged_state_changed(state: int)
+## A projectile left the weapon: its number, the tension it was loosed at, where from, and its velocity (m/s).
+signal projectile_loosed(shot_index: int, tension: float, muzzle: Vector3, velocity: Vector3)
+## A draw was let down without a shot (released too early, interrupted).
+signal draw_cancelled
+signal reload_interrupted
+signal reload_finished
+## An attack was asked with no arrow or bolt left.
+signal ranged_dry
+signal ammo_changed(ammo_id: StringName, count: int)
 
 @export var unit_id: int = 0
 @export var player_id: int = 0
@@ -66,6 +81,9 @@ var solid: UnitSolid = UnitSolid.new()
 var setup_errors: PackedStringArray = PackedStringArray()
 ## True once a dead unit has stopped simulating for good (respawn() wakes it up).
 var is_settled: bool = false
+## The round (CombatResolver.tick) in which a projectile in flight was last near this unit: its hit zones are woken up
+## for a while after it (ProjectileSystem, UnitVisual).
+var arrow_alert_tick: int = -1000000
 
 var _dead_ticks: int = 0
 var _idle_command: UnitCommand = UnitCommand.new()
@@ -82,6 +100,8 @@ var _snap_epoch: int = 0
 @onready var stamina: UnitStamina = $Stamina
 @onready var equipment: UnitEquipment = $Equipment
 @onready var combat: UnitCombat = $CombatController
+## Bow and crossbow. Part of the scene; a scene without the node gets one.
+@onready var ranged: UnitRanged = _find_ranged()
 @onready var hitboxes: UnitHitboxes = $Hitboxes
 @onready var visual: Node3D = get_node_or_null("Visual") as Node3D
 
@@ -100,6 +120,7 @@ func _ready() -> void:
 	health.setup(self)
 	stamina.setup(self)
 	combat.setup(self)
+	ranged.setup(self)
 	solid.setup(self)
 	hitboxes.setup(self)
 	if visual != null and visual.has_method("bind_unit"):
@@ -125,6 +146,15 @@ func _ready() -> void:
 	UnitContacts.register(self)
 	CombatResolver.ensure(get_tree())
 	set_physics_process(auto_tick)
+
+
+func _find_ranged() -> UnitRanged:
+	var node := get_node_or_null("Ranged") as UnitRanged
+	if node == null:
+		node = UnitRanged.new()
+		node.name = "Ranged"
+		add_child(node)
+	return node
 
 
 func _exit_tree() -> void:
@@ -212,6 +242,7 @@ func simulate_tick() -> void:
 		look_pitch = cmd.look_pitch
 		rotation.y = look_yaw
 		combat.tick(cmd)
+		ranged.tick(cmd)
 		locomotion.tick(cmd)
 		stamina.tick()
 		solid.update()
@@ -340,6 +371,7 @@ func respawn(at: Transform3D) -> void:
 	health.reset()
 	stamina.reset()
 	combat.reset()
+	ranged.reset()
 	_snap_ticked = false
 	UnitThreats.set_threat(self, false)
 	locomotion.reset()

@@ -37,6 +37,9 @@ var _crouch := HoldToggle.new()
 ## A digital press or release of `attack` that arrived between two ticks (a very short click).
 var _tap_press: bool = false
 var _tap_release: bool = false
+## Weapon changes asked since the last tick (+1 next, -1 previous): the mouse wheel is a click that is over before the
+## tick polls it, so the events are counted here.
+var _weapon_steps: int = 0
 
 
 func on_attached(unit: Unit) -> void:
@@ -73,6 +76,7 @@ func live_look() -> Vector2:
 
 
 func _input(event: InputEvent) -> void:
+	_count_weapon_change(event)
 	# A click shorter than a tick is polled as nothing: remember the digital events of `attack`.
 	if event is InputEventJoypadMotion or not event.is_action("attack"):
 		return
@@ -80,6 +84,35 @@ func _input(event: InputEvent) -> void:
 		_tap_press = true
 	else:
 		_tap_release = true
+
+
+## Mouse wheel (down = next weapon, up = previous) or the gamepad's RB + d-pad right / left. The d-pad alone is the squads'
+## (later): the gamepad needs the skill modifier held, which the keyboard and mouse never use.
+func _count_weapon_change(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo():
+		return
+	var gamepad := event is InputEventJoypadButton
+	if gamepad and not Input.is_action_pressed("skill_modifier"):
+		return
+	if event.is_action("weapon_next"):
+		_weapon_steps += 1
+	elif event.is_action("weapon_prev"):
+		_weapon_steps -= 1
+
+
+## The slot `steps` places after the one in the hands (or being brought out), among those the unit has.
+func _weapon_after(unit: Unit, steps: int) -> int:
+	var current := unit.equipment.slot
+	if unit.ranged.state == UnitRanged.State.SWAPPING:
+		current = unit.ranged.swap_target()
+	var direction := 1 if steps > 0 else -1
+	var slot := current
+	for i: int in absi(steps):
+		for tries: int in 3:
+			slot = posmod(slot + direction, 3)
+			if unit.equipment.has_slot(slot):
+				break
+	return slot
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -190,6 +223,7 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		# charging into a heavy one.
 		cmd.attack_released = _attack_down
 		_attack_down = false
+		_weapon_steps = 0
 		_sprint.reset()
 		_crouch.reset()
 		return cmd
@@ -209,6 +243,10 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		cmd.move = cmd.move.normalized()
 	cmd.crouch = _crouch.update(Input.is_action_pressed("crouch"), prefs.crouch_mode(device))
 	cmd.jump = Input.is_action_just_pressed("jump")
+	cmd.interact = Input.is_action_just_pressed("interact") and not Input.is_action_pressed("skill_modifier")
+	if _weapon_steps != 0:
+		cmd.select_weapon = _weapon_after(unit, clampi(_weapon_steps, -2, 2))
+		_weapon_steps = 0
 	var attack_edge := _attack_trigger.just_pressed or tap_press
 	cmd.attack_pressed = attack_edge and not _swallow_attack
 	if _swallow_attack and not _attack_trigger.down:

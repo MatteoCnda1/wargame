@@ -35,6 +35,10 @@ extends Resource
 ## Mass of the body (kg), without armor: who gives way when two units push each other, and how far a clash throws them.
 @export var body_mass: float = 80.0
 
+@export_group("Eyes (the shot of a bow leaves from here, never from the pose)")
+@export var eye_height_stand: float = 1.62
+@export var eye_height_crouch: float = 1.12
+
 @export_group("Stamina costs")
 @export var sprint_cost_per_second: float = 12.0
 @export var jump_cost: float = 8.0
@@ -46,6 +50,10 @@ extends Resource
 ## Ticks (from the start of the dodge) before the invulnerability window opens.
 @export var dodge_iframe_start: int = 3
 @export var dodge_iframe_ticks: int = 10
+
+@export_group("Weapon change")
+## Ticks to put the sword away or bring it out (a bow or a crossbow brings its own, RangedWeaponData.swap_ticks).
+@export var sword_swap_ticks: int = 30
 
 @export_group("Input")
 ## A press made while busy is kept this long and used as soon as possible.

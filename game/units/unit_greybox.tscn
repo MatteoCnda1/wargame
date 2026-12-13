@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://game/units/unit.gd" id="1"]
 [ext_resource type="Script" path="res://game/units/components/locomotion.gd" id="2"]
@@ -11,6 +11,9 @@
 [ext_resource type="Resource" path="res://game/data/units/infantry_stats.tres" id="9"]
 [ext_resource type="Resource" path="res://game/data/combat/arming_sword.tres" id="10"]
 [ext_resource type="Resource" path="res://game/data/combat/round_shield.tres" id="11"]
+[ext_resource type="Script" path="res://game/units/components/ranged.gd" id="20"]
+[ext_resource type="Resource" path="res://game/data/ranged/longbow.tres" id="21"]
+[ext_resource type="Resource" path="res://game/data/ranged/crossbow.tres" id="22"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_unit"]
 radius = 0.35
@@ -39,6 +42,11 @@ script = ExtResource("4")
 script = ExtResource("5")
 weapon = ExtResource("10")
 shield = ExtResource("11")
+bow = ExtResource("21")
+crossbow = ExtResource("22")
+
+[node name="Ranged" type="Node" parent="."]
+script = ExtResource("20")
 
 [node name="CombatController" type="Node" parent="."]
 script = ExtResource("6")

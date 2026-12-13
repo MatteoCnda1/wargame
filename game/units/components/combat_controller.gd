@@ -189,7 +189,7 @@ func _process_state(cmd: UnitCommand) -> void:
 				return
 			if _pending_attack_age >= 0 and _try_start_attack(0):
 				return
-			if not cmd.block:
+			if not cmd.block or not unit.ranged.allows_melee():
 				_to_idle(cmd)
 		Unit.CombatState.BLOCK_IMPACT:
 			var shield := unit.equipment.shield
@@ -217,7 +217,7 @@ func _process_idle(cmd: UnitCommand) -> void:
 		return
 	if _pending_attack_age >= 0 and _try_start_attack(_next_combo):
 		return
-	if cmd.block and unit.equipment.shield != null:
+	if cmd.block and unit.equipment.shield != null and unit.ranged.allows_melee():
 		_set_state(Unit.CombatState.BLOCKING)
 
 
@@ -268,7 +268,7 @@ func _to_idle(cmd: UnitCommand) -> void:
 
 func _try_start_attack(combo: int) -> bool:
 	var weapon := unit.equipment.weapon
-	if weapon == null:
+	if weapon == null or not unit.ranged.allows_melee():
 		_pending_attack_age = -1
 		return false
 	if unit.is_airborne and not unit.stats.attack_in_air:
@@ -602,6 +602,68 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 		_push_after_hit(info)
 	unit.hit_received.emit(info)
 	return info
+
+
+## An arrow or a bolt of `shot` reached the hit zone `zone` of this unit at `point`, flying along `direction` at `speed`
+## m/s. Same outcome as a blow (health, armour, death, reaction), without a guard: a shield in the way stopped it
+## before (ProjectileSystem). `shooter` is null when it is gone. Returns null when nothing landed (dead target, dodge
+## invulnerability, a projectile too slow to hurt).
+func receive_projectile(shot: ProjectileSystem.Shot, shooter: Unit, zone: int, point: Vector3, direction: Vector3, speed: float) -> HitInfo:
+	if state == Unit.CombatState.DEAD or is_invulnerable():
+		return null
+	var result := DamageModel.compute_projectile(shot.data, speed, rules, unit.equipment.armor, zone)
+	if result.damage <= 0.0:
+		return null
+	var info := HitInfo.new()
+	info.tick = CombatResolver.tick
+	info.attacker = shooter
+	info.target = unit
+	info.zone = zone
+	info.damage_type = result.damage_type
+	info.damage = result.damage
+	info.point = point
+	info.direction = direction
+	info.attack_kind = shot.data.attack_kind
+	info.friendly = shot.owner_army_id == unit.army_id
+	info.projectile = true
+	info.impact_speed = speed
+	info.shot_uid = shot.uid
+	info.damage_applied = unit.health.apply_damage(result.damage)
+	info.lethal = not unit.health.is_alive()
+	if info.lethal:
+		_die(info)
+		return info
+	if shot.data.stagger_ticks > 0 and state != Unit.CombatState.DODGING:
+		_stagger(shot.data.stagger_ticks)
+	var flat := Vector2(direction.x, direction.z)
+	if shot.data.shove_speed > 0.0 and flat.length_squared() > 0.0001:
+		unit.locomotion.add_shove(flat.normalized() * shot.data.shove_speed * reactions.zone_mult(zone))
+	unit.hit_received.emit(info)
+	return info
+
+
+## A projectile landed in the solid shield of this unit: it stops there. The bearer pays a little stamina, and a guard
+## that runs out of it breaks.
+func receive_shield_projectile(shot: ProjectileSystem.Shot, point: Vector3, direction: Vector3) -> void:
+	if state == Unit.CombatState.DEAD:
+		return
+	unit.stamina.consume(shot.data.shield_stamina_cost * unit.equipment.stamina_cost_mult())
+	var info := HitInfo.new()
+	info.tick = CombatResolver.tick
+	info.target = unit
+	info.zone = Unit.Zone.ARMS
+	info.damage_type = Unit.DamageType.PIERCE
+	info.point = point
+	info.direction = direction
+	info.blocked = true
+	info.attack_kind = shot.data.attack_kind
+	info.friendly = shot.owner_army_id == unit.army_id
+	info.projectile = true
+	info.shot_uid = shot.uid
+	if unit.stamina.value <= 0.0 and is_blocking():
+		info.block_broken = true
+		_stagger(rules.block_break_stagger_ticks)
+	unit.blocked.emit(info)
 
 
 ## The shield of this unit met another at speed (UnitContacts). It pays stamina; a raised shield feels the

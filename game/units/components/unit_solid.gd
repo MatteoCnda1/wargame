@@ -43,7 +43,7 @@ func reset() -> void:
 ## Reads the shield the unit carries now (a test or a pickup may change it).
 func _refresh() -> void:
 	_shield = unit.equipment.shield
-	has_shield = _shield != null
+	has_shield = _shield != null and unit.equipment.slot == 0
 	_aimed_state = -1 # the pose has to be worked out again
 	stance = _shield.stance if has_shield and _shield.stance != null else DEFAULT_STANCE
 	if has_shield:
@@ -53,7 +53,7 @@ func _refresh() -> void:
 
 ## Moves the shield one step towards the pose of the current combat state. Called at the end of the tick of the unit.
 func update() -> void:
-	if unit.equipment.shield != _shield:
+	if unit.equipment.shield != _shield or has_shield != (_shield != null and unit.equipment.slot == 0):
 		_refresh()
 	if not has_shield:
 		return

@@ -48,6 +48,7 @@ static var _node: CombatResolver
 
 ## Makes sure the physics-frame driver exists in `scene_tree`. Called by every unit on entering the tree.
 static func ensure(scene_tree: SceneTree) -> void:
+	ProjectileSystem.ensure(scene_tree)
 	if _node != null and is_instance_valid(_node):
 		return
 	_node = CombatResolver.new()
@@ -86,6 +87,7 @@ static func end_tick() -> void:
 			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
 			if info != null:
 				hit.attacker.hit_landed.emit(info)
+	ProjectileSystem.end_round()
 	UnitContacts.solve()
 	tick += 1
 	if Unit.profiling:
@@ -99,6 +101,7 @@ static func new_game() -> void:
 	_queue.clear()
 	_sequence = 0
 	UnitContacts.reset()
+	ProjectileSystem.reset()
 	tick = 0
 	game_epoch += 1 # units that already ticked in the previous game count as not yet ticked
 
@@ -107,6 +110,7 @@ static func new_game() -> void:
 static func reset() -> void:
 	_queue.clear()
 	UnitContacts.reset()
+	ProjectileSystem.reset()
 	tick += 1 # every unit counts as not yet ticked in the new round
 
 

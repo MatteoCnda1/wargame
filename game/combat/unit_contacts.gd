@@ -108,6 +108,11 @@ static func reset() -> void:
 	_clash_touch.clear()
 
 
+## The units the solver knows (living or not, in no particular order): for what looks at them all (projectiles).
+static func units() -> Array[Unit]:
+	return _units
+
+
 static func registered_count() -> int:
 	return _units.size()
 

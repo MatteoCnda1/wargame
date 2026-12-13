@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ProjectileData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/projectile_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Crossbow bolt (quarrel)"
+ammo_id = &"bolt"
+mass = 0.09
+drag_area = 0.00011
+reference_speed = 60.0
+damage_exponent = 2.0
+min_energy_scale = 0.15
+max_energy_scale = 1.25
+min_damage_speed = 9.0
+slash_damage = 0.0
+blunt_damage = 0.0
+pierce_damage = 58.0
+armor_piercing = 0.45
+attack_kind = 1
+stagger_ticks = 20
+shove_speed = 0.8
+shield_stamina_cost = 10.0
+length = 0.36
+embed_body = 0.12
+embed_shield = 0.06
+embed_ground = 0.12

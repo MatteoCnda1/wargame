@@ -802,7 +802,9 @@ func test_future_actions_are_declared_without_game_code() -> bool:
 		_button(JOY_BUTTON_LEFT_SHOULDER, true)
 		_button(JOY_BUTTON_DPAD_UP, true)
 		_button(JOY_BUTTON_BACK, true))
-	check_eq(cmd.to_array().slice(2), UnitCommand.new().to_array().slice(2), "interact, orders, squads and tactical view change nothing in the command yet")
+	check(cmd.interact, "X is `interact`: the pulse of the command (picking up stuck arrows, phase 2b)")
+	cmd.interact = false
+	check_eq(cmd.to_array().slice(2), UnitCommand.new().to_array().slice(2), "orders, squads and tactical view change nothing in the command yet")
 	return true
 
 
@@ -812,6 +814,7 @@ const EXPECTED_PREFERENCES: Array[StringName] = [
 	&"mouse_sensitivity_x", &"mouse_sensitivity_y", &"mouse_invert_y", &"stick_speed_yaw_degrees", &"stick_speed_pitch_degrees",
 	&"stick_invert_y", &"fov_third_person", &"fov_first_person", &"camera_distance", &"shoulder_side", &"camera_shake_intensity",
 	&"sprint_mode_gamepad", &"sprint_mode_keyboard", &"crouch_mode_gamepad", &"crouch_mode_keyboard",
+	&"show_reticle",
 ]
 
 

@@ -39,6 +39,35 @@ static func compute(weapon: WeaponData, rules: DamageRules, armor: ArmorData, sh
 	return result
 
 
+## The damage of a projectile that lands at `speed` m/s in `zone`: the same sum as `compute()` over the damage types of
+## the projectile, scaled by its energy (ProjectileData.energy_scale) and with the resistance of the armour reduced by
+## the armour piercing of the projectile. A shield never reduces it: a shield that is in the way stops the projectile
+## before the body (ProjectileSystem).
+static func compute_projectile(data: ProjectileData, speed: float, rules: DamageRules, armor: ArmorData, zone: int) -> DamageResult:
+	var result := DamageResult.new()
+	var energy := _safe(data.energy_scale(speed))
+	var zone_mult := _safe(rules.zone_multiplier(zone))
+	var max_resistance := clampf(_safe(rules.max_resistance), 0.0, 1.0)
+	var piercing := clampf(_safe(data.armor_piercing), 0.0, 1.0)
+	result.attack_multiplier = energy
+	result.zone_multiplier = zone_mult
+	var total := 0.0
+	var strongest := -1.0
+	for damage_type: int in TYPE_COUNT:
+		var base := _safe(data.damage_for_type(damage_type))
+		if base <= 0.0:
+			continue
+		var resistance := 0.0
+		if armor != null:
+			resistance = clampf(_safe(armor.resistance(damage_type, zone)), 0.0, max_resistance) * (1.0 - piercing)
+		total += base * energy * zone_mult * (1.0 - resistance)
+		if base > strongest:
+			strongest = base
+			result.damage_type = damage_type
+	result.damage = maxf(0.0, _safe(total))
+	return result
+
+
 ## Balance data comes from .tres files: a NaN or an infinity must never reach the health bar.
 static func _safe(value: float) -> float:
 	return value if is_finite(value) else 0.0

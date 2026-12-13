@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ProjectileRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/projectile_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+gravity = 9.81
+air_density = 1.225
+max_in_flight = 300
+max_stuck = 300
+max_flight_ticks = 600
+kill_height = -60.0
+sweep_mask = 11
+self_hit_grace_ticks = 8
+shield_margin = 0.02
+wake_radius = 15.0
+grid_cell = 4.0
+wake_interval_ticks = 3
+wake_hold_ticks = 24
+pickup_range = 2.2
+pickup_max_per_press = 12
+pickup_from_hostile_living = false
+seen_range = 90.0

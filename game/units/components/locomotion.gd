@@ -133,11 +133,12 @@ func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool)
 	var speed := stats.run_speed if cmd.run else stats.walk_speed
 	if is_crouching:
 		speed = stats.crouch_speed
-	elif cmd.sprint and state == Unit.CombatState.IDLE and on_floor and move.y > stats.sprint_min_forward and unit.stamina.can_spend():
+	elif cmd.sprint and state == Unit.CombatState.IDLE and on_floor and move.y > stats.sprint_min_forward and unit.stamina.can_spend() \
+			and unit.ranged.allows_sprint():
 		speed = stats.sprint_speed
 		is_sprinting = true
 		unit.stamina.consume(stats.sprint_cost_per_second * Unit.TICK_DELTA * equipment.stamina_cost_mult())
-	speed *= equipment.speed_mult()
+	speed *= equipment.speed_mult() * unit.ranged.move_mult()
 	match state:
 		Unit.CombatState.BLOCKING, Unit.CombatState.BLOCK_IMPACT:
 			if equipment.shield != null:

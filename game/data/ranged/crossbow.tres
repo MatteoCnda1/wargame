@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="RangedWeaponData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/combat/ranged_weapon_data.gd" id="1"]
+[ext_resource type="Resource" path="res://game/data/ranged/bolt_quarrel.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Crossbow"
+kind = 1
+projectile = ExtResource("2")
+full_speed = 60.0
+min_speed_fraction = 0.22
+min_loose_tension = 0.12
+tension_exponent = 1.0
+spread_degrees = 0.2
+zero_distance = 32.0
+draw_ticks = 96
+draw_stamina_cost = 0.0
+hold_free_ticks = 600
+hold_stamina_per_second = 0.0
+loose_when_exhausted = false
+recovery_ticks = 20
+loose_pose_ticks = 12
+tremble_base_degrees = 0.1
+tremble_growth_degrees_per_second = 0.0
+tremble_max_degrees = 1.0
+tremble_tired_degrees = 0.9
+tremble_per_move_speed = 0.18
+aim_steady_multiplier = 0.4
+tremble_frequency_hz = 1.2
+reload_ticks = 240
+reload_stamina_cost = 12.0
+trigger_ticks = 4
+starts_loaded = true
+keep_reload_progress = false
+ammo_capacity = 24
+ammo_start = 16
+move_mult_drawing = 0.55
+move_mult_aiming = 0.65
+move_mult_reloading = 0.7
+move_mult_ready = 0.9
+can_sprint = false
+muzzle_offset = Vector3(0.06, -0.05, 0.5)
+aim_fov_multiplier = 0.76
+aim_camera_distance = 1.9
+swap_ticks = 40
