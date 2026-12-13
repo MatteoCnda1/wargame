@@ -54,6 +54,8 @@ signal ranged_state_changed(state: int)
 signal projectile_loosed(shot_index: int, tension: float, muzzle: Vector3, velocity: Vector3)
 ## A draw was let down without a shot (released too early, interrupted).
 signal draw_cancelled
+## The hand has put an arrow on the string (bow): the draw can start.
+signal arrow_nocked
 signal reload_interrupted
 signal reload_finished
 ## An attack was asked with no arrow or bolt left.

@@ -53,6 +53,7 @@ func _ranged_unit(origin: Vector3, yaw: float, unit_id: int, controller: UnitCon
 	var unit := fx.spawn(origin, yaw, unit_id, controller, army, stats if stats != null else _tough())
 	unit.equipment.slot = slot
 	unit.ranged.reset()
+	unit.ranged.set_nocked(true) # the tests of the draw start with an arrow on the string; the nocking has its own
 	unit.solid.reset()
 	return unit
 
@@ -200,6 +201,134 @@ func test_a_short_draw_is_weaker_and_slower_than_a_full_one() -> bool:
 		_free(units)
 	check(results[0][0] > 0.0 and results[0][0] < results[1][0], "a quarter draw is slower (%.1f against %.1f m/s)" % [results[0][0], results[1][0]])
 	check(results[0][1] < results[1][1], "and does less damage (%.2f against %.2f)" % [results[0][1], results[1][1]])
+	return true
+
+
+# --- Nocking: the hand takes an arrow from the bag first ----------------------------------------------------
+
+## An archer with a bare string (the way a unit really starts).
+func _bare_archer(script: ScriptedController, distance: float = 30.0) -> Array[Unit]:
+	var units := _duel(distance, Unit.WeaponSlot.BOW, script)
+	units[0].ranged.set_nocked(false)
+	return units
+
+
+func test_the_first_arrow_is_taken_from_the_bag_and_nocked_before_the_draw() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 400)
+	var units := _bare_archer(script)
+	var shooter := units[0]
+	var data := shooter.equipment.bow
+	check(not shooter.ranged.nocked, "a bare string at the start")
+	var nocked_at: Array = []
+	shooter.arrow_nocked.connect(func() -> void: nocked_at.append(shooter.sim_tick))
+	var states: Array[int] = []
+	for i: int in 300:
+		fx.step(units, 1)
+		states.append(shooter.ranged.state)
+	var runs := Phase2Fixture.runs(states)
+	check_eq(runs[1][0], UnitRanged.State.NOCKING, "the first thing after the press is the nocking")
+	check(absi(int(runs[1][1]) - data.nock_ticks) <= 1, "it lasts the nock_ticks of the weapon (%d for %d)" % [runs[1][1], data.nock_ticks])
+	check_eq(runs[2][0], UnitRanged.State.DRAWING, "then the draw")
+	check_eq(nocked_at.size() >= 1, true, "the nocking is announced")
+	_free(units)
+	return true
+
+
+func test_released_during_the_nocking_the_arrow_stays_on_the_string_and_the_next_press_draws_at_once() -> bool:
+	var data_ticks := 0
+	var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 40).attack(200, 300)
+	var units := _bare_archer(script)
+	var shooter := units[0]
+	data_ticks = shooter.equipment.bow.nock_ticks
+	var loosed: Array = []
+	shooter.projectile_loosed.connect(func(index: int, _t: float, _m: Vector3, _v: Vector3) -> void: loosed.append(shooter.sim_tick))
+	fx.step(units, 20)
+	check_eq(shooter.ranged.state, UnitRanged.State.NOCKING, "nocking")
+	fx.step(units, 30) # released at tick 42, the nocking goes on without the finger
+	check_eq(shooter.ranged.state, UnitRanged.State.NOCKING, "still nocking after the release")
+	fx.step(units, data_ticks)
+	check_eq(shooter.ranged.state, UnitRanged.State.READY, "nocked and waiting")
+	check(shooter.ranged.nocked, "an arrow is on the string")
+	check(loosed.is_empty(), "nothing was shot")
+	fx.step(units, 200 - shooter.sim_tick)
+	fx.step(units, 4)
+	check_eq(shooter.ranged.state, UnitRanged.State.DRAWING, "the next press draws at once, no second nocking")
+	_free(units)
+	return true
+
+
+func test_the_string_is_bare_after_a_shot_and_the_next_arrow_is_nocked_again() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 400)
+	var units := _bare_archer(script)
+	var shooter := units[0]
+	var data := shooter.equipment.bow
+	var loosed: Array[int] = []
+	shooter.projectile_loosed.connect(func(_i: int, _t: float, _m: Vector3, _v: Vector3) -> void: loosed.append(shooter.sim_tick))
+	fx.step(units, data.nock_ticks + data.draw_ticks + 20)
+	check_eq(loosed.size(), 0, "held: not shot yet")
+	script.at(shooter.sim_tick + 1, {"attack_released": true})
+	fx.step(units, 6)
+	check_eq(loosed.size(), 1, "the arrow is loosed on release")
+	check(not shooter.ranged.nocked, "and the string is bare")
+	fx.step(units, data.recovery_ticks)
+	check_eq(shooter.ranged.state, UnitRanged.State.READY, "ready again")
+	script.at(shooter.sim_tick + 1, {"attack_pressed": true})
+	fx.step(units, 4)
+	check_eq(shooter.ranged.state, UnitRanged.State.NOCKING, "a new press sends the hand to the bag again")
+	_free(units)
+	return true
+
+
+func test_a_jump_a_sprint_a_dodge_a_stagger_or_a_change_of_weapon_stop_the_nocking() -> bool:
+	for cause: String in ["jump", "sprint", "dodge", "stagger", "weapon"]:
+		var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 400)
+		var units := _bare_archer(script)
+		var shooter := units[0]
+		var cancelled: Array = [0]
+		shooter.draw_cancelled.connect(func() -> void: cancelled[0] += 1)
+		var ammo := shooter.ranged.ammo_left()
+		fx.step(units, 30)
+		check_eq(shooter.ranged.state, UnitRanged.State.NOCKING, "%s: nocking" % cause)
+		match cause:
+			"jump":
+				script.at(shooter.sim_tick + 1, {"jump": true})
+			"sprint":
+				script.at(shooter.sim_tick + 1, {"sprint": true, "move": Vector2(0.0, 1.0)})
+			"dodge":
+				script.dodge(shooter.sim_tick + 1, Vector2(1.0, 0.0))
+			"stagger":
+				shooter.combat.call("_stagger", 30)
+			"weapon":
+				script.at(shooter.sim_tick + 1, {"select_weapon": Unit.WeaponSlot.CROSSBOW})
+		fx.step(units, 4)
+		check(shooter.ranged.state != UnitRanged.State.NOCKING or cause == "weapon", "%s: the nocking stopped" % cause)
+		check(not shooter.ranged.nocked, "%s: nothing on the string" % cause)
+		check_eq(shooter.ranged.ammo_left(), ammo, "%s: no arrow was used up" % cause)
+		_free(units)
+	return true
+
+
+func test_the_rate_of_fire_of_a_longbow_stays_credible() -> bool:
+	# Worst case for the target (the archer shoots as fast as the machine lets him): nock, draw, loose at once, again.
+	# Realistic case: a second at full draw to aim. Sources of the order of magnitude: docs/TECH.md 5.6.
+	var script := ScriptedController.new().look(0, 0.0, -0.015)
+	for k: int in 6:
+		script.attack(2 + 260 * k, 2 + 90 + 96 + 1) # held for exactly the nocking and the draw: loosed as it gets full
+	var units := _bare_archer(script, 40.0)
+	var shooter := units[0]
+	shooter.ranged.set_ammo(&"arrow", 30)
+	var loosed: Array[int] = []
+	shooter.projectile_loosed.connect(func(_i: int, _t: float, _m: Vector3, _v: Vector3) -> void: loosed.append(shooter.sim_tick))
+	fx.step(units, 1500)
+	var data := shooter.equipment.bow
+	var minimum_cycle := data.nock_ticks + data.draw_ticks + data.recovery_ticks
+	var per_minute_rapid := 3600.0 / float(minimum_cycle)
+	var per_minute_aimed := 3600.0 / float(minimum_cycle + 90) # one and a half seconds at full draw
+	check(loosed.size() >= 4, "several arrows shot (%d)" % loosed.size())
+	check(per_minute_rapid <= 20.0, "rapid fire stays under 20 arrows a minute (%.1f)" % per_minute_rapid)
+	check(per_minute_rapid >= 12.0, "and is not slower than the historical rate (%.1f)" % per_minute_rapid)
+	check(per_minute_aimed >= 6.0 and per_minute_aimed <= 12.5, "aimed fire is in the 6 to 12 a minute usually quoted (%.1f)" % per_minute_aimed)
+	_free(units)
 	return true
 
 
@@ -494,7 +623,7 @@ func _volley(reverse: bool, bare_shooters: bool) -> Array:
 		var from := Vector3(3.0 * (i - 1), 0.0, 0.0)
 		var to := aims[i % 2]
 		var yaw := atan2(-(to.x - from.x), -(to.z - from.z))
-		var script := ScriptedController.new().look(0, yaw, -0.0136).attack(2 + 7 * i, 100 + 5 * i).attack(130 + 3 * i, 100)
+		var script := ScriptedController.new().look(0, yaw, -0.0136).attack(2 + 7 * i, 100 + 5 * i).attack(130 + 3 * i, 190)
 		specs.append(["archer", 10 + i, origin + from, 0.0, 0, script])
 	specs.append(["guard", 900, origin + aims[0], PI, 1, ScriptedController.new().look(0, PI).block(0, true)])
 	specs.append(["target", 901, origin + aims[1], PI, 1, DummyController.new()])
@@ -507,6 +636,7 @@ func _volley(reverse: bool, bare_shooters: bool) -> Array:
 			unit = _spawn_bare(spec[2], spec[3], spec[1], spec[5], spec[4])
 			unit.equipment.slot = Unit.WeaponSlot.BOW
 			unit.ranged.reset()
+			unit.ranged.set_nocked(true)
 		elif spec[0] == "archer":
 			unit = _ranged_unit(spec[2], spec[3], spec[1], spec[5], spec[4], Unit.WeaponSlot.BOW)
 		else:
@@ -518,7 +648,7 @@ func _volley(reverse: bool, bare_shooters: bool) -> Array:
 	for unit: Unit in units:
 		unit.hit_received.connect(func(info: HitInfo) -> void: log.append(["hit", unit.unit_id, info.tick - started, snappedf(info.damage, 0.0001), info.zone, snappedf(info.impact_speed, 0.001)]))
 		unit.blocked.connect(func(info: HitInfo) -> void: log.append(["blocked", unit.unit_id, info.tick - started, info.shot_uid]))
-	fx.step(units, 340)
+	fx.step(units, 420)
 	var stuck: Array = ProjectileSystem.stuck.map(func(item: ProjectileSystem.Stuck) -> Array:
 		return [item.uid, item.host_kind, snappedf(item.position.x, 0.0001), snappedf(item.position.y, 0.0001), snappedf(item.position.z, 0.0001)])
 	log.append(stuck)

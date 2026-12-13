@@ -32,6 +32,7 @@ func _shoot(lod: int, health: float, aim_pitch: float) -> Dictionary:
 	var archer := fx.spawn(origin, 0.0, 10, script, 0, _stats(1.0e9))
 	archer.equipment.slot = Unit.WeaponSlot.BOW
 	archer.ranged.reset()
+	archer.ranged.set_nocked(true)
 	var target := fx.spawn(origin + Vector3(0.0, 0.0, -28.0), PI, 900, DummyController.new(), 1, _stats(health))
 	var visual := target.visual as UnitVisual
 	visual.set_animation_lod(lod)
@@ -89,7 +90,7 @@ func test_arrows_wake_the_hit_zones_at_every_animation_level() -> bool:
 
 func test_the_zone_hit_follows_the_aim_on_the_mannequin() -> bool:
 	var zones: Dictionary = {}
-	for pitch: float in [0.0, -0.0136, -0.032]:
+	for pitch: float in [0.0, -0.0136, -0.031]:
 		var result := await _shoot(0, 1.0e9, pitch)
 		var hits: Array = (result["log"] as Array).filter(func(entry: Array) -> bool: return entry[0] == "hit")
 		if hits.is_empty():
@@ -98,7 +99,7 @@ func test_the_zone_hit_follows_the_aim_on_the_mannequin() -> bool:
 			zones[pitch] = hits[0][3]
 	check_eq(zones.get(0.0, -1), Unit.Zone.HEAD, "aimed at the head: the head")
 	check_eq(zones.get(-0.0136, -1), Unit.Zone.TORSO, "aimed at the chest: the torso")
-	check_eq(zones.get(-0.032, -1), Unit.Zone.LEGS, "aimed at the knees: the legs")
+	check_eq(zones.get(-0.031, -1), Unit.Zone.LEGS, "aimed at the knees: the legs")
 	return true
 
 

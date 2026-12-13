@@ -9,13 +9,14 @@ extends Node
 ## of the shot number), the point the projectile leaves from (the unit's eye height and its look angles). Not one
 ## value is read from the pose on screen, the camera or the animation level of detail (docs/TECH.md 5.6).
 ##
-## Bow:  READY --attack--> DRAWING --(full)--> HELD --release--> LOOSING --> READY. Released before
-##       `min_loose_tension` the draw is let down without a shot. Holding a full draw tires the arms: the stamina
+## Bow:  READY --attack--> NOCKING (the hand takes an arrow from the bag and nocks it: `nock_ticks`, only when no
+##       arrow is on the string yet) --> DRAWING --(full)--> HELD --release--> LOOSING --> READY (the string is bare
+##       again). Released before `min_loose_tension` the draw is let down without a shot, the arrow stays nocked. Holding a full draw tires the arms: the stamina
 ##       drains and the aim sways more and more; with no stamina left the arrow is loosed by itself.
 ## Crossbow: READY (loaded) --attack--> TRIGGER --> shot --> RELOADING --> READY. A reload is cancelled by a dodge, a
 ##       jump, a sprint, a stagger or a change of weapon (state EMPTY, then it starts again).
 
-enum State { NONE, READY, DRAWING, HELD, LOOSING, TRIGGER, EMPTY, RELOADING, SWAPPING }
+enum State { NONE, READY, DRAWING, HELD, LOOSING, TRIGGER, EMPTY, RELOADING, SWAPPING, NOCKING }
 
 var unit: Unit
 var state: State = State.NONE
@@ -26,7 +27,8 @@ var tension: float = 0.0
 var aim_offset: Vector2 = Vector2.ZERO
 ## Ticks at full tension.
 var hold_ticks: int = 0
-## Crossbow: a bolt is on the string.
+## Bow: an arrow is on the string (nocked). Crossbow: a bolt is on the string.
+var nocked: bool = false
 var loaded: bool = false
 var reload_done_ticks: int = 0
 ## The right mouse button / left trigger is held with a ranged weapon in the hands (zoom and a steadier aim).
@@ -77,6 +79,7 @@ func reset() -> void:
 	reload_done_ticks = 0
 	ticks_since_loose = 100000
 	loaded = false
+	nocked = false
 	_crossbow_ready = false
 	_ammo.clear()
 	var data := unit.equipment.active_ranged()
@@ -123,7 +126,7 @@ func move_mult() -> float:
 	match state:
 		State.DRAWING, State.HELD:
 			return data.move_mult_drawing * (data.move_mult_aiming if is_aiming else 1.0)
-		State.RELOADING:
+		State.RELOADING, State.NOCKING:
 			return data.move_mult_reloading
 		State.SWAPPING:
 			return 0.7
@@ -140,6 +143,19 @@ func reload_progress() -> float:
 	if data == null or data.reload_ticks <= 0:
 		return 1.0 if loaded else 0.0
 	return 1.0 if loaded else clampf(float(reload_done_ticks) / float(data.reload_ticks), 0.0, 1.0)
+
+
+## How far the arrow is on the string, 0..1 (bow): the progress of the nocking, 1 once nocked, 0 with a bare string.
+func nock_progress() -> float:
+	var data := unit.equipment.active_ranged()
+	if state == State.NOCKING and data != null:
+		return clampf(float(state_ticks) / float(maxi(data.nock_ticks, 1)), 0.0, 1.0)
+	return 1.0 if nocked else 0.0
+
+
+## Puts an arrow on the string at once (a unit that starts a scene ready to shoot, tests).
+func set_nocked(on: bool) -> void:
+	nocked = on
 
 
 ## Progress of the change of weapon 0..1.
@@ -276,6 +292,12 @@ func _interrupt(show_signal: bool) -> void:
 			_set_state(State.EMPTY)
 			if show_signal:
 				unit.reload_interrupted.emit()
+		State.NOCKING:
+			# The arrow goes back to the bag (or falls): nothing is lost, the string is bare.
+			nocked = false
+			_set_state(State.READY)
+			if show_signal:
+				unit.draw_cancelled.emit()
 	_press_age = -1
 
 
@@ -285,9 +307,20 @@ func _tick_bow(data: RangedWeaponData, cmd: UnitCommand) -> void:
 	match state:
 		State.READY:
 			if _press_age >= 0 and _attack_held:
-				_try_start_draw(data)
+				_start_nock_or_draw(data)
 			elif _press_age >= 0:
 				_press_age = -1 # a click shorter than a tick: the string was never drawn
+		State.NOCKING:
+			if _nock_interrupted_by_input(cmd):
+				_interrupt(true)
+				_reload_blocked = true
+				return
+			if state_ticks >= data.nock_ticks:
+				nocked = true
+				_set_state(State.READY)
+				unit.arrow_nocked.emit()
+				if _attack_held:
+					_try_start_draw(data)
 		State.DRAWING:
 			var step := 1.0 / float(maxi(data.draw_ticks, 1))
 			tension = minf(1.0, tension + step)
@@ -309,7 +342,29 @@ func _tick_bow(data: RangedWeaponData, cmd: UnitCommand) -> void:
 			if state_ticks >= data.recovery_ticks:
 				_set_state(State.READY)
 				if _press_age >= 0 and _attack_held:
-					_try_start_draw(data)
+					_start_nock_or_draw(data)
+
+
+## The press on the attack: with a bare string the hand goes to the bag first, an arrow already nocked is drawn at once.
+func _start_nock_or_draw(data: RangedWeaponData) -> void:
+	if nocked:
+		_try_start_draw(data)
+		return
+	_press_age = -1
+	if ammo_left() <= 0:
+		unit.ranged_dry.emit()
+		return
+	if unit.is_airborne and not unit.stats.attack_in_air:
+		return
+	if data.nock_ticks <= 0:
+		nocked = true
+		_try_start_draw(data)
+		return
+	_set_state(State.NOCKING)
+
+
+func _nock_interrupted_by_input(cmd: UnitCommand) -> bool:
+	return cmd.jump or (cmd.sprint and cmd.move != Vector2.ZERO)
 
 
 func _try_start_draw(data: RangedWeaponData) -> void:
@@ -337,6 +392,7 @@ func _loose(data: RangedWeaponData) -> void:
 		unit.draw_cancelled.emit()
 		return
 	_fire(data, drawn)
+	nocked = false
 	_set_state(State.LOOSING)
 
 
@@ -412,10 +468,17 @@ func eye_point() -> Vector3:
 	return unit.global_position + Vector3(0.0, height, 0.0)
 
 
+## The look pitch the weapon follows: the one of the unit cut to what the weapon can be pointed at (`aim_pitch_*_degrees`).
+func weapon_pitch(data: RangedWeaponData) -> float:
+	if data == null:
+		return unit.look_pitch
+	return clampf(unit.look_pitch, deg_to_rad(data.aim_pitch_min_degrees), deg_to_rad(data.aim_pitch_max_degrees))
+
+
 ## The direction of a shot made now: the look angles, plus the sway, plus the pitch of the sights.
 func aim_direction(data: RangedWeaponData, speed: float, spread: Vector2 = Vector2.ZERO) -> Vector3:
 	var yaw := unit.look_yaw + aim_offset.x + spread.x
-	var pitch := unit.look_pitch + aim_offset.y + spread.y + zeroing_pitch(data, speed)
+	var pitch := weapon_pitch(data) + aim_offset.y + spread.y + zeroing_pitch(data, speed)
 	return Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
 
 
@@ -441,7 +504,7 @@ func _fire(data: RangedWeaponData, drawn_tension: float) -> void:
 	var spread := Vector2(cos(around), sin(around)) * cone
 	var direction := aim_direction(data, speed, spread)
 	var yaw := unit.look_yaw + aim_offset.x
-	var pitch := unit.look_pitch + aim_offset.y
+	var pitch := weapon_pitch(data) + aim_offset.y
 	var muzzle := muzzle_point(data, yaw, pitch)
 	var eye := eye_point()
 	var space := unit.get_world_3d().direct_space_state
@@ -501,6 +564,7 @@ func _begin_swap(target: int) -> void:
 	_swap_total = maxi(ticks, 2)
 	_swap_left = _swap_total
 	_swap_changed = false
+	nocked = false # the arrow goes back to the bag with the bow
 	tension = 0.0
 	hold_ticks = 0
 	is_aiming = false

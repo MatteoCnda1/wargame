@@ -1150,6 +1150,7 @@ func _bow_trigger_run(wobble: bool, ticks: int, release_at: int) -> Dictionary:
 	var unit := _unit(controller)
 	unit.equipment.slot = Unit.WeaponSlot.BOW
 	unit.ranged.reset()
+	unit.ranged.set_nocked(true)
 	var units: Array[Unit] = [unit]
 	var loosed: Array[int] = [0]
 	unit.projectile_loosed.connect(func(_index: int, _tension: float, _muzzle: Vector3, _velocity: Vector3) -> void: loosed[0] += 1)

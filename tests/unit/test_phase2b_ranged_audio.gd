@@ -54,6 +54,7 @@ func _unit(controller: UnitController, slot: int, offset: Vector3 = Vector3.ZERO
 	var unit := fx.spawn(ORIGIN + offset + Vector3(0.0, 0.0, float(_lane % 5)), 0.0, 5000 + _lane, controller, army, stats)
 	unit.equipment.slot = slot
 	unit.ranged.reset()
+	unit.ranged.set_nocked(true)
 	unit.solid.reset()
 	_spawned.append(unit)
 	return unit

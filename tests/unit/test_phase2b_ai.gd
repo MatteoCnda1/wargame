@@ -188,7 +188,7 @@ func _swordsman_fight(guard_chance: float, seed_value: int) -> Dictionary:
 	difficulty.arrow_guard_chance = guard_chance
 	swordsman_ai.difficulty = difficulty
 	swordsman_ai.rng_seed = seed_value
-	var swordsman := fx.spawn(origin + Vector3(0.0, 0.0, -45.0), PI, 900, swordsman_ai, 1, _tough())
+	var swordsman := fx.spawn(origin + Vector3(0.0, 0.0, -60.0), PI, 900, swordsman_ai, 1, _tough())
 	var result := {"wounds": 0, "blocked": 0, "guard_at_impact": 0}
 	swordsman.hit_received.connect(func(info: HitInfo) -> void:
 		if info.projectile and not info.blocked:
@@ -209,8 +209,17 @@ func _swordsman_fight(guard_chance: float, seed_value: int) -> Dictionary:
 
 
 func test_the_swordsman_runs_at_the_archer_and_covers_himself_with_the_shield() -> bool:
-	var covered := _swordsman_fight(1.0, 51)
-	var careless := _swordsman_fight(0.0, 51)
+	# An arrow takes a few seconds to nock and draw: several fights, so that the count of wounds means something.
+	var covered := {"closest": 0.0, "blocked": 0, "wounds": 0}
+	var careless := {"closest": 0.0, "blocked": 0, "wounds": 0}
+	for seed_value: int in [51, 52, 53]:
+		var with_guard := _swordsman_fight(1.0, seed_value)
+		var without := _swordsman_fight(0.0, seed_value)
+		covered["closest"] = maxf(covered["closest"], with_guard["closest"])
+		careless["closest"] = maxf(careless["closest"], without["closest"])
+		for key: String in ["blocked", "wounds"]:
+			covered[key] += with_guard[key]
+			careless[key] += without[key]
 	check(covered["closest"] < 4.0, "he reaches the archer (%.1f m)" % covered["closest"])
 	check(covered["blocked"] >= 1, "his shield stops arrows (%d)" % covered["blocked"])
 	check(careless["blocked"] == 0 or careless["blocked"] < covered["blocked"], "without the reflex it stops fewer (%d against %d)" % [careless["blocked"], covered["blocked"]])

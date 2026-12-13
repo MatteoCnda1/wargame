@@ -35,8 +35,11 @@ enum Kind { BOW, CROSSBOW }
 @export var hold_stamina_per_second: float = 13.0
 ## The arrow is loosed by itself when the stamina is gone.
 @export var loose_when_exhausted: bool = true
-## Ticks after a shot before the next arrow is nocked (bow) or before the trigger lets go (crossbow).
+## Ticks after a shot before the hand goes to the arrow bag (bow) or before the winch starts (crossbow).
 @export var recovery_ticks: int = 28
+## Ticks to take an arrow from the bag and nock it on the string (bow): the simulation decides how long, the
+## gesture on screen follows it. The same interruptions as a crossbow reload stop it (dodge, stagger, jump, sprint, change of weapon).
+@export var nock_ticks: int = 90
 ## Ticks the bow hand stays up after a loose (visual only).
 @export var loose_pose_ticks: int = 10
 
@@ -76,12 +79,18 @@ enum Kind { BOW, CROSSBOW }
 @export var move_mult_ready: float = 0.9
 @export var can_sprint: bool = false
 
+@export_group("Aim limits")
+## How far down and up the weapon can be pointed (degrees, a look pitch beyond them is cut): a bow can be shot high
+## for distance and low at the feet, not straight up through the head.
+@export_range(-89.0, 0.0) var aim_pitch_min_degrees: float = -60.0
+@export_range(0.0, 89.0) var aim_pitch_max_degrees: float = 75.0
+
 @export_group("Muzzle and view")
 ## Where the projectile leaves, from the eye point (the head height of the unit): x to the right, y up, z forward.
 @export var muzzle_offset: Vector3 = Vector3(0.06, -0.05, 0.45)
 ## Field of view multiplier while aiming (smaller = zoom).
 @export_range(0.2, 1.0) var aim_fov_multiplier: float = 0.74
-## Third person while aiming: the camera is this far behind the muzzle (metres).
+## Third person while aiming: the camera is this far behind the pivot (metres), over the shoulder.
 @export var aim_camera_distance: float = 1.9
 ## Ticks for the change of weapon (half to put the old one away, half to bring the new one).
 @export var swap_ticks: int = 36
