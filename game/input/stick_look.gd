@@ -19,10 +19,12 @@ func step(raw: Vector2, delta: float, settings: InputSettings) -> Vector2:
 	var strength := shaped.length()
 	var multiplier := 1.0
 	if settings.acceleration_enabled and strength >= settings.acceleration_engage:
-		_held_time += delta
+		# The multiplier is taken in the middle of the frame: a long frame then turns about as much
+		# as the same time in short frames (the ramp is integrated, not sampled at its end).
 		var ramp := maxf(settings.acceleration_ramp, 0.001)
-		var progress := clampf((_held_time - settings.acceleration_delay) / ramp, 0.0, 1.0)
+		var progress := clampf((_held_time + delta * 0.5 - settings.acceleration_delay) / ramp, 0.0, 1.0)
 		multiplier = lerpf(1.0, settings.acceleration_max_multiplier, progress)
+		_held_time += delta
 	else:
 		_held_time = 0.0
 	var pitch_sign := 1.0 if settings.look_invert_y else -1.0 # stick down looks down (pitch decreases)
