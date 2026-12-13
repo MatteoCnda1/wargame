@@ -323,6 +323,32 @@ func test_the_camera_shakes_a_little_and_calms_down() -> bool:
 	return true
 
 
+
+func test_the_shake_follows_the_intensity_preference() -> bool:
+	var peaks: Array[float] = []
+	for intensity: float in [0.0, 1.0, 2.0]:
+		var unit := fx.spawn(_origin(), 0.0, 6601, null, 0, _stats())
+		var prefs := PlayerPreferences.new()
+		prefs.camera_shake_intensity = intensity
+		var rig := UnitCameraRig.new()
+		rig.preferences = prefs
+		rig.target = unit
+		fx.root.add_child(rig)
+		await tree.process_frame
+		await tree.process_frame
+		(unit.visual as UnitVisual).flinched.emit(profile.reaction(&"front_heavy"), Vector3(0, 0, 1), 1.0)
+		var worst := 0.0
+		for i: int in 30:
+			rig._process(1.0 / 60.0)
+			worst = maxf(worst, maxf(absf(rig.camera.rotation.x), maxf(absf(rig.camera.rotation.y), absf(rig.camera.rotation.z))))
+		peaks.append(worst)
+		rig.free()
+		unit.free()
+	check(peaks[0] == 0.0, "intensity 0 turns the shake off (%.4f rad)" % peaks[0])
+	check(peaks[1] > 0.0, "intensity 1 shakes (%.4f rad)" % peaks[1])
+	check(absf(peaks[2] - 2.0 * peaks[1]) <= 1e-4, "intensity 2 doubles it (%.4f vs %.4f rad)" % [peaks[2], peaks[1]])
+	return true
+
 # --- Order and visual independence -------------------------------------------------------------------------
 
 func _free(units: Array[Unit]) -> void:

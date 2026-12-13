@@ -70,8 +70,7 @@ static var _current: PlayerPreferences
 	set(value):
 		shoulder_side = -1 if value < 0 else 1
 		emit_changed()
-## Strength of the camera shake (0 = none, 1 = as designed). Declared now; the shake itself comes
-## with the collision work and reads this value (docs/TECH.md 5.5).
+## Strength of the camera shake (0 = none, 1 = as designed), read by `UnitCameraRig._shake`.
 @export_range(0.0, 2.0, 0.05) var camera_shake_intensity: float = 1.0:
 	set(value):
 		camera_shake_intensity = clampf(value, 0.0, 2.0)

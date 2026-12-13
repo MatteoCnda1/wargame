@@ -160,6 +160,8 @@ func _shake(delta: float) -> void:
 	var amount: float = _trauma * _trauma * deg_to_rad(settings.shake_max_degrees)
 	if mode == Mode.FIRST_PERSON:
 		amount *= settings.shake_first_person_scale
+	if preferences != null:
+		amount *= preferences.camera_shake_intensity
 	var t: float = _shake_clock * settings.shake_frequency
 	camera.rotation = Vector3(sin(t * 1.0 + 0.7) * amount, sin(t * 1.31 + 2.1) * amount, sin(t * 0.83 + 4.2) * amount * 0.5)
 

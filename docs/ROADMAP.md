@@ -192,7 +192,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
   - [x] service « dernier appareil utilisé » (`device_changed`, avec un délai anti-clignotement), pour les touches affichées (phase 9) ;
   - [x] gâchettes avec hystérésis (appui 0,4, relâchement 0,3) ; sprint et accroupi en maintien ou en bascule selon l'appareil ;
   - [x] **préférences du joueur** dans une seule Resource (`PlayerPreferences` : sensibilités de la souris et du stick, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule, intensité de la secousse), appliquées en direct ([TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)) ;
-  - [ ] brancher la secousse de caméra sur `camera_shake_intensity` (après la fusion avec la branche des collisions) ;
+  - [x] brancher la secousse de caméra sur `camera_shake_intensity` (fait à la fusion des deux branches) ;
   - [ ] roue d'ordres utilisable au stick (avec les ordres) ;
   - [ ] curseur au stick dans la vue tactique (avec la vue tactique) ;
   - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
