@@ -24,6 +24,11 @@ enum Surface { GRASS, EARTH, STONE }
 @export var block_wood: SoundRole
 @export var block_metal: SoundRole
 @export var block_break: SoundRole
+## Shield against shield: volume (dB) of the weakest and of the strongest clash, and the pitch (a clash
+## sounds lower and duller than a blade on a shield: two big wooden faces).
+@export var clash_min_db: float = -9.0
+@export var clash_max_db: float = -1.0
+@export var clash_pitch: float = 0.88
 @export_group("Body")
 ## Indexed by Covering.
 @export var fall: Array[SoundRole] = []

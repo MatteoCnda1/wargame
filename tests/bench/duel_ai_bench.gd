@@ -67,12 +67,16 @@ func _run(preset: String) -> void:
 	Unit.profile_usec = 0
 	Unit.profile_ticks = 0
 	DuelAIController.profile_usec = 0
+	var resolver_script := load("res://game/combat/combat_resolver.gd") as GDScript
+	resolver_script.set("profile_usec", 0)
 	for i: int in MEASURED_TICKS:
 		await physics_frame
 	Unit.profiling = false
 	var total_ms := float(Unit.profile_usec) / 1000.0 / float(MEASURED_TICKS)
 	var ai_ms := float(DuelAIController.profile_usec) / 1000.0 / float(MEASURED_TICKS)
-	print("  %-7s AI controllers: %.3f ms per tick for %d units (%.1f us per AI) | whole simulate_tick: %.3f ms | %d hits landed" % [
-		preset, ai_ms, units.size(), ai_ms * 1000.0 / float(units.size()), total_ms, hits[0]])
+	# The end-of-tick resolver (queued hits; since the collision work, also the contact solver UnitContacts).
+	var resolver_ms := float(resolver_script.get("profile_usec")) / 1000.0 / float(MEASURED_TICKS)
+	print("  %-7s AI controllers: %.3f ms per tick for %d units (%.1f us per AI) | whole simulate_tick: %.3f ms | end-of-tick resolver %.3f ms | %d hits landed" % [
+		preset, ai_ms, units.size(), ai_ms * 1000.0 / float(units.size()), total_ms, resolver_ms, hits[0]])
 	_root.queue_free()
 	await process_frame

@@ -153,7 +153,11 @@ extends Resource
 ## The overdrawn shield ignores the lights. The player sees its back, which the sun and the shadow of the
 ## player's own body light or leave dark depending on where he looks: the disc went from brown to almost
 ## black from one second to the next. Unshaded, its tint is the same in every direction.
-@export var own_shield_unshaded: bool = true
+@export var own_shield_unshaded: bool = false
 ## Multiplies the colour of the unshaded shield (an unshaded surface does not get the ambient and sun light
 ## that made the lit one lighter).
 @export_range(0.5, 3.0, 0.05) var own_shield_brightness: float = 1.4
+## The overdrawn shield, when it is lit (not unshaded): how much each part glows with its own colour, so that
+## the back of the shield (planks, straps, grip) is never black whichever way the sun and the shadow of the
+## player's body fall, and still has its relief from the light. 0 = lit only by the scene.
+@export_range(0.0, 1.5, 0.05) var own_shield_fill: float = 0.45

@@ -116,6 +116,7 @@ Constat honnête après la phase 1 : la carte est jouable et tient le budget, ma
 - l'IA de duel, **indépendante de l'ordre de traitement des unités** (instantané de fin de tour, trace identique tick par tick dans les deux ordres) ;
 - le mannequin humain `UnitVisual` : coups redessinés, ragdoll, armes qui tombent, vue 1re personne avec le bouclier, **couleur des armées**, bouclier dessiné par-dessus le monde (la tête de l'adversaire ne le traverse plus) ;
 - les morts selon le coup mortel ;
+- **les collisions des équipements et les réactions aux coups** (`t3/phase2-collisions-reactions`, [TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation)) : bouclier solide dans la simulation (la tête ne le traverse plus), chocs de boucliers, poussée et vacillement selon le coup, réactions de présentation en table de données, secousse de caméra, dos du bouclier modelé ;
 - les sons du combat ;
 - les corrections des grottes (phase 1b) ;
 - les corrections de fin de phase : un coup ne traverse plus un mur, les 10 mutations survivantes de la relecture sont tuées, benchs d'unités à type explicite (`greybox` ou `mannequin`), docs corrigées ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation), « Changements depuis 3712bba »).

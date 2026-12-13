@@ -61,6 +61,11 @@ func _zones(kind: String, distance: float, rules: DamageRules = null) -> Diction
 	var target := fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 900 + _lane, DummyController.new(), 1, _tough())
 	if rules != null:
 		attacker.combat.rules = rules
+	# The target stays where it is: this measures the trace, not the shove (HitReactionRules) of the blows it takes.
+	var still := HitReactionRules.new()
+	still.shove_light = 0.0
+	still.shove_heavy = 0.0
+	target.combat.reactions = still
 	var zones: Dictionary = {}
 	attacker.hit_landed.connect(func(info: HitInfo) -> void: zones[info.combo_index] = info.zone)
 	var units: Array[Unit] = [attacker, target]

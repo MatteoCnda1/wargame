@@ -10,6 +10,8 @@ extends Node
 
 var unit: Unit
 var rules: DamageRules
+## What a blow, a parry and a rebound push (game/data/combat/hit_reaction_rules.tres).
+var reactions: HitReactionRules
 
 var state: Unit.CombatState = Unit.CombatState.IDLE
 var state_ticks: int = 0
@@ -64,6 +66,8 @@ func setup(owner_unit: Unit) -> void:
 	unit = owner_unit
 	if rules == null:
 		rules = load("res://game/data/combat/damage_rules.tres") as DamageRules
+	if reactions == null:
+		reactions = load("res://game/data/combat/hit_reaction_rules.tres") as HitReactionRules
 	_query.collision_mask = Hitbox.LAYER_VALUE
 	_query.collide_with_areas = true
 	_query.collide_with_bodies = false
@@ -588,11 +592,70 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 			_stagger(rules.block_break_stagger_ticks)
 		elif _reaction != Unit.CombatState.STAGGERED:
 			_reaction = Unit.CombatState.BLOCK_IMPACT
+		_push_after_parry(info)
 		unit.blocked.emit(info)
-	elif kind == Unit.AttackKind.HEAVY and rules.heavy_staggers and state != Unit.CombatState.DODGING:
-		_stagger(rules.stagger_ticks)
+	else:
+		if kind == Unit.AttackKind.HEAVY and rules.heavy_staggers and state != Unit.CombatState.DODGING:
+			_stagger(rules.stagger_ticks)
+		elif kind == Unit.AttackKind.LIGHT and reactions.light_stun_ticks > 0 and state != Unit.CombatState.DODGING:
+			_stagger(reactions.light_stun_ticks)
+		_push_after_hit(info)
 	unit.hit_received.emit(info)
 	return info
+
+
+## The shield of this unit met another at speed (UnitContacts). It pays stamina; a raised shield feels the
+## shock (BLOCK_IMPACT, the arm is pushed back) and, with no stamina left, the guard breaks. Called in the
+## end-of-round resolution, so the reaction starts at the unit's next tick like the one of a blow.
+func receive_clash(stamina_cost: float, _strength: float) -> void:
+	if state == Unit.CombatState.DEAD:
+		return
+	unit.stamina.consume(stamina_cost * unit.equipment.stamina_cost_mult())
+	if unit.stamina.value <= 0.0 and is_blocking():
+		_stagger(rules.block_break_stagger_ticks)
+	elif state == Unit.CombatState.BLOCKING and state_ticks >= unit.equipment.shield.raise_ticks \
+			and _reaction != Unit.CombatState.STAGGERED:
+		_reaction = Unit.CombatState.BLOCK_IMPACT
+
+
+## The small physical answer to a blow that went through: the victim is shoved away from the attacker, harder for a
+## heavy blow and a blow to the body than to the arm. A shove, not a state: it moves the capsule over a few ticks
+## (UnitLocomotion.shove) and the world still stops it.
+func _push_after_hit(info: HitInfo) -> void:
+	var speed := reactions.shove_heavy if info.attack_kind == Unit.AttackKind.HEAVY else reactions.shove_light
+	_shove_away_from(info, unit, speed * reactions.zone_mult(info.zone))
+
+
+## A parried blow pushes the one who parries (a step back for a heavy one, more when the guard breaks) and bounces the
+## attacker, whose blade stops on the shield.
+func _push_after_parry(info: HitInfo) -> void:
+	var heavy := info.attack_kind == Unit.AttackKind.HEAVY
+	var speed := reactions.guard_break_shove if info.block_broken \
+			else (reactions.parry_shove_heavy if heavy else reactions.parry_shove_light)
+	_shove_away_from(info, unit, speed)
+	if info.attacker != null and is_instance_valid(info.attacker) and info.attacker != unit:
+		var rebound := reactions.rebound_heavy if heavy else reactions.rebound_light
+		_shove_away_from(info, info.attacker, rebound, -1.0)
+
+
+## Shoves `who` along the line from the attacker to the victim (turned a little towards the way the blade went), by
+## `speed` m/s. `side` is -1 for the attacker (pushed the other way). Does nothing without an attacker or a speed.
+func _shove_away_from(info: HitInfo, who: Unit, speed: float, side: float = 1.0) -> void:
+	if speed <= 0.0 or info.attacker == null or not is_instance_valid(info.attacker):
+		return
+	var away := unit.global_position - info.attacker.global_position
+	away.y = 0.0
+	var blade := info.direction
+	blade.y = 0.0
+	var push := Vector3.ZERO
+	if away.length_squared() > 0.0001:
+		push = away.normalized()
+	if blade.length_squared() > 0.0001:
+		push += blade.normalized() * reactions.blade_weight
+	if push.length_squared() < 0.0001:
+		return
+	push = push.normalized() * (speed * side)
+	who.locomotion.add_shove(Vector2(push.x, push.z))
 
 
 func _blocks_attacker(attacker: Unit, shield: ShieldData) -> bool:

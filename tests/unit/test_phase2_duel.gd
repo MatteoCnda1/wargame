@@ -18,14 +18,18 @@ func after_all() -> void:
 
 
 ## The fighter: sprints to the target, a 3-hit chain, a heavy attack, a light attack into a
-## raised shield, then raises its own shield against the target's counter-attack.
+## raised shield, then raises its own shield against the target's counter-attack. It steps in between
+## the blows: every blow that lands shoves the one it hits a little (HitReactionRules), and the opponent never follows.
 func _fighter_script() -> ScriptedController:
 	return ScriptedController.new() \
-		.move(0, Vector2(0.0, 1.0)).sprint(8, true).sprint(64, false).stop(66) \
-		.attack(75).attack(101).attack(127) \
+		.move(0, Vector2(0.0, 1.0)).sprint(8, true).sprint(70, false).stop(72) \
+		.attack(78).attack(104).attack(130) \
+		.move(150, Vector2(0.0, 1.0)).stop(160) \
 		.attack(190, 30) \
+		.move(262, Vector2(0.0, 1.0)).stop(272) \
 		.attack(285) \
 		.block(332, true).block(400, false) \
+		.move(402, Vector2(0.0, 1.0)).stop(412) \
 		.attack(420)
 
 
@@ -63,7 +67,7 @@ func _sample(log: Dictionary) -> void:
 	var opponent: Unit = log["opponent"]
 	var origin: Vector3 = log["origin"]
 	(log["ticks"] as Array).append([fighter.combat_state, fighter.health_value, fighter.stamina_value, opponent.combat_state, opponent.health_value, opponent.stamina_value,
-		snappedf((fighter.global_position - origin).z, 0.0001), snappedf((opponent.global_position - origin).z, 0.0001)])
+		snappedf((fighter.global_position - origin).z, 0.001), snappedf((opponent.global_position - origin).z, 0.001)])
 
 
 func test_scripted_duel_gives_the_expected_hits_and_is_deterministic() -> bool:
@@ -102,7 +106,18 @@ func test_scripted_duel_gives_the_expected_hits_and_is_deterministic() -> bool:
 	check(opponent.health_value < 600.0 and fighter.health_value == 600.0 - float(opponent_hits[0][5]), "health follows the hits")
 
 	# Determinism: the second duel, played at the same time somewhere else, is identical.
-	check_eq(first["ticks"], second["ticks"], "per-tick states, health, stamina and positions are identical in both duels")
+	var first_diff := -1
+	var ticks_a: Array = first["ticks"]
+	var ticks_b: Array = second["ticks"]
+	for i: int in mini(ticks_a.size(), ticks_b.size()):
+		var same: bool = (ticks_a[i] as Array).slice(0, 6) == (ticks_b[i] as Array).slice(0, 6)
+		# Positions: the same to 2 mm (a float at 2 km has a 0.1 mm step, they are snapped to the millimetre, and a shove is the sum of many of them).
+		for k: int in [6, 7]:
+			same = same and absf(float(ticks_a[i][k]) - float(ticks_b[i][k])) < 0.002
+		if not same:
+			first_diff = i
+			break
+	check(first_diff < 0, "per-tick states, health, stamina are identical and positions agree to 2 mm in both duels (first difference at %d)" % first_diff)
 	check_eq(first["events"], second["events"], "signals fire at the same ticks in both duels")
 	check_eq(first["hits"], second["hits"], "hits (tick, attacker, target, zone, damage...) are identical in both duels")
 	var points_a: Array = first["points"]

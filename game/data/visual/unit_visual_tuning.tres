@@ -153,5 +153,6 @@ own_gear_fade_min_distance = 0.12
 own_gear_fade_max_distance = 0.25
 own_shield_overdraw = true
 own_shield_render_priority = 100
-own_shield_unshaded = true
+own_shield_unshaded = false
 own_shield_brightness = 1.4
+own_shield_fill = 0.45

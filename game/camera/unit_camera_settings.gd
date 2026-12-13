@@ -41,3 +41,16 @@ extends Resource
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.
 @export var use_live_look: bool = true
+
+@export_group("Shake")
+## Camera shake when the unit hits or is hit, parries or clashes (a trauma that decays; the
+## HitReaction of the blow says how much it adds). Light and sober on purpose.
+@export var shake_enabled: bool = true
+## Rotation (degrees) at full trauma; the shake grows with trauma squared.
+@export_range(0.0, 6.0) var shake_max_degrees: float = 1.6
+## Trauma lost per second.
+@export_range(0.5, 10.0) var shake_decay_per_second: float = 3.2
+## Speed of the noise (cycles per second).
+@export_range(1.0, 40.0) var shake_frequency: float = 17.0
+## Share of the shake kept in first person (the camera is the eyes: a little more is felt there).
+@export_range(0.0, 2.0) var shake_first_person_scale: float = 1.0

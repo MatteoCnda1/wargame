@@ -337,6 +337,24 @@ func test_hit_received_makes_the_victim_cry_out_with_a_cooldown() -> bool:
 	return true
 
 
+func test_a_shield_clash_makes_one_sound_whoever_hears_it() -> bool:
+	_reset()
+	var low := _unit()
+	var high := _unit()
+	var set := _sound_set(low)
+	# The signal is told to both units of the clash; one sound is played, by the unit with the lower id.
+	low.shield_clashed.emit(high, ORIGIN, 1.0)
+	high.shield_clashed.emit(low, ORIGIN, 1.0)
+	check_eq(plays.size(), 1, "one sound for one clash (two units told)")
+	check(plays[0]["role"] == set.block_wood, "wood on wood")
+	check(plays[0]["pitch"] < 1.0, "lower and duller than a parry (%.2f)" % plays[0]["pitch"])
+	var strong_db: float = plays[0]["volume_db"]
+	plays.clear()
+	low.shield_clashed.emit(high, ORIGIN, 0.3)
+	check(plays[0]["volume_db"] < strong_db - 1.0, "a weak clash is quieter (%.1f dB against %.1f dB)" % [plays[0]["volume_db"], strong_db])
+	return true
+
+
 func test_blocked_hit_plays_the_shield_once() -> bool:
 	_reset()
 	var unit := _unit()

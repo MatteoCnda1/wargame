@@ -22,6 +22,10 @@ var camera: Camera3D
 var _arm: SpringArm3D
 ## Current distance of the pivot to the shoulder (shrinks at once next to a wall, grows back slowly).
 var _shoulder: float = -1.0
+## Camera shake: trauma 0..1, decaying; the clock only drives the noise (presentation, never the simulation).
+var _trauma: float = 0.0
+var _shake_clock: float = 0.0
+var _shaking_visual: Object
 
 
 func _ready() -> void:
@@ -47,8 +51,31 @@ func _ready() -> void:
 
 func set_target(new_target: Unit) -> void:
 	_set_first_person(false)
+	_listen_for_flinches(null)
 	target = new_target
 	_set_first_person(mode == Mode.FIRST_PERSON)
+
+
+## Adds trauma (0..1) to the camera shake.
+func add_trauma(amount: float) -> void:
+	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+func _listen_for_flinches(unit: Unit) -> void:
+	if _shaking_visual != null and is_instance_valid(_shaking_visual) and _shaking_visual.has_signal("flinched"):
+		var old: Signal = _shaking_visual.flinched
+		if old.is_connected(_on_flinched):
+			old.disconnect(_on_flinched)
+	_shaking_visual = null
+	if unit != null and is_instance_valid(unit) and unit.visual != null:
+		_shaking_visual = unit.visual
+		if unit.visual.has_signal("flinched"):
+			(unit.visual.flinched as Signal).connect(_on_flinched)
+
+
+func _on_flinched(reaction: HitReaction, _push: Vector3, scale: float) -> void:
+	if settings.shake_enabled and reaction != null:
+		add_trauma(reaction.camera_shake * scale)
 
 
 func set_mode(new_mode: Mode) -> void:
@@ -73,6 +100,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
+	if target.visual != _shaking_visual:
+		_listen_for_flinches(target)
 	var look := _look_angles()
 	var pitch_offset := 0.0 if mode == Mode.FIRST_PERSON else deg_to_rad(settings.pitch_offset_degrees)
 	var basis := Basis.from_euler(Vector3(clampf(look.y + pitch_offset, -PI * 0.5, PI * 0.5), look.x, 0.0))
@@ -94,6 +123,23 @@ func _process(delta: float) -> void:
 		_arm.position = Vector3(float(settings.shoulder_side) * _shoulder_distance(origin, basis, delta), 0.0, 0.0)
 		_limit_arm(origin, basis)
 	global_transform = Transform3D(basis, origin)
+	_shake(delta)
+
+
+## Rotates the camera a little by a smooth noise (sines of unrelated frequencies) of amplitude trauma squared.
+## Only the camera node turns: the rig and the look angles (what the unit reads) stay as they are.
+func _shake(delta: float) -> void:
+	if _trauma <= 0.0:
+		if camera.rotation != Vector3.ZERO:
+			camera.rotation = Vector3.ZERO
+		return
+	_shake_clock += delta
+	_trauma = maxf(0.0, _trauma - settings.shake_decay_per_second * delta)
+	var amount: float = _trauma * _trauma * deg_to_rad(settings.shake_max_degrees)
+	if mode == Mode.FIRST_PERSON:
+		amount *= settings.shake_first_person_scale
+	var t: float = _shake_clock * settings.shake_frequency
+	camera.rotation = Vector3(sin(t * 1.0 + 0.7) * amount, sin(t * 1.31 + 2.1) * amount, sin(t * 0.83 + 4.2) * amount * 0.5)
 
 
 ## How far to the side the camera can sit: the same sphere as the arm is swept from the pivot to
