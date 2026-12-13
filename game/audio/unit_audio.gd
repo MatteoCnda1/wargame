@@ -42,7 +42,7 @@ func _ready() -> void:
 	unit.footstep.connect(_on_footstep)
 	unit.combat_state_changed.connect(_on_state_changed)
 	unit.attack_started.connect(_on_attack_started)
-	connect_optional_signals()
+	unit.attack_upgraded.connect(_on_attack_upgraded)
 	unit.hit_landed.connect(_on_hit_landed)
 	unit.hit_received.connect(_on_hit_received)
 	unit.blocked.connect(_on_blocked)
@@ -52,12 +52,6 @@ func _ready() -> void:
 	unit.exhausted.connect(_on_exhausted)
 	unit.died.connect(_on_died)
 	set_process(false)
-
-
-## Signals that only some versions of the simulation have (attack_upgraded). Safe to call again.
-func connect_optional_signals() -> void:
-	if unit.has_signal(&"attack_upgraded") and not unit.is_connected(&"attack_upgraded", _on_attack_upgraded):
-		unit.connect(&"attack_upgraded", _on_attack_upgraded)
 
 
 func is_local() -> bool:
@@ -226,7 +220,7 @@ func _on_hit_received(info: HitInfo) -> void:
 	if info.blocked and not info.lethal:
 		_end(started)
 		return
-	var zone := clampi(info.zone, 0, 3)
+	var zone := clampi(info.zone, 0, Unit.Zone.size() - 1)
 	var material := sound_set.hit_material(unit.equipment.armor, zone)
 	var role := sound_set.impact_role(material, info.damage_type)
 	var heavy := info.attack_kind == Unit.AttackKind.HEAVY

@@ -51,9 +51,8 @@ func _ready() -> void:
 	for i: int in 3:
 		var unit := FakeUnit.new()
 		unit.unit_id = i + 1
-		unit.stats = FakeStats.new()
-		unit.equipment = FakeEquipment.new()
 		add_child(unit)
+		unit.give_gear()
 		unit.position = Vector3(float(i - 1) * 3.0, 0.02, 0.0)
 		var visual: UnitVisual = VISUAL_SCENE.instantiate()
 		visual.name = "Visual"
@@ -86,5 +85,5 @@ func _physics_process(_delta: float) -> void:
 		_units[2].velocity = Vector3.ZERO
 	if _tick == DEATH_TICK:
 		for i: int in 3:
-			_units[i].set_combat_state(FakeUnit.CombatState.DEAD)
+			_units[i].set_combat_state(Unit.CombatState.DEAD)
 			_units[i].died.emit(FakeHitInfo.make(_directions[i]))

@@ -24,8 +24,6 @@ extends Resource
 @export var walk_ring_speed: float = 1.7
 @export var run_ring_speed: float = 4.2
 @export var crouch_ring_speed: float = 1.6
-## Above this horizontal speed (m/s) the unit is drawn sprinting, for a unit without `is_sprinting`.
-@export var sprint_speed_threshold: float = 5.0
 @export var min_time_scale: float = 0.6
 @export var max_time_scale: float = 1.6
 ## The crouch clip is slow: the unit's crouch speed needs a faster playback.
@@ -95,6 +93,8 @@ extends Resource
 ## A ragdoll slower than `ragdoll_rest_speed` (m/s) for this long is frozen where it lies...
 @export var ragdoll_freeze_after: float = 6.0
 @export var ragdoll_rest_speed: float = 0.15
+## The rest speed of a ragdoll is checked every this many ticks (it is the costly part of watching it).
+@export var ragdoll_rest_check_ticks: int = 6
 ## ...and any ragdoll is frozen after this long.
 @export var ragdoll_max_time: float = 14.0
 ## Extra time after the death clip ends before the corpse stops being evaluated.

@@ -38,8 +38,8 @@ func _ready() -> void:
 	add_child(_arm)
 	camera = Camera3D.new()
 	camera.name = "Camera"
-	camera.near = 0.05
-	camera.far = 4000.0
+	camera.near = settings.near_plane
+	camera.far = settings.far_plane
 	_arm.add_child(camera)
 	camera.current = true
 	set_mode(mode)

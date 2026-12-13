@@ -115,6 +115,8 @@ extends Resource
 @export var open_spent: float = 0.4
 @export var open_winded: float = 0.1
 @export var open_behind: float = 0.5
+## An attack decided while the opponent is at least this open is reported as taking an opening (debug text).
+@export var opening_reason_threshold: float = 0.3
 ## A punishing attack may dip this fraction deeper into the stamina reserve.
 @export var punish_reserve_multiplier: float = 0.5
 ## A plan that is cancelled leaves this fraction of the usual cooldown.

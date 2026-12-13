@@ -816,23 +816,19 @@ func test_a_held_attack_that_becomes_heavy_shifts_the_gear() -> bool:
 	_wear(unit, "mail")
 	var audio := unit.get_node("Audio") as UnitAudio
 	var set := _sound_set(unit)
-	# A fake signal stands in for versions of the simulation that do not have it.
-	if not unit.has_signal(&"attack_upgraded"):
-		unit.add_user_signal(&"attack_upgraded", [{"name": "kind", "type": TYPE_INT}])
-	audio.connect_optional_signals()
-	audio.connect_optional_signals()
-	unit.emit_signal(&"attack_upgraded", Unit.AttackKind.HEAVY)
+	check_eq(unit.attack_upgraded.get_connections().filter(func(c: Dictionary) -> bool: return (c["callable"] as Callable).get_object() == audio).size(), 1, "the audio listens to attack_upgraded once")
+	unit.attack_upgraded.emit(Unit.AttackKind.HEAVY)
 	check_eq(plays.size(), 1, "one rustle, whatever the number of connections")
 	check(plays[0]["role"] == set.rustle_mail, "mail rustles")
 	check(absf(plays[0]["pitch"] - set.upgrade_rustle_pitch) < 0.001, "lower, for the heavy blow")
 	plays.clear()
 	_wear(unit, "")
-	unit.emit_signal(&"attack_upgraded", Unit.AttackKind.HEAVY)
+	unit.attack_upgraded.emit(Unit.AttackKind.HEAVY)
 	check_eq(plays.size(), 0, "no gear, no rustle")
 	_wear(unit, "mail")
 	unit.combat.kill()
 	plays.clear()
-	unit.emit_signal(&"attack_upgraded", Unit.AttackKind.HEAVY)
+	unit.attack_upgraded.emit(Unit.AttackKind.HEAVY)
 	check_eq(plays.size(), 0, "a dead unit makes no sound")
 	return true
 

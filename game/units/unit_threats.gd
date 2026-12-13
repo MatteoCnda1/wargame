@@ -8,10 +8,10 @@ extends RefCounted
 ## (Unit._on_state_for_threats), not by the attacker's visual.
 
 ## Units in WINDUP or ACTIVE. Entries are removed when the state changes or the unit leaves the tree.
-static var attackers: Array[Node3D] = []
+static var attackers: Array[Unit] = []
 
 
-static func set_threat(unit: Node3D, threatening: bool) -> void:
+static func set_threat(unit: Unit, threatening: bool) -> void:
 	var index := attackers.find(unit)
 	if threatening and index < 0:
 		attackers.append(unit)
@@ -20,10 +20,9 @@ static func set_threat(unit: Node3D, threatening: bool) -> void:
 
 
 ## How far a blade can reach from the origin of `unit` (m): hand to tip of its weapon, plus the
-## arm. Read through get() so that stand-ins of the unit work too. `fallback` when the unit has no weapon.
-static func reach_of(unit: Object, arm_reach: float, fallback: float) -> float:
-	var equipment: Object = unit.get(&"equipment") as Object
-	var weapon: Object = equipment.get(&"weapon") as Object if equipment != null else null
+## arm. `fallback` when the unit has no weapon.
+static func reach_of(unit: Unit, arm_reach: float, fallback: float) -> float:
+	var weapon := unit.equipment.weapon
 	if weapon == null:
 		return fallback
-	return float(weapon.get(&"grip_length")) + float(weapon.get(&"blade_length")) + arm_reach
+	return weapon.grip_length + weapon.blade_length + arm_reach

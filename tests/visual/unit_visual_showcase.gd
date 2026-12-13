@@ -47,9 +47,8 @@ func _ready() -> void:
 		i += 2
 	_build_world()
 	_unit = FakeUnit.new()
-	_unit.stats = FakeStats.new()
-	_unit.equipment = FakeEquipment.new()
 	add_child(_unit)
+	_unit.give_gear()
 	_visual = VISUAL_SCENE.instantiate()
 	_visual.name = "Visual" # FakeUnit.simulate_tick() advances the pose of its child `Visual`
 	if _tune != "":
@@ -111,7 +110,7 @@ func _build_world() -> void:
 
 
 func _steps() -> Array[Dictionary]:
-	var S := FakeUnit.CombatState
+	var S := Unit.CombatState
 	var steps: Array[Dictionary] = []
 	steps.append({"label": "idle", "duration": 1.2})
 	# Locomotion: 8 directions at walk speed, then run speed. Forward is +y of `move`.

@@ -16,6 +16,7 @@ var _bars: Dictionary = {}
 const MAX_HIT_LINES: int = 4
 const HIT_LINE_SECONDS: float = 1.0
 var _hit_box: VBoxContainer
+var _shown_exhausted: bool = false
 
 
 func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_help: bool) -> void:
@@ -68,6 +69,9 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_help.text = "WASD / ZQSD  move      Shift  sprint      Space  jump      Ctrl  crouch      Caps Lock  walk/run\n" \
 		+ "Left click  light attack (x3 chain), hold = heavy      Right click  block      Alt + direction  dodge\n" \
 		+ "V  first / third person      F6  cycle opponent armor      F7  dummy blocks      F8  AI / dummy      F9  AI difficulty      Esc  release mouse"
+	for unit: Unit in [player, dummy]:
+		_connect_unit(unit)
+	_refresh_all()
 
 
 ## Damage text above the crosshair, for impacts too close to the camera for a world label. Each
@@ -132,20 +136,64 @@ func _bar(parent: Control, pos: Vector2, color: Color) -> ProgressBar:
 	return bar
 
 
-func _process(_delta: float) -> void:
-	if player == null or dummy == null:
+## The HUD reacts to the units' signals; nothing asks them anything every frame. Texts are rebuilt when
+## the combat state, the controller or the exhaustion changes, bars when health or stamina change.
+## (The AI debug line follows the AI's intent and the combat state; it is a debug aid, not a gauge.)
+func _connect_unit(unit: Unit) -> void:
+	unit.combat_state_changed.connect(func(_state: Unit.CombatState) -> void: _refresh_text(unit))
+	unit.attack_upgraded.connect(func(_kind: Unit.AttackKind) -> void: _refresh_text(unit))
+	unit.exhausted.connect(func() -> void: _refresh_text(unit))
+	unit.controller_changed.connect(func(controller: UnitController) -> void:
+		_hook_controller(unit, controller)
+		_refresh_text(unit))
+	unit.health_changed.connect(func(value: float, max_value: float) -> void:
+		if unit == player:
+			_set_bar("p_hp", value, max_value)
+		else:
+			_set_bar("d_hp", value, max_value)
+			_refresh_text(unit))
+	unit.stamina_changed.connect(func(value: float, max_value: float) -> void:
+		if unit == player:
+			_set_bar("p_st", value, max_value)
+			if unit.stamina.exhausted != _shown_exhausted:
+				_refresh_text(unit))
+	_hook_controller(unit, unit.controller)
+
+
+## Follows the intent of an AI controller (it changes without the combat state changing).
+func _hook_controller(unit: Unit, controller: UnitController) -> void:
+	var ai := controller as DuelAIController
+	if ai == null:
 		return
-	_player_label.text = "%s  %s%s%s" % [_title(player, "PLAYER"),
-		Unit.CombatState.keys()[player.combat_state],
-		"  (heavy)" if player.combat_state in [Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY] and player.attack_kind == Unit.AttackKind.HEAVY
-				else ("  (light %d)" % (player.combo_index + 1) if player.combat_state in [Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY] else ""),
-		"  EXHAUSTED" if player.stamina.exhausted else ""]
+	var handler := _on_intent_changed.bind(unit)
+	if not ai.intent_changed.is_connected(handler):
+		ai.intent_changed.connect(handler)
+
+
+func _on_intent_changed(_intent: int, unit: Unit) -> void:
+	_refresh_text(unit)
+
+
+func _refresh_all() -> void:
+	_refresh_text(player)
+	_refresh_text(dummy)
 	_set_bar("p_hp", player.health_value, player.health.max_value)
 	_set_bar("p_st", player.stamina_value, player.stamina.max_value)
-	_dummy_label.text = "%s  %s   HP %d" % [_title(dummy, "DUMMY"), Unit.CombatState.keys()[dummy.combat_state], int(ceil(dummy.health_value))]
-	_player_ai.text = _ai_text(player)
-	_dummy_ai.text = _ai_text(dummy)
 	_set_bar("d_hp", dummy.health_value, dummy.health.max_value)
+
+
+func _refresh_text(unit: Unit) -> void:
+	if unit == player:
+		_shown_exhausted = player.stamina.exhausted
+		_player_label.text = "%s  %s%s%s" % [_title(player, "PLAYER"),
+			Unit.CombatState.keys()[player.combat_state],
+			"  (heavy)" if player.combat_state in [Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY] and player.attack_kind == Unit.AttackKind.HEAVY
+					else ("  (light %d)" % (player.combo_index + 1) if player.combat_state in [Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY] else ""),
+			"  EXHAUSTED" if _shown_exhausted else ""]
+		_player_ai.text = _ai_text(player)
+	elif unit == dummy:
+		_dummy_label.text = "%s  %s   HP %d" % [_title(dummy, "DUMMY"), Unit.CombatState.keys()[dummy.combat_state], int(ceil(dummy.health_value))]
+		_dummy_ai.text = _ai_text(dummy)
 
 
 ## "AI (hard)" for an AI-driven unit, the fallback name otherwise.

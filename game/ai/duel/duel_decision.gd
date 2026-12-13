@@ -16,8 +16,15 @@ extends RefCounted
 enum Intent { NONE, APPROACH, CIRCLE, ATTACK, DEFEND, DODGE, RETREAT }
 enum PlanPhase { NONE, WAIT, RELEASE_TAP, SWING, HEAVY_HOLD }
 enum Reaction { NONE, BLOCK, DODGE }
+## Why an attack plan was started. The PUNISH_* reasons are the attacks on an opening (they may dip
+## deeper into the stamina reserve); the others are calm decisions.
+enum AttackReason { PRESSURE, OPENING, PUNISH_RECOVERY, PUNISH_STAGGER, PUNISH_BLOCKED, PUNISH_COUNTER,
+		HEAVY_BACK_TURNED, HEAVY_SPENT, HEAVY_GUARD }
 
 const INTENT_NAMES: PackedStringArray = ["NONE", "APPROACH", "CIRCLE", "ATTACK", "DEFEND", "DODGE", "RETREAT"]
+## Debug text of each AttackReason, in the order of the enum.
+const REASON_NAMES: PackedStringArray = ["pressure", "opening", "punish: recovery", "punish: stagger", "punish: blocked",
+		"punish: counter after dodge", "heavy: back turned", "heavy: opponent exhausted", "heavy: break the guard"]
 
 var cfg: DuelAIDifficulty
 var rng: RandomNumberGenerator
@@ -63,7 +70,7 @@ var _stuck_position: Vector3 = Vector3.ZERO
 var _next_decision: int = 0
 var _attack_cooldown_until: int = 0
 var _punish_until: int = 0
-var _punish_reason: String = ""
+var _punish_reason: AttackReason = AttackReason.PUNISH_RECOVERY
 var _dodge_at: int = -1
 var _dodge_dir: Vector2 = Vector2.ZERO
 var _reaction: int = Reaction.NONE
@@ -344,8 +351,12 @@ func _on_opening(_state: int) -> void:
 		return
 	if rng.randf() < cfg.punish_chance:
 		_punish_until = _tick + cfg.punish_window_ticks
-		_punish_reason = "punish: %s" % ["recovery" if pc.opp_state == Unit.CombatState.RECOVERY \
-				else ("stagger" if pc.opp_state == Unit.CombatState.STAGGERED else "blocked")]
+		if pc.opp_state == Unit.CombatState.RECOVERY:
+			_punish_reason = AttackReason.PUNISH_RECOVERY
+		elif pc.opp_state == Unit.CombatState.STAGGERED:
+			_punish_reason = AttackReason.PUNISH_STAGGER
+		else:
+			_punish_reason = AttackReason.PUNISH_BLOCKED
 		_guard_until = 0
 		punishes += 1
 
@@ -451,7 +462,7 @@ func _maybe_start_attack(state: int) -> void:
 		return
 	var open := _openness()
 	var chance := 1.0
-	var why := "pressure"
+	var why := AttackReason.PRESSURE
 	if punishing:
 		why = _punish_reason
 	else:
@@ -460,14 +471,14 @@ func _maybe_start_attack(state: int) -> void:
 			chance *= cfg.attack_into_attacker_multiplier # we did not answer it: trading blows is a gamble
 		elif pc.opp_is_blocking():
 			chance *= cfg.attack_into_guard_multiplier
-		if open > 0.3:
-			why = "opening"
+		if open > cfg.opening_reason_threshold:
+			why = AttackReason.OPENING
 		if rng.randf() >= chance:
 			return
 	var heavy := false
 	if _heavy_is_good_idea() and rng.randf() < cfg.heavy_chance:
 		heavy = true
-		why = "heavy: " + _heavy_reason()
+		why = _heavy_reason()
 	var hits := 1
 	while hits < cfg.max_chain and rng.randf() < cfg.aggression * cfg.chain_aggression_scale + cfg.chain_base_chance:
 		hits += 1
@@ -508,20 +519,20 @@ func _heavy_is_good_idea() -> bool:
 	return pc.opp_is_blocking()
 
 
-func _heavy_reason() -> String:
+func _heavy_reason() -> AttackReason:
 	if pc.facing_error > _behind_arc:
-		return "back turned"
+		return AttackReason.HEAVY_BACK_TURNED
 	if pc.opp_fatigue == DuelPerception.Fatigue.SPENT:
-		return "opponent exhausted"
-	return "break the guard"
+		return AttackReason.HEAVY_SPENT
+	return AttackReason.HEAVY_GUARD
 
 
-func _start_plan(kind: int, hits: int, why: String) -> void:
+func _start_plan(kind: int, hits: int, why: AttackReason) -> void:
 	var weapon := me.equipment.weapon
 	if weapon == null:
 		return
 	var reserve := cfg.stamina_reserve
-	if why.begins_with("punish"):
+	if why >= AttackReason.PUNISH_RECOVERY and why <= AttackReason.PUNISH_COUNTER:
 		reserve *= cfg.punish_reserve_multiplier
 	# Never spend into the reserve: shorten the chain, or give up.
 	if kind == Unit.AttackKind.HEAVY and _plan_cost(kind, 1) + reserve > me.stamina_value:
@@ -545,7 +556,7 @@ func _start_plan(kind: int, hits: int, why: String) -> void:
 	_punish_until = 0
 	_blocked_hit_flag = false
 	plans_started += 1
-	reason = "%s (%s%s)" % [why, "heavy" if kind == Unit.AttackKind.HEAVY else "light", "" if kind == Unit.AttackKind.HEAVY else " x%d" % _plan_hits]
+	reason = "%s (%s%s)" % [REASON_NAMES[why], "heavy" if kind == Unit.AttackKind.HEAVY else "light", "" if kind == Unit.AttackKind.HEAVY else " x%d" % _plan_hits]
 
 
 func _cancel_plan() -> void:
@@ -660,7 +671,7 @@ func _step_dodge(state: int) -> void:
 	_guard_until = 0
 	if rng.randf() < cfg.punish_chance:
 		_punish_until = _tick + me.stats.dodge_ticks + cfg.counter_window_extra_ticks
-		_punish_reason = "punish: counter after dodge"
+		_punish_reason = AttackReason.PUNISH_COUNTER
 		punishes += 1
 
 

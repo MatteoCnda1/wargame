@@ -37,3 +37,4 @@ stamina_reserve = 22.0
 turn_speed_degrees = 420.0
 attack_turn_multiplier = 0.3
 decision_interval_ticks = 8
+opening_reason_threshold = 0.3

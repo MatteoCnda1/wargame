@@ -14,14 +14,13 @@ extends RefCounted
 ## The arming sword: light windup [10, 10, 14], active [6, 6, 7]; a heavy attack starts as light
 ## windup 1, is held, and is upgraded at tick 18 to a heavy windup of 24 ticks and 9 active ticks.
 
-const LAYER_HITBOXES: int = 8
 const LIGHT_WINDUP: Array[int] = [10, 10, 14]
 const LIGHT_ACTIVE: Array[int] = [6, 6, 7]
 const HEAVY_UPGRADE_TICK: int = 18
 const HEAVY_WINDUP: int = 24
 const HEAVY_ACTIVE: int = 9
 
-var attacker: Node3D # a FakeUnit
+var attacker: FakeUnit
 var visual: Node
 var space: PhysicsDirectSpaceState3D
 ## Zones hit during the swing, in order (Unit.Zone values), and the tick of each.
@@ -35,7 +34,7 @@ var _prev_tip: Vector3
 var _hit_owners: Dictionary = {}
 
 
-func _init(attacker_unit: Node3D, attacker_visual: Node) -> void:
+func _init(attacker_unit: FakeUnit, attacker_visual: Node) -> void:
 	attacker = attacker_unit
 	visual = attacker_visual
 
@@ -55,11 +54,11 @@ func swing(kind: int, combo: int, on_tick: Callable = Callable()) -> int:
 	var duration: int = windup
 	var heavy: bool = kind == 1
 	var tick: int = 0
-	attacker.attack_kind = 0
-	attacker.combo_index = combo
+	attacker.combat.attack_kind = 0
+	attacker.combat.combo_index = combo
 	_set_state(state)
 	attacker.attack_started.emit(0, combo)
-	attacker.state_progress = minf(1.0, 1.0 / float(duration))
+	attacker.combat.state_progress = minf(1.0, 1.0 / float(duration))
 	_tick_visual()
 	var ended: bool = false
 	while not ended and tick < 200:
@@ -71,13 +70,13 @@ func swing(kind: int, combo: int, on_tick: Callable = Callable()) -> int:
 		match state:
 			1: # WINDUP
 				if heavy:
-					if attacker.attack_kind == 0 and state_ticks >= HEAVY_UPGRADE_TICK:
-						attacker.attack_kind = 1
-						attacker.combo_index = 0
+					if attacker.combat.attack_kind == 0 and state_ticks >= HEAVY_UPGRADE_TICK:
+						attacker.combat.attack_kind = 1
+						attacker.combat.combo_index = 0
 						state_ticks = 0
 						duration = HEAVY_WINDUP
 						attacker.attack_upgraded.emit(1)
-					elif attacker.attack_kind == 1 and state_ticks >= HEAVY_WINDUP:
+					elif attacker.combat.attack_kind == 1 and state_ticks >= HEAVY_WINDUP:
 						state = S["ACTIVE"]
 						state_ticks = 0
 						duration = HEAVY_ACTIVE
@@ -98,18 +97,18 @@ func swing(kind: int, combo: int, on_tick: Callable = Callable()) -> int:
 			3:
 				if state_ticks >= duration:
 					ended = true
-		attacker.state_progress = minf(1.0, float(state_ticks + 1) / float(maxi(1, duration)))
+		attacker.combat.state_progress = minf(1.0, float(state_ticks + 1) / float(maxi(1, duration)))
 		_tick_visual()
 		if on_tick.is_valid():
 			on_tick.call(tick, state)
 	_set_state(0)
-	attacker.state_progress = 0.0
+	attacker.combat.state_progress = 0.0
 	_tick_visual()
 	return zones_hit[0] if not zones_hit.is_empty() else -1
 
 
 func _set_state(state: int) -> void:
-	attacker.set("combat_state", state)
+	attacker.combat.state = state as Unit.CombatState
 	attacker.combat_state_changed.emit(state)
 
 
@@ -149,7 +148,7 @@ func _trace(tick: int) -> void:
 func _cast(from: Vector3, to: Vector3, exclude: Array[RID], tick: int) -> void:
 	if from.distance_squared_to(to) < 0.000001:
 		return
-	var query := PhysicsRayQueryParameters3D.create(from, to, LAYER_HITBOXES)
+	var query := PhysicsRayQueryParameters3D.create(from, to, Hitbox.LAYER_VALUE)
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	query.hit_from_inside = true
