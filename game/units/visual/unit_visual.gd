@@ -24,6 +24,7 @@ const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_
 const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
 const DEFAULT_VIEW: FirstPersonView = preload("res://game/data/visual/first_person_view.tres")
 const DEFAULT_DEATH: DeathProfile = preload("res://game/data/visual/death_profile.tres")
+const DEFAULT_ARMY_PALETTE: ArmyPalette = preload("res://game/data/visual/army_palette.tres")
 const SWORD_SCENE: PackedScene = preload("res://game/units/visual/greybox_sword.tscn")
 const SHIELD_SCENE: PackedScene = preload("res://game/units/visual/greybox_shield.tscn")
 const HANDS_CLIP: StringName = &"hands_grip"
@@ -39,6 +40,8 @@ enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
 @export var death_profile: DeathProfile = DEFAULT_DEATH
 ## Where the shield and the sword sit in front of the camera in first person.
 @export var first_person_view: FirstPersonView = DEFAULT_VIEW
+## The colour of each army on the body and on the face of the shield (game/data/visual/army_palette.tres).
+@export var army_palette: ArmyPalette = DEFAULT_ARMY_PALETTE
 @export var show_weapon: bool = true
 @export var show_shield: bool = true
 
@@ -502,11 +505,31 @@ func bind_unit(unit: Unit) -> void:
 	create_hitboxes()
 	for node: Hitbox in _zones.nodes:
 		node.unit = unit
+	apply_army_colors(unit.army_id)
 	_dirty = true
 	_prime_pose()
 	# Sockets last, so the first tick already finds them on their bones (not at the unit's feet).
 	_update_sockets()
 	_stabilize_eyes()
+
+
+## Paints the body and the shield face in the colour of `army_id` (the palette's), then puts the
+## proximity fade back on top of it. Called by bind_unit with the army of the unit.
+func apply_army_colors(army_id: int) -> void:
+	if army_palette == null or _skeleton == null:
+		return
+	var color: Color = army_palette.color_for(army_id)
+	var mixes: Array[float] = [army_palette.body_mix, army_palette.joints_mix]
+	for node: Node in _skeleton.find_children("*", "MeshInstance3D", false, false):
+		var body := node as MeshInstance3D
+		if body.mesh == null:
+			continue
+		for surface: int in body.mesh.get_surface_count():
+			ArmyTint.paint_surface(body, surface, color, mixes[mini(surface, mixes.size() - 1)])
+	var face := _shield_node.get_node_or_null("Face") as MeshInstance3D
+	if face != null:
+		ArmyTint.paint_surface(face, 0, color, army_palette.shield_mix)
+	_apply_proximity_fade()
 
 
 ## Poses the skeleton once from the tree as it stands (idle, time zero), so that the binding pose (a T)

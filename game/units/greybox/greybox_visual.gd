@@ -11,10 +11,7 @@ extends Node3D
 ## tick (advance_pose, called at the end of Unit.simulate_tick): fully deterministic, so the blade
 ## is at the same place at every tick whatever the frame rate.
 
-const PALETTE: Array[Color] = [
-	Color(0.25, 0.45, 0.85), Color(0.85, 0.25, 0.25), Color(0.3, 0.7, 0.35),
-	Color(0.9, 0.75, 0.2), Color(0.6, 0.35, 0.8),
-]
+const ARMY_PALETTE: ArmyPalette = preload("res://game/data/visual/army_palette.tres")
 
 ## Sword pose = [hand x, hand y, hand z, blade yaw (deg, + = right), blade elevation (deg)].
 ## The blade direction is (sin yaw cos el, sin el, -cos yaw cos el) in the unit's local frame.
@@ -156,7 +153,7 @@ func start_ragdoll(impulse: Vector3) -> void:
 
 func bind_unit(owner_unit: Unit) -> void:
 	unit = owner_unit
-	_base_color = PALETTE[unit.army_id % PALETTE.size()]
+	_base_color = ARMY_PALETTE.color_for(unit.army_id)
 	_material.albedo_color = _base_color
 	for hitbox: Hitbox in _hitboxes:
 		hitbox.unit = unit
