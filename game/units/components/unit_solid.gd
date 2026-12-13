@@ -20,6 +20,9 @@ var pitch_degrees: float = 0.0
 var half_width: float = 0.33
 var half_height: float = 0.33
 var _shield: ShieldData
+var _aim_position: Vector3 = Vector3.ZERO
+var _aim_yaw: float = 0.0
+var _aim_pitch: float = 0.0
 
 
 func setup(owner_unit: Unit) -> void:
@@ -51,14 +54,17 @@ func update() -> void:
 		_refresh()
 	if not has_shield:
 		return
-	var target := _target()
-	position = position.move_toward(target[0] as Vector3, stance.move_per_tick)
-	yaw_degrees = move_toward(yaw_degrees, target[1] as float, stance.turn_per_tick_degrees)
-	pitch_degrees = move_toward(pitch_degrees, target[2] as float, stance.turn_per_tick_degrees)
+	_aim()
+	if position == _aim_position and yaw_degrees == _aim_yaw and pitch_degrees == _aim_pitch:
+		return # already there: most units, most ticks
+	position = position.move_toward(_aim_position, stance.move_per_tick)
+	yaw_degrees = move_toward(yaw_degrees, _aim_yaw, stance.turn_per_tick_degrees)
+	pitch_degrees = move_toward(pitch_degrees, _aim_pitch, stance.turn_per_tick_degrees)
 
 
-## [position, yaw, pitch] the shield heads for in the current state.
-func _target() -> Array:
+## Writes the pose the shield heads for in the current state into `_aim_position`, `_aim_yaw` and `_aim_pitch`
+## (members, not a returned array: this runs for every unit at every tick).
+func _aim() -> void:
 	var where: Vector3 = stance.carry_position
 	var yaw: float = stance.carry_yaw_degrees
 	var pitch: float = stance.carry_pitch_degrees
@@ -81,7 +87,9 @@ func _target() -> Array:
 	var guarding: bool = unit.combat.state == Unit.CombatState.BLOCKING or unit.combat.state == Unit.CombatState.BLOCK_IMPACT
 	if unit.locomotion.is_crouching and not guarding:
 		where.y -= stance.crouch_drop
-	return [where, yaw, pitch]
+	_aim_position = where
+	_aim_yaw = yaw
+	_aim_pitch = pitch
 
 
 ## The horizontal footprint of the shield in the frame of the unit: the centre (a to the right, f forward), the

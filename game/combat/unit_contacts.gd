@@ -198,9 +198,9 @@ static func _find_pairs() -> void:
 		var body := _bodies[i]
 		var cx := floori(body.x * inverse)
 		var cz := floori(body.z * inverse)
-		for dx: int in range(-1, 2):
-			for dz: int in range(-1, 2):
-				var j: int = _head.get(_cell_key(cx + dx, cz + dz), _NO_PAIR)
+		for dx: int in 3:
+			for dz: int in 3:
+				var j: int = _head.get(_cell_key(cx + dx - 1, cz + dz - 1), _NO_PAIR)
 				while j != _NO_PAIR:
 					if j > i:
 						var other := _bodies[j]
