@@ -17,11 +17,11 @@ const HUD_TEXT_DISTANCE: float = 2.5
 const WORLD_TEXT_STACK: float = 0.22
 
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
-## The first person guards F10 switches between: the shield up in front of the face (default), or its
-## upper edge just under the eyes, to look over the rim.
+## The first person guards F10 switches between: the upper edge of the shield just under the eyes, to
+## look over the rim (default), or the shield up in front of the face.
 const FIRST_PERSON_VIEWS: Array[String] = [
 	"res://game/data/visual/first_person_view.tres",
-	"res://game/data/visual/first_person_view_edge.tres",
+	"res://game/data/visual/first_person_view_high.tres",
 ]
 
 @export var demo: bool = false

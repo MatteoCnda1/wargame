@@ -1,18 +1,18 @@
 extends DemoStage
 ## First person guard review: the player holds the shield up against an attacking AI (hard), at contact
-## range. The guard comes from the environment variable FP_GUARD: `default` (shield in front of the face) or
-## `edge` (its upper edge just under the eyes, look over the rim). FP_OVERDRAW=0 switches the overdrawn
+## range. The guard comes from the environment variable FP_GUARD: `edge` (the default: the upper edge of the
+## shield just under the eyes, look over the rim) or `high` (the shield in front of the face). FP_OVERDRAW=0 switches the overdrawn
 ## shield off (what the game drew before).
-##   FP_GUARD=edge flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/first_person_guards.tscn 360 <dir> guard_edge 30 3
+##   FP_GUARD=high flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/first_person_guards.tscn 360 <dir> guard_high 30 3
 const GUARDS: Dictionary = {
-	"default": "res://game/data/visual/first_person_view.tres",
-	"edge": "res://game/data/visual/first_person_view_edge.tres",
+	"edge": "res://game/data/visual/first_person_view.tres",
+	"high": "res://game/data/visual/first_person_view_high.tres",
 }
 
 var _player: Unit
 var _enemy: Unit
 var _rig: UnitCameraRig
-var _guard: String = "default"
+var _guard: String = "edge"
 var _parried: int = 0
 var _hit: int = 0
 
@@ -41,7 +41,7 @@ class Guardian extends UnitController:
 func _ready() -> void:
 	super()
 	CombatResolver.new_game()
-	_guard = OS.get_environment("FP_GUARD") if GUARDS.has(OS.get_environment("FP_GUARD")) else "default"
+	_guard = OS.get_environment("FP_GUARD") if GUARDS.has(OS.get_environment("FP_GUARD")) else "edge"
 	var guardian := Guardian.new()
 	_player = spawn(Vector3(0.0, 0.0, 3.0), 0.0, 1, 0, guardian, 1.0e6)
 	var ai := DuelAIController.new()

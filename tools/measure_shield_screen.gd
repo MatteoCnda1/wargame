@@ -4,7 +4,7 @@ extends SceneTree
 ## projected through the real first person camera onto a 16:9 screen (the keep-height vertical field
 ## of view of the camera) and clipped to the screen.
 ##   godot --headless --path . --script res://tools/measure_shield_screen.gd
-## Optional arguments after `--`: `--aspect 1.7778`, `--fov 85`, `--view res://game/data/visual/first_person_view_edge.tres`
+## Optional arguments after `--`: `--aspect 1.7778`, `--fov 85`, `--view res://game/data/visual/first_person_view_high.tres`
 ## (the FirstPersonView to measure; the default one when absent).
 
 const SHIELD_DIR: String = "res://game/data/combat/"

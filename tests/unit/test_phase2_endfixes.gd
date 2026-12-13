@@ -654,7 +654,7 @@ func test_equipment_lying_on_the_ground_never_stops_a_blow() -> bool:
 
 const VIEW_PATHS: Array[String] = [
 	"res://game/data/visual/first_person_view.tres",
-	"res://game/data/visual/first_person_view_edge.tres",
+	"res://game/data/visual/first_person_view_high.tres",
 ]
 
 
@@ -674,18 +674,22 @@ func test_the_first_person_guards_spell_out_every_value() -> bool:
 	return true
 
 
-func test_the_edge_guard_looks_over_the_rim() -> bool:
+func test_the_default_guard_looks_over_the_rim() -> bool:
+	# Chosen by the developer on 13/12/2026: by default the raised shield keeps its rim under the eyes
+	# (the opponent stays visible over it); the high guard, in front of the face, is the alternative.
 	var shield := load("res://game/data/combat/round_shield.tres") as ShieldData
 	var default_view := load(VIEW_PATHS[0]) as FirstPersonView
-	var edge := load(VIEW_PATHS[1]) as FirstPersonView
+	var high := load(VIEW_PATHS[1]) as FirstPersonView
+	check(UnitVisual.DEFAULT_VIEW == default_view, "the unit visual uses %s by default" % VIEW_PATHS[0].get_file())
 	var default_top := default_view.shield_parry_position.y + shield.height * 0.5
-	var edge_top := edge.shield_parry_position.y + shield.height * 0.5
-	check(default_top > 0.2, "default guard: the shield rises above the eye line (rim at %.2f m)" % default_top)
-	check(edge_top < 0.0, "edge guard: the rim stays under the eyes (%.2f m)" % edge_top)
-	check(edge.shield_parry_position.z <= -0.4, "and the shield is not closer than the default one")
+	var high_top := high.shield_parry_position.y + shield.height * 0.5
+	check(default_top < 0.0, "default guard: the rim stays under the eyes (%.2f m)" % default_top)
+	check(high_top > 0.2, "high guard: the shield rises above the eye line (rim at %.2f m)" % high_top)
+	check(default_view.shield_parry_position.z <= -0.4, "and the default shield is not closer than the high one")
+	check_eq(FirstPersonView.new().shield_parry_position, default_view.shield_parry_position, "the script default matches the default guard")
 	for field: String in ["shield_rest_position", "shield_rest_tilt_degrees", "sword_rest_position", "sword_parry_position", "parry_raise_seconds", "blend_out_seconds"]:
-		check_eq(edge.get(field), default_view.get(field), "the edge guard changes only the raised shield, not %s" % field)
-	check(edge.blend_out_seconds * 60.0 < 10.0, "the arm still hands back to the animation before the shortest windup")
+		check_eq(high.get(field), default_view.get(field), "the two guards differ only by the raised shield, not %s" % field)
+	check(default_view.blend_out_seconds * 60.0 < 10.0, "the arm still hands back to the animation before the shortest windup")
 	return true
 
 
