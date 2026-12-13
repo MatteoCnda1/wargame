@@ -6,6 +6,9 @@
 #   tools/windows_pc.sh tests               headless import, then the test suite; prints the summary
 #   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high) in the open Windows session
 #   tools/windows_pc.sh ps <script.ps1>     run a PowerShell script there and print its output
+#   tools/windows_pc.sh awake [minutes=30]  keep the PC awake for that long (renews the lease)
+#   tools/windows_pc.sh release             end the lease now: the PC may sleep again
+#   tools/windows_pc.sh status              lease, keeper process, power requests, sleep timeout
 #
 # Environment: WINDOWS_PC (ssh host, default pc197), WIN_REPO (default D:\wargame),
 # WIN_GODOT (default D:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe).
@@ -15,6 +18,13 @@
 #   (schtasks /IT) that runs in the logged-on session: a Godot window shows on that PC while it runs.
 # - Audio always goes to the Dummy driver.
 # - Only one user of the Windows PC at a time: a lock file guards sync, tests and bench.
+# - The PC must not fall asleep in the middle of our work, and must sleep normally otherwise:
+#   * every remote PowerShell holds a "system required" power request while it runs;
+#   * every command also renews a lease (30 min by default, `awake` for more) kept by a small
+#     hidden process on the PC, which drops the request when the lease runs out or on `release`.
+#   Anything run with plain `ssh` should start with `tools/windows_pc.sh awake`.
+# - Hosts where the developer is logged in and working (WIN_DESKTOP_HOSTS, default n4): `bench`,
+#   which opens a window in the logged-on session, is refused unless WIN_ALLOW_DESKTOP=1.
 set -euo pipefail
 
 HOST="${WINDOWS_PC:-pc197}"
@@ -23,13 +33,103 @@ GODOT="${WIN_GODOT:-D:\\tools\\godot-4.7.2\\Godot_v4.7.2-stable_win64_console.ex
 LOGS='D:\wargame-logs'
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK=/tmp/wargame-windows-pc.lock
+AWAKE_DIR='D:\wargame-tools'
+DESKTOP_HOSTS="${WIN_DESKTOP_HOSTS:-n4 desktop-n4qio2m}"
+
+# Preamble of every remote PowerShell: no progress noise, and a "system required" power request held
+# for the life of the process (ES_CONTINUOUS | ES_SYSTEM_REQUIRED), so the PC cannot sleep mid-command.
+PS_PREAMBLE=$(cat <<'PS'
+$ProgressPreference = 'SilentlyContinue'
+Add-Type -Namespace WargameAwake -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+[void][WargameAwake.Native]::SetThreadExecutionState([uint32]2147483649)
+PS
+)
 
 run_ps() {  # run PowerShell text from stdin on the Windows PC
 	local enc
 	# Progress records would come back as CLIXML noise on stderr.
-	enc=$( { echo "\$ProgressPreference = 'SilentlyContinue'"; cat; } | iconv -f UTF-8 -t UTF-16LE | base64 -w0)
+	enc=$( { echo "$PS_PREAMBLE"; cat; } | iconv -f UTF-8 -t UTF-16LE | base64 -w0)
 	ssh -o BatchMode=yes -o ServerAliveInterval=30 "$HOST" \
 		"powershell -NoProfile -NonInteractive -EncodedCommand $enc" | tr -d '\r'
+}
+
+# The keeper: holds the power request while the lease file names a time still to come.
+KEEPER_PS=$(cat <<'PS'
+# Keeps this PC awake while wargame work goes on over SSH (tools/windows_pc.sh in the wargame repo).
+# Holds a "system required" power request while D:\wargame-tools\keepawake.lease names a UTC time
+# still to come; drops it and exits when the lease runs out or is deleted.
+$lease = 'D:\wargame-tools\keepawake.lease'
+Add-Type -Namespace WargameAwake -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+[void][WargameAwake.Native]::SetThreadExecutionState([uint32]2147483649)
+try {
+  while ($true) {
+    if (-not (Test-Path $lease)) { break }
+    try { $until = [DateTime]::Parse((Get-Content -Raw $lease).Trim(), $null, 'RoundtripKind') } catch { break }
+    if ([DateTime]::UtcNow -ge $until) { break }
+    Start-Sleep -Seconds 20
+  }
+} finally {
+  [void][WargameAwake.Native]::SetThreadExecutionState([uint32]2147483648)
+}
+PS
+)
+
+keep_awake() {  # renew the lease for $1 minutes (never shortens a longer one) and start the keeper if needed
+	local minutes="${1:-30}"
+	[[ "$minutes" =~ ^[0-9]+$ ]] || { echo "minutes must be a number" >&2; return 1; }
+	{
+		echo "\$minutes = $minutes"
+		echo "\$dir = '$AWAKE_DIR'"
+		echo "\$keeper = @'"
+		echo "$KEEPER_PS"
+		echo "'@"
+		cat <<'PS'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$path = Join-Path $dir 'keepawake.ps1'
+$lease = Join-Path $dir 'keepawake.lease'
+if (-not (Test-Path $path) -or (Get-Content -Raw $path) -ne $keeper) { Set-Content -Path $path -Value $keeper -Encoding UTF8 -NoNewline }
+$until = [DateTime]::UtcNow.AddMinutes($minutes)
+if (Test-Path $lease) {
+  try { $old = [DateTime]::Parse((Get-Content -Raw $lease).Trim(), $null, 'RoundtripKind'); if ($old -gt $until) { $until = $old } } catch {}
+}
+Set-Content -Path $lease -Value $until.ToString('o') -NoNewline
+$running = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*keepawake.ps1*' }
+if (-not $running) {
+  # Created through WMI: the keeper outlives this SSH session, in session 0 (no window on the desktop).
+  $cmd = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $path + '"'
+  Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd } | Out-Null
+}
+"awake until " + $until.ToLocalTime().ToString('HH:mm')
+PS
+	} | run_ps
+}
+
+cmd_release() {
+	run_ps <<PS
+Remove-Item '$AWAKE_DIR\\keepawake.lease' -ErrorAction SilentlyContinue
+"lease released: the keeper stops within 20 s, then the PC follows its own sleep settings"
+PS
+}
+
+cmd_status() {
+	run_ps <<PS
+\$lease = '$AWAKE_DIR\\keepawake.lease'
+if (Test-Path \$lease) { "lease until: " + ([DateTime]::Parse((Get-Content -Raw \$lease).Trim(), \$null, 'RoundtripKind')).ToLocalTime().ToString('yyyy-MM-dd HH:mm') } else { "lease: none" }
+"keeper running: " + [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { \$_.CommandLine -like '*keepawake.ps1*' })
+"sleep after (AC, s): " + [Convert]::ToInt32(((powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE | Select-String '0x[0-9a-fA-F]+' | Select-Object -Last 2 | Select-Object -First 1).Matches[0].Value), 16)
+"system power requests:"
+powercfg /requests | Out-String -Stream | Select-String -Pattern 'SYSTEM' -Context 0,3 | ForEach-Object { \$_.Context.PostContext } | Where-Object { \$_ -match 'PROCESS|SERVICE' }
+PS
+}
+
+refuse_desktop() {  # $1: what would open a window in the logged-on session
+	local h
+	for h in $DESKTOP_HOSTS; do
+		if [[ "${HOST,,}" == "${h,,}" && "${WIN_ALLOW_DESKTOP:-0}" != 1 ]]; then
+			echo "$1 opens a window in the logged-on session of $HOST, where the developer works: refused (WIN_ALLOW_DESKTOP=1 to force)" >&2
+			exit 1
+		fi
+	done
 }
 
 cmd_sync() {
@@ -135,9 +235,12 @@ EOF
 }
 
 case "${1:-}" in
-	sync) shift; exec 9>"$LOCK"; flock 9; cmd_sync "$@" ;;
-	tests) exec 9>"$LOCK"; flock 9; cmd_tests ;;
-	bench) shift; exec 9>"$LOCK"; flock 9; cmd_bench "$@" ;;
-	ps) run_ps <"${2:?script.ps1}" ;;
-	*) sed -n '2,9p' "$0"; exit 1 ;;
+	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_sync "$@" ;;
+	tests) exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests ;;
+	bench) shift; refuse_desktop bench; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_bench "$@" ;;
+	ps) keep_awake 30 >/dev/null; run_ps <"${2:?script.ps1}" ;;
+	awake) keep_awake "${2:-30}" ;;
+	release) cmd_release ;;
+	status) cmd_status ;;
+	*) sed -n '2,12p' "$0"; exit 1 ;;
 esac
