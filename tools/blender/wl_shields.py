@@ -82,10 +82,13 @@ def _rivets(m: Model, d: Detail, outline: list, centre: tuple, dish, every: int,
 
 
 def _hull_plate(m: Model, name: str, outline: list, dish, plate_thick: float, extra: float = 0.0) -> None:
+	"""Convex hull of the shield: the front surface (rim and middle) and the back surface 1.6 cm behind the plate (straps and rib)."""
 	pts = []
-	for (x, y) in outline[::max(1, len(outline) // 18)]:
-		pts.append(G(x, y, dish(x, y) + extra))
-		pts.append(G(x, y, dish(x, y) - plate_thick - 0.03))
+	for scale in (1.0, 0.5, 0.0):
+		for (x, y) in outline[::max(1, len(outline) // 18)]:
+			x, y = x * scale, y * scale
+			pts.append(G(x, y, dish(x, y) + extra))
+			pts.append(G(x, y, dish(x, y) - plate_thick - 0.016))
 	m.hull(name, pts)
 
 

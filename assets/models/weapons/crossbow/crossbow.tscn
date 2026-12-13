@@ -17,7 +17,7 @@ points = PackedVector3Array(0.34714928, -0.0085, 0.1371708, 0.34714928, 0.023496
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_7n20h"]
 points = PackedVector3Array(-0.076, -0.132, 0.354, -0.076, -0.132, 0.36999997, -0.076, 0.07198003, 0.354, 0.076, -0.132, 0.354, 0.076, -0.132, 0.36999997, -0.076, 0.07198003, 0.36999997, 0.076, 0.07198003, 0.354, 0.076, 0.07198003, 0.36999997)
 
-[node name="Crossbow" type="Node3D" unique_id=1125234668]
+[node name="Crossbow" type="Node3D" unique_id=2076628619]
 script = ExtResource("1_ssktl")
 weapon_id = &"crossbow"
 mass_kg = 4.8
@@ -25,13 +25,13 @@ metadata/kind = "crossbow"
 metadata/version = "V1"
 metadata/title = "Arbalète à étrier, noix et détente (15e s., à cranequin)"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=2023354131]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1339852950]
 visibility_range_end = 8.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_i8odr")
 blend_shapes/string_spanned = 0.0
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=272943717]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1339852951]
 visibility_range_begin = 8.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 25.0
@@ -39,51 +39,51 @@ visibility_range_end_margin = 1.5
 mesh = ExtResource("3_o3g8h")
 blend_shapes/string_spanned = 0.0
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1707294848]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1339852952]
 visibility_range_begin = 25.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_7gns2")
 blend_shapes/string_spanned = 0.0
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=1559571335]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=1064167219]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Stock" type="CollisionShape3D" parent="Collision" unique_id=380510853]
+[node name="Stock" type="CollisionShape3D" parent="Collision" unique_id=72841769]
 shape = SubResource("ConvexPolygonShape3D_jdu8t")
 
-[node name="ProdLeft" type="CollisionShape3D" parent="Collision" unique_id=1243658423]
+[node name="ProdLeft" type="CollisionShape3D" parent="Collision" unique_id=490508645]
 shape = SubResource("ConvexPolygonShape3D_llis5")
 
-[node name="ProdRight" type="CollisionShape3D" parent="Collision" unique_id=1089972172]
+[node name="ProdRight" type="CollisionShape3D" parent="Collision" unique_id=1161659832]
 shape = SubResource("ConvexPolygonShape3D_f38g1")
 
-[node name="Stirrup" type="CollisionShape3D" parent="Collision" unique_id=1282299971]
+[node name="Stirrup" type="CollisionShape3D" parent="Collision" unique_id=2008710238]
 shape = SubResource("ConvexPolygonShape3D_7n20h")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=300463257]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.032, -0.125)
+[node name="Grip" type="Marker3D" parent="." unique_id=1339712665]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.032, -0.125)
 
-[node name="GripOff" type="Marker3D" parent="." unique_id=230756382]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.028, 0.105)
+[node name="GripOff" type="Marker3D" parent="." unique_id=818227092]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.028, 0.105)
 
-[node name="Shoulder" type="Marker3D" parent="." unique_id=45545911]
-transform = Transform3D(-1, -4.3711392e-08, -4.3711392e-08, 4.3711392e-08, 0, -1, 4.3711392e-08, -1, 0, 0, -0.04, -0.362)
+[node name="Shoulder" type="Marker3D" parent="." unique_id=1763901997]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, -0.04, -0.362)
 
-[node name="BoltRest" type="Marker3D" parent="." unique_id=290496988]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.003, -0.014)
+[node name="BoltRest" type="Marker3D" parent="." unique_id=1283177046]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.003, -0.014)
 
-[node name="Nut" type="Marker3D" parent="." unique_id=2114603213]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.003, 0)
+[node name="Nut" type="Marker3D" parent="." unique_id=1016734014]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.003, 0)
 
-[node name="TriggerPoint" type="Marker3D" parent="." unique_id=300681127]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.09, -0.165)
+[node name="TriggerPoint" type="Marker3D" parent="." unique_id=627227781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -0.165)
 
-[node name="StringCentre" type="Marker3D" parent="." unique_id=1391332915]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.0075, 0.13999999)
+[node name="StringCentre" type="Marker3D" parent="." unique_id=807092575]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0075, 0.13999999)
 
-[node name="StringCentreSpanned" type="Marker3D" parent="." unique_id=522783210]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.0075, -0.014)
+[node name="StringCentreSpanned" type="Marker3D" parent="." unique_id=145954152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0075, -0.014)
 
-[node name="CranequinMount" type="Marker3D" parent="." unique_id=1597059271]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.285)
+[node name="CranequinMount" type="Marker3D" parent="." unique_id=1783924640]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.285)

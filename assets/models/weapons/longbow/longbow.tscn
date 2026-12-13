@@ -20,7 +20,7 @@ points = PackedVector3Array(0.015996868, 0, 0.015999995, -0.016, 0, 0.015999995,
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_i4iv1"]
 points = PackedVector3Array(0.015996868, -0.4740777, -0.00415802, -0.016, -0.4740777, -0.00415802, 0.015996868, -0.5016277, -0.008593425, 0.015996868, -0.4740777, -0.036155105, -0.016, -0.4740777, -0.036155105, -0.016, -0.5016277, -0.008593425, 0.015996868, -0.5291333, -0.013519824, 0.015996868, -0.9279865, -0.17134482, -0.016, -0.9279865, -0.17134482, -0.016, -0.5291333, -0.013519824, 0.015996868, -0.55655, -0.018904507, 0.015996868, -0.9279865, -0.13934773, -0.016, -0.9279865, -0.13934773, -0.016, -0.55655, -0.018904507, 0.015996868, -0.58387786, -0.024747446, 0.015996868, -0.90225834, -0.12852928, -0.016, -0.90225834, -0.12852928, -0.016, -0.58387786, -0.024747446, 0.015996868, -0.6111168, -0.031065032, 0.015996868, -0.8763969, -0.11795634, -0.016, -0.8763969, -0.11795634, -0.016, -0.6111168, -0.031065032, 0.015996868, -0.63822246, -0.037840873, 0.015996868, -0.8504021, -0.10762889, -0.016, -0.8504021, -0.10762889, -0.016, -0.63822246, -0.037840873, 0.015996868, -0.66519487, -0.045075, 0.015996868, -0.8243629, -0.09759604, -0.016, -0.8243629, -0.09759604, -0.016, -0.66519487, -0.045075, 0.015996868, -0.69207835, -0.052767396, 0.015996868, -0.7981459, -0.08787417, -0.016, -0.7981459, -0.08787417, -0.016, -0.69207835, -0.052767396, 0.015996868, -0.7187841, -0.060901694, 0.015996868, -0.7718401, -0.078495994, -0.016, -0.7718401, -0.078495994, -0.016, -0.7187841, -0.060901694, 0.015996868, -0.74535656, -0.06949426, -0.016, -0.74535656, -0.06949426)
 
-[node name="Longbow" type="Node3D" unique_id=871907505]
+[node name="Longbow" type="Node3D" unique_id=2031641725]
 script = ExtResource("1_65amo")
 weapon_id = &"longbow"
 mass_kg = 1.0
@@ -28,13 +28,13 @@ metadata/kind = "bow"
 metadata/version = "V1"
 metadata/title = "Arc long en if"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=2040443554]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1848113474]
 visibility_range_end = 8.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_2r6k1")
 blend_shapes/drawn_71cm = 0.0
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1282346956]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1848113475]
 visibility_range_begin = 8.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 25.0
@@ -42,45 +42,44 @@ visibility_range_end_margin = 1.5
 mesh = ExtResource("3_4wmdd")
 blend_shapes/drawn_71cm = 0.0
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=2070173785]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1848113476]
 visibility_range_begin = 25.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_6vxep")
 blend_shapes/drawn_71cm = 0.0
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=814934645]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=1469490015]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Handle" type="CollisionShape3D" parent="Collision" unique_id=1956662402]
+[node name="Handle" type="CollisionShape3D" parent="Collision" unique_id=1441193693]
 shape = SubResource("ConvexPolygonShape3D_uqstu")
 
-[node name="LimbUpper0" type="CollisionShape3D" parent="Collision" unique_id=469641553]
+[node name="LimbUpper0" type="CollisionShape3D" parent="Collision" unique_id=318509457]
 shape = SubResource("ConvexPolygonShape3D_4oa4w")
 
-[node name="LimbUpper1" type="CollisionShape3D" parent="Collision" unique_id=768364561]
+[node name="LimbUpper1" type="CollisionShape3D" parent="Collision" unique_id=318509458]
 shape = SubResource("ConvexPolygonShape3D_qlskc")
 
-[node name="LimbLower0" type="CollisionShape3D" parent="Collision" unique_id=425299580]
+[node name="LimbLower0" type="CollisionShape3D" parent="Collision" unique_id=2112840206]
 shape = SubResource("ConvexPolygonShape3D_0kivk")
 
-[node name="LimbLower1" type="CollisionShape3D" parent="Collision" unique_id=90010793]
+[node name="LimbLower1" type="CollisionShape3D" parent="Collision" unique_id=2112840207]
 shape = SubResource("ConvexPolygonShape3D_i4iv1")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=1617308682]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+[node name="Grip" type="Marker3D" parent="." unique_id=1847973189]
 
-[node name="NockingPoint" type="Marker3D" parent="." unique_id=152278230]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, -0.16)
+[node name="NockingPoint" type="Marker3D" parent="." unique_id=189346822]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -0.16)
 
-[node name="StringCentre" type="Marker3D" parent="." unique_id=144223586]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.16)
+[node name="StringCentre" type="Marker3D" parent="." unique_id=510828043]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.16)
 
-[node name="NockingPointDrawn" type="Marker3D" parent="." unique_id=2124560834]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, -0.71)
+[node name="NockingPointDrawn" type="Marker3D" parent="." unique_id=1614240162]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -0.71)
 
-[node name="StringCentreDrawn" type="Marker3D" parent="." unique_id=1288353419]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.71)
+[node name="StringCentreDrawn" type="Marker3D" parent="." unique_id=595381959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.71)
 
-[node name="ArrowRest" type="Marker3D" parent="." unique_id=2077433250]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.021, 0.042, 0)
+[node name="ArrowRest" type="Marker3D" parent="." unique_id=153834620]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.021, 0.042, 0)

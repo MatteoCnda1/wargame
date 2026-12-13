@@ -126,6 +126,45 @@ func test_collision_shapes_are_convex_and_inert() -> bool:
 	return true
 
 
+## The hulls follow the mesh: the box of all the hulls stays inside the box of LOD0 (grown by 3 cm: a hull may stick out a little
+## where the mesh is a thin or curved part) and is not much smaller than it (a hull that lost its place, like a shield hull shifted
+## behind the plate, fails one or the other).
+func test_collision_hulls_follow_the_mesh() -> bool:
+	for weapon_id: String in _catalog:
+		var model := _weapon(weapon_id)
+		if model == null:
+			continue
+		var mesh_box: AABB = model.lod_aabb(0)
+		var hull_box := AABB()
+		var first: bool = true
+		for shape in model.collision_shapes():
+			var convex := shape.shape as ConvexPolygonShape3D
+			for point in convex.points:
+				var local: Vector3 = shape.transform * point
+				hull_box = AABB(local, Vector3.ZERO) if first else hull_box.expand(local)
+				first = false
+		var grown: AABB = mesh_box.grow(0.03)
+		check(grown.encloses(hull_box), "%s: the hulls stay inside the mesh box (mesh %s, hulls %s)" % [weapon_id, mesh_box, hull_box])
+		for axis in 3:
+			check(hull_box.size[axis] >= mesh_box.size[axis] * 0.35, "%s: the hulls cover the mesh along axis %d (%.3f of %.3f)" % [weapon_id, axis, hull_box.size[axis], mesh_box.size[axis]])
+		model.free()
+	return true
+
+
+## Markers that legitimately lie outside the box of the rest shape: the drawn string of the bow, the spanned string of the
+## crossbow (both are where the blend shape takes the string), and the belt loop of the bag, which hangs behind it.
+const OUTSIDE_THE_BOX: Array[String] = ["NockingPointDrawn", "StringCentreDrawn", "BeltLoop"]
+## Markers whose axes are not the model's own: {weapon: {marker: [up, forward]}} (all the others have the identity basis).
+const MARKER_AXES: Dictionary = {
+	"shield_heater": {"Grip": [Vector3.RIGHT, Vector3.BACK * -1.0], "ArmStrap": [Vector3.UP, Vector3.BACK * -1.0]},
+	"shield_round": {"Grip": [Vector3.RIGHT, Vector3.BACK * -1.0], "ArmStrap": [Vector3.UP, Vector3.BACK * -1.0]},
+	"pavise": {"Grip": [Vector3.RIGHT, Vector3.BACK * -1.0], "ArmStrap": [Vector3.UP, Vector3.BACK * -1.0]},
+	"crossbow": {"Shoulder": [Vector3.UP, Vector3.BACK * -1.0]},
+	"cranequin": {"Grip": [Vector3.RIGHT, Vector3.BACK]},
+	"arrow_bag": {"BeltLoop": [Vector3.UP, Vector3.BACK * -1.0]},
+}
+
+
 func test_markers_exist_and_are_on_the_model() -> bool:
 	for weapon_id: String in _catalog:
 		var model := _weapon(weapon_id)
@@ -135,9 +174,32 @@ func test_markers_exist_and_are_on_the_model() -> bool:
 		for marker_name: String in _catalog[weapon_id]["markers"]:
 			var marker: Marker3D = model.marker(StringName(marker_name))
 			check(marker != null, "%s: marker %s" % [weapon_id, marker_name])
-			if marker != null and marker_name != "BeltLoop":
-				var inside: bool = box.has_point(marker.position) or model.get_node_or_null("Collision") != null
-				check(inside, "%s: marker %s is placed" % [weapon_id, marker_name])
+			if marker != null and not OUTSIDE_THE_BOX.has(marker_name):
+				check(box.has_point(marker.position), "%s: marker %s is on the model (%s, box %s)" % [weapon_id, marker_name, marker.position, box])
+		model.free()
+	return true
+
+
+## The orientation of the markers is what the script declared (the exporter turns the axes of an empty, a first version of the
+## script turned every marker by a quarter turn: +Y came out as +Z). The default is the identity: up +Y, forward +Z.
+func test_markers_have_the_declared_orientation() -> bool:
+	for weapon_id: String in _catalog:
+		var model := _weapon(weapon_id)
+		if model == null:
+			continue
+		var special: Dictionary = MARKER_AXES.get(weapon_id, {})
+		for marker_name: String in _catalog[weapon_id]["markers"]:
+			var marker: Marker3D = model.marker(StringName(marker_name))
+			if marker == null:
+				continue
+			var up: Vector3 = Vector3.UP
+			var forward: Vector3 = Vector3.BACK
+			if special.has(marker_name):
+				up = (special[marker_name] as Array)[0]
+				forward = (special[marker_name] as Array)[1]
+			check(marker.basis.y.is_equal_approx(up), "%s: %s up is %s (got %s)" % [weapon_id, marker_name, up, marker.basis.y])
+			check(marker.basis.z.is_equal_approx(forward), "%s: %s forward is %s (got %s)" % [weapon_id, marker_name, forward, marker.basis.z])
+			check(absf(marker.basis.determinant() - 1.0) < 0.001, "%s: %s is a proper rotation" % [weapon_id, marker_name])
 		model.free()
 	return true
 

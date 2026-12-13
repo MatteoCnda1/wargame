@@ -14,7 +14,7 @@ points = PackedVector3Array(-0.03, -0.016000003, 0.062, 0.030000003, -0.01600000
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_p8rsp"]
 points = PackedVector3Array(0.15, 0.097, 0.139, 0.15, 0.097, 0.111, 0.045999996, 0.097, 0.139, 0.15, 0.0069999993, 0.139, 0.15, 0.0069999993, 0.111, 0.045999996, 0.097, 0.111, 0.045999996, 0.0069999993, 0.139, 0.045999996, 0.0069999993, 0.111)
 
-[node name="Cranequin" type="Node3D" unique_id=252125949]
+[node name="Cranequin" type="Node3D" unique_id=485941959]
 script = ExtResource("1_apn67")
 weapon_id = &"cranequin"
 mass_kg = 2.2
@@ -22,41 +22,40 @@ metadata/kind = "accessory"
 metadata/version = "V1"
 metadata/title = "Cranequin (crémaillère de l'arbalète)"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=781440596]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1797800542]
 visibility_range_end = 6.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_7nbrb")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1714795834]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1797800543]
 visibility_range_begin = 6.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 20.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_yyaki")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=708580908]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1797800544]
 visibility_range_begin = 20.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_m5ann")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=320768476]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=2122120699]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Rack" type="CollisionShape3D" parent="Collision" unique_id=542993241]
+[node name="Rack" type="CollisionShape3D" parent="Collision" unique_id=1601985806]
 shape = SubResource("ConvexPolygonShape3D_w4njh")
 
-[node name="Housing" type="CollisionShape3D" parent="Collision" unique_id=551364924]
+[node name="Housing" type="CollisionShape3D" parent="Collision" unique_id=1362144490]
 shape = SubResource("ConvexPolygonShape3D_7yrs0")
 
-[node name="Crank" type="CollisionShape3D" parent="Collision" unique_id=1611528758]
+[node name="Crank" type="CollisionShape3D" parent="Collision" unique_id=1308744188]
 shape = SubResource("ConvexPolygonShape3D_p8rsp")
 
-[node name="CranequinMount" type="Marker3D" parent="." unique_id=1767916886]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+[node name="CranequinMount" type="Marker3D" parent="." unique_id=248060776]
 
-[node name="Grip" type="Marker3D" parent="." unique_id=1399672362]
-transform = Transform3D(0, 0, -1, -1, 0, 0, 0, 1, 0, 0.124, 0.0905, 0.125)
+[node name="Grip" type="Marker3D" parent="." unique_id=1797660257]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0.124, 0.0905, 0.125)
 
-[node name="StringHook" type="Marker3D" parent="." unique_id=1537246837]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.022, 0.388)
+[node name="StringHook" type="Marker3D" parent="." unique_id=42915991]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022, 0.388)

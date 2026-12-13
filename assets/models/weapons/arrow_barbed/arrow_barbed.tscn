@@ -8,7 +8,7 @@
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_ljc33"]
 points = PackedVector3Array(0.007998434, 0, 0.74993384, 0.003998434, 0.0069282036, 0.74993384, 0.0057118246, 0, 0.75555795, 0.003998434, -0.0069282036, 0.74993384, 0.007998434, 0, 0.009992168, 0.003998434, 0.0069282036, 0.009992168, -0.004001566, 0.0069282036, 0.74993384, 0.0028551295, 0.004946585, 0.75555795, -1.5664846e-06, 0, 0.758, 0.0028551295, -0.0049479418, 0.75555795, -0.004001566, -0.0069282036, 0.74993384, 0.003998434, -0.0069282036, 0.009992168, 0.0057118246, 0, 0.0043680496, 0.0028551295, 0.004946585, 0.0043680496, -0.004001566, 0.0069282036, 0.009992168, -0.008, 0, 0.74993384, -0.005713391, 0, 0.75555795, -0.0028566956, 0.004946585, 0.75555795, -0.0028566956, -0.0049479418, 0.75555795, -0.004001566, -0.0069282036, 0.009992168, 0.0028551295, -0.0049479418, 0.0043680496, -1.5664846e-06, 0, 0.0019999994, -0.0028566956, 0.004946585, 0.0043680496, -0.008, 0, 0.009992168, -0.005713391, 0, 0.0043680496, -0.0028566956, -0.0049479418, 0.0043680496)
 
-[node name="ArrowBarbed" type="Node3D" unique_id=1747076108]
+[node name="ArrowBarbed" type="Node3D" unique_id=1585938836]
 script = ExtResource("1_sl7fm")
 weapon_id = &"arrow_barbed"
 mass_kg = 0.062
@@ -16,35 +16,34 @@ metadata/kind = "projectile"
 metadata/version = "V1"
 metadata/title = "Flèche à pointe à barbelures"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=125616839]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=910174790]
 visibility_range_end = 10.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_3cfi7")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1346137033]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=910174791]
 visibility_range_begin = 10.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 30.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_874kp")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1819252328]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=910174792]
 visibility_range_begin = 30.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_07sdt")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=2084342511]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=1154094819]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Body" type="CollisionShape3D" parent="Collision" unique_id=240967348]
+[node name="Body" type="CollisionShape3D" parent="Collision" unique_id=742990499]
 shape = SubResource("ConvexPolygonShape3D_ljc33")
 
-[node name="Nock" type="Marker3D" parent="." unique_id=2089933787]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+[node name="Nock" type="Marker3D" parent="." unique_id=910282594]
 
-[node name="Tip" type="Marker3D" parent="." unique_id=723367381]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.76)
+[node name="Tip" type="Marker3D" parent="." unique_id=1329095908]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.76)
 
-[node name="CenterOfMass" type="Marker3D" parent="." unique_id=2071059162]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.418)
+[node name="CenterOfMass" type="Marker3D" parent="." unique_id=1343581185]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.418)

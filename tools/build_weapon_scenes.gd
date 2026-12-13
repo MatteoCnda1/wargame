@@ -209,7 +209,29 @@ func _build_weapon(weapon_id: String, entry: Dictionary) -> bool:
 	if error != OK:
 		printerr("cannot save %s (%d)" % [path, error])
 		ok = false
+	else:
+		_fix_unique_ids(path)
 	print("%s: %s (%d markers, %d collision shapes)" % [weapon_id, path, root.get_children().filter(func(c: Node) -> bool: return c is Marker3D).size(), body.get_child_count()])
 	imported.free()
 	root.free()
 	return ok
+
+
+## Godot draws a new random `unique_id` for every node each time a scene is saved: the files would differ on every rebuild. They are
+## replaced by a hash of the scene path and of the node's name and parent, so that the same script gives the same bytes.
+func _fix_unique_ids(path: String) -> void:
+	var text: String = FileAccess.get_file_as_string(path)
+	var regex := RegEx.new()
+	regex.compile("\\[node name=\"([^\"]+)\"[^\\]]*?(?: parent=\"([^\"]*)\")? unique_id=(\\d+)\\]")
+	var out: String = ""
+	var cursor: int = 0
+	for found in regex.search_all(text):
+		var parent: String = found.get_string(2)
+		var wanted: int = ("%s|%s|%s" % [path, parent, found.get_string(1)]).hash() & 0x7fffffff
+		var line: String = found.get_string()
+		out += text.substr(cursor, found.get_start() - cursor) + line.replace("unique_id=" + found.get_string(3), "unique_id=%d" % wanted)
+		cursor = found.get_end()
+	out += text.substr(cursor)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(out)
+	file.close()

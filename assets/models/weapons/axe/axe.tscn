@@ -11,7 +11,7 @@ points = PackedVector3Array(-0.0215, 0.01996985, -1.8626451e-09, -0.015203211, 0
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_4n5am"]
 points = PackedVector3Array(-0.03, 0.5849874, 0.011997649, 0.01998992, 0.6449815, 0.014999999, 0.025993837, 0.6409819, -0.012, 0.061999023, 0.506995, -0.012, 0.09999941, 0.46799883, -0.012, 0.01998992, 0.5349923, 0.014999999, 0.157, 0.5809878, 0.011997649, 0.15198454, 0.6389821, 0.011997649, 0.1359863, 0.683, 0.011997649, 0.1359863, 0.683, -0.012, 0.10598503, 0.67297876, -0.012, 0.12798719, 0.456, -0.012, 0.09999941, 0.46799883, 0.011997649, 0.12798719, 0.456, 0.011997649, 0.14799413, 0.52099365, 0.011997649, 0.157, 0.5809878, -0.012, 0.15198454, 0.6389821, -0.012, 0.14799413, 0.52099365, -0.012)
 
-[node name="Axe" type="Node3D" unique_id=2088125678]
+[node name="Axe" type="Node3D" unique_id=380803567]
 script = ExtResource("1_yysh3")
 weapon_id = &"axe"
 mass_kg = 1.3
@@ -19,38 +19,38 @@ metadata/kind = "melee"
 metadata/version = "V2"
 metadata/title = "Hache d'armes à une main (à barbe)"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=25656677]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1541513486]
 visibility_range_end = 5.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_orhuq")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1552069280]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1541513487]
 visibility_range_begin = 5.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 18.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_wybno")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=254128035]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1541513488]
 visibility_range_begin = 18.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_yvlgo")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=295336600]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=709692075]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Haft" type="CollisionShape3D" parent="Collision" unique_id=1887835213]
+[node name="Haft" type="CollisionShape3D" parent="Collision" unique_id=1077669984]
 shape = SubResource("ConvexPolygonShape3D_o113g")
 
-[node name="Blade" type="CollisionShape3D" parent="Collision" unique_id=1894792888]
+[node name="Blade" type="CollisionShape3D" parent="Collision" unique_id=1196645013]
 shape = SubResource("ConvexPolygonShape3D_4n5am")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=1282197038]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.2, 0)
+[node name="Grip" type="Marker3D" parent="." unique_id=1541373201]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 
-[node name="TraceGuard" type="Marker3D" parent="." unique_id=291046167]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.128, 0.456, 0)
+[node name="TraceGuard" type="Marker3D" parent="." unique_id=772574977]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.128, 0.456, 0)
 
-[node name="TraceTip" type="Marker3D" parent="." unique_id=1371393052]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.136, 0.683, 0)
+[node name="TraceTip" type="Marker3D" parent="." unique_id=1988476667]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.136, 0.683, 0)

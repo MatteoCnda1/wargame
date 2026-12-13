@@ -17,7 +17,7 @@ points = PackedVector3Array(0.02, 1.6849808, -0.01, 0.13998237, 1.601, -0.01, 0.
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_5ah57"]
 points = PackedVector3Array(-0.070009395, 1.875, 0.007999215, -0.018, 1.8549922, 0.01, -0.070009395, 1.875, -0.008001175, -0.13, 1.775, 0, -0.018, 1.8549922, -0.01)
 
-[node name="Halberd" type="Node3D" unique_id=120132529]
+[node name="Halberd" type="Node3D" unique_id=1916248203]
 script = ExtResource("1_xa31e")
 weapon_id = &"halberd"
 mass_kg = 2.6
@@ -25,50 +25,49 @@ metadata/kind = "polearm"
 metadata/version = "V2"
 metadata/title = "Hallebarde suisse (15e s.)"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=28035675]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1652114934]
 visibility_range_end = 8.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_nduah")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1710591370]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1652114935]
 visibility_range_begin = 8.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 25.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_ib3wf")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1763710919]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1652114936]
 visibility_range_begin = 25.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_0emjr")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=1057692543]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=309854355]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Shaft" type="CollisionShape3D" parent="Collision" unique_id=667016332]
+[node name="Shaft" type="CollisionShape3D" parent="Collision" unique_id=394818523]
 shape = SubResource("ConvexPolygonShape3D_sgyjh")
 
-[node name="Spike" type="CollisionShape3D" parent="Collision" unique_id=2089967909]
+[node name="Spike" type="CollisionShape3D" parent="Collision" unique_id=395114881]
 shape = SubResource("ConvexPolygonShape3D_dgpfe")
 
-[node name="Blade" type="CollisionShape3D" parent="Collision" unique_id=578028694]
+[node name="Blade" type="CollisionShape3D" parent="Collision" unique_id=374801533]
 shape = SubResource("ConvexPolygonShape3D_bbnue")
 
-[node name="Fluke" type="CollisionShape3D" parent="Collision" unique_id=151527563]
+[node name="Fluke" type="CollisionShape3D" parent="Collision" unique_id=379567228]
 shape = SubResource("ConvexPolygonShape3D_5ah57")
 
-[node name="Butt" type="Marker3D" parent="." unique_id=133119564]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+[node name="Butt" type="Marker3D" parent="." unique_id=1651798598]
 
-[node name="Grip" type="Marker3D" parent="." unique_id=297670365]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.78, 0)
+[node name="Grip" type="Marker3D" parent="." unique_id=1651974649]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0)
 
-[node name="GripOff" type="Marker3D" parent="." unique_id=1685162884]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.3, 0)
+[node name="GripOff" type="Marker3D" parent="." unique_id=1975085300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
 
-[node name="TraceGuard" type="Marker3D" parent="." unique_id=1090136875]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.815, 0)
+[node name="TraceGuard" type="Marker3D" parent="." unique_id=462832105]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.815, 0)
 
-[node name="TraceTip" type="Marker3D" parent="." unique_id=1074626152]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 2.12, 0)
+[node name="TraceTip" type="Marker3D" parent="." unique_id=414554083]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.12, 0)

@@ -6,12 +6,12 @@
 [ext_resource type="ArrayMesh" path="res://assets/models/weapons/pavise/pavise_lod2.res" id="4_qefjg"]
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_e4iyw"]
-points = PackedVector3Array(-0.275, -0.62, -0.1425453, 0.275, -0.62, -0.1425453, -0.275, -0.62, -0.09455165, -0.275, 0.61988235, -0.1425453, 0.275, -0.62, -0.09455165, 0.275, 0.61988235, -0.1425453, -0.16501077, -0.62, -0.05716551, -0.275, -0.41341528, -0.08788948, -0.275, 0.61988235, -0.09455165, -0.055021524, 0.653669, -0.071210414, 0.275, -0.41341528, -0.08788948, 0.16495696, -0.62, -0.05716551, 0.0549677, 0.653669, -0.071210414, 0.275, 0.61988235, -0.09455165, -0.055021524, -0.62, -0.021870159, -0.275, -0.2067059, -0.08388508, -0.275, 0.41329765, -0.08788948, -0.16501077, 0.6335964, -0.057708874, -0.055021524, 0.653669, -0.023216762, 0.275, -0.2067059, -0.08388508, 0.0549677, -0.62, -0.021870159, 0.0549677, 0.653669, -0.023216762, 0.275, 0.41329765, -0.08788948, 0.16495696, 0.6335964, -0.057708874, -0.275, -0.00012117624, -0.08255029, -0.275, 0.20658821, -0.08388508, 0.275, -0.00012117624, -0.08255029, 0.275, 0.20658821, -0.08388508)
+points = PackedVector3Array(-0.275, -0.62, -0.1285453, 0.275, -0.62, -0.1285453, -0.275, -0.62, -0.094556, -0.275, 0.61988235, -0.1285453, 0.275, -0.62, -0.094556, 0.275, 0.61988235, -0.1285453, -0.16501077, -0.62, -0.05717028, -0.275, -0.41341528, -0.087888956, -0.275, 0.61988235, -0.094556, -0.055021524, 0.653669, -0.057220593, 0.275, -0.41341528, -0.087888956, 0.16495696, -0.62, -0.05717028, 0.0549677, 0.653669, -0.057220593, 0.275, 0.61988235, -0.094556, -0.055021524, -0.62, -0.021872722, -0.0825323, -0.3100606, -0.021117963, -0.1375, -0.3100606, -0.03896801, -0.275, -0.2067059, -0.08388874, -0.275, 0.41329765, -0.087888956, -0.16501077, 0.6335964, -0.057698607, -0.055021524, 0.653669, -0.023218714, 0.275, -0.2067059, -0.08388874, 0.13750002, -0.3100606, -0.03896801, 0.0549677, -0.62, -0.021872722, 0.08247846, -0.3100606, -0.021117963, 0.0549677, 0.653669, -0.023218714, 0.275, 0.41329765, -0.087888956, 0.16495696, 0.6335964, -0.057698607, -0.027510762, -0.3100606, -0.006060526, -0.1375, -0.00012117624, -0.035974137, -0.1375, -0.103351176, -0.036301196, -0.1375, -0.2067059, -0.037307538, -0.275, -0.00012117624, -0.08255533, -0.275, 0.20658821, -0.08388874, -0.1375, 0.3099429, -0.03896801, -0.0825323, 0.3168, -0.021243758, -0.027510762, 0.32677388, -0.006400168, 0.13750002, -0.103351176, -0.036301196, 0.13750002, -0.2067059, -0.037307538, 0.275, -0.00012117624, -0.08255533, 0.02745694, -0.3100606, -0.006060526, 0.13750002, -0.00012117624, -0.035974137, 0.02745694, 0.32677388, -0.006400168, 0.08247846, 0.3168, -0.021243758, 0.13750002, 0.3099429, -0.03896801, 0.275, 0.20658821, -0.08388874, 0, -0.00012117624, -3.503263e-05, -0.1375, 0.103233516, -0.036301196, -0.1375, 0.20658821, -0.037307538, 0.13750002, 0.103233516, -0.036301196, 0.13750002, 0.20658821, -0.037307538)
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_sqjok"]
 points = PackedVector3Array(0.017, 0.39999998, -0.048035026, -0.017, 0.39999998, -0.048035026, 0.017, -0.62, -0.42807418, 0.017, 0.39999998, -0.088036984, -0.017, 0.39999998, -0.088036984, -0.017, -0.62, -0.42807418, 0.017, -0.62, -0.46803504, -0.017, -0.62, -0.46803504)
 
-[node name="Pavise" type="Node3D" unique_id=2114071850]
+[node name="Pavise" type="Node3D" unique_id=2062741677]
 script = ExtResource("1_wdw26")
 weapon_id = &"pavise"
 mass_kg = 8.0
@@ -19,44 +19,43 @@ metadata/kind = "shield"
 metadata/version = "V1"
 metadata/title = "Pavois de l'arbalétrier (nervure centrale, étai)"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=98826043]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=835693954]
 visibility_range_end = 6.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_fey7c")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=178699252]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=835693955]
 visibility_range_begin = 6.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 20.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_x25ec")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1959412256]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=835693956]
 visibility_range_begin = 20.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_qefjg")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=2026190775]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=1903755167]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=287736045]
+[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=923898858]
 shape = SubResource("ConvexPolygonShape3D_e4iyw")
 
-[node name="Prop" type="CollisionShape3D" parent="Collision" unique_id=1896922898]
+[node name="Prop" type="CollisionShape3D" parent="Collision" unique_id=1105059154]
 shape = SubResource("ConvexPolygonShape3D_sqjok")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=2103072070]
-transform = Transform3D(0, 0, -1, 1, 0, 0, 0, -1, 0, 0, 0.34, -0.07164377)
+[node name="Grip" type="Marker3D" parent="." unique_id=835553669]
+transform = Transform3D(0, 1, 4.3711392e-08, 1, 0, -4.3711392e-08, -4.3711392e-08, 4.3711392e-08, -1, 0, 0.34, -0.07164377)
 
-[node name="ArmStrap" type="Marker3D" parent="." unique_id=1528250598]
-transform = Transform3D(-1, -4.3711392e-08, -4.3711392e-08, 4.3711392e-08, 0, -1, 4.3711392e-08, -1, 0, 0, 0.12, -0.04503503)
+[node name="ArmStrap" type="Marker3D" parent="." unique_id=114241661]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.12, -0.04503503)
 
-[node name="ShieldCentre" type="Marker3D" parent="." unique_id=1467911698]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+[node name="ShieldCentre" type="Marker3D" parent="." unique_id=1099879693]
 
-[node name="GroundContact" type="Marker3D" parent="." unique_id=1767159070]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.62, -0.02)
+[node name="GroundContact" type="Marker3D" parent="." unique_id=93858862]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.62, -0.02)
 
-[node name="PropFoot" type="Marker3D" parent="." unique_id=780818043]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.62, -0.44803503)
+[node name="PropFoot" type="Marker3D" parent="." unique_id=1699249452]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.62, -0.44803503)

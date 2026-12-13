@@ -610,7 +610,9 @@ def make_marker(name: str, pos: Vector, up: Vector, forward: Vector):
 	x = up.cross(forward)
 	basis_godot = Matrix((x, up, forward)).transposed()
 	conv = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-	ob.matrix_world = Matrix.Translation(to_blender(pos)) @ (conv @ basis_godot).to_4x4()
+	# The basis is a rotation in Godot space: in Blender it is C B C^-1 (C = Godot -> Blender), and the glTF exporter applies
+	# C^-1 ... C on the way back, so what Godot reads is exactly `basis_godot`.
+	ob.matrix_world = Matrix.Translation(to_blender(pos)) @ (conv @ basis_godot @ conv.inverted()).to_4x4()
 	return ob
 
 

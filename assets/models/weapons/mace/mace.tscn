@@ -11,7 +11,7 @@ points = PackedVector3Array(-0.02, 0.019953014, 0, -0.014142522, 0.019953014, 0.
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_tc6q7"]
 points = PackedVector3Array(0, 0.5859923, 0.049, -0.02880223, 0.5859923, 0.039637428, 0, 0.5049902, 0.049, 0.028793108, 0.5859923, 0.039637428, 0.020563897, 0.62029946, 0.028308336, 0, 0.62029946, 0.034984928, -0.02057302, 0.62029946, 0.028308336, -0.04660177, 0.5859923, 0.01513743, -0.02880223, 0.5049902, 0.039637428, 0.028793108, 0.5049902, 0.039637428, -0.02057302, 0.47068304, 0.028308336, 0, 0.47068304, 0.034984928, 0.020563897, 0.47068304, 0.028308336, 0.04660177, 0.5859923, 0.01513743, 0, 0.63500005, 0, 0.033272643, 0.62029946, 0.010811079, -0.033281766, 0.62029946, 0.010811079, -0.04660177, 0.5859923, -0.015147023, -0.04660177, 0.5049902, 0.01513743, 0.04660177, 0.5049902, 0.01513743, -0.033281766, 0.47068304, 0.010811079, 0, 0.456, 0, 0.033272643, 0.47068304, 0.010811079, 0.04660177, 0.5859923, -0.015147023, 0.033272643, 0.62029946, -0.010820672, 0.020563897, 0.62029946, -0.028317932, 0, 0.62029946, -0.034994517, -0.02057302, 0.62029946, -0.028317932, -0.033281766, 0.62029946, -0.010820672, -0.02880223, 0.5859923, -0.039647024, -0.04660177, 0.5049902, -0.015147023, 0.04660177, 0.5049902, -0.015147023, -0.033281766, 0.47068304, -0.010820672, 0, 0.47068304, -0.034994517, 0.020563897, 0.47068304, -0.028317932, 0.033272643, 0.47068304, -0.010820672, -0.02057302, 0.47068304, -0.028317932, 0.028793108, 0.5859923, -0.039647024, 0, 0.5859923, -0.049, -0.02880223, 0.5049902, -0.039647024, 0.028793108, 0.5049902, -0.039647024, 0, 0.5049902, -0.049)
 
-[node name="Mace" type="Node3D" unique_id=264171603]
+[node name="Mace" type="Node3D" unique_id=699861111]
 script = ExtResource("1_2n81o")
 weapon_id = &"mace"
 mass_kg = 1.4
@@ -19,38 +19,38 @@ metadata/kind = "melee"
 metadata/version = "V2"
 metadata/title = "Masse à ailettes"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1596644890]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=770463966]
 visibility_range_end = 5.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_aulu1")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1273636919]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=770463967]
 visibility_range_begin = 5.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 18.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_gji0o")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1977603151]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=770463968]
 visibility_range_begin = 18.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_ngulh")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=1995063441]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=399713403]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Handle" type="CollisionShape3D" parent="Collision" unique_id=427601415]
+[node name="Handle" type="CollisionShape3D" parent="Collision" unique_id=1181512057]
 shape = SubResource("ConvexPolygonShape3D_7ktkl")
 
-[node name="Head" type="CollisionShape3D" parent="Collision" unique_id=1478488331]
+[node name="Head" type="CollisionShape3D" parent="Collision" unique_id=371820671]
 shape = SubResource("ConvexPolygonShape3D_tc6q7")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=1457793807]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.159, 0)
+[node name="Grip" type="Marker3D" parent="." unique_id=770323681]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.159, 0)
 
-[node name="TraceGuard" type="Marker3D" parent="." unique_id=1264706673]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.5, 0)
+[node name="TraceGuard" type="Marker3D" parent="." unique_id=1280697041]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 
-[node name="TraceTip" type="Marker3D" parent="." unique_id=2050662729]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.622, 0)
+[node name="TraceTip" type="Marker3D" parent="." unique_id=1002954443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.622, 0)
