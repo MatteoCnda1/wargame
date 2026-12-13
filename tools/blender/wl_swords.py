@@ -101,7 +101,7 @@ def _sword(d: Detail, P: dict) -> Model:
 	path = [G(0, y_guard1 + P["blade_len"] * tt, 0) for tt in ts]
 	sweep(mb, path, blade_section, "steel", up=G(0, 0, 1), caps=(False, True), wear=1.0, dirt=0.7)
 	# Markers and collision.
-	m.marker("Grip", G(0, (y_grip0 + y_grip1) / 2, 0), up=G(0, 1, 0), forward=G(0, 0, 1))
+	m.marker("Grip", G(0, y_grip0 + (0.72 if P["two_hand"] else 0.5) * P["grip_len"], 0), up=G(0, 1, 0), forward=G(0, 0, 1))
 	if P["two_hand"]:
 		m.marker("GripOff", G(0, y_grip0 + 0.22 * P["grip_len"], 0), up=G(0, 1, 0), forward=G(0, 0, 1))
 	m.marker("TraceGuard", G(0, y_guard_mid, 0))

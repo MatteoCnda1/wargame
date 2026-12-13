@@ -46,7 +46,7 @@
     ],
     "y": [
      0.4,
-     0.8
+     0.85
     ],
     "z": [
      0.1,
@@ -292,6 +292,7 @@
     "Nut",
     "TriggerPoint",
     "StringCentre",
+    "StringCentreSpanned",
     "CranequinMount"
    ],
    "mass_kg": 4.8,
@@ -373,7 +374,9 @@
     "Grip",
     "NockingPoint",
     "StringCentre",
-    "ArrowRest"
+    "ArrowRest",
+    "NockingPointDrawn",
+    "StringCentreDrawn"
    ],
    "mass_kg": 1.0,
    "shape_keys": [

@@ -8,7 +8,7 @@
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_1db30"]
 points = PackedVector3Array(-0.25, -2.3424625e-05, -0.09400801, -0.24530149, -0.08601874, -0.09285558, -0.25, -2.3424625e-05, -0.05000693, -0.25, 0.28999287, -0.102238365, -0.22924824, -0.17201406, -0.0889355, -0.24530149, -0.08601874, -0.048863575, 0.24525255, -0.08601874, -0.09285558, -0.22924824, -0.17201406, -0.04493442, -0.16669929, 0.3021949, -0.031177841, -0.25, 0.14494836, -0.052066788, -0.25, 0.28999287, -0.05824636, -0.16669929, 0.3021949, -0.07516985, -0.083349645, 0.30953062, -0.058945075, 0.25, 0.28999287, -0.102238365, 0.22919929, -0.17201406, -0.0889355, -0.19861002, -0.25800937, -0.08207536, 0.24525255, -0.08601874, -0.048863575, 0.25, -2.3424625e-05, -0.09400801, -0.19861002, -0.25800937, -0.038074277, -0.083349645, 0.30953062, -0.014943995, 0, 0.3119275, -0.053536817, 0.08330071, 0.30953062, -0.058945075, 0.25, 0.28999287, -0.05824636, 0.16665035, 0.3021949, -0.07516985, 0.22919929, -0.17201406, -0.04493442, 0.19856107, -0.25800937, -0.08207536, -0.14560494, -0.3440047, -0.07254739, 0.25, -2.3424625e-05, -0.05000693, -0.14560494, -0.3440047, -0.028555386, 0, 0.3119275, -0.009535737, 0, -0.43, -0.018119983, 0.08330071, 0.30953062, -0.014943995, 0.25, 0.14494836, -0.052066788, 0.16665035, 0.3021949, -0.031177841, 0.19856107, -0.25800937, -0.038074277, 0.145556, -0.3440047, -0.07254739, 0, -0.43, -0.062121067, 0.145556, -0.3440047, -0.028555386)
 
-[node name="ShieldHeater" type="Node3D" unique_id=1300799653]
+[node name="ShieldHeater" type="Node3D" unique_id=1667435149]
 script = ExtResource("1_epnr5")
 weapon_id = &"shield_heater"
 mass_kg = 2.6
@@ -16,35 +16,35 @@ metadata/kind = "shield"
 metadata/version = "V1"
 metadata/title = "Écu (bouclier en amande), forme à choisir"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=408027291]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=296000433]
 visibility_range_end = 6.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_venpc")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=2282211]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=115670362]
 visibility_range_begin = 6.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 20.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_fkrbe")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1800167367]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1976801327]
 visibility_range_begin = 20.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_ou4qy")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=412493699]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=670857062]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=1482837671]
+[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=1813236431]
 shape = SubResource("ConvexPolygonShape3D_1db30")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=1665256238]
+[node name="Grip" type="Marker3D" parent="." unique_id=1425020268]
 transform = Transform3D(0, 0, -1, 1, 0, 0, 0, -1, 0, 0, 0.215, -0.06252816)
 
-[node name="ArmStrap" type="Marker3D" parent="." unique_id=323026489]
+[node name="ArmStrap" type="Marker3D" parent="." unique_id=523574419]
 transform = Transform3D(-1, -4.3711392e-08, -4.3711392e-08, 4.3711392e-08, 0, -1, 4.3711392e-08, -1, 0, 0, -0.065, -0.0392)
 
-[node name="ShieldCentre" type="Marker3D" parent="." unique_id=1045810937]
+[node name="ShieldCentre" type="Marker3D" parent="." unique_id=1992968821]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)

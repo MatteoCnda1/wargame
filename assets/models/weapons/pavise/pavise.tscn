@@ -11,7 +11,7 @@ points = PackedVector3Array(-0.275, -0.62, -0.1425453, 0.275, -0.62, -0.1425453,
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_sqjok"]
 points = PackedVector3Array(0.017, 0.39999998, -0.048035026, -0.017, 0.39999998, -0.048035026, 0.017, -0.62, -0.42807418, 0.017, 0.39999998, -0.088036984, -0.017, 0.39999998, -0.088036984, -0.017, -0.62, -0.42807418, 0.017, -0.62, -0.46803504, -0.017, -0.62, -0.46803504)
 
-[node name="Pavise" type="Node3D" unique_id=598770851]
+[node name="Pavise" type="Node3D" unique_id=2114071850]
 script = ExtResource("1_wdw26")
 weapon_id = &"pavise"
 mass_kg = 8.0
@@ -19,44 +19,44 @@ metadata/kind = "shield"
 metadata/version = "V1"
 metadata/title = "Pavois de l'arbalétrier (nervure centrale, étai)"
 
-[node name="LOD0" type="MeshInstance3D" parent="." unique_id=1715265147]
+[node name="LOD0" type="MeshInstance3D" parent="." unique_id=98826043]
 visibility_range_end = 6.0
 visibility_range_end_margin = 0.4
 mesh = ExtResource("2_fey7c")
 
-[node name="LOD1" type="MeshInstance3D" parent="." unique_id=1340755219]
+[node name="LOD1" type="MeshInstance3D" parent="." unique_id=178699252]
 visibility_range_begin = 6.0
 visibility_range_begin_margin = 0.4
 visibility_range_end = 20.0
 visibility_range_end_margin = 1.5
 mesh = ExtResource("3_x25ec")
 
-[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1163766167]
+[node name="LOD2" type="MeshInstance3D" parent="." unique_id=1959412256]
 visibility_range_begin = 20.0
 visibility_range_begin_margin = 1.5
 mesh = ExtResource("4_qefjg")
 
-[node name="Collision" type="StaticBody3D" parent="." unique_id=1349907410]
+[node name="Collision" type="StaticBody3D" parent="." unique_id=2026190775]
 collision_layer = 0
 collision_mask = 0
 
-[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=1605949385]
+[node name="Shield" type="CollisionShape3D" parent="Collision" unique_id=287736045]
 shape = SubResource("ConvexPolygonShape3D_e4iyw")
 
-[node name="Prop" type="CollisionShape3D" parent="Collision" unique_id=1293528727]
+[node name="Prop" type="CollisionShape3D" parent="Collision" unique_id=1896922898]
 shape = SubResource("ConvexPolygonShape3D_sqjok")
 
-[node name="Grip" type="Marker3D" parent="." unique_id=2055250360]
+[node name="Grip" type="Marker3D" parent="." unique_id=2103072070]
 transform = Transform3D(0, 0, -1, 1, 0, 0, 0, -1, 0, 0, 0.34, -0.07164377)
 
-[node name="ArmStrap" type="Marker3D" parent="." unique_id=1856369497]
+[node name="ArmStrap" type="Marker3D" parent="." unique_id=1528250598]
 transform = Transform3D(-1, -4.3711392e-08, -4.3711392e-08, 4.3711392e-08, 0, -1, 4.3711392e-08, -1, 0, 0, 0.12, -0.04503503)
 
-[node name="ShieldCentre" type="Marker3D" parent="." unique_id=60388971]
+[node name="ShieldCentre" type="Marker3D" parent="." unique_id=1467911698]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
 
-[node name="GroundContact" type="Marker3D" parent="." unique_id=2134284151]
+[node name="GroundContact" type="Marker3D" parent="." unique_id=1767159070]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.62, -0.02)
 
-[node name="PropFoot" type="Marker3D" parent="." unique_id=413130323]
+[node name="PropFoot" type="Marker3D" parent="." unique_id=780818043]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.62, -0.44803503)

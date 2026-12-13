@@ -51,12 +51,22 @@ func triangle_count(level: int) -> int:
 	return total
 
 
-## Size of a level of detail in the frame of the root (the blend shapes at rest).
+## Box of a level of detail in the frame of the root, for the rest shape (no blend shape): measured on the vertices, because
+## the mesh's own box is enlarged to hold the blend shapes (so that culling does not cut a drawn bow).
 func lod_aabb(level: int) -> AABB:
 	var node := lod(level)
 	if node == null or node.mesh == null:
 		return AABB()
-	var box: AABB = node.mesh.get_aabb()
+	var box := AABB()
+	var first: bool = true
+	for surface in node.mesh.get_surface_count():
+		var vertices: PackedVector3Array = node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		for point in vertices:
+			if first:
+				box = AABB(point, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(point)
 	return node.transform * box
 
 
@@ -98,15 +108,14 @@ func set_army(field: Color, charge: Color = Color(0.92, 0.9, 0.82), charge_cell:
 		node.set_instance_shader_parameter(&"blazon_cell", float(charge_cell))
 
 
-## True when the model has the army parameter (a shield or the pavise).
+## True when the model has the army parameter (a shield or the pavise). Instance uniforms are not listed by
+## Shader.get_shader_uniform_list (and the headless renderer has no list), so the source of the shader is read.
 func has_army_param() -> bool:
 	var node := lod(0)
 	if node == null or node.mesh == null:
 		return false
 	for surface in node.mesh.get_surface_count():
 		var material := node.mesh.surface_get_material(surface) as ShaderMaterial
-		if material != null and material.shader != null:
-			for uniform: Dictionary in material.shader.get_shader_uniform_list(true):
-				if uniform["name"] == "army_color":
-					return true
+		if material != null and material.shader != null and material.shader.code.contains("instance uniform vec4 army_color"):
+			return true
 	return false
