@@ -158,9 +158,9 @@ Les personnages réalistes complets restent après le bench de la phase 3.
    - [x] **pavois** (grand bouclier posé de l'arbalétrier) ;
    - [x] **V2, modèles seuls** (le combat avec ces armes reste en V2) : épée longue, masse, hache, lance, hallebarde.
 
-   Fait le 13/12/2026 (étape 1, [ASSET_PIPELINE.md §3.7](ASSET_PIPELINE.md#37-armes-modélisées-par-script-phase-2b)) : 16 modèles, tests `tests/unit/test_phase2b_weapons.gd`, rendus dans `scratchpad/reports/2026-12-13/armes_realistes/`. **Reste** : le choix du développeur entre écu et rondache, puis l'étape 2.
+   Fait le 13/12/2026 (étape 1, [ASSET_PIPELINE.md §3.7](ASSET_PIPELINE.md#37-armes-modélisées-par-script-phase-2b)) : 16 modèles, tests `tests/unit/test_phase2b_weapons.gd`, rendus dans `scratchpad/reports/2026-12-13/armes_realistes/`. Relu par Fable (repères tournés d'un quart de tour et formes de collision corrigés). **Bouclier : les deux formes restent au choix** (décision du développeur, 13/12/2026). **Reste** : l'étape 2.
 
-   Le bouclier est fait en deux formes, écu et rondache : le développeur choisit sur les rendus, et la forme de collision suit ce choix. Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md` (faits).
+   Le bouclier est fait en deux formes, écu et rondache, **toutes deux gardées au choix** : à l'étape 2, chaque soldat porte l'une ou l'autre, et la forme de collision et la garde de 1re personne suivent le bouclier porté (l'écu, plus haut, a sa propre position de parade pour que son bord reste sous les yeux). Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md` (faits).
 2. **Les armes en jeu** : l'épée et le bouclier réalistes remplacent les formes simples sur le mannequin, sans changer le combat (les traces de lame et les formes de collision restent pilotées par la simulation).
 3. **Arc et arbalète en formes simples**, en 1re et 3e personne :
    - **arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées (corps, boucliers, sol, murs) et se récupèrent, munitions limitées ;

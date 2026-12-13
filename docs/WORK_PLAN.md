@@ -43,15 +43,18 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (2) : `weapon-models` (assets), `ranged` (sim, visuel, ia)
+**En cours ou en relecture** (1) : `ranged` (sim, visuel, ia)
 
-**Prêts à démarrer, zone libre** (11), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (14), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
+| `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
+| `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `favor` Faveur du public : barème et paliers | jeu | M | 8 |
 | `map-generator` Générateur de cartes v1 : relief, rivière, forêts, graine | carte | L | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
+| `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
@@ -61,7 +64,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (4) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16), `blender-tools` (assets, 15), `ai-tools-n4` (assets, 4)
+**Prêts, mais leur zone est occupée** (2) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16)
 
 **Décisions attendues** : `sketchfab-choice` (Choisir les modèles Sketchfab à garder)
 <!-- ready:end -->
@@ -72,7 +75,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 
 | Id | Lot | Phase | Dépend de | Zone | Taille | État |
 |---|---|---|---|---|---|---|
-| `weapon-models` | Armes réalistes modélisées par script (16 modèles) | 2b | — | assets | M | en cours |
+| `weapon-models` | Armes réalistes modélisées par script (16 modèles) | 2b | — | assets | M | fait |
 | `ranged` | Arc et arbalète en formes simples, joueur et IA | 2b | — | sim, visuel, ia | L | en cours |
 | `fp-guard` | Garde 1re personne « bord sous les yeux » par défaut | 2b | — | visuel | S | fait |
 | `shield-choice` | Écu ou rondache : les deux restent au choix (décidé le 13/12/2026) | 2b | — | toi | S | fait |

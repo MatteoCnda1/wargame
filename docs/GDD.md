@@ -90,7 +90,7 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 | V2 | Épée longue à deux mains, masse, hache, lance, hallebarde |
 | Plus tard | Pique contre la cavalerie, armes de siège |
 
-Les modèles réalistes des armes V1 et V2 et du pavois sont faits dès la phase 2b (décision du 13/12/2026). Le combat avec les armes V2 reste pour la V2. Le bouclier de l'épéiste est modélisé en écu et en rondache, et le développeur choisit sur les rendus.
+Les modèles réalistes des armes V1 et V2 et du pavois sont faits dès la phase 2b (décision du 13/12/2026). Le combat avec les armes V2 reste pour la V2. Le bouclier de l'épéiste est modélisé en écu et en rondache ; **les deux restent au choix** (décision du 13/12/2026), en jeu avec l'étape 2 de la phase 2b et dans la composition de l'armée en phase 7.
 
 | Armure | Protection | Coût |
 |---|---|---|
