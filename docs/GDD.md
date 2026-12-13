@@ -35,7 +35,7 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 
 - **Il incarne le commandant de son armée.** C'est un combattant comme les autres, mieux équipé, avec des compétences de commandement.
 - **Trois vues**, avec une touche pour passer de l'une à l'autre :
-  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue. L'épée et la main restent visibles à droite.
+  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête (garde couvrante par défaut, validée le 13/12/2026). L'épée et la main restent visibles à droite.
   - **3e personne**, caméra à l'épaule : lisibilité de la mêlée.
   - **Vue tactique** : caméra haute pour donner des ordres au clic. Le temps continue de s'écouler, avec un ralenti en option en solo.
 - **Mouvements** : marcher, courir (consomme de l'endurance), sauter, s'accroupir, ramasser, interagir. Les montures viendront plus tard.
@@ -49,6 +49,8 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 - **Endurance** : les attaques, les blocages encaissés, le sprint et l'esquive la consomment. À zéro, le personnage est vulnérable.
 - **Dégâts** = arme × zone touchée (tête, torse, membres) × armure × type de dégât.
 - **Types de dégâts** : tranchant, contondant, perforant. Chaque type d'armure résiste différemment à chacun.
+- **Collisions entre l'équipement et les corps** : boucliers, armes et corps sont solides les uns pour les autres. Deux boucliers qui se rencontrent font un choc, qui repousse les deux combattants. Aucune tête et aucun membre ne passe à travers un bouclier, ni en 1re ni en 3e personne.
+- **Réactions aux coups** : le combattant touché réagit selon la direction, la zone et la force du coup : il recule, vacille, et son bras est repoussé s'il pare. Une petite poussée physique accompagne la réaction. Un coup bloqué fait aussi réagir celui qui pare, plus fort pour un coup lourd.
 
 **Plus tard (version 3)** : combat directionnel, avec 4 directions d'attaque et de parade.
 
