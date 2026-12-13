@@ -89,25 +89,52 @@ func test_reeds_stand_only_along_the_water() -> bool:
 
 
 func test_nothing_on_roads_fords_and_cave_entrances() -> bool:
+	# Known places of the test map (see _small_layout), with fixed distances that do
+	# not depend on the margins of the rules: the road runs from (-128, 10) to
+	# (128, -5), the ford is at the origin, the cave mouth near (-60, -50).
 	for rule in _rules:
-		var points := _positions(rule.rule_name)
 		var on_road := 0
 		var in_ford := 0
 		var at_cave := 0
-		for p in points:
-			var i := _builder.index_of(p)
-			for r in _layout.roads.size():
-				if _builder.road_fields[r].distance[i] < _layout.roads[r].width * 0.5 + rule.road_clearance - 0.01:
-					on_road += 1
-			for ford in _layout.river.fords:
-				if p.distance_to(ford.position) < ford.length * 0.5 + rule.ford_clearance - 0.01 and (rule.ford_clearance > 0.0 or p.distance_to(ford.position) < ford.length * 0.5):
-					in_ford += 1
-			for cave in _builder.caves:
-				if cave.field.distance[i] < rule.cave_clearance - 0.01:
-					at_cave += 1
+		for p in _positions(rule.rule_name):
+			var road_y := lerpf(10.0, -5.0, (p.x + 128.0) / 256.0)
+			if absf(p.y - road_y) < 3.0:
+				on_road += 1
+			if p.length() < 6.0:
+				in_ford += 1
+			if p.distance_to(Vector2(-60, -50)) < 6.0:
+				at_cave += 1
 		check_eq(on_road, 0, "%s: nothing on the road" % rule.rule_name)
 		check_eq(in_ford, 0, "%s: nothing in the ford" % rule.rule_name)
 		check_eq(at_cave, 0, "%s: nothing at the cave" % rule.rule_name)
+	return true
+
+
+## The rule that decides where a plant may not grow, on points whose answer is known.
+func test_blocked_known_points() -> bool:
+	var road_y := lerpf(10.0, -5.0, (60.0 + 128.0) / 256.0)
+	var ford: MapFord = _layout.river.fords[0]
+	var ford_edge := ford.length * 0.5
+	for rule_name in FLOWER_RULES:
+		var rule := _rule(rule_name)
+		var blocked := func(p: Vector2) -> bool: return _scatter._blocked(rule, _builder.index_of(p), p)
+		check(blocked.call(Vector2(60, road_y)), "%s: blocked on the road" % rule_name)
+		check(blocked.call(Vector2(0, 0)), "%s: blocked in the ford" % rule_name)
+		check(blocked.call(Vector2(-60, -50)), "%s: blocked at the cave entrance" % rule_name)
+		check(blocked.call(Vector2(-20, -60)), "%s: blocked beside the water" % rule_name)
+		check(not blocked.call(Vector2(80, 85)), "%s: free in the open meadow" % rule_name)
+	for rule_name in WATER_RULES:
+		var rule := _rule(rule_name)
+		var blocked := func(p: Vector2) -> bool: return _scatter._blocked(rule, _builder.index_of(p), p)
+		check(blocked.call(Vector2(80, 85)), "%s: blocked far from the water" % rule_name)
+		check(blocked.call(Vector2(60, road_y)), "%s: blocked on the road" % rule_name)
+		# Along the bank, just outside the ford: allowed, then blocked inside the ford
+		# margin (the river runs from (-20, -128) to (0, 0), the bank is 8 m from it).
+		var bank := Vector2(-12.4, -64.0)
+		var near_ford := Vector2(-1.0, -ford_edge - 0.5)
+		if rule.ford_clearance > 0.0:
+			check(blocked.call(near_ford + Vector2(-9.0, 0.0)), "%s: blocked inside the ford margin" % rule_name)
+		check(not blocked.call(bank + Vector2(-9.0, 0.0)), "%s: allowed on the bank far from the ford" % rule_name)
 	return true
 
 

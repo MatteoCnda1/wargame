@@ -8,6 +8,9 @@
 // world position and on the time, so every shader that calls wind_force() with the
 // same arguments sees the same gust: it crosses the grass, the reeds and the tree
 // crowns one after the other.
+//
+// TIME wraps to 0 at rendering/limits/time/time_rollover_secs, and the gust front
+// jumps then: the project sets it to a day (86400 s) instead of the default hour.
 
 global uniform vec2 wind_direction;
 global uniform float wind_strength;

@@ -83,6 +83,11 @@ func test_densities_stay_within_bounds() -> bool:
 	for species_name in ["tall_dry", "fine_tufts"]:
 		var species := _species(species_name)
 		check(species.patch_to > species.patch_from, "%s grows in patches" % species_name)
+		# Real patches in a green meadow, not a field: the noise must be high.
+		check(species.patch_from >= 0.4, "%s: patches only where the noise is high (%.2f)" % [species_name, species.patch_from])
+	check(_species("tall_dry").texture_density[0] <= 0.5, "tall dry grass is thin even inside a patch")
+	var dry_tint := _species("tall_dry").process_material.get_shader_parameter(&"tint") as Vector3
+	check(dry_tint.x < 1.8 and dry_tint.x > dry_tint.z, "tall dry grass is straw-coloured, not saturated (%s)" % [dry_tint])
 	check(_species("tall_dry").spacing_scale > 1.0, "tall dry grass is sparser than the meadow")
 	return true
 
@@ -112,10 +117,23 @@ func test_species_applies_to_a_grass_field() -> bool:
 	field.species = _species("fine_tufts")
 	tree.root.add_child(field)
 	check_eq(field.blades_per_clump, field.species.blades_per_clump, "the clump shape comes from the species")
-	check(absf(field.instance_spacing - plain.instance_spacing * field.species.spacing_scale) < 0.02, "spacing is the preset's times the species factor (%.3f vs %.3f)" % [field.instance_spacing, plain.instance_spacing])
+	check_eq(field.instance_spacing, plain.instance_spacing, "the field keeps the preset's spacing")
+	check(absf(field.spacing() - plain.spacing() * field.species.spacing_scale) < 0.02, "spacing is the preset's times the species factor (%.3f vs %.3f)" % [field.spacing(), plain.spacing()])
 	check(field.process_material == field.species.process_material, "the placement material comes from the species")
 	plain.queue_free()
 	field.queue_free()
+	return true
+
+
+func test_a_running_field_follows_a_preset_change() -> bool:
+	var field := GrassField.new()
+	field.species = _species("tall_dry")
+	field.set_density(0.4, 3)
+	check(is_equal_approx(field.instance_spacing, 0.4) and field.grid_width == 3, "a field that is not running takes the density as it is")
+	check(absf(field.spacing() - 0.4 * field.species.spacing_scale) < 0.02, "the species factor applies to the new spacing (%.3f)" % field.spacing())
+	field.set_density(0.3, 5)
+	check(absf(field.spacing() - 0.3 * field.species.spacing_scale) < 0.02, "and again after a second change, without compounding (%.3f)" % field.spacing())
+	field.free()
 	return true
 
 

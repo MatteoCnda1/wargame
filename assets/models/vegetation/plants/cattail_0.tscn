@@ -4,17 +4,17 @@
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/cattail_0_lod1.res" id="2_x0l7t"]
 [ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/cattail_0_lod2.res" id="3_fhjjc"]
 
-[node name="Cattail0" type="Node3D" unique_id=136354484]
+[node name="Cattail0" type="Node3D" unique_id=1930352591]
 metadata/plant_height = 2.0527258
 
-[node name="Cattail0LOD0" type="MeshInstance3D" parent="." unique_id=1131981164]
+[node name="Cattail0LOD0" type="MeshInstance3D" parent="." unique_id=1816220280]
 cast_shadow = 0
 mesh = ExtResource("1_prxi4")
 
-[node name="Cattail0LOD1" type="MeshInstance3D" parent="." unique_id=2115490780]
+[node name="Cattail0LOD1" type="MeshInstance3D" parent="." unique_id=17340203]
 cast_shadow = 0
 mesh = ExtResource("2_x0l7t")
 
-[node name="Cattail0LOD2" type="MeshInstance3D" parent="." unique_id=1680612316]
+[node name="Cattail0LOD2" type="MeshInstance3D" parent="." unique_id=306331905]
 cast_shadow = 0
 mesh = ExtResource("3_fhjjc")

@@ -11,7 +11,8 @@ extends Node3D
 
 ## Max distance of the grass: cell_width * grid_width / 2.
 @export var terrain: Terrain3D
-## Distance between clumps, in meters.
+## Distance between clumps of the meadow, in meters (the preset's); a species
+## spaces its own clumps by `species.spacing_scale` times this (`spacing()`).
 @export_range(0.125, 2.0, 0.015625) var instance_spacing := 0.35
 ## Width of one particle cell, in meters.
 @export_range(8.0, 256.0, 1.0) var cell_width := 24.0
@@ -56,7 +57,7 @@ func _ready() -> void:
 	if terrain == null or process_material == null:
 		set_physics_process(false)
 		return
-	_rows = maxi(int(cell_width / instance_spacing), 1)
+	_rows = maxi(int(cell_width / spacing()), 1)
 	_mesh = _build_clump()
 	_mesh.surface_set_material(0, blade_material)
 	_set_static_parameters()
@@ -68,8 +69,35 @@ func _ready() -> void:
 	terrain.data.region_map_changed.connect(_set_map_parameters)
 
 
-## A preset sets `instance_spacing` for the meadow: each species is sparser or
-## denser by its own factor.
+## Distance between the clumps of this field: the preset's spacing times the
+## species factor.
+func spacing() -> float:
+	if species == null:
+		return instance_spacing
+	return snappedf(instance_spacing * species.spacing_scale, 0.015625)
+
+
+## Sets the density (graphics preset). Rebuilds the cells when the field is already
+## running, so that the preset can change during a game.
+func set_density(new_spacing: float, new_grid_width: int) -> void:
+	if is_equal_approx(new_spacing, instance_spacing) and new_grid_width == grid_width:
+		return
+	instance_spacing = new_spacing
+	grid_width = new_grid_width
+	if _cells.is_empty():
+		return
+	for cell in _cells:
+		if is_instance_valid(cell):
+			remove_child(cell)
+			cell.queue_free()
+	_cells.clear()
+	_offsets.clear()
+	_rows = maxi(int(cell_width / spacing()), 1)
+	_set_static_parameters()
+	_create_grid()
+	_last_position = Vector3.INF
+
+
 func _apply_species() -> void:
 	process_material = species.process_material
 	blade_material = species.blade_material
@@ -81,7 +109,6 @@ func _apply_species() -> void:
 	blade_height_max = species.blade_height_max
 	blade_lean_min = species.blade_lean_min
 	blade_lean_max = species.blade_lean_max
-	instance_spacing = snappedf(instance_spacing * species.spacing_scale, 0.015625)
 
 
 func _exit_tree() -> void:
@@ -115,7 +142,7 @@ func _create_grid() -> void:
 		Vector3(cell_width, range_y.y - range_y.x + 4.0, cell_width))
 	for x in range(-half, half + 1):
 		for z in range(-half, half + 1):
-			_offsets.append(Vector3(x * _rows * instance_spacing, 0.0, z * _rows * instance_spacing))
+			_offsets.append(Vector3(x * _rows * spacing(), 0.0, z * _rows * spacing()))
 			var cell := GPUParticles3D.new()
 			cell.lifetime = 600.0
 			cell.amount = _rows * _rows
@@ -137,7 +164,7 @@ func _position_grid(at: Vector3) -> void:
 	for i in _cells.size():
 		var cell := _cells[i]
 		var snap := Vector3(at.x, 0.0, at.z).snapped(Vector3.ONE) + _offsets[i]
-		cell.global_position = (snap / instance_spacing).round() * instance_spacing
+		cell.global_position = (snap / spacing()).round() * spacing()
 		cell.reset_physics_interpolation()
 		cell.restart(true)
 
@@ -155,7 +182,7 @@ func _set_static_parameters() -> void:
 		colors[id] = Vector3(c.r, c.g, c.b)
 	RenderingServer.material_set_param(rid, "texture_density", density)
 	RenderingServer.material_set_param(rid, "texture_color", colors)
-	RenderingServer.material_set_param(rid, "instance_spacing", instance_spacing)
+	RenderingServer.material_set_param(rid, "instance_spacing", spacing())
 	RenderingServer.material_set_param(rid, "instance_rows", _rows)
 	RenderingServer.material_set_param(rid, "max_dist", max_distance())
 	if species != null:

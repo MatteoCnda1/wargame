@@ -130,11 +130,14 @@ func test_stumps_are_built_to_stand_out() -> bool:
 	return true
 
 
-func test_stump_rule_makes_them_common_enough_and_big() -> bool:
+func test_stump_rule_keeps_the_old_distribution() -> bool:
 	var rule := load(RULE_DIR + "stumps.tres") as ScatterRule
 	check_eq(rule.scenes.size(), STUMP_SCENES.size(), "the rule uses every stump variant")
-	check(rule.scale_min >= 1.0, "stumps are not scaled down (%.2f)" % rule.scale_min)
-	check(rule.forest_density >= 10.0, "stumps are common in the forest (%.0f per hectare)" % rule.forest_density)
+	# The new models replace the old one on the old distribution: same count (about
+	# 30 on the map), none in the open, so that the navmesh stays about the same.
+	check(rule.scale_min >= 0.75 and rule.scale_max <= 1.3, "stumps keep the old size range (%.2f to %.2f)" % [rule.scale_min, rule.scale_max])
+	check(rule.forest_density >= 6.0 and rule.forest_density <= 9.0, "stumps keep the old forest density (%.1f per hectare)" % rule.forest_density)
+	check_eq(rule.open_density, 0.0, "no stumps in the open")
 	check(rule.collision, "stumps are solid")
 	return true
 

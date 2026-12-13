@@ -59,6 +59,5 @@ _shader_parameters = {
 &"world_noise_scale": null
 }
 world_background = 2
-dual_scaling_enabled = true
 macro_variation_enabled = true
 projection_enabled = true

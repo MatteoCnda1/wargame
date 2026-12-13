@@ -114,7 +114,7 @@ func _add_ribbon(st: SurfaceTool, stem: Stem, segments: int, width: float, base_
 		var p := stem.points[i].lerp(stem.points[i + 1], f - i)
 		var tangent := (stem.points[mini(i + 1, count - 1)] - stem.points[i]).normalized()
 		var across := tangent.cross(face).normalized()
-		var half := width * 0.5 * (1.0 - (t * 0.85 if taper else t * 0.2))
+		var half := width * 0.5 * (1.0 - (t * style.tip_taper if taper else t * 0.2))
 		rows.append(PackedVector3Array([p - across * half, p + across * half]))
 		colors.append(base_color.lerp(tip_color, t))
 	for s in segments:

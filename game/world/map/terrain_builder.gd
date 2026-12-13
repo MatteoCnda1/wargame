@@ -1043,14 +1043,20 @@ func make_color_image() -> Image:
 		var rough := 0.5
 		# Large-scale variation: dry, thin ground and lush ground, at two scales.
 		var large := _tint_large.get_noise_2d(wx, wz)
-		var dry := clampf(large * 1.6, 0.0, 1.0)
+		var forest := forest_mask(Vector2(wx, wz))
+		var wet := 0.0
+		if layout.river != null and river_field.distance[i] != INF:
+			wet = damp_at(i)
+		# The dry tint stays off the forest floor and the wet soil: there it
+		# only turned the ground to rust.
+		var dry := clampf(large * 1.6, 0.0, 1.0) * (1.0 - forest) * (1.0 - wet)
 		var lush := clampf(-large * 1.6, 0.0, 1.0)
 		var tint := Color(1.0, 1.0, 1.0).lerp(ground.dry_tint, dry * ground.dry_strength)
 		tint = tint.lerp(ground.lush_tint, lush * ground.lush_strength)
 		var fine := 1.0 + _tint_fine.get_noise_2d(wx, wz) * ground.fine_variation
 		tint = Color(tint.r * fine, tint.g * fine, tint.b * fine)
 		# Shade under the canopy.
-		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest_mask(Vector2(wx, wz)) * 0.8)
+		tint = tint.lerp(Color(0.62, 0.64, 0.58), forest * 0.8)
 		# Erosion: richer where soil settled, thinner and paler where it was
 		# carried away.
 		if not erosion_delta.is_empty():
@@ -1065,9 +1071,8 @@ func make_color_image() -> Image:
 				* smoothstep(layout.scree_slope_start * 0.5, layout.scree_slope_start, slope_at(i))
 			tint = tint.lerp(Color(0.82, 0.82, 0.78), gully * 0.4)
 			rough = lerpf(rough, 0.45, gully)
-		if layout.river != null and river_field.distance[i] != INF:
+		if wet > 0.0:
 			# Dark, wet soil along the water and around the fords.
-			var wet := damp_at(i)
 			tint = tint.lerp(tint * ground.damp_tint, wet * ground.damp_tint_strength)
 			rough = lerpf(rough, ground.damp_roughness, wet)
 		bytes[i * 4] = int(clampf(tint.r, 0.0, 1.0) * 255.0)

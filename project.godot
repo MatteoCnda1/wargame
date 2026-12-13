@@ -82,6 +82,7 @@ common/physics_ticks_per_second=60
 [rendering]
 
 renderer/rendering_method="forward_plus"
+limits/time/time_rollover_secs=86400.0
 
 [wargame]
 

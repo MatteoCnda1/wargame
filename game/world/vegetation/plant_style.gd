@@ -24,6 +24,9 @@ enum Kind { REED, FLOWER }
 
 @export_group("Blades")
 @export var blade_width := 0.03
+## How much a reed stem narrows toward its tip (0 = not at all, 1 = to a point). A
+## cattail keeps a stalk thick enough to carry its head in sight from afar.
+@export_range(0.0, 1.0) var tip_taper := 0.85
 ## Leaves around the base of a flower stem.
 @export var leaves_per_stem := 2
 @export var leaf_length := 0.14

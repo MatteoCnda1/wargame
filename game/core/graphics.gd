@@ -73,8 +73,7 @@ func _configure(node: Node) -> void:
 			material.dual_scaling_enabled = preset.terrain_dual_scaling
 	elif node is GrassField:
 		var grass := node as GrassField
-		grass.instance_spacing = preset.grass_spacing
-		grass.grid_width = preset.grass_grid
+		grass.set_density(preset.grass_spacing, preset.grass_grid)
 
 
 func _configure_environment(env: Environment) -> void:

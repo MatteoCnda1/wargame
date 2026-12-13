@@ -20,6 +20,13 @@ const WIND_SHADERS: Array[String] = [
 const LOCAL_WIND_UNIFORMS: Array[String] = ["wind_direction", "wind_speed", "wind_strength"]
 
 
+func test_time_does_not_roll_over_within_a_battle() -> bool:
+	# The gust front jumps when TIME wraps to 0 (it is a function of TIME).
+	var rollover := float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
+	check(rollover >= 86400.0, "TIME rolls over once a day, not every hour (%.0f s)" % rollover)
+	return true
+
+
 func test_global_parameters_exist() -> bool:
 	var declared := RenderingServer.global_shader_parameter_get_list()
 	for parameter in PARAMETERS:

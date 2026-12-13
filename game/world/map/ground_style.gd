@@ -67,8 +67,8 @@ extends Resource
 @export_range(0.0, 1.0) var blend_sharpness := 0.7
 ## Beyond `dual_scale_near` meters, the texture `dual_scale_texture` is also
 ## sampled at `dual_scale_reduction` times its scale and mixed in, up to
-## `dual_scale_far`: the repeating pattern is lost at a distance.
-@export var dual_scaling := true
+## `dual_scale_far`: the repeating pattern is lost at a distance. Whether it is
+## on at all is the graphics preset's choice (`terrain_dual_scaling`).
 @export_range(0, 31) var dual_scale_texture := 0
 @export var dual_scale_near := 45.0
 @export var dual_scale_far := 160.0

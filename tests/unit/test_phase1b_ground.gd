@@ -210,14 +210,30 @@ func test_color_map_varies_at_large_scale_and_is_deterministic() -> bool:
 
 
 ## The saved material of battle_01 hides the repetition: macro variation with
-## tinted noises, dual scaling on the grass, height blend.
+## tinted noises, dual scaling parameters for the high preset, height blend.
+## The dry tint turned the forest floor and the mud rust-coloured: it stays off them.
+func test_dry_tint_stays_off_forest_and_wet_soil() -> bool:
+	var index := _builder.index_of(Vector2(-70, 70))
+	var red := float(_color[index * 4])
+	var blue := float(_color[index * 4 + 2])
+	check(red / maxf(blue, 1.0) < 1.25, "the forest floor is not rust-coloured (r %.0f, b %.0f)" % [red, blue])
+	var worst := 0.0
+	for z in range(-120, 121, 8):
+		for x in range(-120, 121, 8):
+			var i := _builder.index_of(Vector2(x, z))
+			if _builder.damp_at(i) > 0.6:
+				worst = maxf(worst, float(_color[i * 4]) / maxf(float(_color[i * 4 + 2]), 1.0))
+	check(worst < 1.45, "wet soil is not rust-coloured (worst r/b %.2f)" % worst)
+	return true
+
+
 func test_material_hides_repetition() -> bool:
-	var material := load(MATERIAL) as Terrain3DMaterial
+	var material := ResourceLoader.load(MATERIAL, "", ResourceLoader.CACHE_MODE_IGNORE) as Terrain3DMaterial
 	check(material != null, "terrain material loads")
 	if material == null:
 		return true
 	check(material.macro_variation_enabled, "macro variation enabled")
-	check(material.dual_scaling_enabled, "dual scaling enabled")
+	check(not material.dual_scaling_enabled, "dual scaling is the graphics preset's choice: off in the saved material")
 	var params: Dictionary = material.get(&"_shader_parameters")
 	var tint_1: Color = params.get(&"macro_variation1", Color.WHITE)
 	var tint_2: Color = params.get(&"macro_variation2", Color.WHITE)

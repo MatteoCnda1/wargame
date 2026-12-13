@@ -171,6 +171,9 @@ func _save_terrain(layout: MapLayout, map_dir: String, height_img: Image, contro
 
 	var assets_path := map_dir.path_join("terrain_assets.tres")
 	var material_path := map_dir.path_join("terrain_material.tres")
+	# The Graphics autoload turned dual scaling on when the terrain entered the tree
+	# (high preset): the saved material has it off, the preset decides at load.
+	terrain.material.dual_scaling_enabled = false
 	var err := ResourceSaver.save(terrain.assets, assets_path)
 	err = maxi(err, ResourceSaver.save(terrain.material, material_path))
 	print("terrain saved: ", data_dir, " (", DirAccess.get_files_at(data_dir).size(), " regions)")
@@ -585,7 +588,9 @@ func _make_material(ground: GroundStyle) -> Terrain3DMaterial:
 	material.auto_shader_enabled = false
 	material.macro_variation_enabled = true
 	material.projection_enabled = true
-	material.dual_scaling_enabled = ground.dual_scaling
+	# Off in the saved material: the graphics preset turns it on (high only), so the
+	# shader is not generated twice at load in the low preset.
+	material.dual_scaling_enabled = false
 	return material
 
 
