@@ -24,7 +24,8 @@ func after_all() -> void:
 
 func _origin() -> Vector3:
 	_spot += 1
-	return Vector3(2000.0, 0.0, float(_spot) * 25.0 - 1500.0)
+	# Spots are spread along x: the units walk along z, so every run rounds the same way (the same z).
+	return Vector3(2000.0 + float(_spot) * 25.0, 0.0, 0.0)
 
 
 func _stats() -> UnitStats:
@@ -122,6 +123,27 @@ func test_a_raised_shield_stops_the_capsule_and_the_head_of_the_opponent() -> bo
 	var ahead := (head.global_position - holder.global_position).dot(Vector3.FORWARD.rotated(Vector3.UP, holder.look_yaw))
 	check(ahead >= surface - 0.01, "the head of the opponent is on the far side of the shield (%.3f m from the axis, shield at %.3f)" % [ahead, surface])
 	_free(units)
+	return true
+
+
+func test_an_allied_shield_is_solid_only_when_the_rules_say_so() -> bool:
+	# The same walker, once an enemy and once an ally of the unit that holds the shield up.
+	var rules := UnitContacts.rules
+	var kept := rules.allied_shields_solid
+	var result: Array[float] = []
+	for setting: Array in [[true, 1], [false, 1], [false, 0]]: # [allied shields solid, army of the walker]
+		rules.allied_shields_solid = setting[0]
+		var origin := _origin()
+		var holder := fx.spawn(origin, 0.0, 7470, ScriptedController.new().block(0, true), 0, _stats())
+		var walker := fx.spawn(origin + Vector3(0.0, 0.0, -3.0), PI, 7471, ScriptedController.new().look(0, PI).move(10, Vector2(0.0, 1.0)), setting[1], _stats())
+		var units: Array[Unit] = [holder, walker]
+		fx.step(units, 150)
+		result.append(_axis_distance(holder, walker))
+		_free(units)
+	rules.allied_shields_solid = kept
+	check(result[0] > 0.75, "an enemy is stopped by the shield (%.3f m)" % result[0])
+	check(result[1] > 0.75, "an enemy is stopped by it whatever the rule for allies (%.3f m)" % result[1])
+	check(result[2] < 0.72, "an ally only meets the body when allied shields are not solid (%.3f m)" % result[2])
 	return true
 
 
@@ -273,6 +295,18 @@ func test_guards_that_keep_pushing_into_each_other_clash_once() -> bool:
 	return true
 
 
+## Positions within 2 mm (each run starts at its own place, a few km from the origin of the world: the float rounding
+## of the position differs a little), everything else exactly.
+func _same_entry(a: Array, b: Array) -> bool:
+	for k: int in a.size():
+		if a[k] is Vector3:
+			if not (a[k] as Vector3).is_equal_approx(b[k]) and (a[k] as Vector3).distance_to(b[k] as Vector3) > 0.002:
+				return false
+		elif a[k] != b[k]:
+			return false
+	return true
+
+
 func test_a_clash_is_the_same_in_every_order_and_without_a_visual() -> bool:
 	var reference := _clash_run(false, false, false)
 	var variants: Array = [
@@ -289,7 +323,7 @@ func test_a_clash_is_the_same_in_every_order_and_without_a_visual() -> bool:
 		var trace: Array = run["trace"]
 		var expected: Array = reference["trace"]
 		for i: int in expected.size():
-			same = same and trace[i] == expected[i]
+			same = same and _same_entry(trace[i], expected[i])
 		check(same, "%s: same positions, states and stamina, tick by tick" % variant[0])
 	for run: Dictionary in [reference] + variants.map(func(v: Array) -> Dictionary: return v[1]):
 		(run["a"] as Unit).free()

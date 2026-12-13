@@ -25,6 +25,7 @@ const _NO_PAIR: int = -1
 class Body extends RefCounted:
 	var unit: Unit
 	var id: int = 0
+	var army: int = 0
 	var x: float = 0.0
 	var z: float = 0.0
 	var radius: float = 0.35
@@ -154,6 +155,7 @@ static func _fill(body: Body, unit: Unit) -> void:
 	var velocity := unit.velocity
 	body.unit = unit
 	body.id = unit.unit_id
+	body.army = unit.army_id
 	body.x = position.x
 	body.z = position.z
 	body.radius = stats.radius
@@ -232,6 +234,7 @@ static func _find_pairs() -> void:
 	if _stamp.size() < _count:
 		_stamp.resize(_count + 64)
 	var inverse := 1.0 / maxf(rules.cell_size, 0.5)
+	var allied_solid := rules.allied_shields_solid
 	for i: int in _count:
 		var body := _bodies[i]
 		var cell := _cell_hash(floori(body.x * inverse), floori(body.z * inverse))
@@ -254,6 +257,8 @@ static func _find_pairs() -> void:
 						_stamp[j] = _stamp_id # a cell can be reached twice when two cells share a slot of the table
 						var other := _bodies[j]
 						var gap := body.reach + other.reach
+						if not allied_solid and body.army == other.army:
+							gap = body.radius + other.radius # allies only push each other with their bodies
 						var ox := other.x - body.x
 						var oz := other.z - body.z
 						if ox * ox + oz * oz < gap * gap:
@@ -349,7 +354,7 @@ static func _clashes() -> void:
 	for k: int in (_pairs.size() >> 1):
 		var a := _bodies[_pairs[k * 2]]
 		var b := _bodies[_pairs[k * 2 + 1]]
-		if not a.has_shield or not b.has_shield:
+		if not a.has_shield or not b.has_shield or (a.army == b.army and not rules.allied_shields_solid):
 			continue
 		# Far from each other (the positions are those after the correction of the round): nothing to look at.
 		var reach_sum := a.reach + b.reach + gap_limit
@@ -411,6 +416,7 @@ static func _clash(a: Body, b: Body, closing: float) -> void:
 ## The deepest overlap of the pair, if any: fills `_pen`, and `_nx`, `_nz` (unit vector from `a` towards `b`).
 static func _touch(a: Body, b: Body) -> Touch:
 	var min_overlap := rules.min_vertical_overlap
+	var shields := rules.allied_shields_solid or a.army != b.army
 	var best := 0.0
 	var touch := Touch.NONE
 	var body_overlap := minf(a.y_high, b.y_high) - maxf(a.y_low, b.y_low) >= min_overlap
@@ -418,6 +424,8 @@ static func _touch(a: Body, b: Body) -> Touch:
 	var dz := b.z - a.z
 	var centres_squared := dx * dx + dz * dz
 	var reach_sum := a.reach + b.reach + 0.001
+	if not shields:
+		reach_sum = a.radius + b.radius + 0.001
 	if centres_squared > reach_sum * reach_sum:
 		_pen = 0.0 # out of reach of each other (the reach of a body bounds everything solid on it)
 		return Touch.NONE
@@ -434,7 +442,7 @@ static func _touch(a: Body, b: Body) -> Touch:
 				bz = dz / distance
 			else:
 				bx = 1.0 # exactly on top of each other: the lower unit id goes the way of -x
-	if a.has_shield and minf(a.shield_high, b.y_high) - maxf(a.shield_low, b.y_low) >= min_overlap \
+	if shields and a.has_shield and minf(a.shield_high, b.y_high) - maxf(a.shield_low, b.y_low) >= min_overlap \
 			and _near(b.x - a.x - a.shield_x, b.z - a.z - a.shield_z, a.half_length + a.half_depth + b.radius):
 		# The body of `b` against the shield of `a`.
 		var from_x := a.x + a.shield_x
@@ -455,7 +463,7 @@ static func _touch(a: Body, b: Body) -> Touch:
 				bz = dz / distance
 			else:
 				bx = 1.0
-	if b.has_shield and minf(b.shield_high, a.y_high) - maxf(b.shield_low, a.y_low) >= min_overlap \
+	if shields and b.has_shield and minf(b.shield_high, a.y_high) - maxf(b.shield_low, a.y_low) >= min_overlap \
 			and _near(a.x - b.x - b.shield_x, a.z - b.z - b.shield_z, b.half_length + b.half_depth + a.radius):
 		var from_x := b.x + b.shield_x
 		var from_z := b.z + b.shield_z
@@ -475,7 +483,7 @@ static func _touch(a: Body, b: Body) -> Touch:
 				bz = dz / distance
 			else:
 				bx = 1.0
-	if a.has_shield and b.has_shield and minf(a.shield_high, b.shield_high) - maxf(a.shield_low, b.shield_low) >= min_overlap \
+	if shields and a.has_shield and b.has_shield and minf(a.shield_high, b.shield_high) - maxf(a.shield_low, b.shield_low) >= min_overlap \
 			and _near(b.x + b.shield_x - a.x - a.shield_x, b.z + b.shield_z - a.z - a.shield_z, a.half_length + b.half_length + a.half_depth + b.half_depth):
 		var gap := _segment_distance(a, b)
 		var pen := a.half_depth + b.half_depth - gap

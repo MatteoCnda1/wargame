@@ -19,6 +19,10 @@ extends Resource
 ## Solids that do not overlap vertically by at least this much (metres) do not touch (one on a ledge above the other).
 @export var min_vertical_overlap: float = 0.15
 
+## False: the shield of a unit is solid for its enemies only (allies of the same army only push each other with
+## their bodies). Much cheaper in a dense formation, where every neighbour is an ally; true keeps every shield solid.
+@export var allied_shields_solid: bool = true
+
 @export_group("Shield clash")
 ## Closing speed (m/s) of the two shield faces from which touching shields make a clash (below it they only stop each other).
 @export var clash_min_speed: float = 0.7
