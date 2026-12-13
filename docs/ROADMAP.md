@@ -25,9 +25,11 @@ Ton ordre : carte → modèles 3D → déplacements et actions → sons et musiq
 | 3 | Armées et IA (formes simples) + bench 150 | L |
 | 4 | Pipeline d'assets et vrais soldats | L |
 | 5 | Combat complet (distance, compétences, loot, VFX) | L |
+| 5b | IA stratégique : vraies manœuvres de bataille | L |
 | 6 | Son et musique | M |
 | 7 | Modes de jeu et Faveur du public | L |
 | 8 | Fortifications, destruction, construction | L |
+| 8b | Sièges et mode Siège | XL |
 | 9 | Monde vivant et finitions | M |
 | 10 | Multijoueur | XL |
 
@@ -198,7 +200,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
   - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
 
   On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.
-- Commandant IA (scores d'utilité).
+- **Commandant IA v0** (scores d'utilité) : il choisit déjà entre tenir une position, attaquer de front et déborder, au lieu de foncer tout droit. Les manœuvres complètes viennent en phase 5b ([GDD §5.3](GDD.md#53-comportement-de-lia)).
 - **Bataille rangée v0** : 2 armées de 75 soldats, victoire au dernier survivant. À sa mort, le joueur prend le contrôle d'un soldat.
 - **Bench « 150 soldats »** et premiers niveaux de détail (IA et animations).
 
@@ -225,6 +227,28 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - **Effets Effekseer** : étincelles, sang, poussière, éclats. Ralenti à l'impact et vibration de caméra.
 
 **Critères de fin** : une bataille mixte (épéistes, archers, arbalétriers) est lisible et satisfaisante, et un tir d'archer bien placé se ressent.
+
+## Phase 5b — IA stratégique
+
+Ajoutée le 13/12/2026 à la demande du développeur : des IA qui mènent de vraies manœuvres, pas un simple rentre-dedans ([GDD §5.3](GDD.md#53-comportement-de-lia)). Elle vient après la phase 5, parce que les manœuvres intéressantes combinent épéistes, archers et arbalétriers.
+
+- **Trois niveaux** : le commandant choisit un plan et répartit ses escouades ; chaque escouade exécute une manœuvre en gardant sa formation ; chaque soldat garde son arbre de comportement de la phase 3.
+- **Lecture du terrain** : hauteurs, forêts, rivière et gués, lignes de vue et couverts, précalculés par carte (cartes d'influence) pour tenir dans le budget par tick.
+- **Plans** :
+  - fixer et déborder : une escouade tient l'ennemi de front pendant qu'une autre frappe son flanc ;
+  - prise à revers par la forêt ou un relief ;
+  - tenaille (les deux flancs) ;
+  - réserve engagée au moment décisif ou là où la ligne cède ;
+  - tenir une hauteur, un gué ou une lisière et laisser l'ennemi venir ;
+  - armes combinées : les archers usent l'ennemi puis se replient derrière l'infanterie ; cibler les archers adverses ;
+  - feinte, fausse retraite, embuscade.
+- **Réévaluation pendant la bataille** : le commandant change de plan si une ligne cède, si un flanc s'ouvre ou s'il est lui-même débordé, et il réagit aux manœuvres du joueur.
+- **Variété** : pas toujours le même plan sur la même carte. Le hasard est tiré de la graine, pour que le multijoueur reste déterministe.
+- **Difficulté** : de l'IA qui choisit un plan simple et réagit tard à celle qui enchaîne feintes et réserves.
+- **Outils** : une vue de débogage qui affiche le plan choisi et ses scores ; des essais IA contre IA sur plusieurs cartes et graines, qui donnent le taux de victoire de chaque plan à forces égales et inégales.
+- **À décider avec le développeur** : le moral et la déroute (prévus en V2, [GDD §14](GDD.md#14-choix-par-défaut-validés-le-11122026)) donneraient tout leur poids aux prises à revers. On peut les avancer dans cette phase.
+
+**Critères de fin** : à forces égales, une armée bien manœuvrée bat nettement une armée qui fonce tout droit ; on voit à l'écran l'ennemi fixer de front puis frapper un flanc ou le dos ; deux parties sur la même carte ne se jouent pas pareil ; le bench « 150 soldats » tient toujours la cible.
 
 ## Phase 6 — Son et musique
 
@@ -253,6 +277,25 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 
 **Critères de fin** : on fortifie une position avant l'assaut, l'ennemi la détruit, et les bots recalculent leurs chemins.
 
+## Phase 8b — Sièges et mode Siège
+
+Ajoutée le 13/12/2026 à la demande du développeur ([GDD §2](GDD.md#mode-siège)) : faire tomber le roi adverse. Elle s'appuie sur la destruction et la construction de la phase 8, et sur l'IA stratégique de la phase 5b.
+
+- **Château modulaire en pierre** : remparts avec chemin de ronde et créneaux, tours, porte avec herse, donjon. Il se détruit par morceaux (brèches), avec la technique retenue en phase 8.
+- **Cités fortifiées** : enceinte, porte, rues et maisons, et un château ou un donjon où se tient le roi.
+- **Engins de siège** : bélier sous abri, échelles, tour de siège, trébuchet, mantelets et pavois. La sape aussi, si l'essai voxel de la phase 8 est retenu.
+- **Le roi** : une unité à part, protégée par une garde rapprochée. Sa mort termine la partie.
+- **IA de siège**, en attaque comme en défense :
+  - attaque : encerclement, approche à couvert, assauts sur plusieurs points à la fois avec des feintes, exploitation des brèches ;
+  - défense : garnison des remparts, archers aux créneaux, réserve qui court vers les brèches, sorties contre les engins, repli vers le donjon, garde du roi.
+- **Ordres de siège** : prendre les échelles, pousser le bélier, tenir le rempart, faire une sortie, se replier au donjon.
+- **Deux variantes** :
+  - armée contre château ;
+  - deux cités voisines qui peuvent s'attaquer, chaque camp répartissant son armée entre l'assaut et la défense.
+- **Cartes** : une carte de château et une carte à deux cités ; leurs tailles se fixent avec le bench.
+
+**Critères de fin** : les deux variantes se jouent du menu à l'écran de fin ; l'IA prend un château par une vraie manœuvre (brèche, échelles sur plusieurs points, feinte) et sait aussi le défendre ; la chute du roi termine la partie ; le bench tient la cible avec les remparts et les engins.
+
 ## Phase 9 — Monde vivant et finitions
 
 - Cycle jour/nuit (Sky3D), météo (pluie, brouillard, effet sur la visibilité et la boue).
@@ -268,4 +311,4 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 
 ## Plus tard
 
-Combat directionnel, cavalerie, sièges (béliers, échelles, tours, trébuchets), moral et déroute, build Windows, campagne.
+Combat directionnel, cavalerie, moral et déroute (à moins de l'avancer en phase 5b), build Windows, campagne.
