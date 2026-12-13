@@ -284,7 +284,7 @@ Ajoutée le 13/12/2026 à la demande du développeur ([GDD §2](GDD.md#mode-siè
 - **Château modulaire en pierre** : remparts avec chemin de ronde et créneaux, tours, porte avec herse, donjon. Il se détruit par morceaux (brèches), avec la technique retenue en phase 8.
 - **Cités fortifiées** : enceinte, porte, rues et maisons, et un château ou un donjon où se tient le roi.
 - **Engins de siège** : bélier sous abri, échelles, tour de siège, trébuchet, mantelets et pavois. La sape aussi, si l'essai voxel de la phase 8 est retenu.
-- **Le roi** : une unité à part, protégée par une garde rapprochée. Sa mort termine la partie.
+- **Le roi** : une unité à part, protégée par une garde rapprochée. Sa mort termine la partie. Le joueur défenseur peut l'incarner et commander ses troupes en défense comme en attaque ; sinon l'IA le joue.
 - **IA de siège**, en attaque comme en défense :
   - attaque : encerclement, approche à couvert, assauts sur plusieurs points à la fois avec des feintes, exploitation des brèches ;
   - défense : garnison des remparts, archers aux créneaux, réserve qui court vers les brèches, sorties contre les engins, repli vers le donjon, garde du roi.
@@ -292,6 +292,8 @@ Ajoutée le 13/12/2026 à la demande du développeur ([GDD §2](GDD.md#mode-siè
 - **Deux variantes** :
   - armée contre château ;
   - deux cités voisines qui peuvent s'attaquer, chaque camp répartissant son armée entre l'assaut et la défense.
+- **Victoire** : les assaillants gagnent en tuant le roi ; les défenseurs en anéantissant les assaillants ou en tenant jusqu'à la fin du temps imparti.
+- **Durée au choix** : 30 min, 1 h, 2 h, 3 h ou plus. Pour les longues parties : sauvegarde en cours de partie en solo, plafond et nettoyage de ce qui s'accumule (cadavres, flèches plantées, débris), et un essai d'endurance de 3 h sans fuite de mémoire ni perte de performance.
 - **Cartes** : une carte de château et une carte à deux cités ; leurs tailles se fixent avec le bench.
 
 **Critères de fin** : les deux variantes se jouent du menu à l'écran de fin ; l'IA prend un château par une vraie manœuvre (brèche, échelles sur plusieurs points, feinte) et sait aussi le défendre ; la chute du roi termine la partie ; le bench tient la cible avec les remparts et les engins.

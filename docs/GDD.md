@@ -38,7 +38,9 @@ Ajouté le 13/12/2026 à la demande du développeur. Il s'appuie sur les fortifi
 
 Le but est de **faire tomber le roi** adverse. Le roi est une unité à part : il se tient dans le donjon ou au cœur de sa cité, avec une garde rapprochée.
 
-- **Armée contre château** : une armée tient un château, l'autre l'assiège. Les assaillants gagnent s'ils tuent le roi. *Proposition, à valider* : les défenseurs gagnent s'ils anéantissent les assaillants ou s'ils tiennent jusqu'à la fin du temps imparti (l'armée de secours arrive).
+**Le roi peut être joué** (décidé le 13/12/2026) : le joueur défenseur l'incarne et donne lui-même les ordres de défense et d'attaque à ses troupes, depuis la vue tactique ou au milieu d'elles sur les remparts, à ses risques. Sinon, c'est l'IA qui joue le roi. Un roi joué par le joueur ne reprend pas un soldat à sa mort : sa mort fait perdre la partie.
+
+- **Armée contre château** : une armée tient un château, l'autre l'assiège. Les assaillants gagnent s'ils tuent le roi. Les défenseurs gagnent s'ils anéantissent les assaillants ou s'ils tiennent jusqu'à la fin du temps imparti (l'armée de secours arrive).
 - **Deux cités voisines** : chaque camp a sa cité fortifiée et son roi. Chacun peut attaquer l'autre, mais doit garder assez de monde chez lui : il faut répartir son armée entre l'assaut et la défense. Le premier roi qui tombe fait perdre son camp.
 
 Ce qui fait un vrai siège :
@@ -48,10 +50,9 @@ Ce qui fait un vrai siège :
 
 Le budget de 150 combattants reste la limite. Les murs permettent de défendre à moins nombreux (*proposition* : 50 défenseurs contre 100 assaillants, à équilibrer).
 
-**Questions ouvertes**, à trancher avant la phase 8b :
-- le roi est-il joué par l'IA, ou le joueur défenseur peut-il l'incarner ?
-- combien de temps dure une partie ?
-- quelle taille pour les deux cartes ?
+**Durée** : elle se choisit avant la partie : 30 min, 1 h, 2 h, 3 h ou plus. Les longues parties demandent une sauvegarde en cours de partie (en solo) et un plafond sur ce qui s'accumule (cadavres, flèches plantées, débris).
+
+**Question ouverte**, à trancher avec le bench de la phase 8b : la taille des deux cartes.
 
 ## 3. Le joueur
 
