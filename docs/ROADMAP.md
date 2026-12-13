@@ -220,6 +220,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - **Un épéiste complet**, avec 2 variantes d'armure (gambison, cotte de mailles, plates) : il reprend les armes de la phase 2b, et le tabard et le blason sont paramétrables par armée. Le corps MPFB2 a peut-être déjà été préparé en phase 2b.
 - Remplacer les formes simples dans la bataille de la phase 3.
 - Créer `assets/LICENSES.md` et le tenir à jour.
+- **Modèles libres trouvés sur Sketchfab** (13/12/2026, 19 candidats en CC-BY téléchargés hors dépôt) : casques, gambison, armure, décor de camp (tente, charrette, tonneaux, palissade). Après le tri du développeur : échelle, allègement, niveaux de détail, une ligne par modèle dans `assets/LICENSES.md` et les crédits en jeu. Licences admises : CC0 et CC-BY seulement (le dépôt est public) ; pas de « Royalty Free » de CGTrader ni de modèle « usage personnel ».
 
 **Critères de fin** : la bataille de la phase 3 tourne avec de vrais soldats animés, et le bench tient toujours la cible ; le pipeline est documenté et rejouable.
 

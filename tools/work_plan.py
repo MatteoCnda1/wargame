@@ -26,6 +26,7 @@ SIZES = {"S": 1, "M": 2, "L": 4, "XL": 8}
 PHASE_ORDER = ("0", "1", "1b", "2", "2b", "3", "4", "5", "5b", "6", "7", "8", "8b", "9", "10", "+")
 STATES = ("fait", "en cours", "relecture", "à faire", "décision", "reporté")
 ROW = re.compile(r"^\|\s*`([a-z0-9-]+)`\s*\|(.*)\|\s*$")
+LOOSE_ROW = re.compile(r"^\|\s*`([^`]*)`\s*\|")
 READY_START = "<!-- ready:start -->"
 READY_END = "<!-- ready:end -->"
 COLOURS = {
@@ -44,6 +45,7 @@ class Lot:
         self.id = lot_id
         self.title, self.phase, deps, self.zone, self.size, self.state = cells
         self.deps = [] if deps in ("", "—", "-") else [d.strip().strip("`") for d in deps.split(",")]
+        self.zones = [z.strip() for z in self.zone.split(",") if z.strip()]
         self.line = line
 
 
@@ -53,6 +55,9 @@ def parse(text: str) -> tuple[list[Lot], list[str]]:
     for number, line in enumerate(text.splitlines(), 1):
         match = ROW.match(line)
         if not match:
+            loose = LOOSE_ROW.match(line)
+            if loose:
+                errors.append(f"line {number}: id {loose.group(1)!r} must be lowercase letters, digits and dashes")
             continue
         cells = [cell.strip() for cell in match.group(2).split("|")]
         if len(cells) != 6:
@@ -77,6 +82,8 @@ def check(lots: list[Lot]) -> list[str]:
         for dep in lot.deps:
             if dep not in by_id:
                 errors.append(f"line {lot.line}: {lot.id} depends on unknown lot {dep}")
+            elif lot.state == "fait" and by_id[dep].state != "fait":
+                errors.append(f"line {lot.line}: {lot.id} is done but its dependency {dep} is not (wrong dependency?)")
     # Cycles: depth-first search with colours.
     colour: dict[str, int] = {}
 
@@ -124,19 +131,36 @@ def priorities(lots: list[Lot]) -> dict[str, int]:
     return memo
 
 
+def warnings(lots: list[Lot]) -> list[str]:
+    """Lots started before their dependencies are done: allowed, but often the sign of a wrong dependency."""
+    by_id = {lot.id: lot for lot in lots}
+    found: list[str] = []
+    for lot in lots:
+        if lot.state in ("en cours", "relecture"):
+            missing = [d for d in lot.deps if d in by_id and by_id[d].state != "fait"]
+            if missing:
+                found.append(f"{lot.id} is {lot.state} while {', '.join(missing)} is not done")
+    return found
+
+
 def ready_block(lots: list[Lot]) -> str:
     by_id = {lot.id: lot for lot in lots}
     prio = priorities(lots)
     ready = sorted((lot for lot in lots if display_state(lot, by_id) == "prêt"), key=lambda l: (-prio[l.id], l.id))
     waiting = [lot for lot in lots if lot.state == "décision" and all(by_id[d].state == "fait" for d in lot.deps)]
     running = [lot for lot in lots if lot.state in ("en cours", "relecture")]
-    out = [f"**En cours ou en relecture** ({len(running)}) : " + (", ".join(f"`{l.id}`" for l in running) or "aucun"), ""]
-    out.append(f"**Prêts à démarrer** ({len(ready)}), du plus prioritaire (chemin critique) au moins prioritaire :")
+    busy = {zone for lot in running for zone in lot.zones if zone != "toi"}
+    free = [lot for lot in ready if not busy.intersection(lot.zones)]
+    blocked = [lot for lot in ready if busy.intersection(lot.zones)]
+    out = [f"**En cours ou en relecture** ({len(running)}) : " + (", ".join(f"`{l.id}` ({l.zone})" for l in running) or "aucun"), ""]
+    out.append(f"**Prêts à démarrer, zone libre** ({len(free)}), du plus prioritaire (chemin critique) au moins prioritaire :")
     out.append("")
     out.append("| Lot | Zone | Taille | Priorité |")
     out.append("|---|---|---|---|")
-    for lot in ready:
+    for lot in free:
         out.append(f"| `{lot.id}` {lot.title} | {lot.zone} | {lot.size} | {prio[lot.id]} |")
+    out.append("")
+    out.append(f"**Prêts, mais leur zone est occupée** ({len(blocked)}) : " + (", ".join(f"`{l.id}` ({l.zone}, {prio[l.id]})" for l in blocked) or "aucun"))
     out.append("")
     out.append("**Décisions attendues** : " + (", ".join(f"`{l.id}` ({l.title})" for l in waiting) or "aucune"))
     return "\n".join(out)
@@ -192,6 +216,8 @@ def main() -> int:
         return 1
     block = ready_block(lots)
     print(f"{len(lots)} lots, table consistent.\n")
+    for warning in warnings(lots):
+        print(f"warning: {warning}")
     print(block)
     if args.update:
         if READY_START not in text or READY_END not in text:
