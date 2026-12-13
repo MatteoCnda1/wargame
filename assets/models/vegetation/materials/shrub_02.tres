@@ -7,7 +7,7 @@
 render_priority = 0
 shader = ExtResource("1_imm4o")
 shader_parameter/albedo_texture = ExtResource("2_nrnt7")
-shader_parameter/wind_sway = 0.05
+shader_parameter/wind_sway = 0.2
 shader_parameter/leaf_flutter = 0.002
 shader_parameter/leaf_flutter_height = 0.6
 shader_parameter/wind_reference_height = 1.0

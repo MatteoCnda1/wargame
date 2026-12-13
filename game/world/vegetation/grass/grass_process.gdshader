@@ -6,6 +6,8 @@
 shader_type particles;
 render_mode disable_velocity, disable_force;
 
+#include "res://game/world/vegetation/wind.gdshaderinc"
+
 // This is an example particle shader designed to procedurally place
 // particles like grass, small rocks, and other ground effects, on the terrain
 // surface by reading the Terrain3D data maps. It works in tandem with the
@@ -31,11 +33,9 @@ uniform vec3 min_scale = vec3(1.0);
 uniform vec3 max_scale = vec3(1.0);
 
 group_uniforms wind;
-uniform float noise_scale = 0.0041;
-uniform float wind_speed = 0.025;
-uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 1.0;
+// Meters of random offset on the world position the wind is read at, so that
+// neighbouring blades do not all bend the same amount.
 uniform float wind_dithering = 4.0;
-uniform vec2 wind_direction = vec2(1.0,1.0);
 
 group_uniforms shaping;
 uniform float clod_scale_boost = 3.0;
@@ -320,7 +320,8 @@ void start() {
 
 void process() {
 	// Extract world space UV from Transform Matrix
-	vec2 uv = (TRANSFORM[3].xz + CUSTOM.rg * wind_dithering) * noise_scale;
-	// Scaled wind noise, updated per instance, at process FPS. Passed to Vertex()
-	CUSTOM[2] = textureLod(main_noise, uv + TIME * wind_speed * normalize(wind_direction), 0.0).r * wind_strength;
+	vec2 world_xz = TRANSFORM[3].xz + CUSTOM.rg * wind_dithering;
+	// The shared wind (steady wind plus the gusts travelling across the map), per
+	// instance, at process FPS. Passed to vertex() of the blade shader.
+	CUSTOM[2] = wind_force(world_xz, TIME);
 }

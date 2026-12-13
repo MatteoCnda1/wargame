@@ -9,4 +9,4 @@ shader = ExtResource("1_shader")
 shader_parameter/albedo_texture = ExtResource("2_albedo")
 shader_parameter/albedo_tint = Color(1, 1, 1, 1)
 shader_parameter/transmission = Color(0.3, 0.38, 0.1, 1)
-shader_parameter/wind_sway = 0.12
+shader_parameter/wind_sway = 0.6

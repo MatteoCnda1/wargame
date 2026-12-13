@@ -19,6 +19,38 @@ config/icon="res://assets/icon.svg"
 [autoload]
 
 Graphics="*res://game/core/graphics.gd"
+Wind="*res://game/core/wind.gd"
+
+[shader_globals]
+
+wind_direction={
+"type": "vec2",
+"value": Vector2(0.939693, -0.342020)
+}
+wind_strength={
+"type": "float",
+"value": 0.28
+}
+wind_gust_strength={
+"type": "float",
+"value": 0.6
+}
+wind_gust_speed={
+"type": "float",
+"value": 9.0
+}
+wind_gust_scale={
+"type": "float",
+"value": 0.009
+}
+wind_sway_speed={
+"type": "float",
+"value": 1.5
+}
+wind_flutter={
+"type": "float",
+"value": 0.5
+}
 
 [debug]
 

@@ -93,13 +93,13 @@ func _initialize() -> void:
 func _declare_assets() -> void:
 	var fern := AssetConfig.new("fern_02_1k.gltf", "ferns")
 	fern.foliage = true
-	fern.wind_sway = 0.03
+	fern.wind_sway = 0.12
 	fern.wind_reference_height = 0.4
 	_assets["fern_02"] = fern
 
 	var shrub := AssetConfig.new("shrub_02_1k.gltf", "shrubs")
 	shrub.foliage = true
-	shrub.wind_sway = 0.05
+	shrub.wind_sway = 0.2
 	shrub.wind_reference_height = 1.0
 	shrub.leaf_flutter = 0.002
 	shrub.flutter_height = 0.6
