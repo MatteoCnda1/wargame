@@ -4,7 +4,10 @@
 # Usage:
 #   tools/windows_pc.sh sync [ref=HEAD]     send <ref> (any local branch or commit) and check it out there (detached)
 #   tools/windows_pc.sh tests               headless import, then the test suite; prints the summary
-#   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high) in the open Windows session
+#   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high), see the notes for where it runs
+#   tools/windows_pc.sh capture <res://scene.tscn> <out_dir> [frames=60] [fps=30] [godot args...]
+#                                           render frames there with the GPU (Movie Maker, fixed timestep)
+#                                           and copy them to <out_dir>/frameNNNNNNNN.png here
 #   tools/windows_pc.sh ps <script.ps1>     run a PowerShell script there and print its output
 #   tools/windows_pc.sh awake [minutes=30]  keep the PC awake for that long (renews the lease)
 #   tools/windows_pc.sh release             end the lease now: the PC may sleep again
@@ -14,8 +17,12 @@
 # WIN_GODOT (default D:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe).
 #
 # Notes:
-# - Processes started over SSH have no desktop, so the bench goes through a scheduled task
-#   (schtasks /IT) that runs in the logged-on session: a Godot window shows on that PC while it runs.
+# - Processes started over SSH run in Windows session 0: no desktop anyone can see, yet Vulkan still
+#   reaches the GPU (checked on n4, RTX 4070 SUPER, 2026-12-13; D3D12 fails to build its swap chain
+#   there, so Vulkan is forced). `capture` always runs there, and so does `bench` on the hosts where
+#   the developer works (below): nothing ever shows on their screen. On the other hosts (pc197) the
+#   bench still goes through a scheduled task (schtasks /IT) in the logged-on session, where a Godot
+#   window shows while it runs.
 # - Audio always goes to the Dummy driver.
 # - Only one user of the Windows PC at a time: a lock file guards sync, tests and bench.
 # - The PC must not fall asleep in the middle of our work, and must sleep normally otherwise:
@@ -23,8 +30,9 @@
 #   * every command also renews a lease (30 min by default, `awake` for more) kept by a small
 #     hidden process on the PC, which drops the request when the lease runs out or on `release`.
 #   Anything run with plain `ssh` should start with `tools/windows_pc.sh awake`.
-# - Hosts where the developer is logged in and working (WIN_DESKTOP_HOSTS, default n4): `bench`,
-#   which opens a window in the logged-on session, is refused unless WIN_ALLOW_DESKTOP=1.
+# - Hosts where the developer is logged in and working (WIN_DESKTOP_HOSTS, default n4): never a
+#   window in their session. Their own use of the PC loads the GPU too, so bench numbers there are
+#   indicative only.
 set -euo pipefail
 
 HOST="${WINDOWS_PC:-pc197}"
@@ -122,14 +130,12 @@ powercfg /requests | Out-String -Stream | Select-String -Pattern 'SYSTEM' -Conte
 PS
 }
 
-refuse_desktop() {  # $1: what would open a window in the logged-on session
+is_desktop_host() {  # the developer is logged in and working on HOST
 	local h
 	for h in $DESKTOP_HOSTS; do
-		if [[ "${HOST,,}" == "${h,,}" && "${WIN_ALLOW_DESKTOP:-0}" != 1 ]]; then
-			echo "$1 opens a window in the logged-on session of $HOST, where the developer works: refused (WIN_ALLOW_DESKTOP=1 to force)" >&2
-			exit 1
-		fi
+		[[ "${HOST,,}" == "${h,,}" ]] && return 0
 	done
+	return 1
 }
 
 cmd_sync() {
@@ -214,6 +220,17 @@ cmd_bench() {
 	local presets=("$@")
 	[[ ${#presets[@]} -gt 0 ]] || presets=(low high)
 	local list="${presets[*]}"
+	if is_desktop_host; then
+		# Session 0: no window anywhere, and the command simply waits for the bench.
+		run_ps <<EOF
+foreach (\$p in '$list'.Split(' ')) {
+  & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --resolution 320x180 --disable-vsync --quit-after 100000 res://tests/bench/battle_01_bench.tscn -- --graphics \$p *> "$LOGS\bench_\$p.log"
+  "== \$p (session 0; the developer may be using this PC: indicative numbers)"
+  Select-String -Path "$LOGS\bench_\$p.log" -Pattern 'Using Device|BENCH|^ERROR' | ForEach-Object { \$_.Line }
+}
+EOF
+		return
+	fi
 	run_ps <<EOF
 \$ProgressPreference = 'SilentlyContinue'
 \$lines = @('@echo off')
@@ -234,13 +251,38 @@ EOF
 	done
 }
 
+cmd_capture() {
+	local scene="${1:?usage: capture <res://scene.tscn> <out_dir> [frames] [fps] [godot args...]}"
+	local out="${2:?usage: capture <res://scene.tscn> <out_dir> [frames] [fps] [godot args...]}"
+	local frames="${3:-60}" fps="${4:-30}"
+	shift $(( $# < 4 ? $# : 4 ))
+	# Extra Godot arguments are pasted as they are into the PowerShell command line: no spaces inside one.
+	local extra="$*"
+	mkdir -p "$out"
+	run_ps <<EOF
+\$dir = '$LOGS\capture'
+Remove-Item -Recurse -Force \$dir, '$LOGS\capture.tar' -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force \$dir | Out-Null
+& '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --write-movie "\$dir\frame.png" --fixed-fps $fps --quit-after $frames '$scene' $extra *> '$LOGS\capture.log'
+"capture: exit " + \$LASTEXITCODE + ", " + (Get-ChildItem \$dir -Filter 'frame*.png' | Measure-Object).Count + " frames"
+Select-String -Path '$LOGS\capture.log' -Pattern 'Using Device|SCRIPT ERROR|^ERROR' | Select-Object -First 20 | ForEach-Object { \$_.Line }
+Set-Location \$dir
+tar.exe -cf '$LOGS\capture.tar' frame*.png
+EOF
+	scp -q -o BatchMode=yes "$HOST:/${LOGS//\\//}/capture.tar" "$out/capture.tar"
+	tar -xf "$out/capture.tar" -C "$out"
+	rm -f "$out/capture.tar"
+	echo "$(find "$out" -maxdepth 1 -name 'frame*.png' | wc -l) frames in $out"
+}
+
 case "${1:-}" in
 	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_sync "$@" ;;
 	tests) exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests ;;
-	bench) shift; refuse_desktop bench; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_bench "$@" ;;
+	bench) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_bench "$@" ;;
+	capture) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_capture "$@" ;;
 	ps) keep_awake 30 >/dev/null; run_ps <"${2:?script.ps1}" ;;
 	awake) keep_awake "${2:-30}" ;;
 	release) cmd_release ;;
 	status) cmd_status ;;
-	*) sed -n '2,12p' "$0"; exit 1 ;;
+	*) sed -n '2,15p' "$0"; exit 1 ;;
 esac
