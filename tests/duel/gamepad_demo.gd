@@ -14,11 +14,16 @@ func _ready() -> void:
 	duel = DUEL_SCENE.instantiate() as DuelGreybox
 	duel.ai_difficulty = 0
 	add_child(duel)
+	# A long fight for the video: the pilot is a stand-in for a player, not a good one.
+	for pair: Array in [[duel.player, 600.0], [duel.dummy, 400.0]]:
+		var unit := pair[0] as Unit
+		unit.health.max_value = pair[1]
+		unit.health.value = pair[1]
+		unit.health_changed.emit(unit.health.value, unit.health.max_value)
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
 	var overlay := GamepadOverlay.new()
-	overlay.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	overlay.position = Vector2(1280.0 - GamepadOverlay.PANEL_SIZE.x - 16.0, 720.0 - GamepadOverlay.PANEL_SIZE.y - 16.0)
 	layer.add_child(overlay)
 	var caption := Label.new()

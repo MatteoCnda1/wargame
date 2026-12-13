@@ -36,16 +36,14 @@ func _draw() -> void:
 	_bumper(Vector2(130.0, 14.0), "LB", JOY_BUTTON_LEFT_SHOULDER)
 	_bumper(Vector2(PANEL_SIZE.x - 130.0 - 36.0, 14.0), "RB", JOY_BUTTON_RIGHT_SHOULDER)
 	# Sticks.
-	_stick(Vector2(82.0, 100.0), "L", JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_BUTTON_LEFT_STICK)
-	_stick(Vector2(236.0, 150.0), "R", JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_BUTTON_RIGHT_STICK)
+	_stick(Vector2(82.0, 100.0), "L", "move", JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_BUTTON_LEFT_STICK)
+	_stick(Vector2(236.0, 140.0), "R", "camera", JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_BUTTON_RIGHT_STICK)
 	# Face buttons: Y top, X left, B right, A bottom.
 	var centre := Vector2(312.0, 92.0)
 	_face(centre + Vector2(0.0, -26.0), "Y", JOY_BUTTON_Y)
 	_face(centre + Vector2(-26.0, 0.0), "X", JOY_BUTTON_X)
 	_face(centre + Vector2(26.0, 0.0), "B", JOY_BUTTON_B)
 	_face(centre + Vector2(0.0, 26.0), "A", JOY_BUTTON_A)
-	_text(Vector2(30.0, 202.0), "move", 12)
-	_text(Vector2(190.0, 202.0), "camera", 12)
 
 
 func _trigger(at: Vector2, label: String, value: float) -> void:
@@ -64,7 +62,7 @@ func _bumper(at: Vector2, label: String, button: int) -> void:
 	_text(at + Vector2(7.0, 13.0), label, 12, Color.BLACK if on else Color.WHITE)
 
 
-func _stick(centre: Vector2, label: String, axis_x: int, axis_y: int, click: int) -> void:
+func _stick(centre: Vector2, label: String, role: String, axis_x: int, axis_y: int, click: int) -> void:
 	var radius := 40.0
 	var raw := Vector2(float(axes.get(axis_x, 0.0)), float(axes.get(axis_y, 0.0)))
 	var clicked := bool(buttons.get(click, false))
@@ -75,7 +73,7 @@ func _stick(centre: Vector2, label: String, axis_x: int, axis_y: int, click: int
 	draw_arc(centre, radius * dead, 0.0, TAU, 24, Color(0.9, 0.4, 0.4, 0.6), 1.0)
 	draw_line(centre, centre + raw * radius, Color(LIT, 0.8), 2.0)
 	draw_circle(centre + raw * radius, 8.0, LIT if raw.length() > dead or clicked else Color(0.7, 0.7, 0.75))
-	_text(centre + Vector2(-radius, radius + 16.0), "%s (%.2f, %.2f)%s" % [label, raw.x, raw.y, "  click" if clicked else ""], 12)
+	_text(centre + Vector2(-radius, radius + 16.0), "%s %s (%.2f, %.2f)%s" % [label, role, raw.x, raw.y, "  click" if clicked else ""], 12)
 
 
 func _face(at: Vector2, label: String, button: int) -> void:
