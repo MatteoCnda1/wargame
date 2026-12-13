@@ -42,11 +42,11 @@ func _tough() -> UnitStats:
 
 
 ## A fresh corner of the world: the units of the previous scenario are freed, nothing flies, nothing is stuck.
-func _begin() -> Vector3:
+func _begin(fixed_lane: int = -1) -> Vector3:
 	_lane += 1
 	_unlisten()
 	ProjectileSystem.reset()
-	return Vector3(-2000.0 + 60.0 * _lane, 0.0, 0.0)
+	return Vector3(-2000.0 + 60.0 * (_lane if fixed_lane < 0 else fixed_lane), 0.0, 0.0)
 
 
 func _ranged_unit(origin: Vector3, yaw: float, unit_id: int, controller: UnitController, army: int, slot: int, stats: UnitStats = null) -> Unit:
@@ -463,6 +463,81 @@ func test_a_shot_to_the_head_hurts_more_than_one_to_the_leg() -> bool:
 	var torso := DamageModel.compute_projectile(arrow, 50.0, rules, null, Unit.Zone.TORSO).damage
 	var legs := DamageModel.compute_projectile(arrow, 50.0, rules, null, Unit.Zone.LEGS).damage
 	check(head > torso and torso > legs, "head %.1f > torso %.1f > legs %.1f" % [head, torso, legs])
+	return true
+
+
+# --- Determinism -------------------------------------------------------------------------------------------
+
+## Three archers shoot at two men (one behind a raised shield) in a crossfire; returns every impact and every hit.
+## `reverse`: the units are created and ticked in the opposite order. `bare_shooters`: the archers have no visual at all.
+func _volley(reverse: bool, bare_shooters: bool) -> Array:
+	var origin := _begin(0)
+	var specs: Array = []
+	var aims: Array[Vector3] = [Vector3(-1.0, 0.0, -28.0), Vector3(2.0, 0.0, -29.0)]
+	for i: int in 3:
+		var from := Vector3(3.0 * (i - 1), 0.0, 0.0)
+		var to := aims[i % 2]
+		var yaw := atan2(-(to.x - from.x), -(to.z - from.z))
+		var script := ScriptedController.new().look(0, yaw, -0.0136).attack(2 + 7 * i, 100 + 5 * i).attack(130 + 3 * i, 100)
+		specs.append(["archer", 10 + i, origin + from, 0.0, 0, script])
+	specs.append(["guard", 900, origin + aims[0], PI, 1, ScriptedController.new().look(0, PI).block(0, true)])
+	specs.append(["target", 901, origin + aims[1], PI, 1, DummyController.new()])
+	if reverse:
+		specs.reverse()
+	var units: Array[Unit] = []
+	for spec: Array in specs:
+		var unit: Unit
+		if spec[0] == "archer" and bare_shooters:
+			unit = _spawn_bare(spec[2], spec[3], spec[1], spec[5], spec[4])
+			unit.equipment.slot = Unit.WeaponSlot.BOW
+			unit.ranged.reset()
+		elif spec[0] == "archer":
+			unit = _ranged_unit(spec[2], spec[3], spec[1], spec[5], spec[4], Unit.WeaponSlot.BOW)
+		else:
+			unit = fx.spawn(spec[2], spec[3], spec[1], spec[5], spec[4], _tough())
+		units.append(unit)
+	var log: Array = []
+	_collect(log)
+	var started := CombatResolver.tick
+	for unit: Unit in units:
+		unit.hit_received.connect(func(info: HitInfo) -> void: log.append(["hit", unit.unit_id, info.tick - started, snappedf(info.damage, 0.0001), info.zone, snappedf(info.impact_speed, 0.001)]))
+		unit.blocked.connect(func(info: HitInfo) -> void: log.append(["blocked", unit.unit_id, info.tick - started, info.shot_uid]))
+	fx.step(units, 340)
+	var stuck: Array = ProjectileSystem.stuck.map(func(item: ProjectileSystem.Stuck) -> Array:
+		return [item.uid, item.host_kind, snappedf(item.position.x, 0.0001), snappedf(item.position.y, 0.0001), snappedf(item.position.z, 0.0001)])
+	log.append(stuck)
+	for unit: Unit in units:
+		unit.free()
+	return log
+
+
+func _spawn_bare(position: Vector3, yaw: float, unit_id: int, controller: UnitController, army: int) -> Unit:
+	var unit := UnitSpawner.UNIT_SCENE.instantiate() as Unit
+	var visual := unit.get_node("Visual")
+	unit.remove_child(visual)
+	visual.free()
+	unit.stats = _tough()
+	unit.unit_id = unit_id
+	unit.army_id = army
+	unit.auto_tick = false
+	unit.position = position
+	unit.rotation.y = yaw
+	fx.root.add_child(unit)
+	unit.set_controller(controller)
+	return unit
+
+
+func test_a_volley_is_the_same_in_any_order_and_without_a_visual_on_the_shooters() -> bool:
+	var reference := _volley(false, false)
+	var impacts := reference.filter(func(entry: Variant) -> bool: return entry is Array and entry.size() == 9)
+	var hits := reference.filter(func(entry: Variant) -> bool: return entry is Array and not entry.is_empty() and entry[0] is String and entry[0] == "hit")
+	var blocks := reference.filter(func(entry: Variant) -> bool: return entry is Array and not entry.is_empty() and entry[0] is String and entry[0] == "blocked")
+	check(impacts.size() >= 4, "the volley lands (%d impacts)" % impacts.size())
+	check(not hits.is_empty() and not blocks.is_empty(), "wounds (%d) and a guard (%d)" % [hits.size(), blocks.size()])
+	check_eq(_volley(false, false), reference, "the same twice")
+	check_eq(_volley(true, false), reference, "created and ticked in the opposite order")
+	check_eq(_volley(false, true), reference, "archers without any visual")
+	check_eq(_volley(true, true), reference, "opposite order and no visual")
 	return true
 
 
