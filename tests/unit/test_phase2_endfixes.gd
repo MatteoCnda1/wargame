@@ -333,6 +333,17 @@ func test_a_damaged_flat_command_is_refused() -> bool:
 	wrong = good.duplicate()
 	wrong[0] = 1.5
 	check(UnitCommand.from_array(wrong) == null, "a fractional number where the tick goes")
+	for huge: float in [1.0e300, 1.0e19, 9.1e15, -1.0e300, INF, NAN]:
+		wrong = good.duplicate()
+		wrong[0] = huge
+		check(UnitCommand.from_array(wrong) == null, "a tick of %s is not a number an int can hold" % huge)
+		wrong = good.duplicate()
+		wrong[1] = huge
+		check(UnitCommand.from_array(wrong) == null, "nor is a unit id of %s" % huge)
+	wrong = good.duplicate()
+	wrong[0] = 9007199254740992.0
+	var largest := UnitCommand.from_array(wrong)
+	check(largest != null and largest.tick == 9007199254740992, "2^53, the last whole number a float counts exactly, is kept")
 	var wild := good.duplicate()
 	wild[2] = 40.0
 	wild[3] = 30.0
@@ -460,6 +471,64 @@ func test_the_player_controller_follows_the_unit_after_a_respawn() -> bool:
 	return true
 
 
+## A unit without a Visual node (a server has no use for one): it must tick, take a blow, die and come back.
+func test_a_unit_without_a_visual_ticks_dies_and_respawns() -> bool:
+	var origin := _origin()
+	var scene := load("res://game/units/unit.tscn") as PackedScene
+	var made: Array[Unit] = []
+	for index: int in 2:
+		var unit := scene.instantiate() as Unit
+		var visual := unit.get_node("Visual")
+		unit.remove_child(visual)
+		visual.free()
+		unit.unit_id = 2400 + index
+		unit.army_id = index
+		unit.auto_tick = false
+		unit.stats = _stats(10.0)
+		unit.position = origin + Vector3(0.0, 0.0, -1.0 * float(index))
+		unit.rotation.y = PI * float(index)
+		fx.root.add_child(unit)
+		made.append(unit)
+	var attacker := made[0]
+	var victim := made[1]
+	check(attacker.visual == null, "(the unit has no visual)")
+	check_eq(attacker.setup_errors.size(), 1, "the missing Visual is the one setup error")
+	attacker.set_controller(ScriptedController.new().attack(2).attack(28).move(60, Vector2(0.0, 1.0)).attack(90))
+	fx.step(made, 150) # swings, walks, with nothing to draw and no blade to trace
+	check(attacker.sim_tick == 150 and attacker.combo_index >= 0, "150 ticks ran without a visual")
+	check_eq(attacker.get_socket(&"head"), null, "no socket")
+	check(attacker.weapon_trace_points().is_empty(), "no blade to trace")
+	check_eq(attacker.seen().round_index, CombatResolver.tick - 1, "other units can still read it (snapshot)")
+	var info := victim.combat.receive_hit(attacker, TORSO, victim.global_position + Vector3.UP, Vector3.BACK, HEAVY, 0, attacker.equipment.weapon)
+	check(info != null and info.lethal, "a blow received kills it")
+	fx.step(made, 120) # the corpse falls and settles
+	check(victim.is_dead and victim.is_settled, "dead and settled without a visual")
+	victim.respawn(Transform3D(Basis(Vector3.UP, 0.3), origin + Vector3(2.0, 0.0, 0.0)))
+	check(not victim.is_dead and victim.health_value > 0.0, "and it comes back")
+	fx.step(made, 30)
+	check(victim.sim_tick > 120, "and ticks again")
+	for unit: Unit in made:
+		unit.free()
+	return true
+
+
+func test_a_new_game_makes_every_unit_unticked_again() -> bool:
+	var origin := _origin()
+	var unit := fx.spawn(origin, 0.0, 2500)
+	var units: Array[Unit] = [unit]
+	fx.step(units, 6)
+	check_eq(unit.seen().round_index, CombatResolver.tick - 1, "it has ticked: the snapshot is the end of the last round")
+	CombatResolver.new_game()
+	unit.global_position = origin + Vector3(3.0, 0.0, 0.0) # moved between two games
+	check_eq(unit.seen().position, unit.global_position, "after new_game() it is read live again, not from the old game's snapshot")
+	check_eq(unit.seen().round_index, -1, "as it stood before the first round of the new game")
+	fx.step(units, 1)
+	unit.global_position = origin + Vector3(6.0, 0.0, 0.0)
+	check_eq(unit.seen().position, origin + Vector3(3.0, 0.0, 0.0), "once it has ticked it is the published state that is read")
+	unit.free()
+	return true
+
+
 func test_the_collision_layer_constant_is_the_one_of_the_unit_scenes() -> bool:
 	for path: String in ["res://game/units/unit.tscn", "res://game/units/unit_greybox.tscn"]:
 		var scene := load(path) as PackedScene
@@ -508,6 +577,76 @@ func test_a_blade_does_not_cut_through_a_wall() -> bool:
 	check_eq(through_wall, 0, "with a 0.2 m wall between the two fighters, not one blow lands")
 	var beside := await _swings_across(Vector3(0.2, 3.0, 0.2), Vector3(2.0, 0.0, 0.0))
 	check(beside >= 2, "a pillar two metres to the side does not matter (%d)" % beside)
+	return true
+
+
+func _slab(top_centre: Vector3, tilt: float, size: Vector3, layer: int) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = layer
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.basis = Basis(Vector3.RIGHT, tilt)
+	body.position = top_centre
+	fx.root.add_child(body)
+	return body
+
+
+## The first blow of a fighter against a target 1.3 m away, from where the ray of the scenery is cast.
+func test_ground_that_grazes_the_impact_point_is_not_a_wall() -> bool:
+	var origin := _origin()
+	var fighter := fx.spawn(origin, 0.0, 2600, ScriptedController.new().attack(2), 0, _stats(1.0e9))
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 2601, null, 1, _stats(1.0e9))
+	var landed: Array[HitInfo] = []
+	fighter.hit_landed.connect(func(info: HitInfo) -> void: landed.append(info))
+	var units: Array[Unit] = [fighter, target]
+	fx.step(units, 60)
+	check(not landed.is_empty(), "(the first blow lands)")
+	var point: Vector3 = landed[0].point
+	var space := fighter.get_world_3d().direct_space_state
+	check(not fighter.combat._scenery_between(space, point), "(nothing in the way)")
+	# A target on a slope: the ground rises to its legs and its surface passes 1.5 cm over the impact point.
+	var ramp := _slab(point, deg_to_rad(15.0), Vector3(2.0, 0.04, 2.0), 1)
+	ramp.position = point + ramp.basis.y * (0.015 - 0.02)
+	await tree.physics_frame
+	await tree.physics_frame
+	space = fighter.get_world_3d().direct_space_state
+	check(not fighter.combat._scenery_between(space, point), "ground 1.5 cm above the impact point does not stop a blow to the legs")
+	ramp.position = point + ramp.basis.y * (0.12 - 0.02)
+	await tree.physics_frame
+	await tree.physics_frame
+	space = fighter.get_world_3d().direct_space_state
+	check(fighter.combat._scenery_between(space, point), "but ground 12 cm above it does")
+	ramp.free()
+	fighter.free()
+	target.free()
+	return true
+
+
+func test_equipment_lying_on_the_ground_never_stops_a_blow() -> bool:
+	var origin := _origin()
+	var profile_gear := load("res://game/data/visual/dropped_gear.tres") as DroppedGearProfile
+	var fighter := fx.spawn(origin, 0.0, 2700, ScriptedController.new().attack(2).attack(28).attack(54), 0, _stats(1.0e9))
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 2701, null, 1, _stats(1.0e9))
+	# A shield as tall as a wall, standing between them, frozen where it is (nothing falls in this test).
+	var piece := DroppedGear.drop_shield(fx.root, Transform3D(Basis.IDENTITY, origin + Vector3(0.0, 1.5, -0.65)), Vector3.ZERO, Vector3.ZERO, profile_gear, Vector2(4.0, 3.0))
+	piece.freeze = true
+	await tree.physics_frame
+	await tree.physics_frame
+	check_eq(piece.collision_layer & rules.scenery_mask, 0, "the gear layer is not one the scenery ray looks at")
+	var space := fighter.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(origin + Vector3(0.0, 1.5, 1.0), origin + Vector3(0.0, 1.5, -2.0), DroppedGear.LAYER_GEAR)
+	check(not space.intersect_ray(query).is_empty(), "(the piece is really there: a ray on its own layer finds it)")
+	var landed: Array[HitInfo] = []
+	fighter.hit_landed.connect(func(info: HitInfo) -> void: landed.append(info))
+	var units: Array[Unit] = [fighter, target]
+	fx.step(units, 100)
+	check(landed.size() >= 2, "blows land through a shield lying between the two (%d)" % landed.size())
+	piece.free()
+	fighter.free()
+	target.free()
 	return true
 
 
@@ -582,6 +721,31 @@ func test_the_shield_of_the_first_person_view_is_drawn_over_the_world() -> bool:
 	var back: Array[BaseMaterial3D] = surfaces.call(mine)
 	check(back.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "back in third person: depth tested again")
 	check_eq(back, third, "...with the very same shared materials as before")
+	# Going back to first person finds the copies made the first time instead of duplicating again.
+	(mine.visual as UnitVisual).set_first_person(true)
+	var again: Array[BaseMaterial3D] = surfaces.call(mine)
+	check_eq(again, first, "the overdrawn materials are made once per unit and found again")
+	(mine.visual as UnitVisual).set_first_person(true)
+	check_eq(surfaces.call(mine), first, "(and a second call in a row changes nothing)")
+	check(first.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED), "the shield ignores the lights: its tint no longer depends on where the sun is")
+	check(others.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED), "(another unit's shield is lit)")
+	# The sword is drawn after the shield: the shield never hides the blade.
+	var sword_parts: Array[BaseMaterial3D] = []
+	for node: Node in (mine.visual as UnitVisual)._sword.find_children("*", "MeshInstance3D", true, false):
+		sword_parts.append((node as MeshInstance3D).get_active_material(0) as BaseMaterial3D)
+	check_eq(sword_parts.size(), 4, "(the sword has four parts)")
+	var last_shield: int = by_name["Rim"]
+	check(sword_parts.all(func(m: BaseMaterial3D) -> bool: return m.no_depth_test and m.render_priority > last_shield), "the sword is drawn over the world, after the whole shield")
+	var priorities: Dictionary = {}
+	for m: BaseMaterial3D in sword_parts:
+		priorities[m.render_priority] = true
+	check_eq(priorities.size(), 4, "each part of the sword has its own place in the order, even where two share a material")
+	(mine.visual as UnitVisual).set_first_person(false)
+	var sword_back: Array[BaseMaterial3D] = []
+	for node: Node in (mine.visual as UnitVisual)._sword.find_children("*", "MeshInstance3D", true, false):
+		sword_back.append((node as MeshInstance3D).get_active_material(0) as BaseMaterial3D)
+	check(sword_back.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "third person: the sword is depth tested again")
+	(mine.visual as UnitVisual).set_first_person(true)
 	var tuning := (mine.visual as UnitVisual).tuning
 	check(tuning.own_shield_overdraw, "the shipped tuning turns it on")
 	mine.free()

@@ -97,6 +97,8 @@ var _land_until: int = 0
 var _twist_value: float = 0.0
 var _lean: Vector2 = Vector2.ZERO
 var _first_person: bool = false
+## Shield and sword materials of the player drawn over the world: [material shown, draw order] -> its overdrawn copy.
+var _overdraw_cache: Dictionary = {}
 var _head_stale: bool = true
 
 # Unit inputs of the current evaluation, read once per tick.
@@ -414,34 +416,58 @@ func _apply_proximity_fade() -> void:
 	ProximityFade.apply(_weapon_socket, gear.x, gear.y)
 	ProximityFade.apply(_shield_socket, gear.x, gear.y)
 	if _first_person and tuning.own_shield_overdraw:
-		_overdraw_own_shield()
+		_overdraw_own_gear()
 
 
-## The shield of the player drawn over the world (no depth test, late in the draw order), so that nothing
-## of the opponent shows through its face or in front of it. Each surface gets a material of its own (the
-## shared ones stay depth tested for everyone else); `set_first_person(false)` puts the shared ones back.
-func _overdraw_own_shield() -> void:
-	# Without a depth test the draw order is all there is: the player looks at the back of the shield (its
+## The shield and the sword of the player drawn over the world (no depth test, late in the draw order),
+## so that nothing of the opponent shows through the shield or in front of it, and the blade is never
+## hidden by the shield. Each surface gets a material of its own (the shared ones stay depth tested for
+## everyone else); `set_first_person(false)` puts the shared ones back.
+func _overdraw_own_gear() -> void:
+	# Without a depth test the draw order is all there is. The player looks at the back of the shield (its
 	# front, +Z of the model, faces away), so what lies furthest along +Z (boss, then face) is drawn first
 	# and the rim, which sits behind the face, last.
+	var used: Dictionary = {}
+	var order: int = tuning.own_shield_render_priority
+	order = _overdraw_parts(_shield_node, func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.position.z > b.position.z,
+			order, tuning.own_shield_unshaded, used)
+	# The sword is drawn after the shield: from behind, the blade is furthest along +Y, the pommel nearest.
+	_overdraw_parts(_sword, func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.position.y > b.position.y,
+			order, false, used)
+	_overdraw_cache = used # what is no longer shown is let go
+
+
+## Gives the surfaces of `gear` an overdrawn copy, `first_priority` for the first part, one more each.
+## `unshaded`: the copy ignores the lights (see UnitVisualTuning.own_shield_unshaded). Returns the next free priority.
+func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshaded: bool, used: Dictionary) -> int:
 	var parts: Array[MeshInstance3D] = []
-	for node: Node in _shield_node.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in gear.find_children("*", "MeshInstance3D", true, false):
 		if (node as MeshInstance3D).mesh != null:
 			parts.append(node as MeshInstance3D)
-	parts.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.position.z > b.position.z)
-	var order: int = 0
+	parts.sort_custom(before)
+	var order: int = first_priority
 	for mesh_instance: MeshInstance3D in parts:
 		for surface: int in mesh_instance.mesh.get_surface_count():
 			var shown := mesh_instance.get_active_material(surface) as BaseMaterial3D
 			if shown == null:
 				continue
-			var own := shown.duplicate() as BaseMaterial3D
-			own.no_depth_test = true
-			own.render_priority = clampi(tuning.own_shield_render_priority + order, -128, 127)
-			# Whatever is applied next starts again from the material this one was made from.
-			own.set_meta(ProximityFade.SOURCE_META, ProximityFade.original_of(shown))
+			# The material shown (a shared, already faded copy) has one overdrawn copy per unit and draw
+			# order, made once: the next call (a camera switch, a new army) finds it again.
+			var key: Array = [shown, order]
+			var own := _overdraw_cache.get(key) as BaseMaterial3D
+			if own == null:
+				own = shown.duplicate() as BaseMaterial3D
+				own.no_depth_test = true
+				own.render_priority = clampi(order, -128, 127)
+				if unshaded:
+					own.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					own.albedo_color = own.albedo_color * Color(tuning.own_shield_brightness, tuning.own_shield_brightness, tuning.own_shield_brightness, 1.0)
+				# Whatever is applied next starts again from the material this one was made from.
+				own.set_meta(ProximityFade.SOURCE_META, ProximityFade.original_of(shown))
+			used[key] = own
 			mesh_instance.set_surface_override_material(surface, own)
 			order += 1
+	return order
 
 
 func _apply_head_scale() -> void:

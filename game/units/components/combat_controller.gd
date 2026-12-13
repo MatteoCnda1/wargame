@@ -463,8 +463,12 @@ func _sweep() -> void:
 func _scenery_between(space: PhysicsDirectSpaceState3D, point: Vector3) -> bool:
 	if rules.scenery_mask == 0:
 		return false
-	_scenery_query.from = unit.global_position + Vector3.UP * rules.scenery_ray_height
-	_scenery_query.to = point
+	var from := unit.global_position + Vector3.UP * rules.scenery_ray_height
+	var back := from - point
+	var length := back.length()
+	_scenery_query.from = from
+	# Stops a little before the point (DamageRules.scenery_ray_margin); a point closer than that is not blocked.
+	_scenery_query.to = point + back * (minf(rules.scenery_ray_margin, length) / length) if length > 0.0001 else point
 	_scenery_query.collision_mask = rules.scenery_mask
 	return not space.intersect_ray(_scenery_query).is_empty()
 

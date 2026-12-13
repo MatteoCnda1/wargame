@@ -8,6 +8,8 @@ extends RefCounted
 
 ## Number of fields of the flat form (`to_array()` / `from_array()`) and their types, in order.
 const FIELD_COUNT: int = 16
+## The largest whole number a float holds exactly (2^53).
+const MAX_EXACT_INT: float = 9007199254740992.0
 const _FIELD_TYPES: Array[int] = [TYPE_INT, TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL, TYPE_BOOL,
 		TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]
 
@@ -68,6 +70,12 @@ func to_array() -> Array:
 		attack_pressed, attack_released, block, dodge, dodge_direction.x, dodge_direction.y]
 
 
+## A float that is a whole number an int holds without loss (2^53 at most: beyond that a float no longer
+## counts every integer, and converting 1e300 to an int is undefined).
+static func _is_whole_number(value: float) -> bool:
+	return is_finite(value) and absf(value) <= MAX_EXACT_INT and floorf(value) == value
+
+
 ## The command a `to_array()` came from (the same fields, in the same order). Null when `data` is not
 ## such an array: wrong size or wrong types, as a damaged replay or a hostile packet would send.
 static func from_array(data: Array) -> UnitCommand:
@@ -80,7 +88,7 @@ static func from_array(data: Array) -> UnitCommand:
 			continue
 		# JSON has one number type: Godot reads every number back as a float, and a 1.0 may be written 1.
 		var number_ok: bool = (expected == TYPE_FLOAT and found == TYPE_INT) \
-				or (expected == TYPE_INT and found == TYPE_FLOAT and is_finite(data[index]) and floorf(data[index]) == data[index])
+				or (expected == TYPE_INT and found == TYPE_FLOAT and _is_whole_number(data[index]))
 		if not number_ok:
 			return null
 	var cmd := UnitCommand.new()

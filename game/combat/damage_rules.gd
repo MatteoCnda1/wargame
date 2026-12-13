@@ -26,6 +26,9 @@ extends Resource
 ## the impact point, against these physics layers (1 world, 2 vegetation).
 @export_flags_3d_physics var scenery_mask: int = 3
 @export_range(0.0, 3.0) var scenery_ray_height: float = 1.3
+## The ray stops this far (metres) before the impact point: ground that rises to the target's legs, or the
+## surface of a wall the target leans against, must not count as standing between the two.
+@export_range(0.0, 0.3) var scenery_ray_margin: float = 0.05
 
 
 func zone_multiplier(zone: int) -> float:

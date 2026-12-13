@@ -160,5 +160,5 @@ func _look_angles() -> Vector2:
 
 
 func _set_first_person(first: bool) -> void:
-	if target != null and is_instance_valid(target) and target.visual.has_method("set_first_person"):
+	if target != null and is_instance_valid(target) and target.visual != null and target.visual.has_method("set_first_person"):
 		target.visual.call("set_first_person", first)

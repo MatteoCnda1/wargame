@@ -395,8 +395,9 @@ func test_body_falls_after_the_death_cry() -> bool:
 	unit.combat.kill()
 	check(_roles().has(set.death), "the death cry starts at once")
 	check(not _roles().has(set.fall_role(UnitSoundSet.Covering.PLATE)), "the body has not hit the ground yet")
-	await tree.create_timer(0.2).timeout
-	check(_roles().has(set.fall_role(UnitSoundSet.Covering.PLATE)), "then the plate body falls")
+	var fall_role := set.fall_role(UnitSoundSet.Covering.PLATE)
+	await wait_until(func() -> bool: return _roles().has(fall_role))
+	check(_roles().has(fall_role), "then the plate body falls")
 	return true
 
 
@@ -467,8 +468,9 @@ func test_breath_repeats_while_exhausted() -> bool:
 	var set := _sound_set(unit)
 	set.breath_interval = 0.1
 	unit.exhausted.emit()
-	await tree.create_timer(0.45).timeout
-	var breaths := _roles().filter(func(r: SoundRole) -> bool: return r == set.breath).size()
+	var count_breaths := func() -> int: return _roles().filter(func(r: SoundRole) -> bool: return r == set.breath).size()
+	await wait_until(func() -> bool: return count_breaths.call() >= 3)
+	var breaths: int = count_breaths.call()
 	check(breaths >= 3, "the breath repeats at its interval (got %d)" % breaths)
 	unit.stamina_changed.emit(90.0, 100.0)
 	return true
@@ -579,6 +581,20 @@ func test_a_full_pool_steals_the_least_important_sound() -> bool:
 	return true
 
 
+## Runs the hub's `_process` by hand with a fixed step, `seconds` of game time in all, and returns the deepest
+## duck level seen. The engine's own frames would use their real delta (a millisecond on a fast headless run,
+## a fraction of a second on a loaded machine): the duck follows time, so a test that waits for frames does
+## not measure the same thing twice. Called with no `await` in between, nothing else moves the hub meanwhile.
+func _run_duck(seconds: float) -> float:
+	var deepest: float = 0.0
+	var step: float = 1.0 / 60.0
+	hub.set_process(false)
+	for i: int in int(ceil(seconds / step)):
+		hub._process(step)
+		deepest = minf(deepest, hub.duck_level_db())
+	return deepest
+
+
 func test_a_strong_hit_ducks_the_ambience_and_releases() -> bool:
 	_reset()
 	var attacker := _unit()
@@ -586,28 +602,24 @@ func test_a_strong_hit_ducks_the_ambience_and_releases() -> bool:
 	var ambient := AudioServer.get_bus_index(&"Ambient")
 	var amplify := AudioServer.get_bus_effect(ambient, 0) as AudioEffectAmplify
 	var info := _hit(target, Unit.Zone.TORSO, 0, Unit.AttackKind.HEAVY)
+	hub.set_process(false)
 	attacker.hit_landed.emit(info)
-	await tree.process_frame
-	await tree.process_frame
-	check(hub.duck_level_db() < -1.0 and amplify.volume_db < -1.0, "the ambience is ducked")
-	check(hub.duck_level_db() >= hub.budget.duck_db_heavy - 0.01, "not deeper than the budget allows")
-	await tree.create_timer(1.6).timeout
+	var deepest := _run_duck(0.2) # the attack takes (6 dB / 80 dB/s) 75 ms, the hold lasts 250 ms
+	check(deepest < -1.0 and amplify.volume_db < -1.0, "the ambience is ducked (%.2f dB)" % deepest)
+	check(deepest >= hub.budget.duck_db_heavy - 0.01, "not deeper than the budget allows")
+	_run_duck(hub.budget.duck_hold + hub.budget.duck_release + 0.5)
 	check_eq(amplify.volume_db, 0.0, "released afterwards")
+	check_eq(hub.duck_level_db(), 0.0, "(the hub is back at rest)")
 	# A hit far from the listener does not duck.
 	hub.listener_override = ORIGIN + Vector3(300.0, 0.0, 0.0)
 	attacker.hit_landed.emit(info)
-	# The hub moves the duck in _process, which runs after process_frame: two frames show what it did.
-	await tree.process_frame
-	await tree.process_frame
-	check_eq(hub.duck_level_db(), 0.0, "a far hit leaves the ambience alone")
+	check_eq(_run_duck(0.5), 0.0, "a far hit leaves the ambience alone")
 	check_eq(amplify.volume_db, 0.0, "and so does the bus")
 	# The same hit near the listener ducks (so the check above could fail).
 	hub.listener_override = ORIGIN
 	attacker.hit_landed.emit(info)
-	await tree.process_frame
-	await tree.process_frame
-	check(hub.duck_level_db() < -1.0, "the same hit, close, does duck")
-	await tree.create_timer(1.6).timeout
+	check(_run_duck(0.2) < -1.0, "the same hit, close, does duck")
+	_run_duck(hub.budget.duck_hold + hub.budget.duck_release + 0.5)
 	hub.listener_override = ORIGIN
 	return true
 
@@ -874,9 +886,10 @@ func test_placement_and_levels_come_from_the_sound_set() -> bool:
 	plays.clear()
 	set.body_fall_delay = 0.05
 	unit.combat.kill()
-	await tree.create_timer(0.2).timeout
+	var mail_fall := set.fall_role(UnitSoundSet.Covering.MAIL)
+	check(await wait_until(func() -> bool: return _roles().has(mail_fall)), "the mail body falls")
 	for play: Dictionary in plays:
-		if play["role"] == set.fall_role(UnitSoundSet.Covering.MAIL):
+		if play["role"] == mail_fall:
 			check(is_equal_approx(play["position"].y - base.y, 0.7), "the fallen body at its height")
 	return true
 

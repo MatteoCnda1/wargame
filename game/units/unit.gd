@@ -69,6 +69,8 @@ var _idle_command: UnitCommand = UnitCommand.new()
 var _snap_now: UnitSnapshot = UnitSnapshot.new()
 var _snap_before: UnitSnapshot = UnitSnapshot.new()
 var _snap_ticked: bool = false
+## The game (CombatResolver.game_epoch) in which `_snap_ticked` was set: a new game makes every unit "not ticked yet" again.
+var _snap_epoch: int = 0
 
 @onready var locomotion: UnitLocomotion = $Locomotion
 @onready var health: UnitHealth = $Health
@@ -94,7 +96,7 @@ func _ready() -> void:
 	stamina.setup(self)
 	combat.setup(self)
 	hitboxes.setup(self)
-	if visual.has_method("bind_unit"):
+	if visual != null and visual.has_method("bind_unit"):
 		visual.call("bind_unit", self)
 	hitboxes.collect()
 	for child: Node in get_children():
@@ -189,8 +191,9 @@ var stamina_value: float:
 func simulate_tick() -> void:
 	var started_usec := Time.get_ticks_usec() if profiling else 0
 	CombatResolver.begin_unit_tick(self)
-	if not _snap_ticked:
+	if not _has_ticked():
 		_snap_ticked = true
+		_snap_epoch = CombatResolver.game_epoch
 		_snap_now.take(self, CombatResolver.tick - 1) # as it was before its first tick
 	if combat.state == CombatState.DEAD:
 		_tick_dead()
@@ -203,7 +206,7 @@ func simulate_tick() -> void:
 		combat.tick(cmd)
 		locomotion.tick(cmd)
 		stamina.tick()
-		if visual.has_method("advance_pose"):
+		if visual != null and visual.has_method("advance_pose"):
 			visual.call("advance_pose")
 		combat.capture_blade()
 	_publish_snapshot()
@@ -219,12 +222,17 @@ func simulate_tick() -> void:
 ## one tick fresher because of the processing order (docs/TECH.md 5.3). A unit that has not ticked yet is
 ## read live (nothing changes it before its first tick).
 func seen() -> UnitSnapshot:
-	if not _snap_ticked:
+	if not _has_ticked():
 		_snap_before.take(self, CombatResolver.tick - 1)
 		return _snap_before
 	if _snap_now.round_index < CombatResolver.tick:
 		return _snap_now
 	return _snap_before
+
+
+## Whether this unit has ticked in the current game (`CombatResolver.new_game()` starts a new one).
+func _has_ticked() -> bool:
+	return _snap_ticked and _snap_epoch == CombatResolver.game_epoch
 
 
 ## Publishes the state of this tick. The first publication of a round pushes the previous one back.
@@ -243,7 +251,7 @@ func _publish_snapshot() -> void:
 func _tick_dead() -> void:
 	_dead_ticks += 1
 	locomotion.tick(_idle_command)
-	if visual.has_method("advance_pose"):
+	if visual != null and visual.has_method("advance_pose"):
 		visual.call("advance_pose")
 	if _dead_ticks >= stats.corpse_settle_ticks and is_on_floor() and velocity.length_squared() < 0.0001:
 		is_settled = true
@@ -329,7 +337,7 @@ func respawn(at: Transform3D) -> void:
 	hitboxes.set_enabled(true)
 	if controller != null:
 		controller.on_respawn(self)
-	if visual.has_method("reset_visual"):
+	if visual != null and visual.has_method("reset_visual"):
 		visual.call("reset_visual")
 
 

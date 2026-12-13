@@ -150,3 +150,10 @@ extends Resource
 @export var own_shield_overdraw: bool = true
 ## Draw order of the overdrawn shield (boss, face, rim in that order, one more each): above everything else.
 @export var own_shield_render_priority: int = 100
+## The overdrawn shield ignores the lights. The player sees its back, which the sun and the shadow of the
+## player's own body light or leave dark depending on where he looks: the disc went from brown to almost
+## black from one second to the next. Unshaded, its tint is the same in every direction.
+@export var own_shield_unshaded: bool = true
+## Multiplies the colour of the unshaded shield (an unshaded surface does not get the ambient and sun light
+## that made the lit one lighter).
+@export_range(0.5, 3.0, 0.05) var own_shield_brightness: float = 1.4
