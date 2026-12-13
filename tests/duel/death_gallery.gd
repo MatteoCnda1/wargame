@@ -32,7 +32,7 @@ const SCENARIOS: Array[Dictionary] = [
 	{"title": "Head blow, from the left", "from": LEFT, "heavy": false, "zone": 0},
 	{"title": "Legs blow, from the front", "from": FRONT, "heavy": false, "zone": 3},
 	{"title": "Legs blow, from the right", "from": RIGHT, "heavy": false, "zone": 3},
-	{"title": "Running when the blow lands (from the front)", "from": FRONT, "heavy": false, "victim": "running"},
+	{"title": "Running when the blow lands (from the front)", "from": Vector2(0.0, -9.0), "heavy": false, "victim": "running"},
 	{"title": "Running when the blow lands (from behind)", "from": BACK, "heavy": false, "victim": "running"},
 	{"title": "Killed in the middle of its own swing", "from": FRONT, "heavy": true, "victim": "swinging"},
 	{"title": "Parry, guard broken, then the killing blow", "from": FRONT, "heavy": true, "victim": "guard"},
@@ -92,12 +92,26 @@ func _stage(slot: int) -> void:
 
 
 func _describe(scenario: Dictionary) -> String:
-	var side := "front"
-	for key: String in SIDE_NAMES:
-		if SIDE_NAMES[key] == scenario["from"]:
-			side = key
+	var from: Vector2 = scenario["from"]
+	var side := "front" if from.y < 0.0 else "back"
+	if absf(from.x) > absf(from.y):
+		side = "left" if from.x < 0.0 else "right"
 	var zones := ["head", "torso", "arms", "legs"]
 	return "blow from the %s, %s, %s" % [side, zones[scenario.get("zone", 1)], "heavy" if scenario["heavy"] else "light"]
+
+
+## What the visual itself recorded about the blow (the real direction, zone and force), when it records it.
+func _described_by_the_visual(victim: Unit) -> String:
+	if victim.visual == null or not victim.visual.has_method("death_facts"):
+		return ""
+	var facts: Variant = victim.visual.call("death_facts")
+	if facts == null:
+		return ""
+	if not facts.has_blow:
+		return "no blow"
+	var sides := {1: "front", 2: "back", 3: "left", 4: "right"} # DeathRule.Sector
+	var zones := ["head", "torso", "arms", "legs"]
+	return "blow from the %s, %s, %s%s" % [sides.get(facts.sector, "?"), zones[facts.zone], "heavy" if facts.heavy else "light", ", running" if facts.moving else ""]
 
 
 func _physics_process(delta: float) -> void:
@@ -111,8 +125,11 @@ func _physics_process(delta: float) -> void:
 	var line := "%d / %d   %s" % [slot + 1, _slots.size(), scenario["title"]]
 	if _tag != "":
 		line = "%s   %s" % [_tag, scenario["title"]]
-	if scenario.get("victim", "") != "kill":
-		line += "\n" + _describe(scenario)
+	var described := _described_by_the_visual(victim) if victim.is_dead else ""
+	if described == "" and scenario.get("victim", "") != "kill":
+		described = _describe(scenario)
+	if described != "":
+		line += "\n" + described
 	if victim.is_dead and victim.visual != null and victim.visual.has_method("death_variant"):
 		var variant: Variant = victim.visual.call("death_variant")
 		if variant != null:
