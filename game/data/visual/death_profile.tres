@@ -167,7 +167,7 @@ impact_share = 0.6
 [sub_resource type="Resource" id="Resource_ul2ti"]
 script = ExtResource("3_nyyfp")
 id = &"head_left"
-label = "Head blow (falls left)"
+label = "Head blow, from the left"
 clip = &"death_head"
 ragdoll_at = 0.2
 push_scale = 0.8
@@ -176,7 +176,7 @@ impact_share = 0.4
 [sub_resource type="Resource" id="Resource_j5j1p"]
 script = ExtResource("3_nyyfp")
 id = &"head_right"
-label = "Head blow (falls right)"
+label = "Head blow, from the right"
 clip = &"death_head_m"
 ragdoll_at = 0.2
 push_scale = 0.8
@@ -185,23 +185,21 @@ impact_share = 0.4
 [sub_resource type="Resource" id="Resource_rr5xe"]
 script = ExtResource("3_nyyfp")
 id = &"legs_left"
-label = "Legs blow (falls left)"
+label = "Legs blow, from the left"
 clip = &"death_legs"
-ragdoll_at = 0.45
-push_scale = 0.8
+push_scale = 2.2
 
 [sub_resource type="Resource" id="Resource_ixxk5"]
 script = ExtResource("3_nyyfp")
 id = &"legs_right"
-label = "Legs blow (falls right)"
+label = "Legs blow, from the right"
 clip = &"death_legs_m"
-ragdoll_at = 0.45
-push_scale = 0.8
+push_scale = 2.2
 
 [sub_resource type="Resource" id="Resource_mlbnj"]
 script = ExtResource("3_nyyfp")
 id = &"run_left"
-label = "Running (tumbles left)"
+label = "Running (clip A)"
 clip = &"death_run"
 ragdoll_at = 0.55
 impact_share = 0.4
@@ -209,7 +207,7 @@ impact_share = 0.4
 [sub_resource type="Resource" id="Resource_rxkyk"]
 script = ExtResource("3_nyyfp")
 id = &"run_right"
-label = "Running (tumbles right)"
+label = "Running (clip B, mirrored)"
 clip = &"death_run_m"
 ragdoll_at = 0.55
 impact_share = 0.4

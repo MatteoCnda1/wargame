@@ -36,10 +36,9 @@ extends Resource
 @export var heavy_damage: float = 60.0
 ## Horizontal speed (m/s) from which the victim counts as running.
 @export var run_speed: float = 3.0
-## A victim in the active phase of its own swing is lunging forward: it dies like a runner.
-@export var lunge_counts_as_moving: bool = true
 
 var _by_id: Dictionary = {}
+var _emergency: DeathVariant
 
 
 ## The variant with this id, or null.
@@ -53,7 +52,7 @@ func variant(id: StringName) -> DeathVariant:
 
 ## Clips the variants play, without duplicates, in the order of the variants.
 func clips() -> PackedStringArray:
-	var names := PackedStringArray()
+	var names := PackedStringArray([String(fallback_variant().clip)])
 	for v: DeathVariant in variants:
 		if not names.has(String(v.clip)):
 			names.append(String(v.clip))
@@ -109,7 +108,7 @@ func varied_push(push: Vector3, seed_value: int) -> Vector3:
 
 
 func is_heavy(damage: float, attack_kind: int) -> bool:
-	return attack_kind == 1 or damage >= heavy_damage
+	return attack_kind == Unit.AttackKind.HEAVY or damage >= heavy_damage
 
 
 ## The variant for these facts (the first rule that holds, then the seeded pick among its variants).
@@ -123,7 +122,26 @@ func choose(facts: DeathFacts) -> DeathVariant:
 			var found: DeathVariant = variant(picked)
 			if found != null:
 				return found
-	return variant(fallback)
+	return fallback_variant()
+
+
+## The variant for a death no rule covers: the one `fallback` names, or, when the profile does not hold
+## it, a plain collapse built here (a badly filled profile must not make the first death crash).
+func fallback_variant() -> DeathVariant:
+	var found: DeathVariant = variant(fallback)
+	if found != null:
+		return found
+	if _emergency == null:
+		_emergency = DeathVariant.new()
+		_emergency.id = &"emergency_collapse"
+		_emergency.label = "Collapse (profile has no fallback)"
+	return _emergency
+
+
+## True when everything the visual needs is in the profile: the fallback variant and a clip for each
+## variant (the clips themselves are checked against the library by `UnitVisual`).
+func is_complete() -> bool:
+	return variant(fallback) != null and not variants.is_empty()
 
 
 func _holds(rule: DeathRule, facts: DeathFacts) -> bool:

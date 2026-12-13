@@ -238,23 +238,33 @@ func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO) -> Dictio
 		visual.tuning.ragdoll_freeze_after = 1.0 # the default 6 s would need a very long test
 		attackers.append(fx.spawn(origin + offset, 0.0, 900 + _spot, null, 1, _stats(1000.0), false))
 	await fx.run_ticks(3)
+	var starts: Array[Vector3] = []
+	for victim: Unit in victims:
+		starts.append(_hips_world(victim.visual as UnitVisual))
 	for i: int in count:
 		var victim := victims[i]
 		var attacker := attackers[i]
 		victim.combat.receive_hit(attacker, zone, victim.global_position + Vector3.UP * 1.2, (victim.global_position - attacker.global_position).normalized(), kind, 0, attacker.equipment.weapon)
 	await fx.run_ticks(420)
-	var result := {"belly": [], "finite": true, "settled": true, "low": true}
-	for victim: Unit in victims:
+	var result := {"belly": [], "away": [], "finite": true, "settled": true, "low": true}
+	var away_direction := Vector3(-offset.x, 0.0, -offset.z).normalized()
+	for i: int in count:
+		var victim := victims[i]
 		var visual := victim.visual as UnitVisual
+		var moved: Vector3 = _hips_world(visual) - starts[i]
+		result["away"].append(moved.dot(away_direction))
 		result["belly"].append(_belly_y(visual))
-		if OS.get_environment("DEATH_DEBUG") != "":
-			print("DBG hips %.2f spine %.2f chest %.2f head %.2f variant %s" % [_belly_y(visual), _belly_y(visual, "Spine"), _belly_y(visual, "Chest"), _belly_y(visual, "Head"), visual.death_variant().id])
 		result["finite"] = result["finite"] and victim.global_position.is_finite() and is_finite(_belly_y(visual))
 		result["settled"] = result["settled"] and visual.is_corpse_settled()
 	for unit: Unit in victims + attackers:
 		unit.free()
 	await fx.run_ticks(2)
 	return result
+
+
+func _hips_world(visual: UnitVisual) -> Vector3:
+	var skeleton := visual.find_child("GeneralSkeleton", true, false) as Skeleton3D
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin
 
 
 func _share(values: Array, predicate: Callable) -> float:
@@ -285,6 +295,23 @@ func test_a_blow_from_the_back_lays_the_body_on_its_belly() -> bool:
 	return true
 
 
+func test_the_body_falls_away_from_the_attacker() -> bool:
+	# Whatever the variant (the head blow from the left plays the clip "falls left"): the corpse ends up
+	# farther from the attacker than it started, along the line attacker -> victim.
+	var cases: Array = [
+		["front", Vector3(0, 0, -1.2), TORSO, Unit.AttackKind.LIGHT], ["back", Vector3(0, 0, 1.2), TORSO, Unit.AttackKind.LIGHT],
+		["left", Vector3(-1.2, 0, 0), TORSO, Unit.AttackKind.LIGHT], ["right", Vector3(1.2, 0, 0), TORSO, Unit.AttackKind.LIGHT],
+		["head from the left", Vector3(-1.2, 0, 0), HEAD, Unit.AttackKind.LIGHT], ["head from the right", Vector3(1.2, 0, 0), HEAD, Unit.AttackKind.LIGHT],
+		["legs from the left", Vector3(-1.2, 0, 0), LEGS, Unit.AttackKind.LIGHT], ["legs from the right", Vector3(1.2, 0, 0), LEGS, Unit.AttackKind.LIGHT],
+		["heavy left", Vector3(-1.2, 0, 0), TORSO, Unit.AttackKind.HEAVY], ["heavy right", Vector3(1.2, 0, 0), TORSO, Unit.AttackKind.HEAVY],
+	]
+	for row: Array in cases:
+		var result: Dictionary = await _batch(row[1], row[3], 6, row[2])
+		var share: float = _share(result["away"], func(d: float) -> bool: return d > 0.1)
+		check(share >= 0.8, "%s: %.0f%% of the bodies end up farther from the attacker (%s)" % [row[0], share * 100.0, _fmt(result["away"])])
+	return true
+
+
 func test_blows_from_the_sides_finish_without_nan() -> bool:
 	for offset: Vector3 in [Vector3(-1.2, 0, 0), Vector3(1.2, 0, 0)]:
 		var result: Dictionary = await _batch(offset, Unit.AttackKind.LIGHT, 6)
@@ -302,3 +329,123 @@ func _fmt(values: Array) -> String:
 	for value: float in values:
 		parts.append("%.1f" % value)
 	return ",".join(parts)
+
+
+# --- Robustness: badly filled profile, second blow, capped push, what counts as running -----------------
+
+func test_a_profile_without_its_fallback_still_gives_a_death() -> bool:
+	var broken := DeathProfile.new()
+	broken.fallback = &"nothing_of_that_name"
+	check(not broken.is_complete(), "an empty profile is reported as incomplete")
+	var variant := broken.choose(_facts(Sector.FRONT))
+	check(variant != null, "the choice never returns null")
+	check_eq(variant.clip, &"death_collapse", "...it is a plain collapse")
+	check(broken.clips().has("death_collapse"), "...whose clip is in the list the animation tree is built from")
+	var half := load("res://game/data/visual/death_profile.tres").duplicate() as DeathProfile
+	half.fallback = &"nothing_of_that_name"
+	check(half.choose(DeathFacts.new()) != null, "a profile with a wrong fallback name does not crash a death without a blow")
+	check(profile.is_complete(), "the profile of the game is complete")
+	return true
+
+
+func test_a_second_blow_after_died_does_not_change_the_push() -> bool:
+	var pair: Array = await _die(Vector3(0, 0, -1.2), TORSO, Unit.AttackKind.LIGHT)
+	var victim: Unit = pair[0]
+	var visual := victim.visual as UnitVisual
+	var chosen: Vector3 = visual.death_impulse()
+	check(chosen.length() > 0.0, "the fatal blow chose a push")
+	var again := HitInfo.new()
+	again.attacker = pair[1]
+	again.target = victim
+	again.direction = Vector3(1, 0, 0)
+	victim.hit_received.emit(again) # a corpse struck again, from another side
+	check_eq(visual.death_impulse(), chosen, "a blow after `died` leaves the push alone")
+	(pair[1] as Unit).free()
+	victim.free()
+	return true
+
+
+## Kills one victim per ragdoll bone with a heavy blow from the side landing on that bone, and returns what
+## the bodies were doing right when the ragdoll started: {bone: [impact speed, fastest body]}.
+func _heavy_blow_on_each_bone(cap: float) -> Dictionary:
+	var victims: Dictionary = {}
+	var record: Dictionary = {}
+	var bones: Array[StringName] = []
+	for body: RagdollBodyData in (load("res://game/data/visual/ragdoll_humanoid.tres") as RagdollProfile).bodies:
+		bones.append(body.bone)
+	var attackers: Array[Unit] = []
+	for bone: StringName in bones:
+		var origin := _origin()
+		var victim := fx.spawn(origin, 0.0, 1000 + _spot, null, 0, _stats(10.0), false)
+		var attacker := fx.spawn(origin + Vector3(1.2, 0, 0), DemoStage.yaw_towards(origin + Vector3(1.2, 0, 0), origin), 1100 + _spot, null, 1, _stats(1000.0), false)
+		var visual := victim.visual as UnitVisual
+		visual.tuning = visual.tuning.duplicate()
+		visual.tuning.death_impact_max_speed = cap
+		victims[bone] = victim
+		attackers.append(attacker)
+		record[bone] = [0.0, 0.0]
+		visual.ragdoll_started.connect(func() -> void:
+			var fastest: float = 0.0
+			for body: PhysicalBone3D in visual.ragdoll_bodies():
+				fastest = maxf(fastest, PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY).length())
+			record[bone] = [visual.impact_speed(), fastest])
+	await fx.run_ticks(3)
+	for i: int in bones.size():
+		var victim: Unit = victims[bones[i]]
+		var visual := victim.visual as UnitVisual
+		var skeleton := visual.find_child("GeneralSkeleton", true, false) as Skeleton3D
+		var at: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(String(bones[i]))).origin
+		victim.combat.receive_hit(attackers[i], TORSO, at, Vector3(-1, 0, 0), Unit.AttackKind.HEAVY, 0, attackers[i].equipment.weapon)
+	await fx.run_ticks(70)
+	for unit: Unit in attackers:
+		unit.free()
+	for bone: StringName in victims:
+		(victims[bone] as Unit).free()
+	await fx.run_ticks(2)
+	return record
+
+
+func test_the_push_on_the_bone_that_was_hit_is_capped() -> bool:
+	var tuning := load("res://game/data/visual/unit_visual_tuning.tres") as UnitVisualTuning
+	var cap: float = tuning.death_impact_max_speed
+	var loose: Dictionary = await _heavy_blow_on_each_bone(1000.0)
+	var capped: Dictionary = await _heavy_blow_on_each_bone(cap)
+	var loosest: float = 0.0
+	var fastest_capped: float = 0.0
+	for bone: StringName in capped:
+		check((capped[bone][0] as float) <= cap + 0.001, "%s: the push changes its speed by at most %.1f m/s (%.2f)" % [bone, cap, capped[bone][0]])
+		loosest = maxf(loosest, loose[bone][0])
+		fastest_capped = maxf(fastest_capped, capped[bone][1])
+		check((capped[bone][1] as float) < tuning.death_inherit_max_speed + cap + 2.0, "%s: no body is flung (%.1f m/s)" % [bone, capped[bone][1]])
+	check(loosest > cap * 1.5, "without the cap a light bone is flung (%.1f m/s): the test does exercise the cap" % loosest)
+	check(fastest_capped < 14.0, "with the cap no body goes over 14 m/s right after the push (%.1f)" % fastest_capped)
+	return true
+
+
+func test_only_the_speed_on_the_ground_makes_a_victim_run() -> bool:
+	# Standing still in the middle of its own swing: the blow decides, not the swing.
+	var origin := _origin()
+	var swinging := fx.spawn(origin, 0.0, 1300, ScriptedController.new().attack(5), 0, _stats(10.0), false)
+	var attacker := fx.spawn(origin + Vector3(0, 0, -1.2), 0.0, 1301, null, 1, _stats(1000.0), false)
+	await fx.run_ticks(14)
+	check(swinging.combat_state == Unit.CombatState.WINDUP or swinging.combat_state == Unit.CombatState.ACTIVE, "the victim is in the middle of its swing")
+	swinging.combat.receive_hit(attacker, TORSO, origin + Vector3.UP * 1.2, Vector3(0, 0, 1), Unit.AttackKind.LIGHT, 0, attacker.equipment.weapon)
+	await fx.run_ticks(2)
+	var visual := swinging.visual as UnitVisual
+	check(not visual.death_facts().moving, "a fighter at a standstill is not running")
+	check(not String(visual.death_variant().id).begins_with("run_"), "...it does not tumble like a runner (%s)" % visual.death_variant().id)
+	attacker.free()
+	swinging.free()
+	# A runner is.
+	origin = _origin()
+	var runner := fx.spawn(origin, 0.0, 1302, ScriptedController.new().move(0, Vector2(0.0, 1.0)).run(0, true), 0, _stats(10.0), false)
+	var slayer := fx.spawn(origin + Vector3(0, 0, -30), 0.0, 1303, null, 1, _stats(1000.0), false)
+	await fx.run_ticks(50)
+	runner.combat.receive_hit(slayer, TORSO, runner.global_position + Vector3.UP * 1.2, Vector3(0, 0, 1), Unit.AttackKind.LIGHT, 0, slayer.equipment.weapon)
+	await fx.run_ticks(2)
+	var runner_visual := runner.visual as UnitVisual
+	check(runner_visual.death_facts().moving, "a runner is running")
+	check(String(runner_visual.death_variant().id).begins_with("run_"), "...and keeps its momentum (%s)" % runner_visual.death_variant().id)
+	slayer.free()
+	runner.free()
+	return true

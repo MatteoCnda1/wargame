@@ -20,12 +20,12 @@ const VARIANTS: Array = [
 	[&"heavy_back", "Heavy blow, back", &"death_heavy_back", 0.55, 1.5, 0.6, 1.0],
 	[&"heavy_left", "Heavy blow, left", &"death_from_left", 0.25, 1.6, 0.6, 1.0],
 	[&"heavy_right", "Heavy blow, right", &"death_from_right", 0.25, 1.6, 0.6, 1.0],
-	[&"head_left", "Head blow (falls left)", &"death_head", 0.20, 0.8, 0.4, 1.0],
-	[&"head_right", "Head blow (falls right)", &"death_head_m", 0.20, 0.8, 0.4, 1.0],
-	[&"legs_left", "Legs blow (falls left)", &"death_legs", 0.45, 0.8, 0.5, 1.0],
-	[&"legs_right", "Legs blow (falls right)", &"death_legs_m", 0.45, 0.8, 0.5, 1.0],
-	[&"run_left", "Running (tumbles left)", &"death_run", 0.55, 1.0, 0.4, 1.0],
-	[&"run_right", "Running (tumbles right)", &"death_run_m", 0.55, 1.0, 0.4, 1.0],
+	[&"head_left", "Head blow, from the left", &"death_head", 0.20, 0.8, 0.4, 1.0],
+	[&"head_right", "Head blow, from the right", &"death_head_m", 0.20, 0.8, 0.4, 1.0],
+	[&"legs_left", "Legs blow, from the left", &"death_legs", 0.40, 2.2, 0.5, 1.0],
+	[&"legs_right", "Legs blow, from the right", &"death_legs_m", 0.40, 2.2, 0.5, 1.0],
+	[&"run_left", "Running (clip A)", &"death_run", 0.55, 1.0, 0.4, 1.0],
+	[&"run_right", "Running (clip B, mirrored)", &"death_run_m", 0.55, 1.0, 0.4, 1.0],
 ]
 
 # [zone, sector, blow, heavy, moving, [ids]] - the first rule that holds wins.

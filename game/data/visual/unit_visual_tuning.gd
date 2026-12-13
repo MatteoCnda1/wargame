@@ -81,6 +81,11 @@ extends Resource
 ## Cap of the speed (m/s) and of the spin (rad/s) a body takes over from the death clip when physics starts.
 @export var death_inherit_max_speed: float = 7.0
 @export var death_inherit_max_spin: float = 14.0
+## The push of a lethal blow on the bone that was hit never changes its speed by more than this (m/s) nor
+## spins it faster than `death_impact_max_spin` (rad/s): a light forearm or a foot hit by a heavy blow
+## would otherwise be flung. What the cap holds back is shared by the whole body.
+@export var death_impact_max_speed: float = 6.0
+@export var death_impact_max_spin: float = 20.0
 ## A ragdoll started without a death variant (`start_ragdoll()` called by hand): share of the impulse applied
 ## at shoulder height (topples the torso the way the blow went) and its height (m).
 @export var ragdoll_chest_push_share: float = 0.2

@@ -15,7 +15,7 @@ enum Condition { ANY, YES, NO }
 @export var blow: Condition = Condition.ANY
 ## A heavy attack, or a blow whose damage reaches `DeathProfile.heavy_damage`.
 @export var heavy: Condition = Condition.ANY
-## The victim was running, or lunging with a swing, when the blow landed.
+## The victim was running when the blow landed.
 @export var moving: Condition = Condition.ANY
 ## Ids of the DeathVariants this rule may play.
 @export var variants: Array[StringName] = []
