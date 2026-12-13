@@ -157,7 +157,7 @@ func _load_weapon(weapon_id: String) -> Node3D:
 
 ## Pose of display of a weapon (rotation of the model so that it stands or lies as it would on a rack).
 func _display_basis(weapon_id: String) -> Basis:
-	if weapon_id == "crossbow" or weapon_id == "cranequin":
+	if weapon_id == "crossbow" or weapon_id == "cranequin" or weapon_id.begins_with("arrow_") and weapon_id != "arrow_bag" or weapon_id == "bolt":
 		return Basis(Vector3.RIGHT, deg_to_rad(-90.0))
 	return Basis.IDENTITY
 
@@ -295,51 +295,46 @@ func _move_dolly() -> void:
 
 
 func _setup_bow() -> void:
-	var rest := _place("longbow", Vector3(-0.75, 0, 0))
-	var drawn := _place("longbow", Vector3(0.75, 0, 0))
-	(drawn.get_child(0) as WeaponModel).set_blend(&"drawn_71cm", 1.0)
-	# The arrow of the drawn bow: nock at the drawn string, tip forward on the grip's arrow rest.
+	var rest := _place("longbow", Vector3(-0.8, 0, 0))
+	var drawn := _place("longbow", Vector3(0.8, 0, 0))
 	var bow := drawn.get_child(0) as WeaponModel
+	bow.set_blend(&"drawn_71cm", 1.0)
+	# The arrow of the drawn bow: its nock on the drawn string, pointing at the arrow rest on the hand (the arrow flies along its +Z).
 	var arrow := _load_weapon("arrow_bodkin")
 	drawn.add_child(arrow)
-	var nock: Marker3D = bow.marker(&"StringCentreDrawn")
+	var nock: Marker3D = bow.marker(&"NockingPointDrawn")
 	var rest_point: Marker3D = bow.marker(&"ArrowRest")
-	if nock != null and rest_point != null:
-		var direction: Vector3 = (rest_point.position - nock.position).normalized()
-		arrow.basis = Basis.looking_at(-direction, Vector3.UP).rotated(direction, 0.0)
-		arrow.basis = Basis(Quaternion(Vector3.FORWARD * -1.0, direction))
-		arrow.position = bow.position + bow.basis * nock.position
-		arrow.basis = bow.basis * arrow.basis
-	var box: AABB = _world_bounds(drawn)
-	var centre: Vector3 = Vector3(0.0, 1.0, 0.0)
-	_views.append(_orbit(centre, 5.2, 90.0, 4.0, 30.0))
-	_views.append(_orbit(centre, 5.2, 55.0, 12.0, 30.0))
-	_views.append(_orbit(centre, 5.2, -35.0, 10.0, 30.0))
-	var grip_at: Vector3 = Vector3(0.75, 1.0, 0.0)
-	_views.append(_orbit(grip_at + Vector3(0, 0.1, -0.2), 1.3, 135.0, 10.0, 30.0))
-	if box.size.y < 0.0:
-		return
+	var direction: Vector3 = (rest_point.global_position - nock.global_position).normalized()
+	arrow.global_transform = Transform3D(Basis.looking_at(-direction, Vector3.UP), nock.global_position)
+	var centre: Vector3 = Vector3(0.0, bow.global_position.y + 0.95, 0.0)
+	_views.append(_orbit(centre, 5.4, 90.0, 3.0, 30.0))
+	_views.append(_orbit(centre, 5.4, 55.0, 10.0, 30.0))
+	_views.append(_orbit(centre, 5.4, -40.0, 8.0, 30.0))
+	var grip_at: Vector3 = (bow.marker(&"Grip") as Marker3D).global_position
+	_views.append(_orbit(grip_at + Vector3(0.0, 0.0, -0.35), 1.7, 135.0, 12.0, 30.0))
+	rest.name = "BowRest"
 
 
 func _setup_crossbow() -> void:
 	var relaxed := _place("crossbow", Vector3(-0.55, 0, 0))
 	var spanned := _place("crossbow", Vector3(0.55, 0, 0))
+	var lift: float = 0.9
 	for holder: Node3D in [relaxed, spanned]:
-		holder.get_child(0).basis = Basis.IDENTITY
+		holder.get_child(0).basis = Basis.IDENTITY  # lying, shooting along +Z (the display pose stands it on its butt)
 		var box: AABB = _bounds(holder.get_child(0) as Node3D)
-		holder.get_child(0).position = -Vector3(box.get_center().x, box.position.y - 0.9, box.get_center().z)
-	(spanned.get_child(0) as WeaponModel).set_blend(&"string_spanned", 1.0)
+		holder.get_child(0).position = -Vector3(box.get_center().x, box.position.y - lift, box.get_center().z)
+	var model := spanned.get_child(0) as WeaponModel
+	model.set_blend(&"string_spanned", 1.0)
 	var bolt := _load_weapon("bolt")
 	spanned.add_child(bolt)
-	var model := spanned.get_child(0) as WeaponModel
 	var rest_marker: Marker3D = model.marker(&"BoltRest")
-	if rest_marker != null:
-		bolt.position = model.position + rest_marker.position
-	var centre := Vector3(0, 0.95, 0.0)
-	_views.append(_orbit(centre, 3.2, 90.0, 6.0, 30.0))
-	_views.append(_orbit(centre, 3.4, 90.0, 80.0, 30.0))
-	_views.append(_orbit(centre, 3.2, 40.0, 25.0, 30.0))
-	_views.append(_orbit(centre + Vector3(0.55, -0.05, 0.12), 1.1, 140.0, 25.0, 30.0))
+	bolt.global_transform = Transform3D(model.global_basis, rest_marker.global_position + model.global_basis * Vector3(0, 0.0052, 0))
+	var centre := Vector3(0, lift, 0.0)
+	_views.append(_orbit(centre, 3.4, 180.0, 22.0, 30.0))
+	_views.append(_orbit(centre, 3.2, 180.0, 82.0, 30.0))
+	_views.append(_orbit(centre, 3.2, 35.0, 24.0, 30.0))
+	var nut_at: Vector3 = (model.marker(&"Nut") as Marker3D).global_position
+	_views.append(_orbit(nut_at + Vector3(0.0, 0.0, 0.05), 0.9, 150.0, 28.0, 30.0))
 
 
 func _setup_shields() -> void:

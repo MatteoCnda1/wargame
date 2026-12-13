@@ -147,11 +147,13 @@ Décidé avec le développeur le 13/12/2026 : on avance avant la phase 3 ce qui 
 Les personnages réalistes complets restent après le bench de la phase 3.
 
 1. **Armes réalistes du XIVe–XVe siècle**, modélisées par script dans Blender (`tools/blender/`, rejouable) aux dimensions historiques, avec des textures PBR CC0 (bois, acier, cuir) :
-   - **V1** : épée à une main, bouclier, arc long, arbalète, flèches, carreaux et carquois ;
-   - **pavois** (grand bouclier posé de l'arbalétrier) ;
-   - **V2, modèles seuls** (le combat avec ces armes reste en V2) : épée longue, masse, hache, lance, hallebarde.
+   - [x] **V1** : épée à une main, bouclier, arc long, arbalète (et son cranequin), flèches (bodkin, à barbelures), carreau et sac à flèches ;
+   - [x] **pavois** (grand bouclier posé de l'arbalétrier) ;
+   - [x] **V2, modèles seuls** (le combat avec ces armes reste en V2) : épée longue, masse, hache, lance, hallebarde.
 
-   Le bouclier est fait en deux formes, écu et rondache : le développeur choisit sur les rendus, et la forme de collision suit ce choix. Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md`.
+   Fait le 13/12/2026 (étape 1, [ASSET_PIPELINE.md §3.7](ASSET_PIPELINE.md#37-armes-modélisées-par-script-phase-2b)) : 16 modèles, tests `tests/unit/test_phase2b_weapons.gd`, rendus dans `scratchpad/reports/2026-12-13/armes_realistes/`. **Reste** : le choix du développeur entre écu et rondache, puis l'étape 2.
+
+   Le bouclier est fait en deux formes, écu et rondache : le développeur choisit sur les rendus, et la forme de collision suit ce choix. Pour chaque arme : 3 niveaux de détail, forme de collision et point de prise en main. Couleurs d'armée et blason en paramètres de matériau. Une ligne par asset dans `assets/LICENSES.md` (faits).
 2. **Les armes en jeu** : l'épée et le bouclier réalistes remplacent les formes simples sur le mannequin, sans changer le combat (les traces de lame et les formes de collision restent pilotées par la simulation).
 3. **Arc et arbalète en formes simples**, en 1re et 3e personne :
    - **arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées (corps, boucliers, sol, murs) et se récupèrent, munitions limitées ;

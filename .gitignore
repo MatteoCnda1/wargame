@@ -24,3 +24,4 @@ Thumbs.db
 # Only needed to rebuild assets/animations/humanoid_v1.res. Their .import files are written by
 # tools/setup_mannequin_import.gd, so they are not tracked either.
 /assets/animations/source/
+__pycache__/

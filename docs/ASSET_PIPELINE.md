@@ -119,6 +119,75 @@ Cinq modèles CC0 de Poly Haven (`fern_02`, `shrub_02`, `tree_stump_01`, `dry_br
 
 **Piège Terrain3D** : l'instancier ignore la transformation des nœuds `<Nom>LODn` et dessine le maillage à l'origine de l'instance. Le pivot (au sol, centré) et la rotation propre à chaque asset sont donc appliqués aux sommets, et tous les nœuds restent à l'identité (le test `test_low_vegetation_pivot_baked` le vérifie).
 
+### 3.7 Armes modélisées par script (phase 2b)
+
+Seize modèles du XIVe–XVe siècle, **modélisés par script Blender** (aucun asset tiers, aucune génération par IA) : même script, même Blender, même fichier (`.glb` identique à l'octet d'une exécution à l'autre). Les armes ne sont **pas encore en jeu** : l'étape 2 de la phase 2b remplace les formes simples du mannequin.
+
+**Ordre des commandes**, depuis le dossier du projet :
+
+1. `python3 -I tools/fetch_weapon_textures.py scratchpad/raw_assets` : télécharge dix lots PBR **ambientCG (CC0)** en 1K-JPG, avec le SHA-256 de chaque archive imposé dans le script (une archive modifiée est refusée). Sources brutes hors dépôt (`scratchpad/raw_assets/weapons/`).
+2. `python3 -I tools/prepare_weapon_textures.py` : onze matériaux (`<mat>_albedo|normal|orm.jpg`, ORM : R = 1, G = rugosité, B = métal), les bois tournés pour que le fil suive la longueur de la pièce, l'atlas de blasons (huit meubles) et la plume ; écrit les `.import`.
+3. `godot --headless --path . --import`
+4. `tools/build_weapons.sh [id,id]` (sans argument : tout). Il enchaîne : `blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_weapons.py` (géométrie, trois LOD, bake, export `.glb`, vérification des budgets, des dimensions, des repères et des volumes ; code de sortie 1 en cas d'écart), puis l'import, `tools/build_weapon_scenes.gd` (matériaux partagés `assets/models/weapons/materials/*.tres`, une scène `WeaponModel` par arme, plages de visibilité des LOD), puis l'import.
+5. `tests` : `godot --headless --path . --script res://tests/run_tests.gd -- phase2b`.
+6. Rendus : `tools/render_weapon_reports.sh <dossier> [feuilles|ligne|...]` (hors écran, verrou GPU pris à chaque rendu).
+
+**Fichiers** : `tools/blender/wl_lib.py` (boîte à outils : balayage, tour, plaque, bake), `wl_specs.py` (le **catalogue**, lu par les scripts, le constructeur de scènes et les tests, écrit en `assets/models/weapons/weapons_catalog.json`), `wl_swords.py`, `wl_shields.py`, `wl_bow.py`, `wl_crossbow.py`, `wl_ammo.py`, `wl_melee.py`, `wl_polearms.py` ; côté Godot `game/weapons/weapon_model.gd`, `weapon_surface.gdshader`, `shield_paint.gdshader`, `weapon_wear.gdshaderinc` ; `tools/preview/weapon_stage.*` (studio de rendu).
+
+**Conventions** : 1 unité = 1 m ; axe long **+Y** (lame, hampe, arc), avant d'un bouclier et sens de tir (arc, arbalète, projectile) **+Z** ; origine au pommeau (épées, masse, hache), au pied de la hampe (lance, hallebarde), au centre de la poignée (arc), à la noix (arbalète), à l'encoche (projectiles), au centre de la bouche (sac). Chaque scène a : `LOD0..2` (visibilité par distance avec hystérésis, `LOD_DISTANCES` du catalogue), `Collision` (StaticBody3D sans couche ni masque, hulls convexes), des `Marker3D` (`Grip`, `GripOff` pour deux mains, `TraceGuard`/`TraceTip` pour ce qui frappe, `Butt`, `Nut`, `BoltRest`…), les métadonnées `kind`, `version`, `title` et `mass_kg` (masse de l'objet réel, donnée d'équilibrage).
+
+**Usure et matériaux** : trois valeurs cuites **par sommet** (couleur de sommet : R occlusion ambiante, V usure des arêtes convexes, B saleté des creux), lues par `weapon_surface.gdshader` ; les entailles du fil de l'épée sont de la vraie géométrie. Matériaux partagés (un `.tres` par matière, tous les modèles). Couleurs d'armée et blason des écus : **paramètres d'instance** du shader `shield_paint` (`army_color`, `blazon_color`, `blazon_cell`), posés par `WeaponModel.set_army()`, sans copie de matériau, donc batchables.
+
+**Formes de tir** : arc `drawn_71cm` (clé de forme « bandé à 71 cm », corde comprise), arbalète `string_spanned` (« corde armée à la noix »). Les deux états sont construits avec la **même topologie** ; la flexion des branches est résolue pour que la corde garde sa longueur (dichotomie dans le script), pas dessinée à l'œil.
+
+#### Dimensions, sources et doutes
+
+| Modèle | Triangles LOD0 / 1 / 2 | Dimensions du modèle | Plage historique retenue | Masse réelle |
+|---|---|---|---|---|
+| Épée d'armes (Oakeshott XV) | 2 548 / 668 / 250 | 0,961 m, garde 0,20 m | 0,88–1,06 m ; lame 0,78 m (RA IX.1426 : 77,5–78 cm, 1,2–1,27 kg) | 1,2 kg |
+| Épée longue (XVIIIa) | 3 616 / 668 / 250 | 1,14 m | 1,05–1,30 m | 1,5 kg |
+| Écu | 2 908 / 792 / 306 | 0,53 × 0,77 m | 0,45–0,62 × 0,60–0,85 m | 2,6 kg |
+| Rondache | 3 280 / 842 / 318 | ⌀ 0,64 m | 0,50–0,70 m | 2,8 kg |
+| Pavois | 3 106 / 1 252 / 370 | 0,58 × 1,32 m, étai compris 0,47 m de profondeur | Met (Tchéquie, vers 1450) : 1,08 × 0,52 m, 7,6 kg ; Walters (Bohême) : 1,27 × 0,54 m | 8,0 kg |
+| Arc long en if | 2 668 / 824 / 318 | 1,90 m, flèche de corde 16 cm | Mary Rose : 1,84–2,11 m (moyenne 1,98 m) | 1,0 kg |
+| Arbalète à étrier | 2 504 / 1 484 / 906 | 0,72 (arc) × 0,73 m (long.) × 0,20 m | arcs d'acier ; course de la corde ≈ 15 cm | 4,8 kg |
+| Cranequin | 1 368 / 900 / 536 | 0,41 m, manivelle comprise 0,18 m de large | 0,35–0,65 m | 2,2 kg |
+| Flèche bodkin / à barbelures | 484 / 596 | 0,76 m | Mary Rose : 0,61–0,83 m (moyenne 0,76 m) ; fût en frêne | 65 / 62 g |
+| Carreau | 364 | 0,345 m | 0,28–0,45 m | 85 g |
+| Sac à flèches avec dix flèches | 3 460 / 1 168 / 796 | 0,38 m de sac + 0,40 m de flèches hors de la bouche | — (modèle de jeu) | 0,9 kg |
+| Masse à ailettes (sept) | 2 172 / 1 032 / 596 | 0,62 m, tête ⌀ 0,096 m | 0,45–0,75 m | 1,4 kg |
+| Hache à une main (à barbe) | 2 712 / 672 / 320 | 0,68 m, fer 0,19 m | 0,55–0,85 m | 1,3 kg |
+| Lance d'infanterie | 2 494 / 1 088 / 444 | 2,43 m (hampe 2,04 m, fer 0,37 m) | 1,80–2,60 m | 1,8 kg |
+| Hallebarde suisse | 2 902 / 1 320 / 524 | 2,15 m, fer 0,34 m de large | 1,60–2,30 m | 2,6 kg |
+
+Sources : Oakeshott, *Records of the Medieval Sword* (1991) ; Royal Armouries (épées d'armes, boucliers, masses, lances) ; Hildred (dir.), *Weapons of Warre* (2011) et Mary Rose Trust (arcs et flèches) ; Hardy, *The Longbow* ; Strickland et Hardy, *The Great Warbow* (2005) ; Payne-Gallwey, *The Crossbow* (1903) ; Metropolitan Museum et Walters (pavois) ; Jessop (1996) pour les pointes. Les plages sont dans `wl_specs.py` (clé `aabb`) et **vérifiées à chaque construction et par les tests**.
+
+**Doutes** (à relire avec le développeur) :
+- **Arc : tirage.** Hardy estime 150–160 lbf à 30 pouces pour les arcs de la Mary Rose, mais la fourchette publiée va de 65 à 185 lbf et le bois s'est dégradé : la masse et la forme sont fiables, le tirage ne se lit pas sur le modèle. L'allonge de 71 cm correspond aux flèches de 28 pouces ; les flèches de 30 pouces (76 cm) donneraient 76 cm.
+- **Cranequin au XVe siècle.** Les cranequins conservés sont surtout du XVIe siècle (une notice du Met le date de vers 1440, sans certitude) et les arcs d'acier se généralisent à la fin du XVe. Le modèle est donc une arbalète « de la fin du XVe siècle » ; il reste valable pour un jeu qui s'arrête vers 1450–1500, à confirmer.
+- **Course de la corde de l'arbalète.** Le modèle a une course de 15 cm : les sources trouvées donnent des courses courtes (quelques pouces) sans chiffre fiable pour ce type. Un arc d'acier qui demande un cranequin (200 à plus de 400 kg) se contente d'une course de 10 à 15 cm.
+- **Pavois.** Les pièces conservées varient de 0,57 à 1,27 m de haut ; le modèle prend 1,32 m avec l'étai posé pour tirer abrité. Épaisseur et masse sont celles de la pièce du Met.
+- **Typologie de l'épée.** Les sources classent la même pièce (RA IX.1426) en XV ou XVIII : la lame hexagonale effilée du modèle suit le XV, la garde le XVIII.
+
+#### Choix et justifications
+
+- **Arbalète armée au cranequin.** Un arc d'acier de cette force ne s'arme ni à la main ni à la griffe de ceinture : le cranequin (crémaillère et pignon à manivelle) est l'engin de l'arbalète d'infanterie et de chasse, et c'est un modèle séparé (`cranequin`, repère `CranequinMount` sur l'arbalète, crochets `StringHook`), pour l'animation de rechargement de l'étape 3. L'alternative la plus simple, le pied dans l'étrier et la griffe, est possible pour les arcs plus faibles ; l'étrier est modélisé dans les deux cas.
+- **Hache : à une main et à barbe**, qui se prête au combat de duel (le coin inférieur descend pour accrocher bouclier ou jambe) ; **lance d'infanterie** à fer à douille et à languettes (et non la lance de cavalerie) ; **hallebarde suisse** du XVe siècle (fer à lame, bec de corbin et pique, longues languettes).
+- **Bouclier en deux formes** pour que le développeur choisisse sur les rendus (écu ou rondache) ; la forme de collision suit ce choix à l'étape 2. Les entailles de l'épée sont de la géométrie, pas une texture : elles se voient en première personne.
+- **Couleurs d'armée et blason en paramètres d'instance**, pas en matériaux copiés (le `ArmyTint` du jeu ne sait traiter que des `BaseMaterial3D` : voir « Écarts avec les formes simples »).
+- **Usure cuite dans la couleur de sommet** plutôt que dans de grandes textures : trois valeurs par sommet, pas de dépliage unique à maintenir, et le script reste rejouable ; les textures PBR sont tuilées en mètres (1K).
+- **LOD construits, pas décimés** : chaque niveau est refait par le script avec moins de segments, ce qui garde les arêtes dures et les repères.
+
+#### Écarts avec les formes simples (à lire avant l'étape 2)
+
+| Pièce | Forme simple actuelle | Modèle réaliste |
+|---|---|---|
+| Épée | 1,10 m (poignée 0,20, lame 0,90), `TraceGuard` y = 0,20, `TraceTip` y = 1,10 ; `DroppedGear.fit_sword` redimensionne selon `WeaponData.grip_length` (0,2) et `blade_length` (0,9) | 0,961 m (poignée 0,099 + pommeau, garde en y = 0,142, lame 0,823) ; `grip_length` passe à ≈ 0,14 et `blade_length` à ≈ 0,82 dans `arming_sword.tres`, sinon `fit_sword` étire le modèle. Même origine (pommeau) et même axe (lame +Y) : `weapon_offset` et `weapon_rotation` de `UnitVisual` restent valables |
+| Bouclier | disque de 1 m mis à l'échelle de `ShieldData.width`/`height` (rond 0,66 × 0,66), face vers +Z | écu 0,526 × 0,77 m, rondache ⌀ 0,644 m (profondeur 0,08 et 0,15 m avec la bosse). La largeur × hauteur de `UnitSolid` et la couverture de la garde en première personne changent si l'on garde l'écu (0,50 × 0,72 au lieu de 0,66 × 0,66) ; la rondache de 0,644 est au plus près de l'existant. Épaisseur du modèle 0,08 m contre `ShieldStance` 0,06 |
+| Couleur d'armée | `ArmyTint` duplique le `BaseMaterial3D` et mélange l'albédo ; `ProximityFade` suppose un `StandardMaterial3D` | `ShaderMaterial` à paramètres d'instance : adapter `ArmyTint` (appeler `WeaponModel.set_army()`) et `ProximityFade` (le fondu de proximité doit passer par un paramètre d'instance ou un second matériau) |
+| Première personne | le joueur voit le **dos** du bouclier, dessiné sans test de profondeur (`own_shield_overdraw`, matériaux copiés et éclaircis) | le dos du modèle a ses sangles et sa poignée : prévoir le même traitement (matériaux du dos à copier et éclaircir comme aujourd'hui) |
+| Collision | boîtes et capsules calculées | hulls convexes dans `Collision` ; la simulation continue de piloter les traces de lame (`TraceGuard`/`TraceTip` donnent seulement la ligne) |
+
 ## 4. Squelette et animations
 
 - **Un seul squelette humanoïde**, celui de MPFB2. Le **retargeting de Godot** (profil humanoïde à l'import) permet de mélanger des animations venues de sources différentes.
