@@ -29,12 +29,13 @@ func _initialize() -> void:
 		.block(60, true).block(110, false) \
 		.attack(140) \
 		.dodge(230, Vector2(-1.0, 0.0)) \
-		.move(300, Vector2(0.0, 1.0)).stop(360)
+		.move(300, Vector2(0.0, 1.0)).stop(360) \
+		.crouch(400, true).block(470, true).block(520, false).crouch(560, false)
 	var unit := UnitSpawner.spawn(_root, Vector3.ZERO, 0.0, 1, 0, script, 0, false)
 	var visual := unit.visual as UnitVisual
 	if _first_person:
 		visual.set_first_person(true)
-	for i: int in 420:
+	for i: int in 620:
 		unit.simulate_tick()
 		CombatResolver.end_tick()
 		if i % 4 == 0 or unit.combat_state == Unit.CombatState.BLOCK_IMPACT:

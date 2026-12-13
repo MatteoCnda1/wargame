@@ -257,6 +257,7 @@ func _build_sockets() -> void:
 	# Left forearm: the shield on the outside of the arm.
 	_shield_socket = _make_socket(&"shield_l", "LeftLowerArm", Transform3D(Basis.from_euler(tuning.shield_rotation_degrees * PI / 180.0), tuning.shield_offset))
 	_shield_node = SHIELD_SCENE.instantiate()
+	ShieldBack.build(_shield_node)
 	_shield_node.visible = show_shield
 	_shield_node.scale = Vector3(_shield_size.x, _shield_size.y, 1.0)
 	_shield_socket.add_child(_shield_node)
@@ -452,7 +453,7 @@ func _overdraw_own_gear() -> void:
 	var used: Dictionary = {}
 	var order: int = tuning.own_shield_render_priority
 	order = _overdraw_parts(_shield_node, func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.position.z > b.position.z,
-			order, tuning.own_shield_unshaded, used)
+			order, tuning.own_shield_unshaded, used, tuning.own_shield_fill)
 	# The sword is drawn after the shield: from behind, the blade is furthest along +Y, the pommel nearest.
 	_overdraw_parts(_sword, func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.position.y > b.position.y,
 			order, false, used)
@@ -460,8 +461,9 @@ func _overdraw_own_gear() -> void:
 
 
 ## Gives the surfaces of `gear` an overdrawn copy, `first_priority` for the first part, one more each.
-## `unshaded`: the copy ignores the lights (see UnitVisualTuning.own_shield_unshaded). Returns the next free priority.
-func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshaded: bool, used: Dictionary) -> int:
+## `unshaded`: the copy ignores the lights (see UnitVisualTuning.own_shield_unshaded); `fill`: it glows with
+## its own colour by this much (see own_shield_fill). Returns the next free priority.
+func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshaded: bool, used: Dictionary, fill: float = 0.0) -> int:
 	var parts: Array[MeshInstance3D] = []
 	for node: Node in gear.find_children("*", "MeshInstance3D", true, false):
 		if (node as MeshInstance3D).mesh != null:
@@ -484,6 +486,13 @@ func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshad
 				if unshaded:
 					own.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 					own.albedo_color = own.albedo_color * Color(tuning.own_shield_brightness, tuning.own_shield_brightness, tuning.own_shield_brightness, 1.0)
+				elif fill > 0.0:
+					# Lit, but never dark: the part glows with its own colour (and texture), so that the back of the
+					# shield keeps its planks and its straps whichever way the sun and the player's shadow fall.
+					own.emission_enabled = true
+					own.emission = own.albedo_color
+					own.emission_texture = own.albedo_texture
+					own.emission_energy_multiplier = fill
 				# Whatever is applied next starts again from the material this one was made from.
 				own.set_meta(ProximityFade.SOURCE_META, ProximityFade.original_of(shown))
 			used[key] = own

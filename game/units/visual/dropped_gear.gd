@@ -75,6 +75,7 @@ static func drop_sword(parent: Node, socket_transform: Transform3D, grip: float,
 static func drop_shield(parent: Node, shield_transform: Transform3D, velocity: Vector3,
 		angular_velocity: Vector3, gear_profile: DroppedGearProfile, size: Vector2 = Vector2(0.66, 0.66)) -> DroppedGear:
 	var shield: Node3D = SHIELD_SCENE.instantiate() # a disc of 1 m across, scaled to the size of the shield
+	ShieldBack.build(shield)
 	shield.scale = Vector3(size.x, size.y, 1.0)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(size.x, size.y, 0.04)

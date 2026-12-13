@@ -7,8 +7,10 @@ extends Resource
 @export var reactions: Array[HitReaction] = []
 ## The first rule that holds wins.
 @export var rules: Array[HitReactionRule] = []
-## A blow that deals at least this much counts as heavy, whatever the attack.
-@export var heavy_damage: float = 30.0
+## A blow that deals at least this much counts as heavy, whatever the attack. The force of a reaction is
+## mostly the kind of attack (a heavy attack is always heavy); this catches a light blow that hurts as much
+## as a heavy one (a light blow to the head does 60, a heavy one to the torso 66).
+@export var heavy_damage: float = 66.0
 ## A blow comes from the front within this angle (degrees) of the unit's facing, from the back within
 ## `back_half_angle_degrees` of its back, from a side otherwise.
 @export_range(10.0, 80.0) var front_half_angle_degrees: float = 50.0

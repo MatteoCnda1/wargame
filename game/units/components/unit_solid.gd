@@ -76,7 +76,10 @@ func _target() -> Array:
 			where = stance.strike_position
 			yaw = stance.strike_yaw_degrees
 			pitch = stance.strike_pitch_degrees
-	if unit.locomotion.is_crouching:
+	# Crouched, the carried shield goes down with the arm; a raised guard stays at the height of the eyes
+	# (measured on the mannequin: 1.04 -> 0.58 m carried, 1.25 m raised either way).
+	var guarding: bool = unit.combat.state == Unit.CombatState.BLOCKING or unit.combat.state == Unit.CombatState.BLOCK_IMPACT
+	if unit.locomotion.is_crouching and not guarding:
 		where.y -= stance.crouch_drop
 	return [where, yaw, pitch]
 

@@ -38,4 +38,4 @@ extends Resource
 @export var move_per_tick: float = 0.09
 @export var turn_per_tick_degrees: float = 12.0
 ## The shield sinks by this much when its unit crouches.
-@export var crouch_drop: float = 0.35
+@export var crouch_drop: float = 0.46

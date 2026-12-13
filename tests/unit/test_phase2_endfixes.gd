@@ -700,7 +700,8 @@ func test_the_shield_of_the_first_person_view_is_drawn_over_the_world() -> bool:
 			found.append(mesh_instance.get_active_material(0) as BaseMaterial3D)
 		return found
 	var third: Array[BaseMaterial3D] = surfaces.call(mine)
-	check_eq(third.size(), 3, "the shield has three surfaces (rim, face, boss)")
+	# The front (rim, face, boss) and the back (ShieldBack: planks, iron rim, straps, rivets, grip...).
+	check(third.size() >= 3 + 8, "the shield has a front and a built back (%d surfaces)" % third.size())
 	check(third.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "third person: depth tested like everything")
 	(mine.visual as UnitVisual).set_first_person(true)
 	var first: Array[BaseMaterial3D] = surfaces.call(mine)
@@ -727,14 +728,19 @@ func test_the_shield_of_the_first_person_view_is_drawn_over_the_world() -> bool:
 	check_eq(again, first, "the overdrawn materials are made once per unit and found again")
 	(mine.visual as UnitVisual).set_first_person(true)
 	check_eq(surfaces.call(mine), first, "(and a second call in a row changes nothing)")
-	check(first.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED), "the shield ignores the lights: its tint no longer depends on where the sun is")
+	var shield_tuning: UnitVisualTuning = (mine.visual as UnitVisual).tuning
+	check(not shield_tuning.own_shield_unshaded and shield_tuning.own_shield_fill > 0.0, "the shield is lit, with a fill (no flat unshaded disc)")
+	check(first.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and m.emission_enabled), "lit but never dark: every part glows with its own colour, whichever way the sun and the player's shadow fall")
+	check(first.all(func(m: BaseMaterial3D) -> bool: return is_equal_approx(m.emission_energy_multiplier, shield_tuning.own_shield_fill)), "by the amount the tuning gives")
 	check(others.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED), "(another unit's shield is lit)")
 	# The sword is drawn after the shield: the shield never hides the blade.
 	var sword_parts: Array[BaseMaterial3D] = []
 	for node: Node in (mine.visual as UnitVisual)._sword.find_children("*", "MeshInstance3D", true, false):
 		sword_parts.append((node as MeshInstance3D).get_active_material(0) as BaseMaterial3D)
 	check_eq(sword_parts.size(), 4, "(the sword has four parts)")
-	var last_shield: int = by_name["Rim"]
+	var last_shield: int = 0
+	for priority: int in by_name.values():
+		last_shield = maxi(last_shield, priority)
 	check(sword_parts.all(func(m: BaseMaterial3D) -> bool: return m.no_depth_test and m.render_priority > last_shield), "the sword is drawn over the world, after the whole shield")
 	var priorities: Dictionary = {}
 	for m: BaseMaterial3D in sword_parts:
