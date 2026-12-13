@@ -129,6 +129,7 @@ On ne code pas le réseau avant la phase 10, mais on évite de le rendre impossi
 3. **Logique dans `_physics_process`**, à tick fixe (60 Hz).
 4. **Aucune hypothèse « un seul joueur local »** : un `player_id` et un `army_id` partout.
 5. **Aléatoire avec graine** par partie (cartes, loot, sponsors).
+6. **Déterminisme entre Linux et Windows, mesuré le 13/12/2026** (`tools/determinism_trace.gd`, duel IA contre IA, graine 7, 3 600 ticks, commit `f064858`, PC fixe Windows 11). Les deux traces divergent au tick 41, d'un bit de poids faible d'un flottant 32 bits sur la position d'une unité. L'écart ne dépasse jamais 3 µm en 60 s, et les états de combat, les PV et l'issue restent identiques à chaque tick. La cause probable : les fonctions mathématiques (sinus, cosinus) et la compilation des calculs flottants diffèrent entre les deux plateformes. **Conséquence pour la phase 10** : un multijoueur en simulation verrouillée (lockstep), où chaque machine rejoue les commandes et doit obtenir un état identique au bit près, ne tiendrait pas entre Linux et Windows. On garde le schéma prévu : un **serveur qui fait autorité** (netfox, hôte puis serveurs dédiés), les clients prédisent et se recalent. Si un jour il fallait le lockstep, il faudrait des fonctions mathématiques déterministes ou du calcul en virgule fixe.
 
 ### 2.8 Données dans des fichiers Resource
 

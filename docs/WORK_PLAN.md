@@ -45,7 +45,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 <!-- ready:start -->
 **En cours ou en relecture** (1) : `ranged` (sim, visuel, ia)
 
-**Prêts à démarrer, zone libre** (14), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (13), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -60,7 +60,6 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `determinism-win` Déterminisme Linux / Windows comparé tick par tick (3.6) | outils | S | 1 |
 | `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
@@ -87,7 +86,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
 | `unit-scene` | Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | 3 | `ranged` | sim | M | à faire |
 | `limb-zones` | Zones de dégâts des avant-bras et des tibias (3.5) | 3 | `ranged` | sim | S | à faire |
-| `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | à faire |
+| `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | fait |
 | `full-tres` | Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | 3 | `ranged` | outils | S | à faire |
 | `physics-interp` | Interpolation de physique (3.8) | 3 | `ranged` | visuel | S | à faire |
 | `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | à faire |
