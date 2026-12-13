@@ -566,8 +566,11 @@ func test_the_shield_of_the_first_person_view_is_drawn_over_the_world() -> bool:
 	(mine.visual as UnitVisual).set_first_person(true)
 	var first: Array[BaseMaterial3D] = surfaces.call(mine)
 	check(first.all(func(m: BaseMaterial3D) -> bool: return m.no_depth_test), "first person: no depth test, the shield covers what is behind and in front of it")
-	var priorities: Array = first.map(func(m: BaseMaterial3D) -> int: return m.render_priority)
-	check(priorities[0] >= 100 and priorities[1] == priorities[0] + 1 and priorities[2] == priorities[1] + 1, "drawn late, rim then face then boss (%s)" % [priorities])
+	# The player sees the back of the shield: boss (furthest) first, then the face, the rim (nearest) last.
+	var by_name: Dictionary = {}
+	for node: Node in (mine.visual as UnitVisual)._shield_node.find_children("*", "MeshInstance3D", true, false):
+		by_name[node.name] = (node as MeshInstance3D).get_active_material(0).render_priority
+	check(by_name["Boss"] >= 100 and by_name["Face"] == by_name["Boss"] + 1 and by_name["Rim"] == by_name["Face"] + 1, "drawn late, furthest part first, the rim last (%s)" % [by_name])
 	check(first.all(func(m: BaseMaterial3D) -> bool: return m.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER), "and it still fades if the lens ever gets that close")
 	var others: Array[BaseMaterial3D] = surfaces.call(other)
 	check(others.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "another unit's shield is untouched")

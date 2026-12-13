@@ -139,6 +139,16 @@ Reste avant de clore la phase :
 
 ## Phase 3 — Armées et IA (formes simples)
 
+**Premières tâches, héritées de la relecture de fin de phase 2** (à faire avant d'ajouter des soldats, dans cet ordre : chacune conditionne la mesure de la suivante) :
+1. **Trajectoires de lame cuites par coup et par tick**, dans une Resource indépendante du niveau de détail (`tools/dump_attack_arcs.gd` en donne déjà les positions). Aujourd'hui une unité au LOD 2 touche 0,7 fois sur 1 contre 6,6 au LOD 0 : un coup ne doit pas dépendre de la distance à la caméra. La règle actuelle (« une unité qui frappe est au LOD 0 ») ne passe pas à 150.
+2. **Budget par tick.** Mannequin : 70 à 110 µs par unité et par tick, IA de duel : 23 µs ; le moteur joue 2 ticks par image à 30 fps. 150 mannequins avec IA et LOD mélangés coûtent 21,7 à 24,5 ms par tick de 16,7 ms (mesure de fin de phase 2, [TECH.md §5.3](TECH.md#53-ladversaire-simple-du-duel)) : décision à fréquence réduite, animation au LOD, bench de référence « mannequin + IA + LOD mélangés » (`tests/bench/duel_ai_bench.gd -- mannequin lods`).
+3. **Coûts en O(n²)** : `_threat_near` (`unit_visual.gd`, chaque unité parcourt les attaquants) et `stamina_changed` émis à chaque tick de régénération (un signal par unité et par tick, même sans personne pour l'écouter).
+4. **Une seule scène d'unité** (`unit.tscn` et `unit_greybox.tscn` sont dupliquées) ; le duel et les classes d'unité sortent de `tests/` pour devenir du code du jeu.
+5. **Zones de dégâts pour les avant-bras et les tibias** (7 formes aujourd'hui : un coup aux jambes touche la cuisse, jamais le tibia).
+6. **Déterminisme Linux / Windows** : jamais comparé, ni en nombre de coups ni en traces. À tester avec un duel IA contre IA rejoué sur les deux machines.
+7. **Un `.tres` ne stocke que les valeurs qui diffèrent du défaut du script** : changer un défaut change l'équilibrage sans bruit. Écrire toutes les valeurs d'équilibrage dans les `.tres` (c'est fait pour `FirstPersonView`), ou un test qui compare chaque `.tres` à un instantané.
+8. **Interpolation de physique** (`physics/common/physics_interpolation`) : non activée aujourd'hui, la caméra avance à 60 Hz ([TECH.md §5.1](TECH.md#51-contrat-de-la-phase-2--simulation-et-présentation)).
+
 - Scène `Unit` commune au joueur et aux bots, avec un contrôleur interchangeable.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
 - Escouades, formations (ligne, colonne, cercle, mur de boucliers), recherche de chemin par escouade.

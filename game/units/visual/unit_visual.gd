@@ -421,11 +421,16 @@ func _apply_proximity_fade() -> void:
 ## of the opponent shows through its face or in front of it. Each surface gets a material of its own (the
 ## shared ones stay depth tested for everyone else); `set_first_person(false)` puts the shared ones back.
 func _overdraw_own_shield() -> void:
-	var order: int = 0
+	# Without a depth test the draw order is all there is: the player looks at the back of the shield (its
+	# front, +Z of the model, faces away), so what lies furthest along +Z (boss, then face) is drawn first
+	# and the rim, which sits behind the face, last.
+	var parts: Array[MeshInstance3D] = []
 	for node: Node in _shield_node.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := node as MeshInstance3D
-		if mesh_instance.mesh == null:
-			continue
+		if (node as MeshInstance3D).mesh != null:
+			parts.append(node as MeshInstance3D)
+	parts.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.position.z > b.position.z)
+	var order: int = 0
+	for mesh_instance: MeshInstance3D in parts:
 		for surface: int in mesh_instance.mesh.get_surface_count():
 			var shown := mesh_instance.get_active_material(surface) as BaseMaterial3D
 			if shown == null:

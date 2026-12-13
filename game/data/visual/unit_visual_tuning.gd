@@ -148,5 +148,5 @@ extends Resource
 ## the opponent's head, shoulder or blade reaches the plane of the shield (0.37 m from the eyes when it is
 ## raised): without this the shield is cut by them and they show through its face.
 @export var own_shield_overdraw: bool = true
-## Draw order of the overdrawn shield (rim, face, boss in that order, one more each): above everything else.
+## Draw order of the overdrawn shield (boss, face, rim in that order, one more each): above everything else.
 @export var own_shield_render_priority: int = 100
