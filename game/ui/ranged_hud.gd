@@ -2,7 +2,9 @@ class_name RangedHud
 extends CanvasLayer
 ## What the archer reads on screen (presentation only): the reticle at the centre (a preference, on by default), the
 ## tension of the string as an arc around it, the reload of the crossbow, the weapon in the hands and what is left in
-## the quiver. Reads UnitRanged and the equipment of the unit it is bound to; it never writes to them.
+## the quiver. Reads UnitRanged and the equipment of the unit it is bound to; it never writes to them. The text of the
+## weapon line is rebuilt when a signal of the unit says something changed (weapon, state, ammunition), not every frame;
+## the ring around the reticle is redrawn each frame only while it moves (a draw, a winding, an aim).
 
 const REST_COLOR := Color(1.0, 1.0, 1.0, 0.85)
 const TIRED_COLOR := Color(1.0, 0.62, 0.2, 0.95)
@@ -15,6 +17,8 @@ var force_reticle: Variant = null
 
 var _canvas: Control
 var _label: Label
+var _text_dirty: bool = true
+var _redraw: bool = true
 
 
 func _ready() -> void:
@@ -44,7 +48,27 @@ func _ready() -> void:
 
 
 func bind(target: Unit) -> void:
+	if unit != null and is_instance_valid(unit):
+		for source: Signal in _sources(unit):
+			if source.is_connected(_on_unit_changed):
+				source.disconnect(_on_unit_changed)
 	unit = target
+	_text_dirty = true
+	_redraw = true
+	if unit != null:
+		for source: Signal in _sources(unit):
+			source.connect(_on_unit_changed)
+
+
+## The signals of the unit after which the weapon line may read differently.
+func _sources(target: Unit) -> Array[Signal]:
+	return [target.weapon_slot_changed, target.ranged_state_changed, target.ammo_changed, target.reload_finished,
+			target.reload_interrupted, target.ranged_dry, target.arrow_nocked, target.draw_cancelled, target.died]
+
+
+func _on_unit_changed(..._args: Array) -> void:
+	_text_dirty = true
+	_redraw = true
 
 
 func reticle_enabled() -> bool:
@@ -61,14 +85,14 @@ func status_text() -> String:
 	if data == null:
 		return ""
 	var ranged := unit.ranged
-	var name := "Crossbow" if data.is_crossbow() else "Longbow"
-	var ammo := "bolts" if data.is_crossbow() else "arrows"
-	var line := "%s   %d %s" % [name, ranged.ammo_left(), ammo]
+	var line := "%s   %d %s" % [data.display_name, ranged.ammo_left(), data.ammo_name]
 	if ranged.state == UnitRanged.State.SWAPPING:
 		line += "\nchanging weapon"
+	elif ranged.state == UnitRanged.State.NOCKING:
+		line += "\nnocking"
 	elif data.is_crossbow():
 		if ranged.state == UnitRanged.State.RELOADING:
-			line += "\nreloading %d%%" % roundi(ranged.reload_progress() * 100.0)
+			line += "\nreloading"
 		elif ranged.state == UnitRanged.State.EMPTY and ranged.ammo_left() <= 0:
 			line += "\nno bolts"
 	elif ranged.state == UnitRanged.State.HELD:
@@ -81,8 +105,14 @@ func status_text() -> String:
 func _process(_delta: float) -> void:
 	if _label == null:
 		return
-	_label.text = status_text()
-	_canvas.queue_redraw()
+	if _text_dirty:
+		_text_dirty = false
+		_label.text = status_text()
+	var moving := unit != null and is_instance_valid(unit) and (unit.ranged.state == UnitRanged.State.DRAWING \
+			or unit.ranged.state == UnitRanged.State.HELD or unit.ranged.state == UnitRanged.State.RELOADING or unit.ranged.is_aiming)
+	if _redraw or moving:
+		_redraw = false
+		_canvas.queue_redraw()
 
 
 func _draw_reticle() -> void:
@@ -105,7 +135,7 @@ func _draw_reticle() -> void:
 	if drawing:
 		var colour := FULL_COLOR if ranged.tension >= 1.0 else REST_COLOR
 		if ranged.state == UnitRanged.State.HELD and ranged.hold_ticks > data.hold_free_ticks:
-			colour = TIRED_COLOR.lerp(FULL_COLOR, clampf(1.0 - float(ranged.hold_ticks - data.hold_free_ticks) / 240.0, 0.0, 1.0))
+			colour = TIRED_COLOR.lerp(FULL_COLOR, clampf(1.0 - float(ranged.hold_ticks - data.hold_free_ticks) / float(maxi(data.hold_tired_fade_ticks, 1)), 0.0, 1.0))
 		_canvas.draw_arc(centre, 30.0, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, SHADOW, 5.0, true)
 		_canvas.draw_arc(centre, 30.0, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, colour, 3.0, true)
 	elif data.is_crossbow() and ranged.state == UnitRanged.State.RELOADING:

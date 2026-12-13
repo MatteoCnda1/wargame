@@ -123,6 +123,9 @@ static var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new
 static var _step_out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Cell key -> units in it (living units, built once per round while something flies).
 static var _grid: Dictionary = {}
+## Cell key -> the height (m) above which nothing in the cell can be hit: its highest unit's feet plus `near_unit_above`.
+static var _grid_top: Dictionary = {}
+static var _grid_bottom: Dictionary = {}
 static var _grid_round: int = -1
 static var _frame: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 static var _scene_tree: SceneTree
@@ -146,6 +149,8 @@ static func reset() -> void:
 	_pickups.clear()
 	_contacts.clear()
 	_grid.clear()
+	_grid_top.clear()
+	_grid_bottom.clear()
 	_grid_round = -1
 	_next_uid = 1
 	_next_seq = 1
@@ -279,7 +284,8 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		# The units: the hit volumes of the simulation (HitVolumes), the nearest one wins.
 		var body_unit: Unit = null
 		var body_hit: Array = []
-		for unit: Unit in _units_near_segment(from, to, rules.unit_reach):
+		var near: Array[Unit] = _units_near_segment(from, to, rules.unit_reach)
+		for unit: Unit in near:
 			if unit.is_dead or not _near_unit(unit, from, to):
 				continue
 			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
@@ -301,7 +307,7 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		# Solid shields (the simulation's, never the drawn pose).
 		var shield_unit: Unit = null
 		var shield_fraction: float = best
-		for unit: Unit in _units_near_segment(from, to, rules.unit_reach):
+		for unit: Unit in near:
 			if not unit.solid.has_shield or unit.is_dead:
 				continue
 			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
@@ -338,7 +344,10 @@ static func shield_hit_fraction(unit: Unit, from: Vector3, to: Vector3, margin: 
 	var up: Vector3 = _frame[2]
 	var normal: Vector3 = _frame[3]
 	var inverse := unit.global_transform.affine_inverse()
-	var a: Vector3 = inverse * from - centre
+	# The unit moved during the tick, the projectile's start is where it was at the end of the previous one: seen from the
+	# shield, the start is shifted back by that move (a bearer who advances faster than the thickness of the shield per tick
+	# does not slip past an arrow that was just in front of it).
+	var a: Vector3 = inverse * (from + unit.velocity * Unit.TICK_DELTA) - centre
 	var b: Vector3 = inverse * to - centre
 	var half_thickness: float = solid.stance.thickness * 0.5
 	var na: float = a.dot(normal)
@@ -385,6 +394,8 @@ static func _cell_key(cx: int, cz: int) -> int:
 
 static func _build_grid() -> void:
 	_grid.clear()
+	_grid_top.clear()
+	_grid_bottom.clear()
 	var cell: float = maxf(rules.grid_cell, 1.0)
 	for unit: Unit in UnitContacts.units():
 		if not is_instance_valid(unit) or unit.is_dead:
@@ -394,8 +405,12 @@ static func _build_grid() -> void:
 		var bucket: Array = _grid.get(key, [])
 		bucket.append(unit)
 		_grid[key] = bucket
+		_grid_top[key] = maxf(_grid_top.get(key, -INF), position.y + rules.near_unit_above)
+		_grid_bottom[key] = minf(_grid_bottom.get(key, INF), position.y - rules.near_unit_below)
 
 
+## The units of the cells the segment passes near, leaving out the cells whose units are all below or above it (an arrow in
+## the high part of a lob crosses crowds without a single test).
 static func _units_near_segment(from: Vector3, to: Vector3, reach: float) -> Array[Unit]:
 	var result: Array[Unit] = []
 	var cell: float = maxf(rules.grid_cell, 1.0)
@@ -403,11 +418,14 @@ static func _units_near_segment(from: Vector3, to: Vector3, reach: float) -> Arr
 	var high_x := floori((maxf(from.x, to.x) + reach) / cell)
 	var low_z := floori((minf(from.z, to.z) - reach) / cell)
 	var high_z := floori((maxf(from.z, to.z) + reach) / cell)
+	var low_y := minf(from.y, to.y)
+	var high_y := maxf(from.y, to.y)
 	for cx: int in range(low_x, high_x + 1):
 		for cz: int in range(low_z, high_z + 1):
-			var bucket: Array = _grid.get(_cell_key(cx, cz), [])
-			for unit: Unit in bucket:
-				result.append(unit)
+			var key := _cell_key(cx, cz)
+			if not _grid.has(key) or low_y > float(_grid_top[key]) or high_y < float(_grid_bottom[key]):
+				continue
+			result.append_array(_grid[key])
 	return result
 
 

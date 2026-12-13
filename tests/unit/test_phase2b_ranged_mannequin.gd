@@ -243,6 +243,42 @@ func test_an_arrow_stuck_in_a_shield_follows_the_shield_when_it_moves_turns_or_t
 	return true
 
 
+func test_an_arrow_in_the_shield_goes_with_it_to_the_back_when_the_bearer_takes_the_bow() -> bool:
+	ProjectileSystem.reset()
+	var view := ProjectileView.of(tree)
+	var origin := Vector3(1800.0, 0.0, 2200.0)
+	var script := ScriptedController.new().look(0, 0.0, -0.03).attack(2, 110)
+	var archer := fx.spawn(origin, 0.0, 10, script, 0, _stats(1.0e9))
+	archer.equipment.slot = Unit.WeaponSlot.BOW
+	archer.ranged.reset()
+	archer.ranged.set_nocked(true)
+	var guard := ScriptedController.new().look(0, PI).block(0, true).block(230, false).at(240, {"select_weapon": Unit.WeaponSlot.BOW})
+	var bearer := fx.spawn(origin + Vector3(0.0, 0.0, -16.0), PI, 900, guard, 1, _stats(1.0e9))
+	var units: Array[Unit] = [archer, bearer]
+	fx.step(units, 200)
+	var shield_hits := ProjectileSystem.stuck.filter(func(item: ProjectileSystem.Stuck) -> bool: return item.host_kind == ProjectileSystem.HostKind.SHIELD)
+	check_eq(shield_hits.size(), 1, "the arrow is stuck in the raised shield")
+	if shield_hits.is_empty():
+		for unit: Unit in units:
+			unit.free()
+		return true
+	var item: ProjectileSystem.Stuck = shield_hits[0]
+	var socket := bearer.get_socket(&"shield_l")
+	var relative := socket.global_transform.affine_inverse() * view.pose_of(item)[0]
+	var before := bearer.to_local(socket.global_position)
+	fx.step(units, 120)
+	check_eq(bearer.equipment.slot, Unit.WeaponSlot.BOW, "the bearer holds the bow")
+	var after := bearer.to_local(socket.global_position)
+	check(after.z > 0.1 and before.z < 0.0, "the shield went from the arm (in front, z %.2f) to the back (behind, z %.2f)" % [before.z, after.z])
+	var local_again := socket.global_transform.affine_inverse() * view.pose_of(item)[0]
+	check(local_again.distance_to(relative) < 0.001, "and the arrow is at the same place on it (%.4f m)" % local_again.distance_to(relative))
+	check(ProjectileSystem.stuck_pose(item)[0].distance_to(view.pose_of(item)[0]) < 0.45, "the simulation's slung shield and the one drawn agree on where the arrow is, within the width of the shield (%.2f m)" % ProjectileSystem.stuck_pose(item)[0].distance_to(view.pose_of(item)[0]))
+	for unit: Unit in units:
+		unit.free()
+	ProjectileSystem.reset()
+	return true
+
+
 # --- No hand goes through the bow or the arrow -------------------------------------------------------------------
 
 const HAND_RADIUS := 0.05

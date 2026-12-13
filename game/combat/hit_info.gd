@@ -42,4 +42,5 @@ var shot_uid: int = 0
 ## Flat representation for logs and determinism checks.
 func to_array() -> Array:
 	return [tick, attacker.unit_id if attacker != null else -1, target.unit_id if target != null else -1,
-		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal, friendly]
+		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal, friendly,
+		projectile, snappedf(impact_speed, 0.0001), shot_uid]

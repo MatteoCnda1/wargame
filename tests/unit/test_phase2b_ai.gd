@@ -123,6 +123,25 @@ func unit_zeroing(unit: Unit, data: RangedWeaponData) -> float:
 	return unit.ranged.zeroing_pitch(data, data.speed_at(1.0))
 
 
+func test_an_archer_who_must_back_off_lets_the_string_go_instead_of_holding_the_draw() -> bool:
+	var origin := _origin()
+	var pair := _archer(origin, _preset("hard"), 31)
+	var archer: Unit = pair[0]
+	var target := _dummy(origin + Vector3(0.0, 0.0, -35.0))
+	var units: Array[Unit] = [archer, target]
+	var ticks := 0
+	while archer.ranged.state != UnitRanged.State.DRAWING and archer.ranged.state != UnitRanged.State.HELD and ticks < 900:
+		fx.step(units, 1)
+		ticks += 1
+	check(archer.ranged.state == UnitRanged.State.DRAWING or archer.ranged.state == UnitRanged.State.HELD, "the archer has begun to draw (%d ticks)" % ticks)
+	# The target jumps close: the archer has to back off.
+	target.global_position = archer.global_position + Vector3(0.0, 0.0, -10.0)
+	fx.step(units, 20)
+	check(archer.ranged.state != UnitRanged.State.DRAWING and archer.ranged.state != UnitRanged.State.HELD, "twenty ticks later the string is not held any more (state %d)" % archer.ranged.state)
+	_free(units)
+	return true
+
+
 func test_the_crossbowman_shoots_too() -> bool:
 	var result := _fight(_preset("hard"), 6, 30.0, 2400, null, Unit.WeaponSlot.CROSSBOW)
 	check(result["shots"] >= 3, "it shoots, reloads, shoots (%d bolts)" % result["shots"])

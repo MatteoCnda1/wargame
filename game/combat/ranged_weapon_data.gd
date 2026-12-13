@@ -7,6 +7,8 @@ extends Resource
 enum Kind { BOW, CROSSBOW }
 
 @export var display_name: String = "Longbow"
+## What the quiver holds, in the plural, for the HUD ("arrows", "bolts").
+@export var ammo_name: String = "arrows"
 @export var kind: Kind = Kind.BOW
 @export var projectile: ProjectileData
 
@@ -33,6 +35,8 @@ enum Kind { BOW, CROSSBOW }
 @export var hold_free_ticks: int = 60
 ## Stamina per second while holding a full draw beyond the free time.
 @export var hold_stamina_per_second: float = 13.0
+## The ring of the HUD goes from orange to green over this many ticks of holding (presentation).
+@export var hold_tired_fade_ticks: int = 240
 ## The arrow is loosed by itself when the stamina is gone.
 @export var loose_when_exhausted: bool = true
 ## Ticks after a shot before the hand goes to the arrow bag (bow) or before the winch starts (crossbow).

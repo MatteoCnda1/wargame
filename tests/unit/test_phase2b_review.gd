@@ -413,3 +413,76 @@ func test_the_swordsman_covers_himself_only_from_enemy_arrows_that_come_from_the
 	check(not _incoming_for(0, true), "an arrow of his own army is not")
 	check(not _incoming_for(1, false), "an enemy arrow from behind is not (a shield does not stop what comes from behind)")
 	return true
+
+
+func test_the_flat_form_of_a_hit_carries_what_makes_it_a_projectile() -> bool:
+	var info := HitInfo.new()
+	info.projectile = true
+	info.impact_speed = 47.25
+	info.shot_uid = 12
+	var flat := info.to_array()
+	check(flat.has(true), "the flag of a projectile is in it")
+	check(flat.has(47.25), "and its speed")
+	check(flat.has(12), "and the number of the shot")
+	var other := HitInfo.new()
+	other.projectile = true
+	other.impact_speed = 47.25
+	other.shot_uid = 13
+	check(flat != other.to_array(), "two hits that differ only by the shot are told apart")
+	return true
+
+
+func test_the_hud_line_comes_from_the_data_and_is_rebuilt_on_the_signals_of_the_unit() -> bool:
+	var origin := _begin()
+	var script := ScriptedController.new().attack(2, 400)
+	var unit := _unit(origin, 0.0, 1, script, 0)
+	var hud := RangedHud.new()
+	fx.root.add_child(hud)
+	hud.force_reticle = false
+	hud.bind(unit)
+	await _frames()
+	check(hud._label.text.begins_with("Longbow"), "the name of the weapon is the one of its data (%s)" % hud._label.text)
+	check(hud._label.text.contains("arrows"), "and the ammunition too")
+	# Nothing changes: the text is not rebuilt (it is not dirty), whatever its value.
+	hud._label.text = "marker"
+	await _frames()
+	check_eq(hud._label.text, "marker", "no signal, no rebuild")
+	unit.ranged.set_ammo(&"arrow", 3)
+	await _frames()
+	check(hud._label.text.contains("3 arrows"), "a change of ammunition rebuilds it (%s)" % hud._label.text)
+	unit.equipment.slot = Unit.WeaponSlot.CROSSBOW
+	unit.ranged.reset()
+	unit.weapon_slot_changed.emit(Unit.WeaponSlot.CROSSBOW)
+	await _frames()
+	check(hud._label.text.begins_with("Crossbow") and hud._label.text.contains("bolts"), "a change of weapon too (%s)" % hud._label.text)
+	hud.bind(null)
+	hud.free()
+	_free([unit] as Array[Unit])
+	return true
+
+
+## `process_frame` is emitted before the nodes process: two of them let the hud run its _process.
+func _frames() -> void:
+	await tree.process_frame
+	await tree.process_frame
+
+
+func test_a_bearer_who_advances_faster_than_the_thickness_of_the_shield_per_tick_does_not_slip_past_an_arrow() -> bool:
+	var origin := _begin()
+	var bearer := _unit(origin, 0.0, 1, DummyController.new(), 0, Unit.WeaponSlot.SWORD)
+	var stance := bearer.solid.stance
+	bearer.solid.position = stance.raised_position
+	bearer.solid.yaw_degrees = stance.raised_yaw_degrees
+	bearer.solid.pitch_degrees = stance.raised_pitch_degrees
+	var centre := Vector3(origin.x + stance.raised_position.x, origin.y + stance.raised_position.y, origin.z - stance.raised_position.z)
+	# The shield faces -Z and the bearer runs at 8 m/s (0.133 m per tick, the slab is 0.06 m thick). The arrow, coming from the
+	# front, ended the previous tick 4 cm in front of where the shield was then and is now 9 cm "behind" the front face.
+	bearer.velocity = Vector3(0.0, 0.0, -8.0)
+	var from := centre + Vector3(0.0, 0.0, 0.09)
+	var to := from + Vector3(0.0, 0.0, 0.5)
+	var hit := ProjectileSystem.shield_hit_fraction(bearer, from, to, 0.02)
+	check(hit >= 0.0, "the shield, which came forward, meets the arrow (%.3f)" % hit)
+	bearer.velocity = Vector3.ZERO
+	check(ProjectileSystem.shield_hit_fraction(bearer, from, to, 0.02) < 0.0, "while a bearer who stands still has the arrow pass behind it (the other side of the slab)")
+	_free([bearer] as Array[Unit])
+	return true

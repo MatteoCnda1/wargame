@@ -15,6 +15,9 @@ var _groups: Dictionary = {}
 ## Stuck uid -> [bone index, tip in the bone frame, direction in the bone frame, skeleton], captured when it sticks.
 var _bone_pose: Dictionary = {}
 var _connected: bool = false
+## The ones stuck in the ground or a wall never move: their instances are written again only when one is added, removed or
+## changes host (flag set by the signals), not every frame.
+var _static_dirty: bool = true
 
 
 static func of(tree: SceneTree) -> ProjectileView:
@@ -43,6 +46,8 @@ func _exit_tree() -> void:
 			events.stuck_added.disconnect(_on_stuck_added)
 		if events.stuck_removed.is_connected(_on_stuck_removed):
 			events.stuck_removed.disconnect(_on_stuck_removed)
+		if events.stuck_moved.is_connected(_on_stuck_moved):
+			events.stuck_moved.disconnect(_on_stuck_moved)
 		_connected = false
 
 
@@ -52,6 +57,8 @@ func _connect() -> void:
 	_connected = true
 	ProjectileSystem.events.stuck_added.connect(_on_stuck_added)
 	ProjectileSystem.events.stuck_removed.connect(_on_stuck_removed)
+	ProjectileSystem.events.stuck_moved.connect(_on_stuck_moved)
+	_static_dirty = true
 	for item: ProjectileSystem.Stuck in ProjectileSystem.stuck:
 		_on_stuck_added(item)
 
@@ -63,7 +70,14 @@ func drawn() -> Array[int]:
 	for group: Dictionary in _groups.values():
 		flying += int(group["flying_count"])
 		stuck += int(group["stuck_count"])
-	return [flying, stuck]
+	return [flying, stuck + _static_total()]
+
+
+func _static_total() -> int:
+	var total := 0
+	for group: Dictionary in _groups.values():
+		total += int(group["static_count"])
+	return total
 
 
 func _process(_delta: float) -> void:
@@ -77,16 +91,38 @@ func _process(_delta: float) -> void:
 		var tip := shot.previous.lerp(shot.position, fraction)
 		_place(group, tip, direction, true)
 	for item: ProjectileSystem.Stuck in ProjectileSystem.stuck:
+		if item.host_kind == ProjectileSystem.HostKind.WORLD:
+			continue
 		var group := _group(item.data)
-		var tip: Vector3
-		var direction: Vector3
 		var pose := pose_of(item)
-		tip = pose[0]
-		direction = pose[1]
-		_place(group, tip, direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD, false)
+		var direction: Vector3 = pose[1]
+		_place(group, pose[0], direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD, false)
 	for group: Dictionary in _groups.values():
 		var multimesh := (group["node"] as MultiMeshInstance3D).multimesh
 		multimesh.visible_instance_count = int(group["flying_count"]) + int(group["stuck_count"])
+	if _static_dirty:
+		_rebuild_static()
+
+
+## Writes the instances of the projectiles stuck in the world (once, until the next change).
+func _rebuild_static() -> void:
+	_static_dirty = false
+	for group: Dictionary in _groups.values():
+		group["static_count"] = 0
+	for item: ProjectileSystem.Stuck in ProjectileSystem.stuck:
+		if item.host_kind != ProjectileSystem.HostKind.WORLD:
+			continue
+		var group := _group(item.data)
+		var multimesh := (group["static_node"] as MultiMeshInstance3D).multimesh
+		var index: int = int(group["static_count"])
+		if index >= multimesh.instance_count:
+			continue
+		var direction := item.direction.normalized() if item.direction.length_squared() > 0.0001 else Vector3.FORWARD
+		var up := Vector3.UP if absf(direction.y) < 0.98 else Vector3.RIGHT
+		multimesh.set_instance_transform(index, Transform3D(Basis.looking_at(direction, up), item.position))
+		group["static_count"] = index + 1
+	for group: Dictionary in _groups.values():
+		((group["static_node"] as MultiMeshInstance3D).multimesh).visible_instance_count = int(group["static_count"])
 
 
 func _place(group: Dictionary, tip: Vector3, direction: Vector3, is_flying: bool) -> void:
@@ -116,7 +152,17 @@ func _group(data: ProjectileData) -> Dictionary:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-2000.0, -200.0, -2000.0), Vector3(4000.0, 600.0, 4000.0))
 	add_child(node)
-	var group := {"node": node, "flying_count": 0, "stuck_count": 0}
+	var static_node := MultiMeshInstance3D.new()
+	var static_multimesh := MultiMesh.new()
+	static_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	static_multimesh.mesh = multimesh.mesh
+	static_multimesh.instance_count = ProjectileSystem.rules.max_stuck + CAPACITY_EXTRA
+	static_multimesh.visible_instance_count = 0
+	static_node.multimesh = static_multimesh
+	static_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	static_node.custom_aabb = node.custom_aabb
+	add_child(static_node)
+	var group := {"node": node, "static_node": static_node, "flying_count": 0, "stuck_count": 0, "static_count": 0}
 	_groups[data] = group
 	return group
 
@@ -151,6 +197,7 @@ func _bound_pose(bound: Array) -> Array[Vector3]:
 
 
 func _on_stuck_added(item: ProjectileSystem.Stuck) -> void:
+	_static_dirty = true
 	var host := item.host_unit
 	if item.host_kind == ProjectileSystem.HostKind.WORLD or host == null or not is_instance_valid(host) or host.visual == null:
 		return
@@ -190,6 +237,12 @@ func _on_stuck_added(item: ProjectileSystem.Stuck) -> void:
 
 
 func _on_stuck_removed(item: ProjectileSystem.Stuck) -> void:
+	_static_dirty = true
+	_bone_pose.erase(item.uid)
+
+
+func _on_stuck_moved(item: ProjectileSystem.Stuck) -> void:
+	_static_dirty = true
 	_bone_pose.erase(item.uid)
 
 

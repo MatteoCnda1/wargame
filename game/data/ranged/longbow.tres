@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "Longbow"
+ammo_name = "arrows"
 kind = 0
 projectile = ExtResource("2")
 full_speed = 53.0
@@ -18,6 +19,7 @@ draw_ticks = 96
 draw_stamina_cost = 6.0
 hold_free_ticks = 60
 hold_stamina_per_second = 13.0
+hold_tired_fade_ticks = 240
 loose_when_exhausted = true
 recovery_ticks = 28
 nock_ticks = 90
