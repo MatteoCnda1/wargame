@@ -53,6 +53,7 @@ func world_labels() -> Array[Label3D]:
 
 
 func _ready() -> void:
+	CombatResolver.new_game() # a duel is a new game: the global tick starts again from zero
 	_dummy_spawn = dummy.global_transform
 	_player_spawn = player.global_transform
 	rig.set_target(player)

@@ -11,6 +11,8 @@ enum AttackKind { LIGHT, HEAVY }
 enum Zone { HEAD, TORSO, ARMS, LEGS }
 enum DamageType { SLASH, BLUNT, PIERCE }
 
+## Physics layer 3 `units` (value 4): the capsule of a living unit. A corpse leaves it (collision_layer 0).
+const COLLISION_LAYER: int = 4
 const TICK_RATE: int = 60
 const TICK_DELTA: float = 1.0 / 60.0
 
@@ -74,7 +76,7 @@ var _snap_ticked: bool = false
 @onready var equipment: UnitEquipment = $Equipment
 @onready var combat: UnitCombat = $CombatController
 @onready var hitboxes: UnitHitboxes = $Hitboxes
-@onready var visual: Node3D = $Visual
+@onready var visual: Node3D = get_node_or_null("Visual") as Node3D
 
 # Micro-profiling of the tick, enabled by benches only.
 static var profiling: bool = false
@@ -314,7 +316,7 @@ func respawn(at: Transform3D) -> void:
 	global_transform = at
 	look_yaw = rotation.y
 	look_pitch = 0.0
-	collision_layer = 4
+	collision_layer = COLLISION_LAYER
 	_dead_ticks = 0
 	is_settled = false
 	set_physics_process(auto_tick)
@@ -325,6 +327,8 @@ func respawn(at: Transform3D) -> void:
 	UnitThreats.set_threat(self, false)
 	locomotion.reset()
 	hitboxes.set_enabled(true)
+	if controller != null:
+		controller.on_respawn(self)
 	if visual.has_method("reset_visual"):
 		visual.call("reset_visual")
 

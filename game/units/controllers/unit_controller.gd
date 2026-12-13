@@ -25,6 +25,12 @@ func on_detached(_unit: Unit) -> void:
 	pass
 
 
+## The unit was put back on its feet somewhere else (`Unit.respawn`): a controller that remembers
+## the way it was looking must forget it, or the unit would turn back at once.
+func on_respawn(_unit: Unit) -> void:
+	pass
+
+
 ## True for the controller driven by the local human (cameras may read its live look).
 func is_local_player() -> bool:
 	return false

@@ -6,6 +6,11 @@ extends RefCounted
 ## Held inputs (`run`, `sprint`, `crouch`, `block`) are states; `jump`, `attack_pressed`,
 ## `attack_released` and `dodge` are one-tick pulses.
 
+## Number of fields of the flat form (`to_array()` / `from_array()`) and their types, in order.
+const FIELD_COUNT: int = 16
+const _FIELD_TYPES: Array[int] = [TYPE_INT, TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL, TYPE_BOOL,
+		TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]
+
 var tick: int = 0
 var unit_id: int = 0
 var move: Vector2 = Vector2.ZERO
@@ -61,3 +66,33 @@ func duplicate_command() -> UnitCommand:
 func to_array() -> Array:
 	return [tick, unit_id, move.x, move.y, look_yaw, look_pitch, run, sprint, crouch, jump,
 		attack_pressed, attack_released, block, dodge, dodge_direction.x, dodge_direction.y]
+
+
+## The command a `to_array()` came from (the same fields, in the same order). Null when `data` is not
+## such an array: wrong size or wrong types, as a damaged replay or a hostile packet would send.
+static func from_array(data: Array) -> UnitCommand:
+	if data.size() != FIELD_COUNT:
+		return null
+	for index: int in FIELD_COUNT:
+		var expected: int = _FIELD_TYPES[index]
+		var found: int = typeof(data[index])
+		# Integers are accepted where floats are expected (a JSON round trip turns 1.0 into 1).
+		if found != expected and not (expected == TYPE_FLOAT and found == TYPE_INT):
+			return null
+	var cmd := UnitCommand.new()
+	cmd.tick = data[0]
+	cmd.unit_id = data[1]
+	cmd.move = Vector2(data[2], data[3])
+	cmd.look_yaw = data[4]
+	cmd.look_pitch = data[5]
+	cmd.run = data[6]
+	cmd.sprint = data[7]
+	cmd.crouch = data[8]
+	cmd.jump = data[9]
+	cmd.attack_pressed = data[10]
+	cmd.attack_released = data[11]
+	cmd.block = data[12]
+	cmd.dodge = data[13]
+	cmd.dodge_direction = Vector2(data[14], data[15])
+	cmd.sanitize()
+	return cmd

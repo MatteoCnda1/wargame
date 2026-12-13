@@ -28,9 +28,12 @@ var block_broken: bool = false
 var attack_kind: int = 0
 var combo_index: int = 0
 var lethal: bool = false
+## Attacker and target belong to the same army (`army_id`): friendly fire. The Favor penalty of the
+## GDD (§6) hangs on it; nothing in the simulation treats such a blow differently.
+var friendly: bool = false
 
 
 ## Flat representation for logs and determinism checks.
 func to_array() -> Array:
 	return [tick, attacker.unit_id if attacker != null else -1, target.unit_id if target != null else -1,
-		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal]
+		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal, friendly]

@@ -91,6 +91,15 @@ static func end_tick() -> void:
 		profile_usec += Time.get_ticks_usec() - started_usec
 
 
+## Starts a new game: the global tick goes back to zero and nothing is pending. Call it when a match
+## begins, before its units tick: `HitInfo.tick` (and what is seeded from it, such as the way a unit
+## dies) then repeats from one game to the next instead of depending on how long the program has run.
+static func new_game() -> void:
+	_queue.clear()
+	_sequence = 0
+	tick = 0
+
+
 ## Forgets everything pending (tests that free their units between scenarios).
 static func reset() -> void:
 	_queue.clear()
