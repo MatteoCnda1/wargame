@@ -153,11 +153,19 @@ Reste avant de clore la phase :
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
 - Escouades, formations (ligne, colonne, cercle, mur de boucliers), recherche de chemin par escouade.
 - **Ordres** : raccourcis clavier, roue d'ordres, **vue tactique** (clic sur la carte).
+- **Clavier-souris et manette** ([GDD §11](GDD.md#11-contrôles)). Toutes les actions du joueur passent par des actions nommées de l'InputMap, avec une liaison clavier-souris **et** une liaison manette :
+  - sticks avec zone morte et courbe de réponse ;
+  - caméra au stick droit, avec une sensibilité séparée de la souris ;
+  - attaque et parade sur les gâchettes ;
+  - roue d'ordres utilisable au stick ;
+  - curseur au stick dans la vue tactique.
+
+  On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.
 - Commandant IA (scores d'utilité).
 - **Bataille rangée v0** : 2 armées de 75 soldats, victoire au dernier survivant. À sa mort, le joueur prend le contrôle d'un soldat.
 - **Bench « 150 soldats »** et premiers niveaux de détail (IA et animations).
 
-**Critères de fin** : une bataille 75 contre 75 est jouable du début à la victoire ; les ordres changent visiblement l'issue ; la cible de performance est atteinte ([TECH.md §3](TECH.md#3-budget-de-performance)).
+**Critères de fin** : une bataille 75 contre 75 est jouable du début à la victoire, **au clavier-souris comme à la manette** ; les ordres changent visiblement l'issue ; la cible de performance est atteinte ([TECH.md §3](TECH.md#3-budget-de-performance)).
 
 ## Phase 4 — Pipeline d'assets et premiers vrais soldats
 
@@ -194,7 +202,7 @@ Reste avant de clore la phase :
 - **Arène 1v1** (carte de l'arène).
 - **Hunger Games** : carte de 2 × 2 km, zone qui se resserre, loot dispersé, sponsors.
 - **Tournoi** : tableau éliminatoire.
-- Menus, déroulement d'une partie (choix du mode, de l'armée, de la carte), écran de fin.
+- Menus, déroulement d'une partie (choix du mode, de l'armée, de la carte), écran de fin. Les menus se parcourent entièrement à la manette (focus et navigation), pas seulement à la souris.
 - **Générateur de cartes v1** (relief, rivière, forêts, avec une graine).
 
 **Critères de fin** : les 4 modes sont jouables du menu à l'écran de fin ; un coffre piégé a déjà retourné une partie.
@@ -211,7 +219,7 @@ Reste avant de clore la phase :
 ## Phase 9 — Monde vivant et finitions
 
 - Cycle jour/nuit (Sky3D), météo (pluie, brouillard, effet sur la visibilité et la boue).
-- Options graphiques complètes, sauvegarde des réglages, reconfiguration des touches.
+- Options graphiques complètes, sauvegarde des réglages, reconfiguration des touches au **clavier, à la souris et à la manette**, avec la détection des conflits. Les touches affichées à l'écran suivent l'appareil utilisé en dernier (icônes de manette ou touches du clavier).
 - Passe de performance et de finition visuelle.
 - Envisager la montée de version vers Godot 4.8.x (ou la suivante).
 

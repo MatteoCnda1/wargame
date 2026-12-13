@@ -206,11 +206,11 @@ Les images d'inspiration envoyées par l'utilisateur servent pour l'ambiance seu
 - Musique adaptative à trois niveaux : calme, tension, combat.
 - Sources : packs gratuits (voir [ASSET_PIPELINE.md](ASSET_PIPELINE.md)).
 
-## 11. Contrôles PC
+## 11. Contrôles
 
-On utilise les touches physiques : ZQSD sur AZERTY, WASD sur QWERTY. Toutes les touches sont reconfigurables.
+Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même qualité de jeu. On peut changer d'appareil à tout moment, et les touches affichées à l'écran suivent l'appareil utilisé. Au clavier, on utilise les touches physiques : ZQSD sur AZERTY, WASD sur QWERTY. Toutes les commandes sont reconfigurables, au clavier, à la souris et à la manette.
 
-| Action | Touche par défaut |
+| Action | Clavier-souris (par défaut) |
 |---|---|
 | Se déplacer | ZQSD / WASD |
 | Attaque (maintenir = attaque lourde) | Clic gauche |
@@ -223,6 +223,22 @@ On utilise les touches physiques : ZQSD sur AZERTY, WASD sur QWERTY. Toutes les 
 | Vue tactique | Tab |
 | Choisir une escouade | F1 à F5 |
 | Ordres | 1 à 7, ou une roue d'ordres sur la touche C |
+
+**Manette** : disposition proposée (noms Xbox), à valider en phase 3.
+
+| Action | Manette (par défaut) |
+|---|---|
+| Se déplacer / caméra | Stick gauche / stick droit |
+| Attaque (maintenir = attaque lourde) | Gâchette droite |
+| Bloquer | Gâchette gauche |
+| Esquive | B + direction |
+| Courir / Sauter / S'accroupir | Clic du stick gauche / A / clic du stick droit |
+| Ramasser, interagir | X |
+| Changer de vue (1re ↔ 3e personne) | Y |
+| Compétences | Maintenir la gâchette haute droite, puis X, Y ou B |
+| Roue d'ordres | Maintenir la gâchette haute gauche, puis le stick droit |
+| Choisir une escouade | Croix directionnelle |
+| Vue tactique | Bouton Affichage |
 
 ## 12. Progression
 
