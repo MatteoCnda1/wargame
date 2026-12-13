@@ -41,6 +41,18 @@ extends Resource
 @export_group("Aim")
 ## How fast the view goes into the aim of a bow or a crossbow and comes out of it (blend per second).
 @export var aim_blend_per_second: float = 7.0
+## Third person while aiming: the camera stays over the right shoulder, this far to the side of the pivot (metres; the
+## shoulder offset above is for walking). The arrow does not leave from the camera: the controller turns the command
+## towards the point the reticle covers (see AimConvergence).
+@export var aim_shoulder_offset: float = 0.55
+## Third person while aiming: the pivot is this high above the head socket (metres), lower than walking so that the
+## camera looks along the arm that holds the bow.
+@export var aim_pivot_above_head: float = 0.08
+## Layers the reticle ray looks at: 1 `world`, 2 `vegetation` and 4 `units`.
+@export_flags_3d_physics var aim_probe_mask: int = 7
+## How far the reticle ray looks for something to aim at (metres); beyond, or on nothing, the arrow is pointed at the sighting
+## distance of the weapon.
+@export var aim_probe_distance: float = 400.0
 
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.

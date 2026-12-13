@@ -481,9 +481,14 @@ func eye_point() -> Vector3:
 
 ## The look pitch the weapon follows: the one of the unit cut to what the weapon can be pointed at (`aim_pitch_*_degrees`).
 func weapon_pitch(data: RangedWeaponData) -> float:
+	return clamp_pitch(data, unit.look_pitch)
+
+
+## `pitch` cut to what the weapon can be pointed at.
+static func clamp_pitch(data: RangedWeaponData, pitch: float) -> float:
 	if data == null:
-		return unit.look_pitch
-	return clampf(unit.look_pitch, deg_to_rad(data.aim_pitch_min_degrees), deg_to_rad(data.aim_pitch_max_degrees))
+		return pitch
+	return clampf(pitch, deg_to_rad(data.aim_pitch_min_degrees), deg_to_rad(data.aim_pitch_max_degrees))
 
 
 ## The direction of a shot made now: the look angles, plus the sway, plus the pitch of the sights.

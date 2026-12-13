@@ -84,6 +84,10 @@ enum Kind { BOW, CROSSBOW }
 ## for distance and low at the feet, not straight up through the head.
 @export_range(-89.0, 0.0) var aim_pitch_min_degrees: float = -60.0
 @export_range(0.0, 89.0) var aim_pitch_max_degrees: float = 75.0
+## Presentation: the torso leans back when the weapon points up and forward when it points down, this part of the pitch,
+## up to `aim_lean_max_degrees` (the arm that holds the weapon follows it, the muzzle of the simulation does not move).
+@export_range(0.0, 1.0) var aim_lean_per_pitch: float = 0.3
+@export_range(0.0, 45.0) var aim_lean_max_degrees: float = 18.0
 
 @export_group("Muzzle and view")
 ## Where the projectile leaves, from the eye point (the head height of the unit): x to the right, y up, z forward.

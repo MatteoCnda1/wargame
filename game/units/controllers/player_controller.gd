@@ -40,6 +40,13 @@ var _tap_release: bool = false
 ## Weapon changes asked since the last tick (+1 next, -1 previous): the mouse wheel is a click that is over before the
 ## tick polls it, so the events are counted here.
 var _weapon_steps: int = 0
+## The line the reticle looks along, given by the camera rig of the local player (origin, direction, mask of what is aimed at,
+## how far to look). Not valid until a rig gave one: a controller without a camera (a test, a replay) keeps the raw look.
+var aim_ray_valid: bool = false
+var _aim_origin: Vector3 = Vector3.ZERO
+var _aim_direction: Vector3 = Vector3.FORWARD
+var _aim_mask: int = 7
+var _aim_distance: float = 400.0
 var _requested_weapon: int = -1
 
 
@@ -76,6 +83,34 @@ func request_weapon(slot: int) -> void:
 
 func is_local_player() -> bool:
 	return true
+
+
+## The camera rig tells the line of the reticle every frame (presentation); `produce` reads it when the weapon is aimed.
+func set_aim_ray(origin: Vector3, direction: Vector3, mask: int, distance: float) -> void:
+	aim_ray_valid = direction.length_squared() > 0.0
+	_aim_origin = origin
+	_aim_direction = direction.normalized() if aim_ray_valid else Vector3.FORWARD
+	_aim_mask = mask
+	_aim_distance = distance
+
+
+## While a bow or a crossbow is aimed the camera is over the shoulder, not on the line of the arrow: the direction of the
+## command is the one that goes from the muzzle to what the reticle covers (the first thing the camera ray meets in front
+## of the unit, or the point of the ray at the sighting distance of the weapon). The simulation never reads the camera.
+func aimed_look(unit: Unit) -> Vector2:
+	var raw := Vector2(_yaw, _pitch)
+	var data := unit.equipment.active_ranged()
+	if not aim_ray_valid or data == null or not unit.is_inside_tree():
+		return raw
+	var ranged := unit.ranged
+	var eye := ranged.eye_point()
+	var exclude: Array[RID] = [unit.get_rid()]
+	var fallback_distance := data.zero_distance if data.zero_distance > 0.0 else 50.0
+	var point := AimConvergence.aim_point(unit.get_world_3d().direct_space_state, _aim_origin, _aim_direction, eye, _aim_mask,
+			exclude, _aim_distance, fallback_distance)
+	var muzzle_for := func(yaw: float, pitch: float) -> Vector3:
+		return ranged.muzzle_point(data, yaw, UnitRanged.clamp_pitch(data, pitch))
+	return AimConvergence.angles_to(muzzle_for, point, raw.x, raw.y, raw)
 
 
 func live_look() -> Vector2:
@@ -268,6 +303,10 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 	if cmd.attack_released:
 		_attack_down = false
 	cmd.block = _block_trigger.down
+	if cmd.block and unit.ranged.is_aiming:
+		var aimed := aimed_look(unit)
+		cmd.look_yaw = aimed.x
+		cmd.look_pitch = aimed.y
 	if Input.is_action_just_pressed("dodge"):
 		cmd.dodge = true
 		# Whatever the tilt, a direction is a direction: a small push of the stick still dodges that

@@ -318,3 +318,35 @@ func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_n
 	check(worst["arrow_side"] < 0.0, "the arrow lies on the left of the bow for a right handed archer (x %.3f)" % worst["arrow_side"])
 	units[0].free()
 	return true
+
+
+## The head of a mannequin holding the bow ready at `pitch`, and its bow hand, in the frame of the unit (x right, y up, -z forward).
+func _pose_at_pitch(pitch: float, first_person: bool, lane: int) -> Array[Vector3]:
+	ProjectileSystem.reset()
+	var script := ScriptedController.new().look(0, 0.0, pitch)
+	var archer := fx.spawn(Vector3(1800.0 + 20.0 * lane, 0.0, 2500.0), 0.0, 30 + lane, script, 0, _stats(1.0e9))
+	archer.equipment.slot = Unit.WeaponSlot.BOW
+	archer.ranged.reset()
+	archer.ranged.set_nocked(true)
+	var visual := archer.visual as UnitVisual
+	visual.set_first_person(first_person)
+	fx.step([archer] as Array[Unit], 40)
+	var skeleton := visual.get_skeleton()
+	var head := archer.to_local(skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin)
+	var hand := archer.to_local(skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand")).origin)
+	archer.free()
+	return [head, hand]
+
+
+func test_an_archer_aiming_up_leans_back_and_aiming_down_leans_forward_and_the_arm_follows() -> bool:
+	var level := _pose_at_pitch(0.0, false, 1)
+	var up := _pose_at_pitch(1.0, false, 2)
+	var down := _pose_at_pitch(-0.8, false, 3)
+	check(up[0].z > level[0].z + 0.05, "aiming up the head goes back (%.3f m against %.3f m)" % [up[0].z, level[0].z])
+	check(down[0].z < level[0].z - 0.03, "aiming down it goes forward (%.3f m against %.3f m)" % [down[0].z, level[0].z])
+	check(up[1].y > level[1].y + 0.3, "the bow arm goes up with the aim (%.2f m against %.2f m)" % [up[1].y, level[1].y])
+	check(down[1].y < level[1].y - 0.2, "and down with it (%.2f m against %.2f m)" % [down[1].y, level[1].y])
+	var first_up := _pose_at_pitch(1.0, true, 4)
+	var first_level := _pose_at_pitch(0.0, true, 5)
+	check(absf(first_up[0].z - first_level[0].z) < 0.01, "in first person the body does not lean (the camera is at the head)")
+	return true

@@ -136,6 +136,8 @@ func update(delta: float) -> void:
 	var pitch := ranged.weapon_pitch(data) + ranged.aim_offset.y
 	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var eye := ranged.eye_point()
+	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees))
+	_visual.lean_torso(Basis.from_euler(Vector3(0.0, yaw, 0.0)).x, lean * _weight)
 	var left_hand: Vector3
 	var right_hand: Vector3
 	var left_basis := basis

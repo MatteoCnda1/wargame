@@ -29,7 +29,7 @@ var _shoulder: float = -1.0
 var _trauma: float = 0.0
 var _shake_clock: float = 0.0
 var _shaking_visual: Object
-## 0..1: how far the view has gone into the aim of a bow or a crossbow (zoom, camera on the line of the arrow).
+## 0..1: how far the view has gone into the aim of a bow or a crossbow (zoom, camera pulled in over the shoulder).
 var _aim: float = 0.0
 
 
@@ -127,6 +127,7 @@ func _process(delta: float) -> void:
 	if target.visual != _shaking_visual:
 		_listen_for_flinches(target)
 	var look := _look_angles()
+	var raw_look := look
 	var ranged_data := target.equipment.active_ranged()
 	var aiming: bool = ranged_data != null and target.ranged.is_aiming and not target.is_dead
 	_aim = move_toward(_aim, 1.0 if aiming else 0.0, delta * settings.aim_blend_per_second)
@@ -155,11 +156,23 @@ func _process(delta: float) -> void:
 		var height := settings.fallback_eye_height
 		if head != null:
 			height = target.to_local(head.global_position).y
-		origin = base + Vector3(0.0, height + settings.pivot_above_head * (1.0 - _aim), 0.0)
-		_arm.position = Vector3(float(settings.shoulder_side) * _shoulder_distance(origin, basis, delta) * (1.0 - _aim), 0.0, 0.0)
-		_limit_arm(origin, basis)
+		origin = base + Vector3(0.0, height + lerpf(settings.pivot_above_head, settings.aim_pivot_above_head, _aim), 0.0)
+		var shoulder := _shoulder_distance(origin, basis, delta)
+		_arm.position = Vector3(float(settings.shoulder_side) * lerpf(shoulder, minf(shoulder, settings.aim_shoulder_offset), _aim), 0.0, 0.0)
+		_limit_arm(origin, basis, absf(_arm.position.x))
 	global_transform = Transform3D(basis, origin)
 	_shake(delta)
+	_publish_aim_ray(raw_look, pitch_offset)
+
+
+## Hands the controller of the local player the line the reticle looks along: from the camera, along the view without the
+## sway of the aim and the shake (the simulation adds its own sway to the direction the command carries).
+func _publish_aim_ray(raw_look: Vector2, pitch_offset: float) -> void:
+	var player := target.controller as PlayerController
+	if player == null:
+		return
+	var view := Basis.from_euler(Vector3(clampf(raw_look.y + pitch_offset, -PI * 0.5, PI * 0.5), raw_look.x, 0.0))
+	player.set_aim_ray(camera.global_position, view * Vector3.FORWARD, settings.aim_probe_mask, settings.aim_probe_distance)
 
 
 ## Rotates the camera a little by a smooth noise (sines of unrelated frequencies) of amplitude trauma squared.
@@ -224,9 +237,9 @@ func _touches_on_side(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQuery
 
 ## The arm is cut by a plain ray as well: when the pivot is already within a sphere radius of a
 ## wall the sphere sweep of the spring arm ignores that wall, and the camera would end up behind it.
-func _limit_arm(origin: Vector3, basis: Basis) -> void:
+func _limit_arm(origin: Vector3, basis: Basis, lateral: float) -> void:
 	var back := basis.z
-	var shoulder := origin + basis.x * float(settings.shoulder_side) * _shoulder
+	var shoulder := origin + basis.x * float(settings.shoulder_side) * lateral
 	var query := PhysicsRayQueryParameters3D.create(shoulder, shoulder + back * (settings.arm_length + settings.collision_radius), settings.collision_mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var length := settings.arm_length

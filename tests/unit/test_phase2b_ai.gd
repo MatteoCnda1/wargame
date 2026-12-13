@@ -87,6 +87,42 @@ func test_the_archer_shoots_and_hits_a_still_target() -> bool:
 	return true
 
 
+func test_the_archer_raises_the_bow_for_a_distant_target_and_hits_it() -> bool:
+	var difficulty := _preset("hard").duplicate() as RangedAIDifficulty
+	difficulty.sight_range = 170.0
+	difficulty.preferred_distance = 100.0
+	difficulty.min_distance = 40.0
+	difficulty.max_distance = 140.0
+	var origin := _origin()
+	var pair := _archer(origin, difficulty, 21)
+	var archer: Unit = pair[0]
+	var target := _dummy(origin + Vector3(0.0, 0.0, -100.0))
+	var pitches: Array[float] = []
+	archer.projectile_loosed.connect(func(_i: int, _t: float, _m: Vector3, velocity: Vector3) -> void: pitches.append(asin(velocity.normalized().y)))
+	var landings: Array[Vector3] = []
+	var on_impact := func(contact: ProjectileSystem.Contact, _info: HitInfo) -> void: landings.append(contact.point)
+	ProjectileSystem.events.impact.connect(on_impact)
+	var units: Array[Unit] = [archer, target]
+	for i: int in 3000:
+		fx.step(units, 1)
+		if i % 120 == 0:
+			archer.ranged.set_ammo(&"arrow", 30)
+	ProjectileSystem.events.impact.disconnect(on_impact)
+	var near: int = landings.filter(func(point: Vector3) -> bool: return point.distance_to(target.global_position) < 8.0).size()
+	check(pitches.size() >= 4, "it shoots at 100 m (%d arrows)" % pitches.size())
+	if not pitches.is_empty():
+		var data := archer.equipment.active_ranged()
+		var low_sights := unit_zeroing(archer, data)
+		check(pitches[0] > low_sights + 0.02, "the arrow leaves higher than the sights alone give for 28 m: the AI raises the bow (%.3f rad against %.3f)" % [pitches[0], low_sights])
+	check(near >= maxi(2, landings.size() * 2 / 3), "and the arrows land around it, within 8 m (%d of %d)" % [near, landings.size()])
+	_free(units)
+	return true
+
+
+func unit_zeroing(unit: Unit, data: RangedWeaponData) -> float:
+	return unit.ranged.zeroing_pitch(data, data.speed_at(1.0))
+
+
 func test_the_crossbowman_shoots_too() -> bool:
 	var result := _fight(_preset("hard"), 6, 30.0, 2400, null, Unit.WeaponSlot.CROSSBOW)
 	check(result["shots"] >= 3, "it shoots, reloads, shoots (%d bolts)" % result["shots"])

@@ -1438,6 +1438,19 @@ func _apply_flinch(combat: Unit.CombatState) -> void:
 	_skeleton.force_update_all_bone_transforms()
 
 
+const AIM_LEAN: Array = [["Spine", 0.4], ["Chest", 0.35], ["UpperChest", 0.25]]
+
+
+## The torso bends about the world `axis` by `angle` radians, shared over the spine (an archer aiming up leans back, aiming
+## down leans forward). Called by the ranged view before it poses the arms; not in first person (the camera is at the head
+## socket and the body is hidden) nor on a far level of detail.
+func lean_torso(axis: Vector3, angle: float) -> void:
+	if _skeleton == null or _first_person or _lod != 0 or absf(angle) < 1.0e-4:
+		return
+	_push_bones(AIM_LEAN, axis, angle)
+	_skeleton.force_update_all_bone_transforms()
+
+
 ## Rotates each bone of `chain` ([name, share]) about the world `axis` by `angle * share` (radians).
 func _push_bones(chain: Array, axis: Vector3, angle: float) -> void:
 	var local_axis: Vector3 = (_skeleton.global_basis.inverse() * axis).normalized()
