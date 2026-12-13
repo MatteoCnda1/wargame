@@ -183,12 +183,15 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
 - Escouades, formations (ligne, colonne, cercle, mur de boucliers), recherche de chemin par escouade.
 - **Ordres** : raccourcis clavier, roue d'ordres, **vue tactique** (clic sur la carte).
-- **Clavier-souris et manette** ([GDD §11](GDD.md#11-contrôles)). Toutes les actions du joueur passent par des actions nommées de l'InputMap, avec une liaison clavier-souris **et** une liaison manette :
-  - sticks avec zone morte et courbe de réponse ;
-  - caméra au stick droit, avec une sensibilité séparée de la souris ;
-  - attaque et parade sur les gâchettes ;
-  - roue d'ordres utilisable au stick ;
-  - curseur au stick dans la vue tactique.
+- **Clavier-souris et manette** ([GDD §11](GDD.md#11-contrôles), [TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)). Toutes les actions du joueur passent par des actions nommées de l'InputMap, avec une liaison clavier-souris **et** une liaison manette :
+  - [x] actions nommées avec les deux liaisons (touches physiques au clavier), actions des compétences, des ordres, des escouades et de la vue tactique déclarées sans code ;
+  - [x] sticks avec zone morte radiale et courbe de réponse, réglables dans un `.tres` ;
+  - [x] caméra au stick droit, avec une sensibilité séparée de la souris, indépendante du nombre d'images par seconde, accélération optionnelle, sans aide à la visée ;
+  - [x] attaque (maintenue = lourde) et blocage sur les gâchettes, seuil des gâchettes réglable ;
+  - [x] service « dernier appareil utilisé » (`device_changed`), pour les touches affichées (phase 9) ;
+  - [ ] roue d'ordres utilisable au stick (avec les ordres) ;
+  - [ ] curseur au stick dans la vue tactique (avec la vue tactique) ;
+  - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
 
   On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.
 - Commandant IA (scores d'utilité).

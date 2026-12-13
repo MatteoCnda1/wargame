@@ -1,7 +1,7 @@
 class_name PlayerController
 extends UnitController
 ## Reads the InputMap (physical keys and gamepad, see GDD 11) and the mouse, and produces one command
-## per tick. The same command comes out of every device (docs/TECH.md 5.7).
+## per tick. The same command comes out of every device (docs/TECH.md 5.5).
 ## Actions: move_forward/back/left/right, look_left/right/up/down (right stick), attack, block,
 ## dodge, sprint, jump, crouch, walk_toggle (Caps Lock: switches between the run gait and the walk
 ## gait; on a gamepad the tilt of the stick sets the pace), toggle_view (camera), pause_menu.

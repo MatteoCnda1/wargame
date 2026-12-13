@@ -626,6 +626,43 @@ Le simulate_tick des mannequins (13,5 à 16 ms) est le même avec ou sans le nœ
 
 **Tests** : `tests/unit/test_phase2_audio.gd` (920 vérifications) : bus, chargement de tous les sons et de toutes les ressources (aucun fichier orphelin ni manquant), classification des armures et boucliers (matériau déclaré dans les données), choix de l'impact par armure, type de dégât et zone touchée, un duel complet dans la vraie simulation (touché, paré, mortel, paré-mortel), voix du joueur local, durée de vie du hub et changement de scène, contrôle des fichiers préparés (souffles propres, parades métal à l'heure), un seul son par coup paré, mort (cri puis chute), swing au passage en `ACTIVE`, saut et réception, souffle lié à l'endurance, mort sans pas, portée, joueur local, écouteur, vol de voix, ducking, et 150 unités sous le plafond.
 
+### 5.5 Entrées : clavier-souris et manette (phase 3)
+
+Le joueur se joue **au clavier-souris ou à la manette**, avec le même `UnitCommand` : le contrat de §5.1 ne change pas. La manette se branche entièrement avant les ordres et la vue tactique, pour que ces écrans soient conçus pour les deux appareils.
+
+```
+InputMap (project.godot, écrit par tools/write_input_map.gd)
+   │ chaque action : touche physique / souris  +  bouton ou axe de manette
+   ▼
+PlayerController ── lit le stick brut (get_vector, zone morte 0) ── InputSettings ── StickProfile.shape()
+   │                                                                  (game/data/input/input_settings.tres)
+   ├─ _process(delta) : stick droit ── StickLook.step ──▶ _yaw, _pitch      (vitesse × delta : indépendant des images/s)
+   └─ produce() à chaque tick physique ──▶ UnitCommand   (identique clavier-souris / manette)
+UnitCameraRig ── lit controller.live_look()  (inchangé)
+InputDevices (autoload, InputDeviceService) ── _input ──▶ signal device_changed(device)
+```
+
+- **Actions nommées partout.** Le code du jeu ne lit que des actions (`move_*`, `look_*`, `attack`, `block`, `dodge`, `jump`, `sprint`, `crouch`, `walk_toggle`, `toggle_view`, `interact`, `pause_menu`). Les actions des fonctions futures (`skill_*`, `order_wheel`, `squad_*`, `tactical_view`) sont déjà déclarées avec leurs deux liaisons, sans code de jeu. **La table des liaisons est dans `tools/write_input_map.gd`** (source unique) ; on la relance avec `godot --headless --path . --script res://tools/write_input_map.gd`, qui ne remplace que la section `[input]` de `project.godot`. Les touches du clavier sont des **touches physiques** (`physical_keycode`) ; les touches de débogage (F3, F6 à F10) ne sont pas des actions. `ui_cancel` n'est plus utilisé en jeu : il contient le bouton B de la manette, qui est l'esquive ; le menu passe par `pause_menu` (Échap ou Menu).
+- **Sticks** (`InputSettings`, `StickProfile`). Le stick est lu **brut** (`Input.get_vector(…, 0.0)`), puis : zone morte **radiale** (`inner_deadzone`), saturation extérieure (`outer_deadzone`) et courbe `longueur ^ response_exponent`. Un profil pour le déplacement et un pour la caméra (courbe plus fine au centre). Le déplacement garde la longueur : l'unité multiplie sa vitesse par `cmd.move.length()`, donc **l'inclinaison règle l'allure** (marche, course) sans touche de bascule. Une touche de clavier donne une longueur de 1, que la courbe ne change pas.
+- **Gâchettes** : analogiques. `trigger_press_threshold` est appliqué à l'`InputMap` au démarrage (`InputSettings.apply_to_input_map`, appelé par l'autoload) pour toute action liée à un axe de gâchette. L'attaque maintenue devient lourde exactement comme le clic gauche maintenu : le contrôleur voit `attack` appuyée puis relâchée, il ne sait pas d'où elle vient.
+- **Caméra au stick droit** (`StickLook`, appelé par `PlayerController._process`). Rotation = vitesse × `delta`, donc **la même rotation à 30, 60 ou 240 images par seconde** (testé de 20 à 500). Vitesses de lacet et de tangage séparées de la souris (`look_speed_*_degrees`, la souris garde `mouse_sensitivity`), inversion de l'axe vertical, et accélération optionnelle (`acceleration_*` : après un délai avec le stick poussé à fond, la vitesse monte jusqu'à un multiplicateur ; le multiplicateur est pris au milieu de l'image pour rester indépendant du nombre d'images). **Aucune aide à la visée.** La caméra lit toujours `live_look()` : `UnitCameraRig` n'a pas changé.
+- **Dernier appareil utilisé** (`InputDeviceService`, autoload `InputDevices`, `game/input/`). Émet `device_changed(device)` (`Device.KEYBOARD_MOUSE` ou `Device.GAMEPAD`) : touche ou clic = clavier-souris, mouvement de souris d'au moins `mouse_switch_distance` pixels = clavier-souris, bouton de manette ou stick poussé à `gamepad_axis_switch` = manette (une dérive légère ne change rien). Quand la manette utilisée est débranchée, retour au clavier-souris. Il lit les événements avant l'interface (`_input`) et **ne touche jamais à la simulation** : il servira aux touches affichées à l'écran (phase 9). Aucune icône pour l'instant ; l'aide du duel de test suit déjà le signal.
+- **Multijoueur** : rien ne change. Le contrôleur écrit un `UnitCommand` à chaque tick physique, la logique reste dans `_physics_process`, et l'état de l'appareil n'entre dans aucune commande.
+
+**Régler les valeurs** : `game/data/input/input_settings.tres` (zones mortes, courbes, seuil des gâchettes, vitesses de la caméra, accélération, seuils de changement d'appareil). Phase 9 : écran d'options et reconfiguration des touches.
+
+**Lancer le duel avec une vraie manette** (fenêtre normale, c'est le seul cas où une fenêtre s'ouvre ; la manette est reconnue au démarrage, il faut la brancher avant) :
+
+```
+godot --path . res://tests/duel/duel_greybox.tscn
+```
+
+Joueur = `PlayerController`, adversaire = IA du duel ; l'aide en bas à gauche passe à la disposition manette dès qu'on touche la manette. La démonstration sans manette est `tests/duel/gamepad_demo.tscn` (un « pilote » injecte des événements de manette ; à filmer hors écran avec `tools/render_video.sh`).
+
+**Tests** : `tests/unit/test_phase3_input.gd` (328 vérifications) injecte de vrais événements (`InputEventJoypadMotion`, `InputEventJoypadButton`, `InputEventKey` avec `physical_keycode`, `InputEventMouseButton`) : deux liaisons par action (avec les trois exceptions documentées), disposition du GDD, touches physiques (une touche AZERTY au bon endroit), `UnitCommand` identique clavier-souris et manette pour chaque action (déplacement, saut, sprint, accroupi, attaque, blocage, esquive avec direction), attaque lourde maintenue à la gâchette comme au clic, zone morte radiale et courbe, seuil des gâchettes réglable, rotation de la caméra à 20, 30, 60, 90, 144, 240 et 500 images par seconde, inversion, accélération, signal `device_changed` (et l'autoload qui reçoit de vrais événements).
+
+**Limites connues** : `look_*` n'a pas de liaison clavier (la souris regarde par ses mouvements) ; la manette n'a pas de bascule marche/course (l'inclinaison la remplace) ; plusieurs manettes branchées sont toutes lues (pas de choix de manette) ; la vibration n'est pas gérée ; la même touche physique (X, Y, B) porte `interact` / `toggle_view` / `dodge` **et** `skill_1` à `skill_3` : quand les compétences auront du code, le contrôleur devra ignorer les premières tant que `skill_modifier` est tenu.
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.

@@ -1,6 +1,6 @@
 class_name InputSettings
 extends Resource
-## Feel of the controls, for every device (docs/TECH.md 5.7). The default resource is
+## Feel of the controls, for every device (docs/TECH.md 5.5). The default resource is
 ## game/data/input/input_settings.tres. Nothing here changes what a command means: the same
 ## UnitCommand comes out of a mouse and of a gamepad, only the way it is read differs.
 

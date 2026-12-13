@@ -66,12 +66,25 @@ func setup(player_unit: Unit, dummy_unit: Unit, camera_rig: UnitCameraRig, show_
 	_help.offset_top = -190
 	_help.offset_bottom = -10
 	_help.visible = show_help
-	_help.text = "WASD / ZQSD  move      Shift  sprint      Space  jump      Ctrl  crouch      Caps Lock  walk/run\n" \
-		+ "Left click  light attack (x3 chain), hold = heavy      Right click  block      Alt + direction  dodge\n" \
-		+ "V  first / third person      F6  cycle opponent armor      F7  dummy blocks      F8  AI / dummy      F9  AI difficulty      F10  first person guard (shield up / edge under the eyes)      Esc  release mouse"
+	_help.text = _help_text(InputDeviceService.Device.KEYBOARD_MOUSE)
+	# The help follows the last used device (the same signal will drive the on-screen prompts later).
+	var devices := get_tree().root.get_node_or_null("InputDevices") as InputDeviceService
+	if devices != null:
+		devices.device_changed.connect(func(device: int) -> void: _help.text = _help_text(device as InputDeviceService.Device))
+		_help.text = _help_text(devices.last_device)
 	for unit: Unit in [player, dummy]:
 		_connect_unit(unit)
 	_refresh_all()
+
+
+func _help_text(device: InputDeviceService.Device) -> String:
+	if device == InputDeviceService.Device.GAMEPAD:
+		return "Left stick  move (the tilt sets the pace)      Right stick  camera      L3  sprint      A  jump      R3  crouch\n" \
+			+ "RT  light attack (x3 chain), hold = heavy      LT  block      B + left stick  dodge\n" \
+			+ "Y  first / third person      Start  release / recapture mouse      F6 to F10  debug keys (keyboard only)"
+	return "WASD / ZQSD  move      Shift  sprint      Space  jump      Ctrl  crouch      Caps Lock  walk/run\n" \
+		+ "Left click  light attack (x3 chain), hold = heavy      Right click  block      Alt + direction  dodge\n" \
+		+ "V  first / third person      F6  cycle opponent armor      F7  dummy blocks      F8  AI / dummy      F9  AI difficulty      F10  first person guard (shield up / edge under the eyes)      Esc  release mouse"
 
 
 ## Damage text above the crosshair, for impacts too close to the camera for a world label. Each
