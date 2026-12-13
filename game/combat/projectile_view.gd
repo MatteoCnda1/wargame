@@ -133,7 +133,9 @@ func _group(data: ProjectileData) -> Dictionary:
 func _on_stuck_added(item: ProjectileSystem.Stuck) -> void:
 	if item.host_kind != ProjectileSystem.HostKind.BODY or item.hitbox == null or not is_instance_valid(item.hitbox):
 		return
-	var bone_name: Variant = item.hitbox.get_meta(&"bone", null)
+	if not item.hitbox.has_meta(&"bone"):
+		return
+	var bone_name: Variant = item.hitbox.get_meta(&"bone")
 	var host := item.host_unit
 	if bone_name == null or host == null or not is_instance_valid(host) or host.visual == null or not host.visual.has_method("get_skeleton"):
 		return

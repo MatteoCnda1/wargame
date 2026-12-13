@@ -69,10 +69,12 @@ func _run_scenario(scenario: String) -> void:
 	var view: ProjectileView = null
 	var view_usec: int = 0
 	var launched: Array[int] = [0]
+	var count_launches := Callable()
 	if scenario == "volley" or scenario == "stuck":
 		view = ProjectileView.new()
 		_root.add_child(view)
-		ProjectileSystem.events.launched.connect(func(_shot: ProjectileSystem.Shot) -> void: launched[0] += 1)
+		count_launches = func(_shot: ProjectileSystem.Shot) -> void: launched[0] += 1
+		ProjectileSystem.events.launched.connect(count_launches)
 	var peak_flying: int = 0
 	var peak_stuck: int = 0
 	var monitor_sum := 0.0
@@ -107,6 +109,9 @@ func _run_scenario(scenario: String) -> void:
 			launched[0], peak_flying, peak_stuck, float(ProjectileSystem.profile_usec) / 1000.0 / float(rounds), ProjectileSystem.profile_rounds,
 			float(ProjectileSystem.profile_usec) / 1000.0 / float(MEASURED_TICKS), MEASURED_TICKS, float(view_usec) / 1000.0 / float(MEASURED_TICKS),
 			view.drawn()[0] + view.drawn()[1]])
+	if count_launches.is_valid():
+		# A lambda left on the static signal takes the engine down at exit.
+		ProjectileSystem.events.launched.disconnect(count_launches)
 	ProjectileSystem.reset()
 	_root.queue_free()
 	await process_frame
