@@ -316,12 +316,13 @@ func _follow_spectator() -> void:
 func _follow_volley() -> void:
 	var t := tick()
 	if t < 60:
-		look_camera(Vector3(14.0, 6.0, 12.0), Vector3(0.0, 4.0, -20.0))
-		return
-	# Stay beside the arrows, looking down the range.
-	var flight := clampf(float(t - 60) / 70.0, 0.0, 1.0)
-	var z := lerpf(5.0, -50.0, flight) if t < 260 else lerpf(-50.0, 5.0, clampf(float(t - 260) / 60.0, 0.0, 1.0))
-	look_camera(Vector3(16.0, 7.0, z + 10.0), Vector3(0.0, 8.0, z - 10.0))
+		look_camera(Vector3(9.0, 4.0, 14.0), Vector3(0.0, 2.0, -10.0))
+	elif t < 220:
+		# From the side, wide: the whole flight and its arcs are in the picture.
+		look_camera(Vector3(30.0, 9.0, -26.0), Vector3(0.0, 7.0, -27.0))
+	else:
+		# The block that took the volley, close, with the arrows stuck in it.
+		look_camera(Vector3(9.0, 3.0, -41.0), Vector3(0.0, 1.2, -55.0))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

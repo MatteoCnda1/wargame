@@ -754,11 +754,11 @@ Valeurs de l'ensemble : gravité 9,81 m/s², air 1,225 kg/m³, 300 projectiles e
 | Scénario | Ce qui vole / est planté | `end_round`, par ronde avec projectiles | `end_round`, moyenne sur tous les ticks | `ProjectileView._process`, par image |
 |---|---|---|---|---|
 | Volée de 50 flèches (50 archers, 100 cibles à 52 m, 2 volées), unités simples | pic 50 en vol, 100 plantées | 1,15 ms | 0,47 ms | 0,17 ms |
-| Volée de 50 flèches, mannequins | idem | 0,92 ms | 0,38 ms | 0,17 ms |
+| Volée de 50 flèches, mannequins | idem | 0,96 ms | 0,40 ms | 0,17 ms |
 | 300 flèches plantées + tirs au sol qui continuent, unités simples | pic 10 en vol, 300 plantées | 0,56 ms | 0,26 ms | 0,70 ms |
-| 300 flèches plantées, mannequins | idem | 0,86 ms | 0,40 ms | 0,62 ms |
+| 300 flèches plantées, mannequins | idem | 0,92 ms | 0,42 ms | 0,60 ms |
 
-Une volée de 50 flèches coûte donc **au plus environ 1,2 ms par tick de 16,7 ms (7 %)**, 0,4 à 0,5 ms en moyenne sur la durée de la bataille ; 300 flèches plantées ajoutent **0,3 à 0,4 ms par tick** de simulation (le balayage ne concerne que les flèches en vol ; la mesure garde aussi des tirs qui continuent à tomber, ce qui est le pire cas) et 0,6 à 0,7 ms par image de dessin (un seul `MultiMesh` par type de projectile, 1 appel de dessin chacun). Les tireurs eux-mêmes ne coûtent pas plus qu'une unité qui se bat (`simulate_tick` : 29 µs par unité simple, 106 µs par mannequin pendant la volée, dont l'essentiel est le squelette du mannequin). Le bench « 150 soldats » reste le juge : `godot --headless --path . --script res://tests/bench/units_bench.gd -- greybox volley stuck` (ou `mannequin`).
+Une volée de 50 flèches coûte donc **au plus environ 1,2 ms par tick de 16,7 ms (7 %)**, 0,4 à 0,5 ms en moyenne sur la durée de la bataille ; 300 flèches plantées ajoutent **0,3 à 0,4 ms par tick** de simulation en moyenne (0,6 à 0,9 ms les ticks où une flèche vole) (le balayage ne concerne que les flèches en vol ; la mesure garde aussi des tirs qui continuent à tomber, ce qui est le pire cas) et 0,6 à 0,7 ms par image de dessin (un seul `MultiMesh` par type de projectile, 1 appel de dessin chacun). Les tireurs eux-mêmes ne coûtent pas plus qu'une unité qui se bat (`simulate_tick` : 29 µs par unité simple, 106 µs par mannequin pendant la volée, dont l'essentiel est le squelette du mannequin). Le bench « 150 soldats » reste le juge : `godot --headless --path . --script res://tests/bench/units_bench.gd -- greybox volley stuck` (ou `mannequin`).
 
 **Limites et doutes.**
 - Les plaques protègent peu contre les flèches (résistance perçage 0,10–0,55 réduite de 0,10) : à rééquilibrer avec les armures de la phase 4.
