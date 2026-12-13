@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/map_view/map_walk.gd" id="1_walk"]
+[ext_resource type="PackedScene" path="res://maps/battle_01/battle_01.tscn" id="2_map"]
+
+[node name="WalkMeadow" type="Node3D"]
+script = ExtResource("1_walk")
+map_scene = ExtResource("2_map")
+path = PackedVector2Array(-222, 438, -212, 418, -208, 398)
+yaw_offset = 0.0

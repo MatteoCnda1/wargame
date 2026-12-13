@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="PlantStyle" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/plant_style.gd" id="1_style"]
+[ext_resource type="Material" path="res://game/world/vegetation/materials/reed.tres" id="2_mat"]
+
+[resource]
+script = ExtResource("1_style")
+material = ExtResource("2_mat")
+style_name = "reed"
+kind = 0
+stems_min = 16
+stems_max = 24
+radius = 0.34
+height_min = 1.5
+height_max = 2.4
+lean_min = 6.0
+lean_max = 26.0
+head_share = 0.3
+blade_width = 0.034
+base_color = Color(0.11, 0.2, 0.06, 1)
+tip_color = Color(0.55, 0.55, 0.22, 1)
+color_variation = 0.35
+cattail = false
+head_length = 0.13
+head_radius = 0.016
+head_color = Color(0.42, 0.3, 0.22, 1)
+variants = 3
+lod_ranges = PackedFloat32Array(45, 90, 160)

@@ -537,7 +537,7 @@ func _make_assets(scatter: VegetationScatter) -> Terrain3DAssets:
 		var mesh_asset := Terrain3DMeshAsset.new()
 		mesh_asset.name = batch.scene.resource_path.get_file().get_basename()
 		mesh_asset.scene_file = batch.scene
-		mesh_asset.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON
+		mesh_asset.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON if rule.cast_shadows else RenderingServer.SHADOW_CASTING_SETTING_OFF
 		for lod in rule.lod_ranges.size():
 			mesh_asset.set_lod_range(lod, rule.lod_ranges[lod])
 		mesh_asset.last_lod = rule.lod_ranges.size() - 1

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="PlantStyle" format=3]
+
+[ext_resource type="Script" path="res://game/world/vegetation/plant_style.gd" id="1_style"]
+[ext_resource type="Material" path="res://game/world/vegetation/materials/meadow_flower.tres" id="2_mat"]
+
+[resource]
+script = ExtResource("1_style")
+material = ExtResource("2_mat")
+style_name = "daisy"
+kind = 1
+stems_min = 9
+stems_max = 14
+radius = 0.22
+height_min = 0.2
+height_max = 0.38
+lean_min = 4.0
+lean_max = 16.0
+head_share = 1.0
+blade_width = 0.008
+leaves_per_stem = 2
+leaf_length = 0.09
+leaf_width = 0.035
+base_color = Color(0.2, 0.34, 0.1, 1)
+tip_color = Color(0.36, 0.5, 0.18, 1)
+color_variation = 0.2
+petals = 12
+petal_length = 0.042
+petal_width = 0.015
+petal_color = Color(0.97, 0.97, 0.93, 1)
+center_color = Color(0.95, 0.72, 0.08, 1)
+center_radius = 0.017
+variants = 3
+lod_ranges = PackedFloat32Array(28, 55, 90)

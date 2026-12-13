@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/reed_1_lod0.res" id="1_bd188"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/reed_1_lod1.res" id="2_21pud"]
+[ext_resource type="ArrayMesh" path="res://assets/models/vegetation/plants/reed_1_lod2.res" id="3_2vkwf"]
+
+[node name="Reed1" type="Node3D" unique_id=1528887011]
+metadata/plant_height = 2.3001804
+
+[node name="Reed1LOD0" type="MeshInstance3D" parent="." unique_id=1454895361]
+cast_shadow = 0
+mesh = ExtResource("1_bd188")
+
+[node name="Reed1LOD1" type="MeshInstance3D" parent="." unique_id=881537566]
+cast_shadow = 0
+mesh = ExtResource("2_21pud")
+
+[node name="Reed1LOD2" type="MeshInstance3D" parent="." unique_id=690570142]
+cast_shadow = 0
+mesh = ExtResource("3_2vkwf")

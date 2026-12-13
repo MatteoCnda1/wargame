@@ -25,6 +25,13 @@ extends Resource
 ## Same idea inside forest zones, with tufts about 10 m across (ferns, undergrowth).
 ## 0 keeps the forest density even, as for trees.
 @export_range(0.0, 1.0) var forest_clustering := 0.0
+## When above 0, the open clusters come from noise of this frequency (per meter,
+## 0.05 is patches about 20 m across) that belongs to this rule alone, so that each
+## flower colour has its own patches. 0 uses the map-wide copse noise.
+@export_range(0.0, 0.3) var patch_frequency := 0.0
+## With `patch_frequency`: the noise value (0..1) from which a patch starts. The
+## higher, the smaller and the rarer the patches.
+@export_range(0.3, 0.8) var patch_threshold := 0.5
 ## Minimum distance to any other scattered instance, in meters.
 @export var spacing := 4.0
 
@@ -42,6 +49,16 @@ extends Resource
 @export var water_clearance := 4.0
 ## Distance kept from cave paths (entrances and tunnels), in meters.
 @export var cave_clearance := 12.0
+## Distance kept from the center of each ford, in meters beyond half its length
+## (0: no extra clearance, the road and river clearances apply).
+@export var ford_clearance := 0.0
+## Plants of the water margin (reeds): instead of keeping away from the river, the
+## rule only places instances in a band along the water edge, `water_inside`
+## meters into the water and `water_outside` meters onto the bank. The river
+## clearance is then ignored (the road, ford and cave clearances still apply).
+@export var near_water := false
+@export var water_inside := 1.0
+@export var water_outside := 5.0
 ## How deep the base is pushed into the ground, in meters.
 @export var sink := 0.15
 ## Share of the collision radius searched for the lowest ground under the
@@ -59,6 +76,8 @@ extends Resource
 ## LOD whose mesh casts the shadows of the nearer LODs (cheaper shadows).
 @export var shadow_impostor := 1
 @export var fade_margin := 6.0
+## Whether the instances cast shadows (off for flowers and other small plants).
+@export var cast_shadows := true
 
 @export_group("Collision")
 @export var collision := true

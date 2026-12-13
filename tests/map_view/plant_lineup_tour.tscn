@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/map_view/map_tour.gd" id="1_tour"]
+[ext_resource type="PackedScene" path="res://tests/map_view/plant_lineup.tscn" id="2_lineup"]
+
+[node name="PlantLineupTour" type="Node3D"]
+script = ExtResource("1_tour")
+map_scene = ExtResource("2_lineup")
+viewpoints = PackedVector3Array(2.5, 1.4, 4, 2.5, 0.8, -3, 2.5, 1.0, -4, 2.5, 0.5, -10, 2.5, 0.8, -9, 2.5, 0.3, -16, 2.5, 0.8, -15, 2.5, 0.2, -22)
+settle_frames = 20
