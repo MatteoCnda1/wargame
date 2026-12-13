@@ -420,7 +420,9 @@ func _tick_crossbow(data: RangedWeaponData, _cmd: UnitCommand) -> void:
 			if state_ticks >= data.recovery_ticks:
 				_set_state(State.EMPTY)
 		State.EMPTY:
-			if ammo_left() > 0 and not _reload_blocked:
+			if loaded:
+				_set_state(State.READY)
+			elif ammo_left() > 0 and not _reload_blocked:
 				if reload_done_ticks == 0:
 					unit.stamina.consume(data.reload_stamina_cost * unit.equipment.stamina_cost_mult())
 				_set_state(State.RELOADING)
@@ -447,6 +449,15 @@ func _tick_crossbow(data: RangedWeaponData, _cmd: UnitCommand) -> void:
 ## A jump or a sprint takes the hands off the winch (a dodge or a stagger arrive through the melee state).
 func _reload_interrupted_by_input(cmd: UnitCommand) -> bool:
 	return cmd.jump or (cmd.sprint and cmd.move != Vector2.ZERO)
+
+
+## The air was full: the shot did not leave. The arrow is back in the quiver (or the bolt on the crossbow).
+func refund(projectile: ProjectileData) -> void:
+	if unit.equipment.active_ranged() != null and unit.equipment.active_ranged().is_crossbow():
+		loaded = true
+		tension = 1.0
+	else:
+		add_ammo(projectile.ammo_id, 1)
 
 
 # --- Aim and shot -----------------------------------------------------------------------------------------
@@ -482,14 +493,23 @@ func aim_direction(data: RangedWeaponData, speed: float, spread: Vector2 = Vecto
 	return Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
 
 
+## The pitch that puts the arrow on the line of sight at the sighting distance of the weapon. Worked out for the speed
+## rounded to half a metre per second and cached under that same key, so the value of a shot never depends on which
+## speed filled the cache first (the order of the units in a tick).
 func zeroing_pitch(data: RangedWeaponData, speed: float) -> float:
 	if data.zero_distance <= 0.0 or data.projectile == null:
 		return 0.0
-	var key := [data.get_instance_id(), roundi(speed * 2.0)]
+	var step := roundi(speed * 2.0)
+	var key := [data.get_instance_id(), step]
 	if not _zeroing_cache.has(key):
 		var k: float = data.projectile.drag_k(_rules.air_density)
-		_zeroing_cache[key] = Ballistics.zeroing_pitch(speed, data.zero_distance, k, _rules.gravity)
+		_zeroing_cache[key] = Ballistics.zeroing_pitch(float(step) * 0.5, data.zero_distance, k, _rules.gravity)
 	return _zeroing_cache[key]
+
+
+## Forgets the sights worked out so far (a new game, a change of rules).
+static func clear_zeroing_cache() -> void:
+	_zeroing_cache.clear()
 
 
 func _fire(data: RangedWeaponData, drawn_tension: float) -> void:
@@ -519,7 +539,6 @@ func _fire(data: RangedWeaponData, drawn_tension: float) -> void:
 		set_ammo(projectile.ammo_id, ammo_count(projectile.ammo_id) - 1)
 	ProjectileSystem.launch(unit, projectile, muzzle, direction * speed, index, drawn_tension)
 	ticks_since_loose = 0
-	unit.projectile_loosed.emit(index, drawn_tension, muzzle, direction * speed)
 
 
 ## The sway of the aim: two smooth waves of unrelated frequencies per axis, their phases taken from `unit_id`, an

@@ -332,6 +332,71 @@ func test_the_rate_of_fire_of_a_longbow_stays_credible() -> bool:
 	return true
 
 
+# --- The air limit and the sights do not depend on who ticks first (review fixes) ---------------------------------
+
+func _two_archers_at_the_limit(reverse: bool) -> Array:
+	var rules := ProjectileSystem.rules
+	var saved := rules.max_in_flight
+	rules.max_in_flight = 1
+	var origin := _begin(0)
+	var specs: Array = []
+	for i: int in 2:
+		var script := ScriptedController.new().look(0, 0.0, -0.015).attack(2, 112)
+		specs.append([10 + i, origin + Vector3(3.0 * i, 0.0, 0.0), script])
+	if reverse:
+		specs.reverse()
+	var units: Array[Unit] = []
+	for spec: Array in specs:
+		units.append(_ranged_unit(spec[1], 0.0, spec[0], spec[2], 0, Unit.WeaponSlot.BOW))
+	var result: Array = []
+	var refused: Array = [0]
+	_listen(ProjectileSystem.events.refused, func(_shot: ProjectileSystem.Shot) -> void: refused[0] += 1)
+	for unit: Unit in units:
+		unit.projectile_loosed.connect(func(index: int, _t: float, _m: Vector3, _v: Vector3) -> void: result.append(["loosed", unit.unit_id, index]))
+	fx.step(units, 130)
+	for unit: Unit in units:
+		result.append(["ammo", unit.unit_id, unit.ranged.ammo_left()])
+	result.sort()
+	result.append(["refused", refused[0]])
+	rules.max_in_flight = saved
+	_free(units)
+	return result
+
+
+func test_the_limit_of_projectiles_in_the_air_goes_to_the_lowest_unit_id_and_the_other_arrow_comes_back() -> bool:
+	var forward := _two_archers_at_the_limit(false)
+	var backward := _two_archers_at_the_limit(true)
+	check_eq(forward, backward, "the same in both orders of creation")
+	check(["loosed", 10, 0] in forward and not (["loosed", 11, 0] in forward), "unit 10 gets the place in the air, unit 11 does not (%s)" % [forward])
+	var quiver := UnitRanged.new()
+	check(["ammo", 11, 24] in forward and ["ammo", 10, 23] in forward, "unit 11 keeps its arrow, unit 10 spent one (%s)" % [forward])
+	check(["refused", 1] in forward, "one shot refused")
+	quiver.free()
+	return true
+
+
+func test_the_sights_of_a_shot_do_not_depend_on_which_speed_filled_the_cache_first() -> bool:
+	var origin := _begin(0)
+	var unit := _ranged_unit(origin, 0.0, 10, DummyController.new(), 0, Unit.WeaponSlot.BOW)
+	var data := unit.equipment.bow
+	var speeds: Array[float] = [40.0, 40.2, 31.37, 31.4, 25.0]
+	UnitRanged.clear_zeroing_cache()
+	var forward: Array[float] = []
+	for speed: float in speeds:
+		forward.append(unit.ranged.zeroing_pitch(data, speed))
+	UnitRanged.clear_zeroing_cache()
+	var backward: Array[float] = []
+	var reversed := speeds.duplicate()
+	reversed.reverse()
+	for speed: float in reversed:
+		backward.append(unit.ranged.zeroing_pitch(data, speed))
+	backward.reverse()
+	check_eq(backward, forward, "the same sights from a cache filled in the opposite order")
+	check(forward[0] > forward[4] or forward[0] < forward[4], "and the sights do change with the speed")
+	_free([unit] as Array[Unit])
+	return true
+
+
 func test_a_release_before_the_minimum_draw_shoots_nothing() -> bool:
 	var script := ScriptedController.new().attack(2, 2)
 	var units := _duel(15.0, Unit.WeaponSlot.BOW, script)
@@ -623,7 +688,7 @@ func _volley(reverse: bool, bare_shooters: bool) -> Array:
 		var from := Vector3(3.0 * (i - 1), 0.0, 0.0)
 		var to := aims[i % 2]
 		var yaw := atan2(-(to.x - from.x), -(to.z - from.z))
-		var script := ScriptedController.new().look(0, yaw, -0.0136).attack(2 + 7 * i, 100 + 5 * i).attack(130 + 3 * i, 190)
+		var script := ScriptedController.new().look(0, yaw, -0.0136).attack(2 + 7 * i, 50 + 8 * i).attack(130 + 3 * i, 190)
 		specs.append(["archer", 10 + i, origin + from, 0.0, 0, script])
 	specs.append(["guard", 900, origin + aims[0], PI, 1, ScriptedController.new().look(0, PI).block(0, true)])
 	specs.append(["target", 901, origin + aims[1], PI, 1, DummyController.new()])

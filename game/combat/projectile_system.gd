@@ -79,6 +79,8 @@ class Contact extends RefCounted:
 ## What the presentation (view, sounds, effects) listens to. The simulation never reads them.
 class Events extends RefCounted:
 	signal launched(shot: Shot)
+	## The air was full (`max_in_flight`): this shot was not loosed after all, its ammunition goes back.
+	signal refused(shot: Shot)
 	## A projectile reached something: `contact.fate`, `info` is the HitInfo (null on the world or on a shield).
 	signal impact(contact: Contact, info: HitInfo)
 	signal stuck_added(stuck: Stuck)
@@ -125,6 +127,7 @@ static func ensure(scene_tree: SceneTree) -> void:
 
 ## Forgets everything (new game, between two test scenarios).
 static func reset() -> void:
+	UnitRanged.clear_zeroing_cache()
 	for item: Stuck in stuck:
 		events.stuck_removed.emit(item)
 	flying.clear()
@@ -148,11 +151,10 @@ static func in_flight_count() -> int:
 
 # --- Launch and pick up (called during the tick of a unit) -------------------------------------------------
 
-## Registers a projectile loosed by `owner_unit` during the current round. It starts flying at the end of the round.
-## Returns false when the limit of projectiles in the air is reached.
-static func launch(owner_unit: Unit, data: ProjectileData, position: Vector3, velocity: Vector3, shot_index: int, tension: float) -> bool:
-	if flying.size() + _pending.size() >= rules.max_in_flight:
-		return false
+## Registers a projectile loosed by `owner_unit` during the current round. It starts flying at the end of the round, in
+## the order of the units, when the limit of projectiles in the air is checked: the shooter is told then (`projectile_loosed`
+## if it flies, or its ammunition comes back if the air is full), so the outcome never depends on who ticked first.
+static func launch(owner_unit: Unit, data: ProjectileData, position: Vector3, velocity: Vector3, shot_index: int, tension: float) -> void:
 	var shot := Shot.new()
 	shot.owner_unit_id = owner_unit.unit_id
 	shot.owner_army_id = owner_unit.army_id
@@ -167,7 +169,6 @@ static func launch(owner_unit: Unit, data: ProjectileData, position: Vector3, ve
 	shot.previous = position
 	shot.tension = tension
 	_pending.append(shot)
-	return true
 
 
 ## `unit` pressed `interact`: at the end of the round it takes back what is stuck within reach.
@@ -200,10 +201,20 @@ static func end_round() -> void:
 static func _commit_launches() -> void:
 	_pending.sort_custom(_launch_before)
 	for shot: Shot in _pending:
+		var shooter := instance_from_id(shot.owner_instance_id) as Unit
+		if shooter != null and not is_instance_valid(shooter):
+			shooter = null
+		if flying.size() >= rules.max_in_flight:
+			events.refused.emit(shot)
+			if shooter != null:
+				shooter.ranged.refund(shot.data)
+			continue
 		shot.uid = _next_uid
 		_next_uid += 1
 		flying.append(shot)
 		events.launched.emit(shot)
+		if shooter != null:
+			shooter.projectile_loosed.emit(shot.shot_index, shot.tension, shot.origin, shot.velocity)
 	_pending.clear()
 
 
