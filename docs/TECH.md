@@ -889,6 +889,76 @@ Une volée de 50 flèches coûte donc **au plus environ 1,2 ms par tick de 16,7 
 
 **Démos** (`tests/duel/ranged_demo.gd`, `scenario`) : `archery_range[_auto]`, `archery_crossbow_auto`, `archery_shield_auto` (les flèches suivent le bouclier jusque sur le dos), `archery_volley` (volée de 50, traînées pointillées), `archery_pose` (tenue et geste, 3e puis 1re personne), `archery_aim_all` (visée en haut et en bas, caméra par-dessus l'épaule), `archery_trajectories` (vue de profil orthographique, repères à 10, 30, 60, 100 et 200 m).
 
+### 5.7 La Faveur du public : barème et paliers (phase 7, lot `favor`)
+
+La Faveur ([GDD §6](GDD.md#6-faveur-du-public-et-sponsors)) est calculée **dans la simulation**, pour chaque combattant, joueur ou IA (GDD §14 : les armées IA en gagnent aussi). Ce lot fait le **calcul et les paliers** ; les coffres de sponsor viendront avec le loot et s'abonneront à `favor_tier_reached`.
+
+**Pièces** :
+- `UnitFavor` (`game/units/components/favor.gd`, `unit.favor`) : un composant par unité, un `RefCounted` sans nœud ni scène (il se branche dans `Unit._ready`). Il garde `value` (jamais sous 0), `dishonor` (compteur **séparé**, qui ne fait que croître : il servira à la chance de coffre piégé), `tier` (nombre de paliers atteints) et un `journal` borné des derniers gains et pertes (`[tick, raison, demandé, appliqué, total]`, pour régler le barème).
+- `FavorRules` (`game/combat/favor_rules.gd`, `game/data/combat/favor_rules.tres`) : **toutes** les valeurs du barème, les fenêtres, les plafonds et les seuils. Rien en dur dans le code. Elle porte aussi la comparaison d'équipement (`gear_superiority`).
+- Signaux de `Unit`, **additifs** (aucun comportement existant ne change) : `favor_changed(value, delta, reason)`, `favor_tier_reached(tier, value)` (le signal des coffres) et `projectile_landed(info)`, émis sur le **tireur** quand sa flèche atteint un corps (`ProjectileSystem._apply_contacts`, après les dégâts et la mort), comme `hit_landed` pour un coup. Les deux autres ajouts à `unit.gd` : `favor` et `is_downed`, plus un appel à `favor.tick()` et un à `favor.on_respawn()`.
+- Affichage minimal : `DebugOverlay.watch_favor(unit)` (Faveur, palier atteint sur le total, prochain seuil, déshonneur, derniers mouvements avec leur raison). La vraie interface vient en phase 9.
+
+**Événements** (le calcul se fait à l'événement, jamais par un parcours des unités à chaque tick) :
+
+| Source | Ce que le composant en tire |
+|---|---|
+| `hit_landed` (attaquant) | échange de coups (long combat), mort de la cible (récompenses), coup à un allié (perte) |
+| `hit_received` (victime) | présence au combat, échange de coups avec son auteur |
+| `blocked` (celui qui pare) | mémorise la parade de cet adversaire (point de départ de la riposte) |
+| `projectile_landed` (tireur) | tir à la tête, mort de la cible, flèche dans un allié |
+| `projectile_loosed`, flèche reçue | présence au combat (pour « loin des combats ») |
+| `died` | le défunt ne gagne ni ne perd plus rien, sauf pour les coups du **même tour** (deux coups simultanés comptent tous les deux, quel que soit leur ordre) |
+| `tick()` (chaque tick, chaque unité) | une comparaison d'entiers jusqu'au prochain échantillon (toutes les 0,5 s pendant un engagement, 2 s sinon) |
+
+**Barème** (valeurs de `favor_rules.tres`, à régler) :
+
+| Raison | Valeur | Définition exacte |
+|---|---|---|
+| `kill` | +10 | mort d'un ennemi (une autre armée) par un coup ou une flèche |
+| `kill_gear` | jusqu'à +10 | `10 × supériorité` : 0 à 1, mélange pondéré (arme 0,3, armure 0,5, bouclier 0,2) de l'écart victime moins tueur, ramené à une étendue par partie (30 points de dégâts, 0,5 de résistance moyenne, 0,85 de réduction du bouclier). Arme : somme des dégâts de base (l'arc ou l'arbalète sorti compte par son projectile). Armure : résistance moyenne sur les trois types de dégâts, pondérée par zone (tête 0,2, torse 0,5, bras 0,15, jambes 0,15). Bouclier : sa réduction de dégâts. Une victime moins bien équipée ne rapporte rien en plus |
+| `head_shot` | +6 | flèche ou carreau dans la tête qui blesse. Une même tête ne rapporte qu'une fois par 10 s ; au plus 24 par minute |
+| `riposte` | +8 | coup mortel porté dans les 90 ticks (1,5 s) après avoir paré un coup **du même adversaire** (une parade dont la garde a cassé ne compte pas). La parade seule ne rapporte rien |
+| `streak` | +20 | 3 victimes **distinctes** en 600 ticks (10 s, bornes incluses) ; payée une fois, puis le compte repart de zéro |
+| `outnumbered` | +5 par ennemi en trop, au plus +15 | au moment d'une mort : ennemis vivants à moins de 10 m (la victime comprise) moins alliés vivants (le tueur compris). Une différence d'au moins 1 |
+| `low_health` | +8 | mort donnée avec au plus 25 % des PV max (un tueur mort le même tour ne l'a pas, sinon le résultat dépendrait de l'ordre des deux coups) |
+| `long_fight` | +5 aux **deux** | un engagement qui dure : toutes les 600 ticks (10 s) tant que les coups restent échangés des deux côtés (au moins 3 coups donnés ou parés de chaque côté, et le plus faible des deux totaux de PV pris ne vaut pas moins de 35 % de l'autre, ou l'écart reste sous 15 PV : deux gardes qui s'échangent des parades sont à égalité). Au plus 3 fois par engagement, 20 par minute. Un engagement finit après 300 ticks (5 s) sans coup. Mêlée seulement : les flèches ne comptent pas |
+| `flee` | −8 | **fuite** : engagé (un coup donné, reçu ou paré par l'épée dans les 6 s), en train de s'éloigner volontairement de son adversaire vivant : trois échantillons de 0,5 s de suite, chacun avec un pas d'au moins 1,2 m dans les 60° de la ligne qui part de l'adversaire, sur au moins 6 m en tout, avec une commande de déplacement et l'état `IDLE` ou `BLOCKING`. Ne comptent pas : l'esquive, une poussée subie, l'attaque ou le vacillement, un adversaire mort, un archer ou arbalétrier qui recule pour tirer. Une fois par 10 s au plus |
+| `away` | −2 | **loin des combats** : un combattant qui a déjà combattu (coup, flèche tirée ou reçue) et passe 45 s sans rien de tout cela **ni aucun ennemi vivant à moins de 30 m** ; −2 toutes les 20 s tant que ça dure. Jamais avant le premier combat |
+| `finish_downed` | −15, déshonneur +1 | coup mortel sur un ennemi à terre : aucune récompense de mort |
+| `friendly_hit` | −5 | coup (même paré) ou flèche dans un allié. Au plus 60 de pertes par minute |
+| `friendly_kill` | −25, déshonneur +1 | tuer un allié ; ni récompense de mort |
+| `commander_kill` | +40 | **prévu, pas actif** : pas de commandants |
+
+**Paliers** : `tier_thresholds` = 25, 60, 105, 160, 225, 300, 385, 480. Chaque palier émet `favor_tier_reached(tier, value)` **une seule fois par partie et par combattant**, dans l'ordre (un gain qui en franchit plusieurs les émet tous). **Règle de retour** : un palier atteint le reste (marque haute `tier`). La Faveur qui redescend sous un seuil ne retire rien, et la repasser ne redéclenche rien. Raisons : un coffre déjà livré ne se reprend pas ; si le retour re-déclenchait, on gagnerait des coffres en oscillant autour d'un seuil (une fuite puis un retour, par exemple) ; la perte se paie quand même, puisque le palier **suivant** reste à la même valeur absolue. Si le développeur préfère une Faveur « monnaie » (le seuil se dépense), c'est un autre modèle (question posée).
+
+**Contre les abus** :
+- même ennemi : une mort du même `unit_id` dans les 30 s ne rapporte rien (un mannequin qui se relève) ; une tête ne rapporte qu'une fois par 10 s ; une série ne compte que des victimes distinctes ;
+- les parades sans riposte ne comptent pas ; un coup sur un cadavre n'existe pas (la simulation ne le signale pas) et serait ignoré si on le signalait ;
+- plafonds par fenêtre de 60 s (fenêtre **fixe**, qui se remet à zéro, pas glissante : l'écart possible est de 2 × le plafond à cheval sur deux fenêtres) : tir à la tête, long combat, pertes d'alliés, et un plafond général de 400 gains par fenêtre ;
+- un combattant mort ne gagne rien après le tour de sa mort ; pas de gain contre un allié, jamais.
+
+**Sérialisation** : `to_dict()` / `from_dict(data)` donnent un dictionnaire de nombres, tableaux et dictionnaires (`var_to_bytes` direct), avec `version`, `unit_id`, `player_id` et `army_id`, les totaux, et tout ce qui est en cours (fenêtres, parades, engagements, plafonds). `from_dict` refuse (renvoie faux sans rien changer) une version ou une forme inconnue. Le journal n'en fait pas partie.
+
+**Déterminisme** : pas de hasard ; l'ordre des événements est celui de `CombatResolver.end_tick()` (trié) et du système de projectiles. La Faveur ne modifie jamais la simulation : le condensé de `tools/determinism_trace.gd` est inchangé (`f98caf12…b01c0`). Une partie rejouée (même graine, même ordre ou ordre inverse de création) redonne la même Faveur, le même journal et les mêmes fenêtres (`test_favor`).
+
+**Points d'accroche, prévus sans être faits** :
+- **ennemi à terre** : il n'y a pas d'état « à terre » (`STAGGERED` est un étourdissement : frapper un homme étourdi est loyal). `Unit.is_downed` (faux) est le crochet : l'état de chute futur le posera, et la règle `finish_downed` est déjà branchée et testée avec lui ;
+- **commandant** : `UnitFavor._is_commander(victim)` répond non ; `commander_kill` est dans le `.tres` ;
+- **direction du coup** (face, flanc, dos) : viendra avec `morale-hooks` ; `HitInfo.direction` porte déjà la direction du coup. Le point d'insertion est `_kill()`, à côté de `kill_gear`.
+
+**Limites** :
+- La Faveur est **par unité** (un `unit_id`). Quand le joueur reprend un autre soldat à sa mort (GDD §14), la Faveur ne le suit pas encore ; `player_id` permet de sommer ensuite. Question posée au développeur.
+- L'IA de duel actuelle ne sait pas éviter ses alliés : en mêlée serrée elle subit `friendly_hit` (voir la mesure). Le soldat IA de la phase 3 devra les éviter.
+- « Gagner un combat » est lu comme « donner la mort » dans le contexte (infériorité, peu de PV) ; un combat gagné sans mort (l'ennemi s'enfuit) ne rapporte rien en plus.
+- Les flèches ne comptent ni pour l'engagement ni pour la fuite (un archer harcelé par un autre n'est pas « engagé »).
+
+**Coût** (mesuré le 14/12/2026) : **tout par événement**, pas de parcours. Banc `duel_ai_bench.gd -- mannequin lods` (150 mannequins, 75 duels IA), sans Faveur (`unit.gd` et `projectile_system.gd` de `d727ace`) contre avec, **en alternance A B A B A B**, 3 passes chacun, machine partagée (bruit de ±1 ms entre deux passes, plus grand que l'effet) : `simulate_tick` de toute la troupe, moyenne (min–max), en ms par tick : facile 17,33 (16,3–18,0) contre 17,22 (15,9–18,4) ; normal 20,10 (19,4–20,8) contre 19,95 (19,3–20,3) ; difficile 18,93 (18,2–19,7) contre 19,18 (18,2–19,8). Résolveur de fin de tick : 1,38 / 1,69 / 1,47 contre 1,38 / 1,71 / 1,51. **Aucune différence mesurable.** Micro-banc `favor_bench.gd -- greybox` (150 unités, par appel, absolu) : `tick()` 0,45 µs (0,068 ms par tick pour 150 unités, soit 0,35 % d'un tick de 19 ms) ; un coup qui touche (les deux gestionnaires) 4,8 µs net de l'émission, soit 0,003 ms par tick au rythme du banc (0,65 coup par tick) ; une mort (équipement, balayage des 150 unités pour l'infériorité) 85 µs, à raison d'au plus quelques dizaines par bataille. Le seul coût par tick et par unité est donc `tick()`, un appel qui compare deux entiers
+
+**Mutations** : 28 mutations ciblées (règle désactivée, mauvais signe, fenêtre fausse ou inversée, borne exclue au lieu d'inclure, plafond retiré, rappel de palier, hasard non graîné, sérialisation incomplète…), appliquées à des fichiers **commités** puis rétablies par `git checkout`. Premier tour : 24 tuées sur 28 ; 3 ont survécu (coup sur un cadavre qui rafraîchit « loin des combats », limite de 3 récompenses par engagement, parades absentes de la sérialisation) et une n'a pas pu s'appliquer (motif mal indenté dans le script). Les tests ont été renforcés (`test_favor.gd` passe de 204 à 210 contrôles) et les 4 rejouées sont **toutes tuées**. L'arbre est propre après chaque tour. Journaux : `scratchpad/reports/2026-12-14/faveur/mutations_tour1.md` et `mutations_tour2.md`
+
+**Tests** : `test_favor.gd` (chaque règle sur un duel scripté ou les mêmes événements que le combat enverrait, en gain et en perte ; les paliers ; les abus ; la sérialisation ; la répétabilité de la partie), `tests/bench/favor_bench.gd` (coût par appel), `tools/favor_battle_sim.gd` (mêlée d'IA de duel, journal et résumé, pour régler le barème), démo `tests/duel/favor_demo.tscn`.
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.
