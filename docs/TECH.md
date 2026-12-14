@@ -34,6 +34,9 @@ On ne change pas de version en cours de phase. Toute montée de version se déci
     - les projectiles.
   - Le reste (interface, scènes, modes de jeu, réglages, outils, tests) reste en GDScript.
   - Les gains de méthode passent d'abord, car ils divisent le travail : décision espacée, niveaux de détail, lames cuites. Le C++ accélère ensuite ce qui reste.
+  - **Forme du code C++ (14/12/2026)** : un monde de simulation garde l'état de tous les soldats dans des tableaux contigus et les met à jour en une seule boucle, au lieu d'un script par nœud ; les nœuds Godot n'affichent que ce qu'ils y lisent. C'est cette forme qui permet ensuite :
+    - **plusieurs cœurs** (lot `sim-threads`) : perception, décision, lames et contacts de chaque soldat calculés en parallèle à partir de l'état du tick précédent, chaque soldat n'écrivant que son propre état, résultats fusionnés dans un ordre fixe ;
+    - **les foules animées par la carte graphique** (lot `crowd-vat`) : au-delà d'une distance, plus de squelette ni d'`AnimationTree` (environ 19 µs par soldat et par tick aujourd'hui), mais des animations en textures (VAT) dans un `MultiMesh`.
   - Les deux plateformes (Linux et Windows) se compilent. Pour le déterminisme, l'ordre des opérations reste fixé ; si une partie passe sur plusieurs cœurs, ses résultats sont fusionnés dans un ordre stable.
 - **Pas de C#** : il ajoute une chaîne d'outils sans gain pour notre cas.
 

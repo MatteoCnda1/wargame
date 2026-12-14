@@ -49,8 +49,8 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
-| `baked-blades` Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | sim | M | 26 |
-| `on2-costs` Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | sim, visuel | S | 25 |
+| `baked-blades` Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | sim | M | 28 |
+| `on2-costs` Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | sim, visuel | S | 27 |
 | `unit-scene` Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | sim | M | 24 |
 | `tactical-view` Vue tactique : caméra haute, clic sur la carte, curseur au stick | ui, visuel | M | 20 |
 | `destruction` Pièces destructibles en bois à trois états, débris Jolt | sim | L | 16 |
@@ -96,7 +96,9 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
 | `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests (fusionné le 14/12/2026 dans `a7434d9` : géométrie de la perception de duel, identique au bit près) | 3 | — | outils | S | fait |
 | `cpp-win-parity` | Écart C++ / GDScript sous Windows (17 cas sur 67 605 au dernier bit, vu sur n4 le 14/12/2026) : cause, correction ou tolérance documentée, règle de calcul pour `sim-cpp` ; code de sortie de `windows_pc.sh tests` | 3 | `cpp-setup` | outils | S | en cours |
-| `sim-cpp` | Cœur de la simulation en C++ : tick d'unité et combat, trajet des lames, contacts, perception et décision de l'IA, projectiles ; mêmes tests GDScript (3.10) | 3 | `cpp-setup`, `tick-budget` | sim | L | à faire |
+| `sim-cpp` | Cœur de la simulation en C++, en monde de simulation à tableaux (une boucle pour tous les soldats, les nœuds n'affichent que) : tick d'unité et combat, trajet des lames, contacts, perception et décision de l'IA, projectiles ; coût du déplacement mesuré ; mêmes tests GDScript (3.10) | 3 | `cpp-setup`, `cpp-win-parity`, `tick-budget` | sim | L | à faire |
+| `sim-threads` | Simulation sur plusieurs cœurs : perception, décision, lames et contacts en parallèle, fusion dans un ordre fixe, mesures 6 et 12 cœurs (3.11) | 3 | `sim-cpp` | sim | M | à faire |
+| `crowd-vat` | Foules animées par la carte graphique : animations en textures (VAT) et `MultiMesh` au-delà d'une distance, transition vers le squelette (3.12) | 3 | `tick-budget` | visuel | L | à faire |
 | `unit-scene` | Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | 3 | `ranged` | sim | M | à faire |
 | `limb-zones` | Zones de dégâts des avant-bras et des tibias (3.5) | 3 | `ranged` | sim | S | à faire |
 | `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | fait |
@@ -109,7 +111,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `orders` | Ordres : raccourcis, roue d'ordres (souris et stick), ordres en vue tactique | 3 | `squads`, `tactical-view` | ui | M | à faire |
 | `morale-hooks` | Direction des coups (face, flanc, dos) et pertes par escouade | 3 | `squads` | sim | S | à faire |
 | `commander-v0` | Commandant IA v0 : tenir, attaquer de front, déborder | 3 | `orders`, `soldier-ai` | ia | M | à faire |
-| `bench-150` | Bench 150 soldats avec IA, niveaux de détail de l'IA et des animations | 3 | `sim-cpp`, `soldier-ai` | sim | M | à faire |
+| `bench-150` | Bench 150 soldats avec IA, niveaux de détail de l'IA et des animations | 3 | `sim-cpp`, `sim-threads`, `soldier-ai` | sim | M | à faire |
 | `battle-v0` | Bataille rangée v0 : 75 contre 75, reprise d'un soldat à la mort | 3 | `commander-v0`, `bench-150` | jeu | M | à faire |
 | `ai-tools-n4` | Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | 4 | — | assets | M | à faire |
 | `sketchfab-choice` | Choisir les modèles Sketchfab à garder : casques (bassinet, chapel de fer, salade), gambison, maille, armure de chevalier, tente, charrette, tonneaux, palissade ; les armes restent les nôtres (tranché le 14/12) | 4 | — | toi | S | fait |
