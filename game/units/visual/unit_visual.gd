@@ -1413,7 +1413,7 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 
 ## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
 func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, hint_override: Vector3 = Vector3.ZERO,
-		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = false) -> void:
+		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = false, grip: Array = []) -> void:
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
 	var animated: Array[Quaternion] = []
 	for bone: int in bones:
@@ -1424,7 +1424,8 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 		hint = view_basis * hint_override
 	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint,
 			view.collar_share if collar.x < 0.0 else collar.x, view.collar_max_degrees if collar.y < 0.0 else collar.y,
-			_body_clearance() if clear_of_body and _lod == 0 else [])
+			_body_clearance() if clear_of_body and _lod == 0 else [],
+			[grip[0], to_model * (grip[1] as Vector3), to_model.basis * (grip[2] as Vector3)] if not grip.is_empty() else [])
 	if weight < 0.999:
 		for i: int in bones.size():
 			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
@@ -1433,9 +1434,17 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 
 ## Puts one arm on a world target for the ranged poses (RangedView): the same solve as the first person view, with
 ## the hint for the elbow given in the frame of `view_basis` (x right, y up, -z forward).
+## `grip` is [point of the hand (frame of the hand bone), where it must be (world), the direction the index side of the hand follows (world)] for a hand held straight on the
+## forearm (`ArmReach.reach`): `world_target` and `world_hand` are then only the first guess.
 func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, elbow_hint: Vector3,
-		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = true) -> void:
-	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint, collar, clear_of_body)
+		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = true, grip: Array = []) -> void:
+	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint, collar, clear_of_body, grip)
+
+
+## Puts the fingers of `hand` in the pose `curls` by `weight` (near units only: the fingers of a far unit stay in the grip of the sword).
+func pose_fingers(hand: HandPose, curls: PackedVector3Array, weight: float) -> void:
+	if _lod == 0:
+		hand.apply(curls, weight)
 
 
 ## The volumes the arms of the ranged poses stay out of, for the arm solve: [profile, body points in the space of the skeleton],

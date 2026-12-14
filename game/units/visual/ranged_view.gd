@@ -25,7 +25,7 @@ const FLETCHING := Color(0.8, 0.8, 0.75)
 ## line (a right handed archer shoots the arrow on the left side of the bow, as seen from behind), the bow hand grips the
 ## handle `GRIP_BELOW_REST` under the rest on which the arrow lies. Where the arrow leaves is in the .tres
 ## (`muzzle_offset`, the same line): the simulation never reads this.
-const ANCHOR := Vector3(0.02, -0.11, 0.05)
+const ANCHOR := Vector3(0.02, -0.11, -0.01)
 const ARROW_SIDE := 0.03
 const GRIP_BELOW_REST := 0.055
 ## The bow hand is a hammer grip: forearm pointing forward, thumb up along the handle, palm turned to the right, fingers
@@ -39,7 +39,15 @@ const FIST_CENTRE := Vector3(0.0, 0.088, 0.024)
 const ARM_REACH_SHARE := 0.97
 ## The shortest draw the bow hand lets the string hand do (the archer aiming up or down cannot extend the arm as far).
 const MIN_DRAW_LENGTH := 0.3
-const STRING_HAND_BEHIND_NOCK := 0.07
+## The string hand holds the arrow by the nock between the thumb and the index while the arrow is taken from the bag and put on the string, then
+## hooks the string with the index, the middle finger and the ring finger (the Mediterranean grip of the medieval archers) from the tension
+## to the loose, then opens: the poses of the fingers are `HandPoseProfile`, the wrist is held straight on the forearm (`ArmReach.reach`,
+## `grip`) and put where the point of the hand that holds (the nock between the fingertips, the string in the hook) meets the arrow or the string.
+## The fingers close on the arrow from this share of the nocking: the hand is at the bag at 0.3.
+const PINCH_FROM_PROGRESS := 0.2
+## The time the hand takes to roll from the string to the arm hanging, and back (s).
+const REST_ROLL_SECONDS := 0.2
+enum FingerPose { RELAXED, PINCH, HOOK, OPEN }
 ## The elbow of the string arm at full draw is about level with the arrow, a little above its line, and in line with it.
 const ELBOW_ABOVE_ARROW := 0.02
 ## The most the elbow turns round the line shoulder-hand in a tick (degrees): half a turn takes 30 ticks, about the third of a draw.
@@ -87,6 +95,19 @@ var _crossbow: Node3D
 var _quiver: Node3D
 var _right_hand: Vector3 = Vector3.ZERO
 var _right_hand_known: bool = false
+## The fingers of the string hand: the curls they have now (`HandPoseProfile`, one per bone of `HandPose.BONES`), how far they are in the pinch and
+## in the hook, the point of the hand that holds (frame of the hand bone; `_right_hand` is where that point is wanted) and the hand itself.
+var _hand: HandPose
+var _fingers: PackedVector3Array = PackedVector3Array()
+var _pinch_weight: float = 0.0
+var _hook_weight: float = 0.0
+var _grip_local: Vector3 = Vector3.ZERO
+## The basis the hand bone ended with at the last pose (world): where the solve of the next starts from (the hand changes little in a tick).
+var _hand_basis: Basis = Basis.IDENTITY
+var _hand_basis_known: bool = false
+## 0..1: how far the hand has gone from the roll of the string (the index side up) to the roll of the arm hanging (the index side to the front).
+var _rest_roll: float = 1.0
+var _hand_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
 var _arm_length: float = 0.0
 ## The draw length of the last pose of the bow (tests, renders): DRAW_LENGTH, or less when the arm cannot reach.
 var draw_length: float = DRAW_LENGTH
@@ -110,6 +131,9 @@ var _turn_profile: BodyTurnProfile = preload("res://game/data/visual/body_turn_p
 func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
 	_visual = visual
 	_skeleton = skeleton
+	_hand = HandPose.new()
+	_hand.setup(skeleton, "Right")
+	_fingers = _hand_profile.relaxed.duplicate()
 	top_level = true
 	name = "RangedView"
 
@@ -157,6 +181,7 @@ func update(delta: float) -> void:
 		_melee_shown = melee
 		_visual.set_melee_gear_visible(melee)
 	if data == null and _weight <= 0.001:
+		_hand_basis_known = false
 		_visual.pole_memory.clear()
 		_raised = 1.0
 		_string_collar = 0.0
@@ -202,6 +227,7 @@ func update(delta: float) -> void:
 	var right_hand: Vector3
 	var left_basis := basis
 	var right_basis := basis
+	var right_grip: Array = []
 	var right_hint := Vector3(0.7, 0.1, 0.5)
 	var left_hint := Vector3(-0.5, -0.8, 0.2)
 	if data != null and data.is_crossbow():
@@ -241,8 +267,10 @@ func update(delta: float) -> void:
 		var body := _unit.global_transform
 		var arrow_tail := nock
 		var arrow_dir := -basis.z
-		var string_hand := nock + basis * Vector3(0.0, 0.0, STRING_HAND_BEHIND_NOCK)
+		var string_hand := nock
 		var wanted_right: Vector3
+		var finger_pose := FingerPose.RELAXED
+		var frozen_grip := false
 		var string_drawn := false
 		var have_arrow := ranged.nocked
 		if ranged.state == UnitRanged.State.NOCKING:
@@ -267,25 +295,47 @@ func update(delta: float) -> void:
 				arrow_tail = lift.lerp(nock, u)
 				arrow_dir = -basis.z
 			right_hint = Vector3(0.5, -0.3 + 0.3 * smoothstep(0.0, 1.0, p), 0.3)
+			finger_pose = FingerPose.PINCH if p >= PINCH_FROM_PROGRESS else FingerPose.RELAXED
 		elif ranged.nocked:
 			wanted_right = string_hand
 			string_drawn = true
+			finger_pose = FingerPose.HOOK
 		elif ranged.state == UnitRanged.State.LOOSING and ranged.ticks_since_loose < LOOSE_RECOIL_TICKS:
 			# The string is let go: the hand goes back along the line of the arrow and out to the right (it does not cut across the
 			# face and the chest on its way down to the hip).
-			var full_hand: Vector3 = origin + basis * Vector3(-ARROW_SIDE, 0.0, BRACE + draw_length + STRING_HAND_BEHIND_NOCK)
+			var full_hand: Vector3 = origin + basis * Vector3(-ARROW_SIDE, 0.0, BRACE + draw_length)
 			wanted_right = full_hand + basis * LOOSE_RECOIL
 			right_hint = Vector3(0.6, -0.2, 0.4)
+			finger_pose = FingerPose.OPEN
+			frozen_grip = true # the hand goes back with the point it held the string by: the wrist does not jump
 		else:
 			wanted_right = _turned(body, HAND_REST, _turn_profile.rest_hand_share)
 			right_hint = Vector3(0.6, -0.5, 0.2)
+			if ranged.ticks_since_loose < _hand_profile.open_ticks:
+				finger_pose = FingerPose.OPEN
 		# The hand follows the wanted place at a high rate (the changes of state are smooth, the nocking is exact).
+		_advance_fingers(finger_pose, delta)
+		var wanted_grip: Vector3 = _grip_local if frozen_grip else _pinch_weight * _hand.pinch_point(_fingers) + _hook_weight * _hand.hook_point(_fingers, _hand_profile)
 		if not _right_hand_known or _weight < 0.5:
 			_right_hand = wanted_right
+			_grip_local = wanted_grip
 			_right_hand_known = true
 		else:
-			_right_hand = _right_hand.lerp(wanted_right, 1.0 - exp(-delta * 30.0))
-		right_hand = _right_hand
+			# The hand follows the wanted place at a high rate; once it is hooked on the string it is the string.
+			var follow: float = 1.0 if (string_drawn and _hook_weight > 0.9) else 1.0 - exp(-delta * 30.0)
+			_right_hand = _right_hand.lerp(wanted_right, follow)
+			_grip_local = _grip_local.lerp(wanted_grip, follow)
+		if ranged.state == UnitRanged.State.NOCKING:
+			arrow_tail = _right_hand # the arrow is held by the nock: it goes where the hand holds it
+		# The hand is held straight on the forearm, its index side along the string (the bow frame's vertical: the palm then faces left, to the
+		# face, the neck, the thigh) and, once the arm hangs again, towards the front: the wrist is where that puts the point that holds at
+		# `_right_hand` (the first guess of the solve, which settles it: `ArmReach.reach`).
+		_rest_roll = lerpf(_rest_roll, 1.0 if finger_pose == FingerPose.RELAXED or (finger_pose == FingerPose.OPEN and not frozen_grip) else 0.0, 1.0 - exp(-delta / REST_ROLL_SECONDS))
+		var across: Vector3 = (basis * Vector3.UP).lerp(body.basis * Vector3.FORWARD, _rest_roll).normalized()
+		var along_forearm: Vector3 = -basis.z if (_pinch_weight + _hook_weight) > 0.5 else (body.basis * Vector3(0.1, -1.0, -0.3)).normalized()
+		right_basis = _hand_basis if _hand_basis_known else ArmReach.straight_hand(along_forearm, across, basis)
+		right_hand = _right_hand - right_basis * _grip_local
+		right_grip = [_grip_local, _right_hand, across]
 		# The collar of the string arm stays low from the bag to the string (side on, the high swing of the default would carry the
 		# shoulder across the chest).
 		var low_collar: bool = string_drawn or (data.stance_turn_degrees > 0.0 and ranged.state == UnitRanged.State.NOCKING)
@@ -298,7 +348,38 @@ func update(delta: float) -> void:
 	var to_model := _skeleton.global_transform.affine_inverse()
 	var weight := _weight
 	_visual.pose_arm("Left", left_hand, left_basis, -1.0, basis, weight, to_model, left_hint)
-	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint, _right_collar())
+	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint, _right_collar(), true, right_grip)
+	if not data.is_crossbow() and _hand != null:
+		_visual.pose_fingers(_hand, _fingers, weight)
+	if not right_grip.is_empty():
+		_hand_basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(_skeleton.find_bone("RightHand")).basis
+		_hand_basis_known = weight >= 0.5
+	else:
+		_hand_basis_known = false
+
+
+## The fingers go to the pose of `pose` (the curls of `_hand_profile`) with the time of that pose.
+func _advance_fingers(pose: FingerPose, delta: float) -> void:
+	var curls: PackedVector3Array
+	var seconds: float
+	match pose:
+		FingerPose.PINCH:
+			curls = _hand_profile.pinch
+			seconds = _hand_profile.pinch_seconds
+		FingerPose.HOOK:
+			curls = _hand_profile.hook
+			seconds = _hand_profile.hook_seconds
+		FingerPose.OPEN:
+			curls = _hand_profile.open
+			seconds = _hand_profile.open_seconds
+		_:
+			curls = _hand_profile.relaxed
+			seconds = _hand_profile.relax_seconds
+	var follow: float = 1.0 - exp(-delta / seconds) if _weight >= 0.5 else 1.0
+	for i: int in _fingers.size():
+		_fingers[i] = _fingers[i].lerp(curls[i], follow)
+	_pinch_weight = lerpf(_pinch_weight, 1.0 if pose == FingerPose.PINCH else 0.0, follow)
+	_hook_weight = lerpf(_hook_weight, 1.0 if pose == FingerPose.HOOK else 0.0, follow)
 
 
 ## The direction the solver bends the string arm towards (frame of the bow; always across the line shoulder-hand). With

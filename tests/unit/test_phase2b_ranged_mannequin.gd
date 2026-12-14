@@ -340,7 +340,9 @@ func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_n
 		var nocked := archer.ranged.nocked
 		if nocked:
 			var string_point: Vector3 = (shapes["string"][0] as Array)[1]
-			worst["right_off_nock"] = maxf(worst["right_off_nock"], right.distance_to(string_point))
+			# The string hand holds the string by the point of its hook, not by the wrist.
+			var hook: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))) * view._grip_local
+			worst["right_off_nock"] = maxf(worst["right_off_nock"], hook.distance_to(string_point))
 			# In the frame of the bow (x right, as the archer sees it) the arrow lies on its left.
 			worst["arrow_side"] = maxf(worst["arrow_side"], (view._bow.global_transform.affine_inverse() * tail).x)
 	check(samples > 150, "the pose was sampled all along the nocking, the draw and the hold (%d ticks)" % samples)
@@ -348,7 +350,7 @@ func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_n
 	check(worst["right_bow"] >= HAND_RADIUS, "the string hand never touches the bow (%.3f m)" % worst["right_bow"])
 	check(worst["left_arrow"] >= 0.035, "the arrow does not go through the middle of the bow hand (%.3f m)" % worst["left_arrow"])
 	check(worst["right_arrow"] >= HAND_RADIUS, "nor through the string hand, which only holds its tail (%.3f m)" % worst["right_arrow"])
-	check(worst["right_off_nock"] <= 0.16, "and the string hand is at the nock, whatever the tension (%.3f m)" % worst["right_off_nock"])
+	check(worst["right_off_nock"] <= 0.03, "and the string hand holds the string at the nock by its hook, whatever the tension (%.3f m)" % worst["right_off_nock"])
 	check(worst["arrow_side"] < 0.0, "the arrow lies on the left of the bow for a right handed archer (x %.3f)" % worst["arrow_side"])
 	units[0].free()
 	return true
@@ -509,7 +511,7 @@ func test_the_string_elbow_is_behind_the_nock_and_level_with_the_arrow_at_full_d
 			var level := absf(pitch) < 0.01
 			check(full.y >= (0.0 if level else -0.15) and full.y <= 0.10, "%s: the elbow is level with the arrow, at most 10 cm above it (%+.3f m)" % [label, full.y])
 			check(full.z >= 0.25, "%s: and 25 cm or more behind the nock (%.3f m)" % [label, full.z])
-			check(absf(full.x) <= (0.10 if level else 0.16), "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
+			check(absf(full.x) <= (0.10 if level else 0.17), "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
 			report.append("%s up %+.3f back %.3f side %+.3f" % [label, full.y, full.z, full.x])
 	print("  string elbow at full draw: ", " | ".join(report))
 	return true

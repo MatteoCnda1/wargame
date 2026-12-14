@@ -10,7 +10,8 @@ extends DemoStage
 ##   pose          one archer in front of the camera: the hold of the bow, the gesture bag -> nock -> draw -> loose, twice.
 ##   fist          close-ups of the bow hand on the handle, from the side and from the front: at rest, at half and full draw,
 ##                 aiming high and aiming low (the camera follows the bow, caption: state, tension, elevation).
-##   elbow         the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
+##   elbow         (views `hand_side`, `hand_front`, `hand_front_left`: close-ups of the string hand along the whole gesture, from the right, from
+##                 the front and from the front left) the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
 ##                 the shoulder with the aim button held, from the front or three quarters from behind (`elbow_view`); caption: state, tension, elevation.
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
@@ -23,7 +24,7 @@ extends DemoStage
 ## The shot of the scenario `elbow`: the camera at the side of the archer (his right), above him, behind him, or over his shoulder
 ## (aim button held); `gesture` and `gesture_first`: the whole gesture (the arrow taken from the bag, nocked, drawn, held, loosed) seen
 ## three quarters from the front in the third person, or through his eyes.
-@export_enum("side", "top", "back", "shoulder", "gesture", "gesture_first", "front", "back3q") var elbow_view: String = "side"
+@export_enum("side", "top", "back", "shoulder", "gesture", "gesture_first", "front", "back3q", "hand_side", "hand_front", "hand_front_left") var elbow_view: String = "side"
 @export var autoplay: bool = false
 ## Tick at which an autoplayed range switches from the first to the third person view (0 = no switch, `start_first_person`).
 @export var switch_tick: int = 0
@@ -623,7 +624,7 @@ func _setup_elbow() -> void:
 	for i: int in ELBOW_PITCHES.size():
 		var t := 10 + i * ELBOW_SEGMENT
 		script.look(t, 0.0, ELBOW_PITCHES[i])
-		if elbow_view.begins_with("gesture"):
+		if elbow_view.begins_with("gesture") or elbow_view.begins_with("hand"):
 			script.attack(t + 20, 215) # the nocking (90 ticks), the draw (96 ticks), the hold, the shot
 		else:
 			script.attack(t + 20, 110) # 96 ticks of draw, then the hold
@@ -642,12 +643,15 @@ func _setup_elbow() -> void:
 	_hud.force_reticle = false
 
 
+var _hand_focus: Vector3 = Vector3.INF
+
+
 func _follow_elbow() -> void:
 	var ranged := _pose_unit.ranged
 	if tick() > 0 and tick() % ELBOW_SEGMENT == 5:
 		# Every draw starts from a ready bow with an arrow on the string (the nocking after a shot takes five seconds).
 		ranged.reset()
-		ranged.set_nocked(not elbow_view.begins_with("gesture"))
+		ranged.set_nocked(not (elbow_view.begins_with("gesture") or elbow_view.begins_with("hand")))
 	caption("%s   tension %d%%   elevation %d deg   %s" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), roundi(rad_to_deg(_pose_unit.look_pitch)), elbow_view])
 	if elbow_view == "shoulder" or elbow_view == "gesture_first":
 		return
@@ -667,6 +671,18 @@ func _follow_elbow() -> void:
 			look_camera(eye + yaw * Vector3(0.5, 0.1, -2.4), eye + yaw * Vector3(0.0, -0.3, 0.1))
 		"back3q":
 			look_camera(eye + yaw * Vector3(1.7, 0.35, 1.7), eye + yaw * Vector3(0.0, -0.3, 0.1))
+		"hand_side", "hand_front", "hand_front_left":
+			# Close-ups of the string hand, which the camera follows (the hand goes from the hip to the bag, to the string and back).
+			var skeleton := (_pose_unit.visual as UnitVisual).get_skeleton()
+			var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+			_hand_focus = hand if _hand_focus == Vector3.INF else _hand_focus.lerp(hand, 0.25)
+			camera.fov = 24.0
+			var offset := Vector3(0.62, 0.08, 0.18)
+			if elbow_view == "hand_front":
+				offset = Vector3(0.18, 0.05, -0.62)
+			elif elbow_view == "hand_front_left":
+				offset = Vector3(-0.42, 0.1, -0.5)
+			look_camera(_hand_focus + yaw * offset, _hand_focus + yaw * Vector3(0.0, 0.0, -0.06))
 
 
 func _setup_aim_all() -> void:

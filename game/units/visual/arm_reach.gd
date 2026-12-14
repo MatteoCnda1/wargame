@@ -4,6 +4,11 @@ extends RefCounted
 ## staying on the side of a hint. Used by the first person view (UnitVisual) and mirrors the
 ## authoring solve of tools/build_animation_library.gd.
 
+## The most rounds of the solve that settle the forearm, the wrist and the hand of a gripping hand before the last (`grip` of `reach`).
+const GRIP_PASSES: int = 6
+## ... until the wrist and the hand change by less than this (m).
+const GRIP_TOLERANCE: float = 0.001
+
 ## Poses the arm of `side` ("Left" or "Right") so that its hand bone sits at `target` (skeleton
 ## space) with `hand_basis` (skeleton space), the elbow towards `elbow_hint` (skeleton space).
 ## The collar bone follows the shoulder swing by `collar_share`, at most `collar_max_degrees`.
@@ -12,9 +17,13 @@ extends RefCounted
 ## the elbow is then turned round the line shoulder-hand, from the side of the hint, until neither segment of the arm nor the fist
 ## goes into the head, the neck or the trunk (the point of the circle nearest to the hint that is clear, at most `solver_max_turn_degrees`
 ## away, so that the elbow stays on its own side of the body; the least deep if none is: the hand is then pushed out, see below).
+## `grip`, when not empty, is [point of the hand that must be at `grip_target` (in the frame of the hand bone), `grip_target` (skeleton space),
+## the direction the index side of the hand follows (skeleton space)]: the hand is then held straight on the forearm (the axis of the hand bone along the
+## line elbow-wrist, `ArmReach.straight_hand`), and the wrist is put where that makes the point of the hand reach the target:
+## `target` and `hand_basis` are only the first guess of that (a few rounds of the solve settle the elbow, the forearm and the wrist).
 ## Returns the distance by which the target was out of reach (0 = reached).
 static func reach(skeleton: Skeleton3D, side: String, target: Vector3, hand_basis: Basis, elbow_hint: Vector3,
-		collar_share: float, collar_max_degrees: float, clearance: Array = []) -> float:
+		collar_share: float, collar_max_degrees: float, clearance: Array = [], grip: Array = []) -> float:
 	var upper: int = skeleton.find_bone(side + "UpperArm")
 	var lower: int = skeleton.find_bone(side + "LowerArm")
 	var hand: int = skeleton.find_bone(side + "Hand")
@@ -41,39 +50,86 @@ static func reach(skeleton: Skeleton3D, side: String, target: Vector3, hand_basi
 	var l1: float = s.distance_to(e)
 	var l2: float = e.distance_to(w)
 	var max_reach: float = l1 + l2 - 0.002
-	var missed: float = maxf(0.0, (target - s).length() - max_reach)
-	var goal: Vector3 = target
-	var direction: Vector3 = Vector3.FORWARD
+	var missed: float = 0.0
 	var new_wrist: Vector3 = target
 	var new_elbow: Vector3 = e
-	# With a body to keep out of: when no bend of the elbow clears it, the hand is pushed out along the shortest way (a few
-	# centimetres at most, `solver_hand_push`) and the arm solved again.
-	var pushes: int = (clearance[0] as BodyClearanceProfile).solver_pushes if not clearance.is_empty() else 0
-	for attempt: int in pushes + 1:
-		var to_target: Vector3 = goal - s
-		var d: float = clampf(to_target.length(), 0.05, max_reach)
-		direction = to_target.normalized()
-		var a: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
-		var h: float = sqrt(maxf(l1 * l1 - a * a, 0.0))
-		var pole: Vector3 = elbow_hint - direction * elbow_hint.dot(direction)
-		pole = pole.normalized() if pole.length() > 0.0001 else Vector3.DOWN
-		new_wrist = s + direction * d
-		if not clearance.is_empty():
-			pole = clear_pole(s, direction, a, h, pole, new_wrist, hand_basis, clearance)
-			pole = _steady_pole(side, s, direction, a, h, pole, new_wrist, hand_basis, clearance)
-		new_elbow = s + direction * a + pole * h
-		if clearance.is_empty() or attempt == pushes:
+	# With a grip, the wrist is where the point of the hand that holds is at the target: the hand bone is held straight on the forearm,
+	# which depends on where the wrist is (and on the bend of the elbow, which the body to keep out of decides). The offset from the wrist
+	# to that point (`offset`) is what is looked for: rounds of the whole solve (Anderson mixing of the last two: the plain rounds only
+	# converge slowly when the elbow is open) until it no longer changes, and one round more with the hand as it ended.
+	var offset: Vector3 = hand_basis * (grip[0] as Vector3) if not grip.is_empty() else Vector3.ZERO
+	var previous_offset: Vector3 = offset
+	var previous_out: Vector3 = offset
+	var previous_known: bool = false
+	var final_pass: bool = grip.is_empty()
+	var pass_index: int = 0
+	var clear_memory: Dictionary = {}
+	while true:
+		var clear: Array = clearance
+		if not grip.is_empty():
+			target = (grip[1] as Vector3) - offset
+			if not clearance.is_empty() and clearance.size() > 4 and clearance[3] is Dictionary:
+				# Every round starts from the bend of the last tick (the elbow turns by one tick's share however many rounds are made).
+				clear = clearance.duplicate()
+				clear[3] = (clearance[3] as Dictionary).duplicate()
+		missed = maxf(0.0, (target - s).length() - max_reach)
+		var goal: Vector3 = target
+		var direction: Vector3 = Vector3.FORWARD
+		new_wrist = target
+		new_elbow = e
+		# With a body to keep out of: when no bend of the elbow clears it, the hand is pushed out along the shortest way (a few
+		# centimetres at most, `solver_hand_push`) and the arm solved again.
+		var pushes: int = (clear[0] as BodyClearanceProfile).solver_pushes if not clear.is_empty() else 0
+		for attempt: int in pushes + 1:
+			var to_target: Vector3 = goal - s
+			var d: float = clampf(to_target.length(), 0.05, max_reach)
+			direction = to_target.normalized()
+			var a: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+			var h: float = sqrt(maxf(l1 * l1 - a * a, 0.0))
+			var pole: Vector3 = elbow_hint - direction * elbow_hint.dot(direction)
+			pole = pole.normalized() if pole.length() > 0.0001 else Vector3.DOWN
+			new_wrist = s + direction * d
+			if not clear.is_empty():
+				pole = clear_pole(s, direction, a, h, pole, new_wrist, hand_basis, clear)
+				pole = _steady_pole(side, s, direction, a, h, pole, new_wrist, hand_basis, clear)
+			new_elbow = s + direction * a + pole * h
+			if clear.is_empty() or attempt == pushes:
+				break
+			var profile: BodyClearanceProfile = clear[0]
+			var arm: Array[Vector3] = [s, new_elbow, new_wrist, new_wrist + hand_basis.y * profile.fist_along]
+			var push: Array = BodyClearance.arm_push(arm, clear[1], profile)
+			if float(push[0]) <= profile.solver_tolerance:
+				break
+			var moved: Vector3 = (goal + (push[1] as Vector3) * (float(push[0]) + 0.002) * 1.5) - target
+			var farthest: float = float(clear[2]) if clear.size() > 2 and float(clear[2]) > 0.0 else profile.solver_hand_push
+			if moved.length() > farthest:
+				moved = moved.normalized() * farthest
+			goal = target + moved
+		if not grip.is_empty() and clear.size() > 4 and clear[3] is Dictionary:
+			clear_memory = clear[3]
+		if grip.is_empty():
 			break
-		var profile: BodyClearanceProfile = clearance[0]
-		var arm: Array[Vector3] = [s, new_elbow, new_wrist, new_wrist + hand_basis.y * profile.fist_along]
-		var push: Array = BodyClearance.arm_push(arm, clearance[1], profile)
-		if float(push[0]) <= profile.solver_tolerance:
+		hand_basis = straight_hand(new_wrist - new_elbow, grip[2] as Vector3, hand_basis)
+		if final_pass:
 			break
-		var moved: Vector3 = (goal + (push[1] as Vector3) * (float(push[0]) + 0.002) * 1.5) - target
-		var farthest: float = float(clearance[2]) if clearance.size() > 2 and float(clearance[2]) > 0.0 else profile.solver_hand_push
-		if moved.length() > farthest:
-			moved = moved.normalized() * farthest
-		goal = target + moved
+		var out: Vector3 = hand_basis * (grip[0] as Vector3)
+		var residual: Vector3 = out - offset
+		pass_index += 1
+		if residual.length() < GRIP_TOLERANCE or pass_index >= GRIP_PASSES:
+			offset = out
+			final_pass = true
+			continue
+		var next: Vector3 = out
+		if previous_known:
+			var change: Vector3 = residual - (previous_out - previous_offset)
+			if change.length_squared() > 1.0e-10:
+				next = out - (residual.dot(change) / change.length_squared()) * (out - previous_out)
+		previous_offset = offset
+		previous_out = out
+		previous_known = true
+		offset = next
+	if not grip.is_empty() and not clear_memory.is_empty():
+		(clearance[3] as Dictionary)[side] = clear_memory.get(side, Vector3.ZERO)
 	var swing_upper := Basis(swing((e - s).normalized(), (new_elbow - s).normalized()))
 	var upper_basis: Basis = swing_upper * shoulder.basis
 	var swing_lower := Basis(swing((swing_upper * (w - e)).normalized(), (new_wrist - new_elbow).normalized()))
@@ -84,6 +140,19 @@ static func reach(skeleton: Skeleton3D, side: String, target: Vector3, hand_basi
 	skeleton.set_bone_pose_rotation(hand, (lower_basis.inverse() * hand_basis).orthonormalized().get_rotation_quaternion())
 	skeleton.force_update_all_bone_transforms()
 	return missed
+
+
+## The basis of a hand held straight on the forearm: its axis (the fingers, y) along `forearm`, its x axis (the index side) as near as it can
+## be to `across` (the string, when the hand hooks it); the palm (z) follows. `fallback` when `forearm` or `across` is nothing.
+static func straight_hand(forearm: Vector3, across: Vector3, fallback: Basis) -> Basis:
+	if forearm.length() < 0.0001:
+		return fallback
+	var y: Vector3 = forearm.normalized()
+	var x: Vector3 = across - y * across.dot(y)
+	if x.length() < 0.05:
+		x = fallback.x - y * fallback.x.dot(y)
+	x = x.normalized()
+	return Basis(x, y, x.cross(y))
 
 
 ## How deep (m) the arm goes into the body when the elbow is at `s + direction * a + pole * h`.

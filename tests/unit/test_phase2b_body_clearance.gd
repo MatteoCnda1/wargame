@@ -174,7 +174,8 @@ func test_the_bow_is_carried_low_while_nocking_and_the_hand_reaches_the_string()
 		for tick_index: int in 330:
 			fx.step(units, 1)
 			var wanted: Vector3 = view.get("_right_hand")
-			var got: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+			# The point of the hand that holds (the nock between the fingertips, the hook on the string, the wrist at rest) is what goes to the target.
+			var got: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))) * (view.get("_grip_local") as Vector3)
 			var deviation := wanted.distance_to(got)
 			match archer.ranged.state:
 				UnitRanged.State.NOCKING:
