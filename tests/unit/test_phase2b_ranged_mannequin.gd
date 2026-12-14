@@ -317,7 +317,7 @@ func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_n
 	var skeleton := visual.get_skeleton()
 	var units: Array[Unit] = [archer]
 	var samples: int = 0
-	var worst: Dictionary = {"left_limb": INF, "right_bow": INF, "left_arrow": INF, "right_arrow": INF, "left_off_handle": 0.0, "right_off_nock": 0.0, "arrow_side": -INF}
+	var worst: Dictionary = {"left_limb": INF, "right_bow": INF, "left_arrow": INF, "right_arrow": INF, "right_off_nock": 0.0, "arrow_side": -INF}
 	var always_clear: Array[String] = []
 	for tick_index: int in 330:
 		fx.step(units, 1)
@@ -339,7 +339,6 @@ func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_n
 		worst["right_arrow"] = minf(worst["right_arrow"], _distance_to_segment(right, shaft_start, head))
 		var nocked := archer.ranged.nocked
 		if nocked:
-			worst["left_off_handle"] = maxf(worst["left_off_handle"], left.distance_to(bow_origin))
 			var string_point: Vector3 = (shapes["string"][0] as Array)[1]
 			worst["right_off_nock"] = maxf(worst["right_off_nock"], right.distance_to(string_point))
 			# In the frame of the bow (x right, as the archer sees it) the arrow lies on its left.
@@ -349,10 +348,78 @@ func test_the_hands_hold_the_bow_and_the_string_and_go_through_neither_the_bow_n
 	check(worst["right_bow"] >= HAND_RADIUS, "the string hand never touches the bow (%.3f m)" % worst["right_bow"])
 	check(worst["left_arrow"] >= 0.035, "the arrow does not go through the middle of the bow hand (%.3f m)" % worst["left_arrow"])
 	check(worst["right_arrow"] >= HAND_RADIUS, "nor through the string hand, which only holds its tail (%.3f m)" % worst["right_arrow"])
-	check(worst["left_off_handle"] <= 0.14, "once the arrow is on the string the bow hand is on the handle (%.3f m)" % worst["left_off_handle"])
 	check(worst["right_off_nock"] <= 0.16, "and the string hand is at the nock, whatever the tension (%.3f m)" % worst["right_off_nock"])
 	check(worst["arrow_side"] < 0.0, "the arrow lies on the left of the bow for a right handed archer (x %.3f)" % worst["arrow_side"])
 	units[0].free()
+	return true
+
+
+## The hollow of the closed fist: the wrist and the three bones of the middle finger (knuckle, middle, tip) enclose it.
+## It is the point that must be on the handle (the bone of the hand is the wrist, some 9 cm behind).
+func _fist_centre(skeleton: Skeleton3D, side: String) -> Vector3:
+	var sum := Vector3.ZERO
+	for bone_name: String in [side + "Hand", side + "MiddleProximal", side + "MiddleIntermediate", side + "MiddleDistal"]:
+		sum += skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone_name)).origin
+	return sum / 4.0
+
+
+const FIST_TOLERANCE := 0.03 # about the radius of the fist
+
+
+## The distance between the middle of the fist and the grip of the handle, the worst over a whole nocking, draw, hold and
+## loose, per state. `pitch` is the look pitch, `first_person` the view of the unit.
+func _fist_to_handle(pitch: float, first_person: bool, lane: int) -> Dictionary:
+	ProjectileSystem.reset()
+	var script := ScriptedController.new().look(0, 0.0, pitch).attack(5, 270)
+	var archer := fx.spawn(Vector3(1800.0 + 20.0 * lane, 0.0, 2700.0), 0.0, 60 + lane, script, 0, _stats(1.0e9))
+	archer.equipment.slot = Unit.WeaponSlot.BOW
+	archer.ranged.reset()
+	var visual := archer.visual as UnitVisual
+	visual.set_first_person(first_person)
+	var view: RangedView = visual._ranged_view
+	var skeleton := visual.get_skeleton()
+	var units: Array[Unit] = [archer]
+	var worst: Dictionary = {} # state name -> worst distance
+	var tension_seen: Array[float] = []
+	for tick_index: int in 330:
+		fx.step(units, 1)
+		if view.shapes.is_empty() or (view.shapes["limbs"] as Array).is_empty() or view._weight < 0.999:
+			continue # the bow is not fully in the hands yet (the arms are still blending from the animation)
+		var bow_basis := view._bow.global_transform.basis
+		var grip: Vector3 = (view.shapes["limbs"][0] as Array)[0] + bow_basis * Vector3(0.0, -RangedView.GRIP_BELOW_REST, 0.0)
+		var distance := _fist_centre(skeleton, "Left").distance_to(grip)
+		var state_name: String = UnitRanged.State.keys()[archer.ranged.state]
+		worst[state_name] = maxf(float(worst.get(state_name, 0.0)), distance)
+		if archer.ranged.state == UnitRanged.State.DRAWING:
+			tension_seen.append(archer.ranged.tension)
+	units[0].free()
+	worst["_tension_seen"] = tension_seen
+	return worst
+
+
+func test_the_fist_closes_on_the_handle_in_every_state_at_every_elevation_in_both_views() -> bool:
+	var lane: int = 0
+	var worst_all: float = 0.0
+	var worst_where: String = ""
+	var states_seen: Dictionary = {}
+	var elevations: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0, 1.3] # up to the limits of the longbow (-60 to +75 degrees)
+	for first_person: bool in [false, true]:
+		for pitch: float in elevations:
+			lane += 1
+			var result := _fist_to_handle(pitch, first_person, lane)
+			var tensions: Array = result["_tension_seen"]
+			check(tensions.size() > 40 and (tensions.min() as float) < 0.5 and (tensions.max() as float) > 0.95, "the draw was sampled from the beginning to full tension (pitch %.1f)" % pitch)
+			for key: String in result:
+				if key.begins_with("_"):
+					continue
+				states_seen[key] = true
+				if float(result[key]) > worst_all:
+					worst_all = float(result[key])
+					worst_where = "%s, %s, pitch %.1f" % [key, "first person" if first_person else "third person", pitch]
+	for needed: String in ["READY", "NOCKING", "DRAWING", "HELD", "LOOSING"]:
+		check(states_seen.has(needed), "the state %s was sampled" % needed)
+	check(worst_all <= FIST_TOLERANCE, "the middle of the fist is never more than %.0f cm from the grip of the handle: worst %.3f m (%s)" % [FIST_TOLERANCE * 100.0, worst_all, worst_where])
+	print("  worst fist to handle distance: %.4f m (%s)" % [worst_all, worst_where])
 	return true
 
 

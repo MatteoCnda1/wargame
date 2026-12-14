@@ -8,6 +8,8 @@ extends DemoStage
 ##   duel_player   the player (sword and shield, bow or crossbow: F1 to F3) against an archer or crossbowman AI (F6 / F9).
 ##   duel_ai       a swordsman AI against an archer AI (spectator camera, or `first_person_view` through the swordsman's eyes).
 ##   pose          one archer in front of the camera: the hold of the bow, the gesture bag -> nock -> draw -> loose, twice.
+##   fist          close-ups of the bow hand on the handle, from the side and from the front: at rest, at half and full draw,
+##                 aiming high and aiming low (the camera follows the bow, caption: state, tension, elevation).
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
 ##   trajectories  twelve archers side by side loose once each (bow at 50, 75 and 100 % tension, crossbow; three elevations),
@@ -15,7 +17,7 @@ extends DemoStage
 ## Film with:
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/<scene>.tscn <dir> <frames> 30
 
-@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories") var scenario: String = "range"
+@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories", "fist") var scenario: String = "range"
 @export var autoplay: bool = false
 ## Tick at which an autoplayed range switches from the first to the third person view (0 = no switch, `start_first_person`).
 @export var switch_tick: int = 0
@@ -64,6 +66,8 @@ func _ready() -> void:
 			_setup_aim_all()
 		"trajectories":
 			_setup_trajectories()
+		"fist":
+			_setup_fist()
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------
@@ -405,6 +409,8 @@ func _physics_process(delta: float) -> void:
 				_tracers.visible = false # no dots in the close view of the block: the arrows stuck in it are what counts
 		"trajectories":
 			_trace_flying()
+		"fist":
+			_follow_fist()
 		"pose":
 			_follow_pose()
 		"aim_all":
@@ -560,6 +566,42 @@ func _follow_pose() -> void:
 		look_camera(Vector3(-2.2, 1.5, -0.6), Vector3(0.0, 1.3, -0.5)) # from its left: the bow hand, the arrow on the rest
 	elif t < 740:
 		look_camera(Vector3(0.9, 1.7, 1.9), Vector3(0.0, 1.3, -0.4)) # from behind, as in third person
+
+
+func _setup_fist() -> void:
+	var script := ScriptedController.new().look(0, 0.0, 0.0).look(250, 0.0, 1.1).look(330, 0.0, -1.0)
+	script.attack(70, 350)
+	_pose_unit = _archer(SPAWN, 0.0, 1, 0, script, Unit.WeaponSlot.BOW, 2000.0)
+	_dummy(Vector3(0.0, 0.0, -30.0), 100)
+	camera.fov = 38.0
+	_hud = RangedHud.new()
+	add_child(_hud)
+	_hud.bind(_pose_unit)
+	_hud.force_reticle = false
+
+
+## (from tick, until tick, "side" or "front") : the camera alternates between the left of the bow and its front.
+const FIST_SHOTS: Array = [[0, 35, "side"], [35, 70, "front"], [70, 135, "side"], [135, 166, "front"], [166, 215, "side"], [215, 250, "front"],
+		[250, 290, "side"], [290, 330, "front"], [330, 370, "side"], [370, 440, "front"]]
+
+
+func _follow_fist() -> void:
+	var t := tick()
+	var ranged := _pose_unit.ranged
+	var view: RangedView = (_pose_unit.visual as UnitVisual)._ranged_view
+	caption("%s   tension %d%%   elevation %d deg" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), roundi(rad_to_deg(_pose_unit.look_pitch))])
+	if view == null or view.shapes.is_empty() or (view.shapes["limbs"] as Array).is_empty():
+		return
+	var bow_basis: Basis = view._bow.global_transform.basis
+	var grip: Vector3 = (view.shapes["limbs"][0] as Array)[0] + bow_basis * Vector3(0.0, -RangedView.GRIP_BELOW_REST, 0.0)
+	var angle := "side"
+	for shot: Array in FIST_SHOTS:
+		if t >= int(shot[0]) and t < int(shot[1]):
+			angle = String(shot[2])
+	if angle == "side":
+		look_camera(grip + bow_basis * Vector3(-0.62, 0.08, 0.28), grip + bow_basis * Vector3(0.0, 0.0, 0.1))
+	else:
+		look_camera(grip + bow_basis * Vector3(0.22, 0.1, -0.6), grip + bow_basis * Vector3(0.0, -0.02, 0.1))
 
 
 func _setup_aim_all() -> void:

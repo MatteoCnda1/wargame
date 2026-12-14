@@ -28,12 +28,21 @@ const FLETCHING := Color(0.8, 0.8, 0.75)
 const ANCHOR := Vector3(0.02, -0.11, 0.05)
 const ARROW_SIDE := 0.03
 const GRIP_BELOW_REST := 0.055
-## The hand bone sits this far behind the fist that closes on the handle (the hand on the string: behind the nock).
-const WRIST_BEHIND_GRIP := 0.06
+## The bow hand is a hammer grip: forearm pointing forward, thumb up along the handle, palm turned to the right, fingers
+## curled round the handle (the hand bone frame in the frame of the bow: x -> down, y (the fingers) -> forward, z (the
+## palm) -> right). The mannequin hand is modelled with the fingers up and a loose curl: the middle finger bones
+## (knuckle, middle, tip) and the wrist enclose the hollow of the fist at `FIST_CENTRE` in the frame of the hand bone,
+## and that point is what must sit on the handle, so the wrist ends up 9 cm behind the handle and 2 cm to its left.
+const FIST_BASIS := Basis(Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0))
+const FIST_CENTRE := Vector3(0.0, 0.088, 0.024)
+## The arm of the mannequin must reach the fist: it can be this share of its length (the collar helps with the rest).
+const ARM_REACH_SHARE := 0.97
+## The shortest draw the bow hand lets the string hand do (the archer aiming up or down cannot extend the arm as far).
+const MIN_DRAW_LENGTH := 0.3
 const STRING_HAND_BEHIND_NOCK := 0.07
 const LIMB_HALF_LENGTH := 0.68
 const BRACE := 0.17
-const DRAW_LENGTH := 0.56
+const DRAW_LENGTH := 0.45
 const ARROW_LENGTH := 0.8
 ## The arrow bag on the right hip (frame of the body: x right, y up, -z forward): its mouth, and the hand at rest.
 const BAG_CENTRE := Vector3(0.24, 0.86, 0.05)
@@ -56,6 +65,9 @@ var _crossbow: Node3D
 var _quiver: Node3D
 var _right_hand: Vector3 = Vector3.ZERO
 var _right_hand_known: bool = false
+var _arm_length: float = 0.0
+## The draw length of the last pose of the bow (tests, renders): DRAW_LENGTH, or less when the arm cannot reach.
+var draw_length: float = DRAW_LENGTH
 ## World shapes of the bow and arrow as last posed (tests: no hand through them): limb segments, arrow [tail, head].
 var shapes: Dictionary = {}
 var _limbs: Array[MeshInstance3D] = []
@@ -166,13 +178,18 @@ func update(delta: float) -> void:
 		var tension := ranged.tension if drawing else 0.0
 		var kick := exp(-float(ranged.ticks_since_loose) / 6.0)
 		# The bow: its centre (the rest) is placed so that the nock, at full draw, is at the anchor on the face.
-		var origin_local := ANCHOR + Vector3(ARROW_SIDE, 0.0, -(BRACE + DRAW_LENGTH))
+		# When the arm cannot reach the handle (aiming high or low, the torso leans only a little) it is the bow that
+		# comes back to the hand: the draw gets shorter, the nock still reaches the anchor at full tension.
+		left_basis = basis * FIST_BASIS
+		var fist_to_wrist: Vector3 = -(left_basis * FIST_CENTRE) + basis * Vector3(0.0, -GRIP_BELOW_REST, 0.0)
+		draw_length = _reachable_draw_length(eye, basis, fist_to_wrist)
+		var origin_local := ANCHOR + Vector3(ARROW_SIDE, 0.0, -(BRACE + draw_length))
 		var origin := eye + basis * (origin_local + Vector3(0.0, 0.0, 0.03 * kick))
 		_bow.global_transform = Transform3D(basis, origin)
-		var nock_distance := BRACE + DRAW_LENGTH * tension
+		var nock_distance := BRACE + draw_length * tension
 		var nock := origin + basis * Vector3(-ARROW_SIDE, 0.0, nock_distance)
-		# The bow hand closes on the handle under the arrow rest, the hand bone a little behind the fist.
-		left_hand = origin + basis * Vector3(0.0, -GRIP_BELOW_REST, WRIST_BEHIND_GRIP)
+		# The bow hand closes on the handle under the arrow rest: its fist (not its wrist) is on the handle.
+		left_hand = origin + fist_to_wrist
 		var body := _unit.global_transform
 		var arrow_tail := nock
 		var arrow_dir := -basis.z
@@ -219,6 +236,29 @@ func update(delta: float) -> void:
 	var weight := _weight
 	_visual.pose_arm("Left", left_hand, left_basis, -1.0, basis, weight, to_model, left_hint)
 	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint)
+
+
+## The longest draw (up to DRAW_LENGTH) for which the wrist, a fixed `wrist_from_origin` away from the bow centre, stays
+## within reach of the shoulder of the bow arm: the centre slides along the line of the arrow.
+func _reachable_draw_length(eye: Vector3, basis: Basis, wrist_from_origin: Vector3) -> float:
+	var upper: int = _skeleton.find_bone("LeftUpperArm")
+	var lower: int = _skeleton.find_bone("LeftLowerArm")
+	var hand: int = _skeleton.find_bone("LeftHand")
+	if upper < 0 or lower < 0 or hand < 0:
+		return DRAW_LENGTH
+	if _arm_length <= 0.0:
+		var rest_upper: Vector3 = _skeleton.get_bone_global_rest(upper).origin
+		_arm_length = rest_upper.distance_to(_skeleton.get_bone_global_rest(lower).origin) + _skeleton.get_bone_global_rest(lower).origin.distance_to(_skeleton.get_bone_global_rest(hand).origin)
+		_arm_length *= _skeleton.global_transform.basis.get_scale().x
+	var shoulder: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(upper).origin
+	# The wrist at a draw of 0, then moving towards the target by the draw.
+	var start: Vector3 = eye + basis * (ANCHOR + Vector3(ARROW_SIDE, 0.0, -BRACE)) + wrist_from_origin - shoulder
+	var along: Vector3 = -basis.z
+	var reach: float = _arm_length * ARM_REACH_SHARE
+	var b: float = along.dot(start)
+	var discriminant: float = b * b - start.length_squared() + reach * reach
+	var longest: float = -b + sqrt(maxf(discriminant, 0.0))
+	return clampf(longest, MIN_DRAW_LENGTH, DRAW_LENGTH)
 
 
 # --- Models ------------------------------------------------------------------------------------------------
