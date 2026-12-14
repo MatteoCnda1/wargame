@@ -22,8 +22,9 @@
 # script's own code. A failure of ssh itself (PC unreachable) comes back as ssh's code (255), except for
 # `suite`, which gives 3 (see below) so that a caller can fall back to a local run (tools/run_suite.sh).
 # `suite` exits 0 when every check passed; 1 when a check failed, the import failed, no `TOTAL:` line was
-# written, or the commit could not be prepared in its slot; 2 on a usage error; 3 when the PC does not
-# answer over ssh (before or during the run: nothing is known about the result then).
+# written or 0 checks ran; 2 on a usage error; 3 when the PC does not answer over ssh (before or during the
+# run: nothing is known about the result then); 4 when the PC answers but the run could not start
+# (commit not sent or not prepared, fetch down, broken worktree, library still an LFS pointer): not a test result.
 #
 # Environment: WINDOWS_PC (ssh host, default pc197), WIN_REPO (default D:\wargame),
 # WIN_GODOT (default D:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe), WIN_SLOTS (number of
@@ -38,7 +39,7 @@
 # (objects of unpushed commits travel from here), an import, and the suite run with the Godot processes at
 # BelowNormal priority (the developer may be using the PC). HEAD is compared with the requested commit
 # before the run. Logs (import.log, tests.log, summary.txt) are copied to <logs>/<UTC time>-sN-<commit>/.
-# Fallback when the PC is out: tools/run_suite.sh runs `suite`, then the local suite under flock on exit 3.
+# Fallback when the PC is out: tools/run_suite.sh runs `suite`, then the local suite under flock on exit 3 or 4.
 #
 # Notes:
 # - Processes started over SSH run in Windows session 0: no desktop anyone can see, yet Vulkan still
@@ -413,6 +414,7 @@ SLOT_LOCK_PREFIX=/tmp/wargame-windows-slot-
 MAIN_LOCK=/tmp/wargame-windows-main.lock
 SUITE_HELPER="$PROJECT_DIR/tools/windows_suite_slot.ps1"
 EXIT_UNREACHABLE=3
+EXIT_INFRA=4
 
 slot_info_file() { printf '%s%s.info' "$SLOT_LOCK_PREFIX" "$1"; }
 
@@ -462,6 +464,8 @@ EOF
 suite_cleanup() {
 	local rc=$?
 	trap - EXIT INT TERM
+	# Every step below is best effort: under `set -e` a failing kill must not cut the cleanup short or change the code.
+	set +e
 	[[ -n "${SUITE_LEASE_PID:-}" ]] && kill "$SUITE_LEASE_PID" 2>/dev/null
 	# A run cut short here (Ctrl-C, kill) must not leave Godot running on the PC: stop the ones of this slot.
 	if [[ "${SUITE_REMOTE_RUNNING:-0}" == 1 ]]; then
@@ -540,7 +544,7 @@ cmd_suite() {
 	  while kill -0 "$parent" 2>/dev/null; do
 		  for _ in $(seq 10); do sleep 60; kill -0 "$parent" 2>/dev/null || exit 0; done
 		  keep_awake 30 >/dev/null 2>&1 || true
-	  done ) &
+	  done ) </dev/null >/dev/null 2>&1 &
 	SUITE_LEASE_PID=$!
 
 	# The helper script travels once per version (its name carries a hash): no overwrite while another run reads it.
@@ -550,14 +554,17 @@ cmd_suite() {
 	rc=0
 	out=$(run_ps <<EOF
 New-Item -ItemType Directory -Force -Path '$AWAKE_DIR', '$LOGS\\s$SLOT' | Out-Null
-Get-ChildItem '$AWAKE_DIR' -Filter 'suite_slot_*.ps1' | Where-Object { \$_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -ErrorAction SilentlyContinue
+Get-ChildItem '$AWAKE_DIR' -Filter 'suite_slot_*.ps1' | Where-Object { \$_.Name -ne 'suite_slot_$hash.ps1' -and \$_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -ErrorAction SilentlyContinue
 Test-Path '$REMOTE_HELPER'
 EOF
 	) || rc=$?
 	suite_ssh_rc "$rc"
 	if [[ "$out" != *True* ]]; then
 		scp -q "${SCP_OPTS[@]}" "$SUITE_HELPER" "$HOST:/${AWAKE_DIR//\\//}/suite_slot_$hash.ps1.$$.tmp" || suite_unreachable
-		run_ps <<<"Move-Item -Force '$AWAKE_DIR\\suite_slot_$hash.ps1.$$.tmp' '$REMOTE_HELPER'" >/dev/null
+		rc=0
+		run_ps <<<"Move-Item -Force '$AWAKE_DIR\\suite_slot_$hash.ps1.$$.tmp' '$REMOTE_HELPER'" >/dev/null || rc=$?
+		suite_ssh_rc "$rc"
+		if (( rc != 0 )); then echo "suite: could not install the helper script on $HOST" >&2; return "$EXIT_INFRA"; fi
 	fi
 
 	# Send the commit. Local fetch, bundle and the writes into the main clone of the PC run under the main lock.
@@ -570,8 +577,8 @@ EOF
 	mapfile -t known < <(git -C "$PROJECT_DIR" for-each-ref --format='%(refname)' refs/remotes/origin)
 	if [[ -n "$(git -C "$PROJECT_DIR" rev-list -n1 "$SUITE_SHA" --not "${known[@]}")" ]]; then
 		SUITE_BUNDLE_REF="refs/tmp/windows-suite-$$"
-		git -C "$PROJECT_DIR" update-ref "$SUITE_BUNDLE_REF" "$SUITE_SHA"
-		git -C "$PROJECT_DIR" bundle create -q "$SUITE_TMP/commit.bundle" "$SUITE_BUNDLE_REF" --not "${known[@]}"
+		git -C "$PROJECT_DIR" update-ref "$SUITE_BUNDLE_REF" "$SUITE_SHA" || return "$EXIT_INFRA"
+		git -C "$PROJECT_DIR" bundle create -q "$SUITE_TMP/commit.bundle" "$SUITE_BUNDLE_REF" --not "${known[@]}" || return "$EXIT_INFRA"
 		scp -q "${SCP_OPTS[@]}" "$SUITE_TMP/commit.bundle" "$HOST:/${LOGS//\\//}/s$SLOT/sync.bundle" || suite_unreachable
 		bundle_args="-Bundle '$LOGS\\s$SLOT\\sync.bundle' -BundleRef '$SUITE_BUNDLE_REF'"
 	fi
@@ -579,7 +586,7 @@ EOF
 	slot_ps fetch "$bundle_args" || rc=$?
 	flock -u 6
 	suite_ssh_rc "$rc"
-	if (( rc != 0 )); then echo "suite: sending $SUITE_REF to $HOST failed" >&2; return 1; fi
+	if (( rc != 0 )); then echo "suite: sending $SUITE_REF to $HOST failed" >&2; return "$EXIT_INFRA"; fi
 
 	# Check out in the slot, download LFS objects; the ones GitHub does not have (unpushed commits) come from here.
 	slot_info prepare
@@ -588,7 +595,7 @@ EOF
 	prep=$(slot_ps prep) || rc=$?
 	suite_ssh_rc "$rc"
 	grep -v '^LFSMISSING ' <<<"$prep" || true
-	if (( rc != 0 )); then echo "suite: preparing the slot failed" >&2; return 1; fi
+	if (( rc != 0 )); then echo "suite: preparing the slot failed" >&2; return "$EXIT_INFRA"; fi
 	missing=$(sed -n 's/^LFSMISSING //p' <<<"$prep")
 	if [[ -n "$missing" ]]; then
 		local oid n=0 lfs_store
@@ -602,7 +609,7 @@ EOF
 				echo "suite: LFS object $oid is not on GitHub and not in this repository: cannot send it" >&2
 			fi
 		done
-		if (( n != $(wc -w <<<"$missing") )); then return 1; fi
+		if (( n != $(wc -w <<<"$missing") )); then return "$EXIT_INFRA"; fi
 		echo "suite: sending $n LFS object(s) GitHub does not have"
 		tar -cf "$SUITE_TMP/lfs.tar" -C "$lfs_store" "${rel[@]}"
 		scp -q "${SCP_OPTS[@]}" "$SUITE_TMP/lfs.tar" "$HOST:/${LOGS//\\//}/s$SLOT/lfs.tar" || suite_unreachable
@@ -611,7 +618,7 @@ EOF
 		slot_ps lfsfix || rc=$?
 		flock -u 6
 		suite_ssh_rc "$rc"
-		if (( rc != 0 )); then echo "suite: LFS objects could not be put in place" >&2; return 1; fi
+		if (( rc != 0 )); then echo "suite: LFS objects could not be put in place" >&2; return "$EXIT_INFRA"; fi
 	fi
 	echo "suite: commit sent and prepared in $((SECONDS - t_send)) s"
 
@@ -634,7 +641,8 @@ EOF
 	# No rc file: the run returned 0. A run that was cut (ssh killed) leaves 255 or a signal code in it.
 	[[ -f "$SUITE_TMP/rc" ]] && rc=$(<"$SUITE_TMP/rc")
 	suite_ssh_rc "$rc"
-	(( rc == 0 )) || rc=1
+	# 0 and 1 are the helper's verdict, 4 a run that could not start (wrong commit, Godot or libraries missing).
+	if (( rc != 0 && rc != EXIT_INFRA )); then rc=1; fi
 	local run_seconds=$((SECONDS - t_run))
 
 	# Bring the full logs back, whatever the outcome.
@@ -645,12 +653,22 @@ EOF
 		scp -q "${SCP_OPTS[@]}" "$HOST:/${LOGS//\\//}/s$SLOT/$f" "$dest/$f" 2>/dev/null || echo "suite: $f not copied (not written on the PC)" >&2
 	done
 	cp "$SUITE_TMP/summary.txt" "$dest/summary.txt"
+	# A 0 needs the proof in the summary: the expected slot and commit, and a TOTAL line with at least one check.
+	if (( rc == 0 )); then
+		if ! grep -q "^slot: s$SLOT, commit: ${SUITE_SHA:0:7}" "$SUITE_TMP/summary.txt"; then
+			echo "suite: no 'slot: s$SLOT, commit: ${SUITE_SHA:0:7}' line in the summary: not trusting the result" >&2; rc=1
+		elif ! grep -q '^TOTAL:' "$SUITE_TMP/summary.txt"; then
+			echo "suite: no TOTAL line in the summary: not trusting the result" >&2; rc=1
+		elif grep -q '^TOTAL: 0 passed, 0 failed' "$SUITE_TMP/summary.txt"; then
+			echo "suite: 0 checks ran (does a filter match no suite?)" >&2; rc=1
+		fi
+	fi
 	echo "suite: slot s$SLOT, commit ${SUITE_SHA:0:7}, exit $rc, ${run_seconds} s for import and tests, logs in $dest"
 	return "$rc"
 }
 
 case "${1:-}" in
-	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_sync "$@" ;;
+	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; exec 6>"$MAIN_LOCK"; flock 6; cmd_sync "$@" ;;
 	tests) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests "$@" ;;
 	bench) shift; exec 9>"$LOCK"; flock 9; keep_awake 120 >/dev/null; cmd_bench "$@" ;;
 	capture) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_capture "$@" ;;

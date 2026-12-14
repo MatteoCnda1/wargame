@@ -9,7 +9,8 @@
 #
 # 1. `tools/windows_pc.sh suite HEAD` (WINDOWS_PC defaults to n4 here): its own slot on the PC, in parallel with
 #    the other agents, BelowNormal priority; only COMMITTED work is tested there, so commit first.
-# 2. Only when the PC does not answer over ssh (exit code 3), the local suite on this worktree, behind
+# 2. Only when the PC does not answer over ssh (exit code 3) or cannot run it (4: commit not sent or prepared,
+#    broken slot: infrastructure, not a test result), the local suite on this worktree, behind
 #    `flock /tmp/wargame-suite.lock` (one at a time: 7 minutes and a lot of memory), with the working tree as it is.
 #    The log goes to <logs>/local-<UTC time>.log.
 #
@@ -30,11 +31,11 @@ fi
 
 rc=0
 "$PROJECT_DIR/tools/windows_pc.sh" suite --logs "$LOGS_DIR" HEAD "$@" || rc=$?
-if (( rc != 3 )); then
+if (( rc != 3 && rc != 4 )); then
 	exit "$rc"
 fi
 
-echo "run_suite: $WINDOWS_PC is out, running the suite locally (queued behind /tmp/wargame-suite.lock)"
+echo "run_suite: $WINDOWS_PC is out (exit $rc), running the suite locally (queued behind /tmp/wargame-suite.lock)"
 mkdir -p "$LOGS_DIR"
 log="$LOGS_DIR/local-$(date -u +%Y%m%d-%H%M%S).log"
 filters=()
@@ -50,9 +51,13 @@ if (( code != 0 )); then
 	exit 1
 fi
 godot --headless --audio-driver Dummy --path . --script res://tests/run_tests.gd "${filters[@]}" 2>&1 | tee "$log" || code=${PIPESTATUS[0]}
-# Same rules as the Windows run: no TOTAL line means the suite did not finish.
+# Same rules as the Windows run: no TOTAL line means the suite did not finish, and 0 checks means a filter matched nothing.
 if ! grep -q '^TOTAL:' "$log"; then
 	echo "run_suite: no TOTAL line (the suite did not finish), see $log" >&2
+	exit 1
+fi
+if grep -q '^TOTAL: 0 passed, 0 failed' "$log"; then
+	echo "run_suite: 0 checks ran (does a filter match no suite?)" >&2
 	exit 1
 fi
 if (( code != 0 )) || grep -Eq '^TOTAL: [0-9]+ passed, [1-9][0-9]* failed' "$log"; then
