@@ -54,7 +54,7 @@ Points à vérifier :
 5. Visuel, si le changement se voit. Captures :
    flock /tmp/wargame-gpu.lock env RESOLUTION=1280x720 tools/render_offscreen.sh run <tour.tscn> 5000 -- --out <dossier> --only <vues> --graphics low|high
    Regarde les images et juge ce que verrait un joueur : défauts, artefacts, raccords.
-6. Windows, si le changement touche au code ou aux assets : `tools/windows_pc.sh sync <branche> && tools/windows_pc.sh tests` (PC Windows du réseau, GTX 1650 Super). Ensuite, si le rendu change : `tools/windows_pc.sh bench low high`.
+6. Windows, si le changement touche au code ou aux assets : `WINDOWS_PC=n4 tools/windows_pc.sh suite <branche>` (la suite complète dans un emplacement à soi, en parallèle des autres agents ; commit non poussé accepté ; code 3 si n4 ne répond pas, 4 si la suite n.a pas pu y démarrer). Sur le portable, `tools/run_suite.sh [filtres...]` lance la suite du `HEAD` sur n4 et ne se rabat sur la suite locale (sous `flock /tmp/wargame-suite.lock`) que si n4 ne répond pas ou ne peut pas la lancer (codes 3 et 4). `sync` puis `tests` (une seule copie, un utilisateur à la fois) restent possibles. Ensuite, si le rendu change : `tools/windows_pc.sh bench low high`.
 
 Contraintes :
 - Jamais de fenêtre sur l'écran de l'utilisateur.
