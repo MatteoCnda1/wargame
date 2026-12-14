@@ -43,3 +43,6 @@ extends Resource
 @export var ranged_hand_forward: float = 0.55
 @export var ranged_hand_height: float = 1.3
 @export var ranged_hand_side: float = 0.12
+## An archer standing side on (UnitRanged.stance_angle): the shoulders turn about the spine, that far behind the foot point (m); the
+## head, the top of the trunk and the shoulders also move by `UnitRanged.stance_offset`.
+@export var stance_pivot_back: float = 0.065

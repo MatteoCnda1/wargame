@@ -102,8 +102,9 @@ var _bolt_string: Array[MeshInstance3D] = []
 var _materials: Dictionary = {}
 var _melee_shown: bool = true
 var _posed_data: RangedWeaponData
-## 0..1: how far the body has turned side on to the target (presentation; see BodyTurnProfile).
-var _turn: float = 0.0
+## The angle of the trunk (radians) of the last two ticks of the simulation (`UnitRanged.stance_angle`), to show it between them.
+var _stance_before: float = 0.0
+var _stance_now: float = 0.0
 var _turn_profile: BodyTurnProfile = preload("res://game/data/visual/body_turn_profile.tres")
 
 
@@ -117,7 +118,8 @@ func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
 func bind(unit: Unit) -> void:
 	_unit = unit
 	_posed_data = null
-	_turn = 0.0
+	_stance_before = 0.0
+	_stance_now = 0.0
 	_string_collar = 0.0
 	_raised = 1.0
 	_weight = 0.0
@@ -149,6 +151,7 @@ func update(delta: float) -> void:
 		return
 	var data := _unit.equipment.active_ranged()
 	var alive := not _unit.is_dead
+	_follow_stance(alive)
 	var want := 1.0 if (data != null and alive) else 0.0
 	_weight = move_toward(_weight, want, delta / 0.18)
 	var slot := _unit.equipment.slot
@@ -157,7 +160,6 @@ func update(delta: float) -> void:
 		_melee_shown = melee
 		_visual.set_melee_gear_visible(melee)
 	if data == null and _weight <= 0.001:
-		_turn = 0.0
 		_raised = 1.0
 		_string_collar = 0.0
 		if _built:
@@ -195,9 +197,6 @@ func update(delta: float) -> void:
 			basis = Basis(Quaternion(basis).slerp(Quaternion(low_basis), low))
 			eye += Vector3(0.0, -data.nock_drop * low, 0.0)
 	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees)) * smoothstep(0.0, 1.0, _raised)
-	_turn = move_toward(_turn, 1.0 if _bow_is_up(ranged, data) else 0.0, delta / (_turn_profile.turn_seconds if _bow_is_up(ranged, data) else _turn_profile.return_seconds))
-	_turn_angle = deg_to_rad(data.stance_turn_degrees) * smoothstep(0.0, 1.0, _turn) * _weight
-	_visual.turn_body(_turn_profile, _turn_angle, Basis.from_euler(Vector3(0.0, yaw, 0.0)) * _turn_profile.upper_body_shift * smoothstep(0.0, 1.0, _turn) * _weight)
 	_visual.lean_torso(Basis.from_euler(Vector3(0.0, yaw, 0.0)).x, lean * _weight)
 	var left_hand: Vector3
 	var right_hand: Vector3
@@ -369,12 +368,18 @@ func _right_collar() -> Vector2:
 			lerpf(view.collar_max_degrees, _turn_profile.string_collar_max_degrees, _string_collar))
 
 
-## Whether the archer stands side on: the bow is being nocked, drawn, held or loosed, or the player aims.
-func _bow_is_up(ranged: UnitRanged, data: RangedWeaponData) -> bool:
-	if data.is_crossbow():
-		return false
-	return ranged.is_aiming or ranged.state == UnitRanged.State.NOCKING or ranged.state == UnitRanged.State.DRAWING \
-			or ranged.state == UnitRanged.State.HELD or ranged.state == UnitRanged.State.LOOSING
+## Turns the trunk to the angle the SIMULATION gives it (`UnitRanged.stance_angle`, `stance_offset`; the shield on the back, its solid
+## and the hit volumes follow the same angle), shown between the last two ticks. Presentation only: it reads, it decides nothing.
+func _follow_stance(alive: bool) -> void:
+	var angle: float = _unit.ranged.stance_angle() if alive else 0.0
+	if not is_equal_approx(angle, _stance_now):
+		_stance_before = _stance_now
+		_stance_now = angle
+	var shown: float = lerpf(_stance_before, _stance_now, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
+	_turn_angle = shown
+	var share: float = 0.0 if absf(_stance_now) < 1.0e-6 else shown / _stance_now
+	var offset: Vector3 = _unit.ranged.stance_offset() * share if alive else Vector3.ZERO
+	_visual.turn_body(_turn_profile, shown, Basis.from_euler(Vector3(0.0, _unit.look_yaw, 0.0)) * offset)
 
 
 ## The longest draw (up to DRAW_LENGTH) for which the wrist, a fixed `wrist_from_origin` away from the bow centre, stays

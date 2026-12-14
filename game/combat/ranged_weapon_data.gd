@@ -92,12 +92,20 @@ enum Kind { BOW, CROSSBOW }
 ## up to `aim_lean_max_degrees` (the arm that holds the weapon follows it, the muzzle of the simulation does not move).
 @export_range(0.0, 1.0) var aim_lean_per_pitch: float = 0.3
 @export_range(0.0, 45.0) var aim_lean_max_degrees: float = 18.0
-## Presentation: how far the archer turns the body to stand side on to the target (left shoulder towards it) while the weapon
-## is up; shared along the body by BodyTurnProfile. 0 = faces the target. The simulation never reads it.
+## The archer stands side on while the weapon is up (bow: aiming, nocking, drawing, holding, loosing; the simulation turns the
+## trunk, left shoulder towards the target, and everything that depends on it follows: the slung shield and its solid, the hit
+## volumes of the shoulders, the head and the trunk). `stance_turn_degrees` is the angle (0 = faces the target); it is reached in
+## `stance_turn_ticks` ticks and left in `stance_return_ticks` (smoothstepped). `stance_shift` moves the whole upper body at the same
+## time (x to the right, y up, z back, in the frame of the unit; m): the archer sits back and away from the string, which is
+## drawn along the line of the arrow, so that it passes by the side of the head instead of through it. How the angle is shared along
+## the body on screen is in BodyTurnProfile.
 @export_range(0.0, 100.0) var stance_turn_degrees: float = 0.0
-## Presentation: the bow is carried and nocked LOW (chest height, this pitch whatever the aim, so the arms stay below the head) and
+@export_range(1, 120) var stance_turn_ticks: int = 21
+@export_range(1, 120) var stance_return_ticks: int = 27
+@export var stance_shift: Vector3 = Vector3.ZERO
+## Presentation (the simulation never reads it): the bow is carried and nocked LOW (chest height, this pitch whatever the aim, so the arms stay below the head) and
 ## comes up to the aim over `raise_seconds` when the arrow is on the string and the draw starts. `nock_drop` is how far under the
-## eye (m) the string hand is then. 0 and the pitch of the aim = no low carry (the crossbow). The simulation never reads them.
+## eye (m) the string hand is then. 0 and the pitch of the aim = no low carry (the crossbow).
 @export_range(-45.0, 45.0) var nock_pitch_degrees: float = -8.0
 @export_range(0.0, 0.6) var nock_drop: float = 0.0
 @export_range(0.05, 2.0) var raise_seconds: float = 0.35

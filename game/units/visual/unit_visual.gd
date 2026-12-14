@@ -307,10 +307,6 @@ func _place_socket(socket_name: StringName) -> void:
 	var entry: Array = _socket_bones[socket_name]
 	var pose: Transform3D = _skeleton.get_bone_global_pose(entry[0])
 	var placed: Transform3D = pose * (entry[1] as Transform3D)
-	if socket_name == &"shield_l" and _shield_slung and _body_turn_undo != 0.0:
-		var turn := Basis((_skeleton.global_basis.inverse() * Vector3.UP).normalized(), _body_turn_undo)
-		placed = Transform3D(turn, pose.origin - turn * pose.origin) * placed
-		placed.origin -= _body_turn_shift
 	(_sockets[socket_name] as Node3D).transform = placed
 
 
@@ -1135,7 +1131,6 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	_update_zones()
 	_apply_flinch(combat)
 	var view_active: bool = _drive_first_person(combat, delta)
-	_body_turn_undo = 0.0
 	_clearance = []
 	if _ranged_view != null:
 		_ranged_view.update(delta)
@@ -1561,19 +1556,13 @@ func lean_torso(axis: Vector3, angle: float) -> void:
 	_skeleton.force_update_all_bone_transforms()
 
 
-## The angle (radians) by which the slung shield is turned back: the shield on the back does not follow the turn of the body
-## (the solid of the simulation, that arrows meet, stays on the back of the unit whatever the pose on screen). Reset every tick.
-var _body_turn_undo: float = 0.0
-## How far `turn_body` moved the upper body (space of the skeleton) to keep the neck in place, and the pose of the spine it left
-## (NAN when it left none) and the pose it found.
-var _body_turn_shift: Vector3 = Vector3.ZERO
-var _spine_shifted: Vector3 = Vector3(NAN, NAN, NAN)
-var _spine_base: Vector3 = Vector3.ZERO
+## The bones whose pose position `turn_body` moved ([bone, pose found, pose left]: the spine, the thighs).
+var _shifted_bones: Array = []
 ## The volumes of the body for the arm solve of this evaluation (`_body_clearance`).
 var _clearance: Array = []
 
 
-## `upper_body_shift` (world, m) moves the whole upper body as well (the archer leans away from the string: see BodyTurnProfile).
+## `upper_body_shift` (world, m) moves the whole upper body as well (the archer sits back, away from the string: `UnitRanged.stance_offset`).
 ## The archer stands side on: the trunk turns about the vertical by `angle` radians (positive: the left shoulder goes
 ## forward, the right shoulder back), shared along the body by `profile`. The head turns back by its share and the legs keep
 ## their orientation, so the look and the feet are the ones of the simulation. Presentation only; called by the ranged view
@@ -1581,7 +1570,6 @@ var _clearance: Array = []
 ## neck) nor on a far level of detail.
 func turn_body(profile: BodyTurnProfile, angle: float, upper_body_shift: Vector3 = Vector3.ZERO) -> void:
 	_restore_spine()
-	_body_turn_shift = Vector3.ZERO
 	if _skeleton == null or _first_person or _lod != 0 or profile == null or absf(angle) < 1.0e-4:
 		return
 	var trunk: float = profile.pelvis_share + profile.spine_share + profile.chest_share + profile.upper_chest_share + profile.neck_share
@@ -1592,28 +1580,41 @@ func turn_body(profile: BodyTurnProfile, angle: float, upper_body_shift: Vector3
 	var spine: int = _skeleton.find_bone("Spine")
 	_skeleton.force_update_all_bone_transforms()
 	var neck_before: Vector3 = _skeleton.get_bone_global_pose(neck).origin
+	var thighs: Array = []
+	for thigh_name: String in ["LeftUpperLeg", "RightUpperLeg"]:
+		var thigh: int = _skeleton.find_bone(thigh_name)
+		if thigh >= 0:
+			thighs.append([thigh, _skeleton.get_bone_global_pose(thigh).origin])
 	_push_bones(chain, Vector3.UP, -angle)
-	_body_turn_undo = angle * (trunk - profile.neck_share)
+	_skeleton.force_update_all_bone_transforms()
+	# The hips turn about their own centre: the hip joints swing with them and the feet would slide. The thighs are put back where
+	# they were (their turn back is in the chain), so the legs stay where the simulation and the animation have them.
+	for entry: Array in thighs:
+		var hips: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(entry[0])).basis
+		var found: Vector3 = _skeleton.get_bone_pose_position(entry[0])
+		var left: Vector3 = found + hips.inverse() * (entry[1] - _skeleton.get_bone_global_pose(entry[0]).origin)
+		_skeleton.set_bone_pose_position(entry[0], left)
+		_shifted_bones.append([entry[0], found, left])
 	_skeleton.force_update_all_bone_transforms()
 	# The turn swings the neck about the axis of the spine, which is not where the head is: the whole upper body is moved back
 	# (in the pose of the spine) so that the neck stays where it was, under the eye of the simulation and the arrow line.
 	var shift: Vector3 = neck_before - _skeleton.get_bone_global_pose(neck).origin + _skeleton.global_basis.inverse() * upper_body_shift
 	var parent_basis: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(spine)).basis
-	_spine_base = _skeleton.get_bone_pose_position(spine)
-	_spine_shifted = _spine_base + parent_basis.inverse() * shift
-	_skeleton.set_bone_pose_position(spine, _spine_shifted)
-	_body_turn_shift = shift
+	var spine_base: Vector3 = _skeleton.get_bone_pose_position(spine)
+	var spine_shifted: Vector3 = spine_base + parent_basis.inverse() * shift
+	_skeleton.set_bone_pose_position(spine, spine_shifted)
+	_shifted_bones.append([spine, spine_base, spine_shifted])
 	_skeleton.force_update_all_bone_transforms()
 
 
-## Puts the spine back where the animation has it after `turn_body` moved it.
+## Puts the bones back where the animation has them after `turn_body` moved them.
 func _restore_spine() -> void:
-	if _skeleton == null or not _spine_shifted.is_finite():
+	if _skeleton == null:
 		return
-	var spine: int = _skeleton.find_bone("Spine")
-	if _skeleton.get_bone_pose_position(spine).is_equal_approx(_spine_shifted):
-		_skeleton.set_bone_pose_position(spine, _spine_base)
-	_spine_shifted = Vector3(NAN, NAN, NAN)
+	for entry: Array in _shifted_bones:
+		if _skeleton.get_bone_pose_position(entry[0]).is_equal_approx(entry[2]):
+			_skeleton.set_bone_pose_position(entry[0], entry[1])
+	_shifted_bones.clear()
 
 
 ## Rotates each bone of `chain` ([name, share]) about the world `axis` by `angle * share` (radians).

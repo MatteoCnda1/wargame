@@ -37,6 +37,9 @@ var is_aiming: bool = false
 var shot_count: int = 0
 ## Ticks since the last shot left (visual: the recoil of the bow hand).
 var ticks_since_loose: int = 100000
+## How far the archer has turned side on (0 = faces the target, 1 = the full stance of the weapon): the simulation turns the trunk,
+## and the slung shield, its solid and the hit volumes follow (see `stance_angle`). It moves by whole ticks (`RangedWeaponData`).
+var stance_turn: float = 0.0
 
 var _ammo: Dictionary = {}
 var _attack_held: bool = false
@@ -51,6 +54,8 @@ var _phase_b: float = 0.0
 var _phase_c: float = 0.0
 var _phase_d: float = 0.0
 var _rules: ProjectileRules
+## The weapon whose stance is being turned (kept while the trunk turns back, whatever is in the hands by then).
+var _stance_data: RangedWeaponData
 ## The crossbow has been given its first bolt (`starts_loaded`): done when it is first in the hands.
 var _crossbow_ready: bool = false
 ## Pitch to add for the sights, per weapon and speed (rounded to half a metre per second).
@@ -78,6 +83,8 @@ func reset() -> void:
 	_reload_blocked = false
 	reload_done_ticks = 0
 	ticks_since_loose = 100000
+	stance_turn = 0.0
+	_stance_data = null
 	loaded = false
 	nocked = false
 	_crossbow_ready = false
@@ -214,6 +221,54 @@ func ammo_left() -> int:
 # --- Tick -------------------------------------------------------------------------------------------------
 
 func tick(cmd: UnitCommand) -> void:
+	_tick_state(cmd)
+	_step_stance()
+
+
+## Turns the trunk one tick towards (the bow is up) or away from the side-on stance.
+func _step_stance() -> void:
+	var data := unit.equipment.active_ranged()
+	if stance_turn <= 0.0:
+		_stance_data = data
+	var up: bool = data != null and data == _stance_data and bow_is_up(data)
+	if _stance_data == null:
+		stance_turn = 0.0
+		return
+	if up:
+		stance_turn = minf(1.0, stance_turn + 1.0 / float(_stance_data.stance_turn_ticks))
+	else:
+		stance_turn = maxf(0.0, stance_turn - 1.0 / float(_stance_data.stance_return_ticks))
+	# Whole ticks: ten steps of a tenth are one, not 0.9999999999999999 (and the same on every machine).
+	if stance_turn > 0.999999:
+		stance_turn = 1.0
+	elif stance_turn < 0.000001:
+		stance_turn = 0.0
+
+
+## Whether the archer stands side on now: a bow is being nocked, drawn, held or loosed, or the player aims it.
+func bow_is_up(data: RangedWeaponData) -> bool:
+	if data == null or data.is_crossbow() or data.stance_turn_degrees <= 0.0 or state == State.SWAPPING:
+		return false
+	return is_aiming or state == State.NOCKING or state == State.DRAWING or state == State.HELD or state == State.LOOSING
+
+
+## The angle (radians) the trunk is turned by about the vertical, the left shoulder going forward and the right one back: the
+## angle of the .tres, eased (smoothstep) over the ticks. 0 when the archer faces the target.
+func stance_angle() -> float:
+	if _stance_data == null or stance_turn <= 0.0:
+		return 0.0
+	return deg_to_rad(_stance_data.stance_turn_degrees) * smoothstep(0.0, 1.0, stance_turn)
+
+
+## How far the upper body has moved with the turn, in the frame of the unit (x right, y up, z back, as in the scene): the archer
+## sits back, away from the string.
+func stance_offset() -> Vector3:
+	if _stance_data == null or stance_turn <= 0.0:
+		return Vector3.ZERO
+	return _stance_data.stance_shift * smoothstep(0.0, 1.0, stance_turn)
+
+
+func _tick_state(cmd: UnitCommand) -> void:
 	ticks_since_loose += 1
 	if cmd.interact:
 		ProjectileSystem.request_pickup(unit)

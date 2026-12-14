@@ -1,6 +1,7 @@
 extends TestSuite
-## Phase 2b: the archer stands side on while the bow is up (the trunk turns, the head keeps looking at the target, the legs
-## stay), and the simulation does not see it.
+## Phase 2b: the archer stands side on while the bow is up. The angle is the SIMULATION's (UnitRanged, in ticks, from the .tres):
+## the slung shield, its solid and the hit volumes follow it, and so does the body on screen (the head keeps looking at the
+## target, the legs stay). The draw, the eye and the flight of the arrow do not depend on it.
 
 var fx: Phase2Fixture
 var _lane: int = 0
@@ -133,9 +134,9 @@ func test_the_legs_and_the_body_of_the_simulation_stay_where_they_were() -> bool
 	return true
 
 
-## The same archer with the stance turned off (the angle 0 in the .tres) is, in the simulation, the same archer: same draw,
-## same arrow, same eye, to the last digit.
-func test_the_simulation_does_not_see_the_turn_of_the_body() -> bool:
+## The turn does not change the draw, the eye, the aim or the flight of the arrow: it changes what is hit (the shield, the volumes),
+## nothing the archer does.
+func test_the_turn_does_not_change_the_draw_the_eye_the_aim_or_the_flight_of_the_arrow() -> bool:
 	var data: RangedWeaponData = load("res://game/data/ranged/longbow.tres")
 	var angle := data.stance_turn_degrees
 	var runs: Array = []
@@ -160,25 +161,208 @@ func test_the_simulation_does_not_see_the_turn_of_the_body() -> bool:
 	return true
 
 
-## The shield slung on the back stays on the back (that is where the solid the arrows meet is), whatever the trunk does.
-func test_the_slung_shield_stays_on_the_back_of_the_unit_when_the_trunk_turns() -> bool:
+# --- The turn is the simulation's ---------------------------------------------------------------------------
+
+## The angle is worked out by the simulation, tick by tick, from the state of the bow and the ticks of the .tres: it rises by
+## 1/ticks per tick while the bow is up, falls by 1/ticks when it is down, and is the angle of the .tres at the end.
+func test_the_simulation_turns_the_trunk_in_the_ticks_of_the_tres() -> bool:
+	var data: RangedWeaponData = load("res://game/data/ranged/longbow.tres")
+	check(data.stance_turn_ticks > 0 and data.stance_return_ticks > 0, "the ticks of the turn are in the .tres (%d in, %d back)" % [data.stance_turn_ticks, data.stance_return_ticks])
+	var ticks_in := data.stance_turn_ticks
+	var ticks_back := data.stance_return_ticks
+	data.stance_turn_ticks = 10
+	data.stance_return_ticks = 25
+	var archer := _archer()
+	var first_up := -1
+	var full_at := -1
+	var worst_rise := 0.0
+	var back_from := -1
+	var back_at := -1
+	var previous := 0.0
+	var worst_fall := 0.0
+	for tick_index: int in 400:
+		_step(archer, 1)
+		var turn := archer.ranged.stance_turn
+		if turn > 0.0 and first_up < 0:
+			first_up = tick_index
+		if turn >= 1.0 and full_at < 0:
+			full_at = tick_index
+		if turn > previous:
+			worst_rise = maxf(worst_rise, turn - previous)
+		if turn < previous:
+			worst_fall = maxf(worst_fall, previous - turn)
+			if back_from < 0:
+				back_from = tick_index
+		if turn <= 0.0 and back_from >= 0 and back_at < 0:
+			back_at = tick_index
+		previous = turn
+	check(first_up >= 0 and full_at - first_up == 9, "it rises for the 10 ticks of the .tres (from tick %d to %d)" % [first_up, full_at])
+	check(absf(worst_rise - 0.1) < 1.0e-9, "by a tenth a tick (%.4f)" % worst_rise)
+	check(back_from >= 0 and back_at - back_from == 24, "and comes back in the 25 ticks of the .tres (%d to %d)" % [back_from, back_at])
+	check(absf(worst_fall - 0.04) < 1.0e-9, "by 1/25 a tick (%.4f)" % worst_fall)
+	data.stance_turn_ticks = ticks_in
+	data.stance_return_ticks = ticks_back
+	_free(archer)
+	# Full: the angle of the .tres and the shift of the upper body.
+	var held := _archer()
+	for tick_index: int in 120:
+		_step(held, 1)
+	check(held.ranged.stance_turn == 1.0, "turned all the way while the string is held")
+	check(absf(rad_to_deg(held.ranged.stance_angle()) - data.stance_turn_degrees) < 1.0e-6, "at the angle of the .tres (%.2f degrees)" % rad_to_deg(held.ranged.stance_angle()))
+	check(held.ranged.stance_offset().is_equal_approx(data.stance_shift), "with the shift of the upper body of the .tres")
+	_free(held)
+	return true
+
+
+## The sword, the crossbow and the bow at rest do not turn: no angle, no shift.
+func test_no_angle_without_the_bow_up() -> bool:
+	var archer := _archer()
+	_step(archer, 3)
+	check(archer.ranged.stance_angle() == 0.0 and archer.ranged.stance_offset() == Vector3.ZERO, "a bow carried at rest: no angle")
+	_free(archer)
+	_lane += 1
+	ProjectileSystem.reset()
+	var script := ScriptedController.new().look(0, 0.0, 0.0).block(5, true).attack(10, 120)
+	var crossbow := fx.spawn(Vector3(1800.0 + 20.0 * float(_lane % 60), 0.0, 2700.0), 0.0, 120 + _lane, script, 0, _tough())
+	crossbow.equipment.slot = Unit.WeaponSlot.CROSSBOW
+	crossbow.ranged.reset()
+	crossbow.ranged.set_nocked(true)
+	var worst := 0.0
+	for tick_index: int in 150:
+		_step(crossbow, 1)
+		worst = maxf(worst, absf(crossbow.ranged.stance_angle()))
+	check(worst == 0.0, "the crossbow never turns (%.3f)" % worst)
+	_free(crossbow)
+	var swordsman := fx.spawn(Vector3(1800.0 + 20.0 * float(_lane % 60), 0.0, 2700.0), 0.0, 220 + _lane, ScriptedController.new().look(0, 0.0, 0.0).block(5, true), 0, _tough())
+	_step(swordsman, 30)
+	check(swordsman.ranged.stance_angle() == 0.0, "a swordsman never turns")
+	_free(swordsman)
+	return true
+
+
+## The slung shield turns with the trunk: the solid of the simulation, and the one on screen, which follows it.
+func test_the_slung_shield_turns_with_the_trunk_and_so_does_its_solid() -> bool:
 	var archer := _archer(true)
 	var visual := archer.visual as UnitVisual
 	_step(archer, 3)
 	check(visual.get("_shield_slung") as bool, "the shield is slung")
+	var stance: ShieldStance = archer.solid.stance
+	var home_position := archer.solid.position
+	var home_yaw := archer.solid.yaw_degrees
+	check(home_position.is_equal_approx(stance.slung_position) and is_equal_approx(home_yaw, stance.slung_yaw_degrees), "at rest it is on the back")
 	var socket := visual.get("_sockets")[&"shield_l"] as Node3D
 	var home: Transform3D = archer.global_transform.affine_inverse() * socket.global_transform
-	var held := false
-	for tick_index: int in 150:
+	for tick_index: int in 120:
 		_step(archer, 1)
-		held = held or archer.ranged.state == UnitRanged.State.HELD
-		if held:
-			break
-	check(held, "the bow was held (the trunk is turned)")
+	check(archer.ranged.state == UnitRanged.State.HELD, "the string is held (the trunk is turned)")
+	var data: RangedWeaponData = archer.equipment.active_ranged()
+	var turn := deg_to_rad(data.stance_turn_degrees)
+	# By hand: the pose of the back turned clockwise (x right, z forward) about the spine, then the shift of the upper body.
+	var rel: Vector3 = stance.slung_position - Vector3(0.0, 0.0, stance.slung_turn_pivot_z)
+	var expected := Vector3(0.0, 0.0, stance.slung_turn_pivot_z) + Vector3(rel.x * cos(turn) + rel.z * sin(turn), rel.y, -rel.x * sin(turn) + rel.z * cos(turn))
+	expected += Vector3(data.stance_shift.x, data.stance_shift.y, -data.stance_shift.z)
+	check(archer.solid.position.distance_to(expected) < 0.01, "the solid went round the spine with the trunk (%s, expected %s)" % [archer.solid.position, expected])
+	check(absf(archer.solid.yaw_degrees - (stance.slung_yaw_degrees - data.stance_turn_degrees)) < 0.5, "and faces the way the back faces now (%.1f degrees)" % archer.solid.yaw_degrees)
+	check(archer.solid.position.distance_to(home_position) > 0.15, "far from where it hung (%.2f m)" % archer.solid.position.distance_to(home_position))
+	# The shield on screen goes round the spine the same way (its rest place on screen is not exactly the one of the solid: it is
+	# the move from its own rest that is compared, in the frame of the scene: x right, z back).
+	var pivot := Vector3(0.0, 0.0, -stance.slung_turn_pivot_z)
+	var from_pivot: Vector3 = home.origin - pivot
+	var on_screen := pivot + Vector3(from_pivot.x * cos(turn) - from_pivot.z * sin(turn), from_pivot.y, from_pivot.x * sin(turn) + from_pivot.z * cos(turn)) + data.stance_shift
 	var now: Transform3D = archer.global_transform.affine_inverse() * socket.global_transform
-	var yaw_difference := rad_to_deg(absf((home.basis.inverse() * now.basis).get_euler().y))
-	check(yaw_difference <= 6.0, "the shield faces the way it did (%.1f degrees off)" % yaw_difference)
-	check(now.origin.distance_to(home.origin) <= 0.10, "and sits where it did (%.3f m)" % now.origin.distance_to(home.origin))
+	check(now.origin.distance_to(on_screen) < 0.10, "the shield on screen went round the spine like the solid (%s, expected %s)" % [now.origin, on_screen])
+	var yaw_on_screen := rad_to_deg((home.basis.inverse() * now.basis).get_euler().y)
+	check(absf(yaw_on_screen + data.stance_turn_degrees) < 8.0, "and turned with the trunk (%.1f degrees on screen, %.1f in the simulation)" % [yaw_on_screen, -data.stance_turn_degrees])
+	_free(archer)
+	return true
+
+
+## An archer drawing his bow on his own lane, a shooter `distance` metres from him towards `side` (0 = behind, -1 = on the left of the
+## drawing archer, who looks at -z): the number of arrows that were blocked, wounded him and stuck in what.
+func _shot_at_the_archer(side: float, turned: bool) -> Dictionary:
+	var data: RangedWeaponData = load("res://game/data/ranged/longbow.tres")
+	var angle := data.stance_turn_degrees
+	data.stance_turn_degrees = angle if turned else 0.0
+	_lane += 1
+	ProjectileSystem.reset()
+	var origin := Vector3(-1000.0 + 50.0 * float(_lane % 60), 0.0, 0.0)
+	var bearer := fx.spawn(origin, 0.0, 300 + _lane, ScriptedController.new().look(0, 0.0, 0.0).attack(5, 400), 0, _tough())
+	bearer.equipment.slot = Unit.WeaponSlot.BOW
+	bearer.ranged.reset()
+	bearer.ranged.set_nocked(true)
+	bearer.solid.reset()
+	var from_where := Vector3(side * 14.0, 0.0, 14.0 if side == 0.0 else 0.0)
+	var yaw := atan2(from_where.x, from_where.z) # looks at the bearer (forward is -z rotated by the yaw)
+	var shooter := fx.spawn(origin + from_where, 0.0, 400 + _lane, ScriptedController.new().look(0, yaw, -0.07).attack(2, 112), 1, _tough())
+	shooter.equipment.slot = Unit.WeaponSlot.BOW
+	shooter.ranged.reset()
+	shooter.ranged.set_nocked(true)
+	var blocked: Array = [0]
+	bearer.blocked.connect(func(_info: HitInfo) -> void: blocked[0] += 1)
+	var wounded: Array = [0]
+	bearer.hit_received.connect(func(info: HitInfo) -> void: wounded[0] += 0 if info.blocked else 1)
+	var units: Array[Unit] = [bearer, shooter]
+	fx.step(units, 250)
+	var host := -1
+	if not ProjectileSystem.stuck.is_empty():
+		host = (ProjectileSystem.stuck[0] as ProjectileSystem.Stuck).host_kind
+	var result := {"blocked": blocked[0], "wounded": wounded[0], "stuck": ProjectileSystem.stuck.size(), "host": host, "state": bearer.ranged.state}
+	data.stance_turn_degrees = angle
+	bearer.free()
+	shooter.free()
+	ProjectileSystem.reset()
+	return result
+
+
+## An arrow that arrives on the side of the archer where the shield now hangs (he stands side on, the back to his left) is stopped by
+## the shield; with the trunk straight that side is a bare arm and body.
+func test_an_arrow_in_the_back_of_the_profile_archer_on_the_shield_side_is_stopped_by_the_turned_shield() -> bool:
+	var turned := _shot_at_the_archer(-1.0, true)
+	check(turned["state"] == UnitRanged.State.HELD or turned["state"] == UnitRanged.State.DRAWING, "the archer still draws when the arrow arrives (%s)" % turned)
+	check_eq(turned["blocked"], 1, "the turned shield stopped the arrow")
+	check_eq(turned["wounded"], 0, "and nobody was wounded")
+	check_eq(turned["host"], ProjectileSystem.HostKind.SHIELD, "it is stuck in the shield")
+	var straight := _shot_at_the_archer(-1.0, false)
+	check_eq(straight["blocked"], 0, "with the trunk straight, the shield is on the back, edge on: it stops nothing from that side")
+	check_eq(straight["wounded"], 1, "the arrow hits the body")
+	return true
+
+
+## An arrow that used to find the shield on the back finds the body now: the shield has left that place.
+func test_an_arrow_through_the_old_place_of_the_shield_hits_the_body_of_the_profile_archer() -> bool:
+	var straight := _shot_at_the_archer(0.0, false)
+	check_eq(straight["blocked"], 1, "from behind, the shield on the back of the archer who faces the target stops the arrow")
+	var turned := _shot_at_the_archer(0.0, true)
+	check_eq(turned["blocked"], 0, "from behind, the profile archer has no shield on his back any more")
+	check_eq(turned["wounded"], 1, "the arrow hits the body")
+	check_eq(turned["host"], ProjectileSystem.HostKind.BODY, "and stays in it")
+	return true
+
+
+## Seen from the front the archer standing side on is a narrower target at the shoulders: the volumes follow the turn of the trunk.
+func test_the_profile_archer_is_a_narrower_target_from_the_front_at_the_shoulders() -> bool:
+	var archer := _archer()
+	var data: RangedWeaponData = archer.equipment.active_ranged()
+	var widths: Array[float] = []
+	for pass_index: int in 2:
+		if pass_index == 1:
+			for tick_index: int in 120:
+				_step(archer, 1)
+			check(archer.ranged.stance_turn == 1.0, "the trunk is turned")
+		else:
+			_step(archer, 3)
+			check(archer.ranged.stance_turn == 0.0, "the trunk is straight")
+		var width := 0.0
+		var home: Transform3D = archer.global_transform
+		for step_index: int in 241:
+			var x := -0.6 + 0.005 * float(step_index)
+			var from: Vector3 = home * Vector3(x, 1.4, -3.0)
+			var to: Vector3 = home * Vector3(x, 1.4, 3.0)
+			if not HitVolumes.first_hit(archer, from, to).is_empty():
+				width += 0.005
+		widths.append(width)
+	check(widths[1] < widths[0] - 0.05, "from the front, at the height of the shoulders, the target is narrower side on (%.2f m, %.2f m straight)" % [widths[1], widths[0]])
+	check(data.stance_turn_degrees > 0.0, "(longbow stance)")
 	_free(archer)
 	return true
 
