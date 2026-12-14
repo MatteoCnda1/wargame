@@ -42,6 +42,9 @@ func _initialize() -> void:
 			push_error("FAIL %s does not extend TestSuite" % file)
 			continue
 		suite.tree = self
+		# The global round tick seeds the deaths (hash of unit id and tick): every suite starts from the same one,
+		# whatever the earlier suites consumed (docs/TECH.md, ragdoll lay-down times).
+		CombatResolver.new_game()
 		if suite.has_method("before_all"):
 			await suite.call("before_all")
 		for method: Dictionary in script.get_script_method_list():

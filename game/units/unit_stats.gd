@@ -10,6 +10,10 @@ extends Resource
 @export var stamina_regen_delay_ticks: int = 40
 ## At zero stamina the unit is exhausted (no sprint, no attack) until it climbs back to this value.
 @export var exhaustion_recover_threshold: float = 25.0
+## While stamina regenerates, `stamina_changed` is emitted each time the value crosses a multiple of this
+## (points), when it is full, and the tick after the unit stops being exhausted. Spending always emits. The
+## exact value is always `stamina.value`. 0 or less: every tick (the old behaviour). See docs/TECH.md 5.1.
+@export var stamina_signal_step: float = 1.0
 
 @export_group("Speeds")
 @export var walk_speed: float = 1.7

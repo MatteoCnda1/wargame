@@ -14,6 +14,8 @@ const Sector = DeathRule.Sector
 var fx: Phase2Fixture
 var profile: DeathProfile
 var _spot: int = 0
+## Ticks every ragdoll of every batch of the suite took to lie down (see test_the_bodies_lie_down_in_a_realistic_time).
+var _all_lay_ticks: Array[int] = []
 
 
 func before_all() -> void:
@@ -227,7 +229,19 @@ func _belly_y(visual: UnitVisual, bone_name: String = "Hips") -> float:
 
 ## Kills `count` victims one after the other, from `offset` with `kind`, and returns what the ragdolls
 ## look like once they lie: [belly_y of each, any non-finite value, all frozen].
-func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO) -> Dictionary:
+##
+## The death of a unit is a function of its id and of the global tick of the blow (`hash([unit_id, tick])`
+## picks the variant and the push), and a ragdoll is a chaotic system: how long a body takes to lie down
+## goes from 100 to over 390 ticks depending on that seed (a body can balance on a knee or a foot for
+## seconds and then topple). Two things followed from that when this batch ran the blow at whatever tick the
+## earlier suites had reached and then looked at a fixed 420 ticks: a seed whose body took more than 360
+## ticks (a rest of 60 ticks is needed after the last move) failed the suite, and which seed it was depended
+## on how many ticks the earlier suites had used (so it came and went). Now every batch starts a new game
+## at `start_tick` (the seed no longer depends on the other suites) and waits until every corpse lies,
+## for at most what the game itself guarantees: `ragdoll_max_time`, after which the ragdoll is frozen.
+func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO, start_tick: int = 0) -> Dictionary:
+	CombatResolver.new_game()
+	CombatResolver.tick = start_tick
 	var victims: Array[Unit] = []
 	var attackers: Array[Unit] = []
 	for i: int in count:
@@ -245,8 +259,16 @@ func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO) -> Dictio
 		var victim := victims[i]
 		var attacker := attackers[i]
 		victim.combat.receive_hit(attacker, zone, victim.global_position + Vector3.UP * 1.2, (victim.global_position - attacker.global_position).normalized(), kind, 0, attacker.equipment.weapon)
-	await fx.run_ticks(420)
-	var result := {"belly": [], "away": [], "finite": true, "settled": true, "low": true}
+	var max_ticks: int = int(ceil((victims[0].visual as UnitVisual).tuning.ragdoll_max_time * 60.0)) # the game freezes by force here
+	var cap: int = max_ticks + 120 # the longest ragdoll, plus the fall that precedes it
+	var waited: int = 0
+	while waited < cap:
+		await fx.run_ticks(6)
+		waited += 6
+		if victims.all(func(unit: Unit) -> bool: return (unit.visual as UnitVisual).is_corpse_settled()):
+			break
+	await fx.run_ticks(6)
+	var result := {"belly": [], "away": [], "finite": true, "settled": true, "low": true, "lay_ticks": [], "why": ""}
 	var away_direction := Vector3(-offset.x, 0.0, -offset.z).normalized()
 	for i: int in count:
 		var victim := victims[i]
@@ -255,7 +277,15 @@ func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO) -> Dictio
 		result["away"].append(moved.dot(away_direction))
 		result["belly"].append(_belly_y(visual))
 		result["finite"] = result["finite"] and victim.global_position.is_finite() and is_finite(_belly_y(visual))
-		result["settled"] = result["settled"] and visual.is_corpse_settled()
+		# Frozen BY REST: the game also freezes any ragdoll by force at `ragdoll_max_time`, which would make a body that
+		# never rests look settled (the mutation "never at rest" passed the first version of this test).
+		var forced: bool = visual._ragdoll_ticks >= max_ticks
+		var lies: bool = visual.is_corpse_settled() and not forced
+		result["settled"] = result["settled"] and lies
+		result["lay_ticks"].append(visual._ragdoll_ticks)
+		_all_lay_ticks.append(visual._ragdoll_ticks)
+		if not lies:
+			result["why"] += " [corpse %d: ragdoll %d, %d ticks simulated (forced at %d), %d at rest, speed %.3f]" % [i, visual._ragdoll, visual._ragdoll_ticks, max_ticks, visual._rest_ticks, visual.ragdoll_max_speed()]
 	for unit: Unit in victims + attackers:
 		unit.free()
 	await fx.run_ticks(2)
@@ -281,7 +311,7 @@ func test_a_blow_from_the_front_lays_the_body_on_its_back() -> bool:
 		var share: float = _share(result["belly"], func(y: float) -> bool: return y > 0.25)
 		check(share >= 0.7, "blow from the front (kind %d): %.0f%% of the corpses lie on their back (belly.y %s)" % [kind, share * 100.0, _fmt(result["belly"])])
 		check(result["finite"], "no NaN (front, kind %d)" % kind)
-		check(result["settled"], "every corpse is frozen after 7 s (front, kind %d)" % kind)
+		check(result["settled"], "every corpse ends frozen (front, kind %d)%s" % [kind, result["why"]])
 	return true
 
 
@@ -291,7 +321,7 @@ func test_a_blow_from_the_back_lays_the_body_on_its_belly() -> bool:
 		var share: float = _share(result["belly"], func(y: float) -> bool: return y < -0.25)
 		check(share >= 0.7, "blow from the back (kind %d): %.0f%% of the corpses lie on their belly (belly.y %s)" % [kind, share * 100.0, _fmt(result["belly"])])
 		check(result["finite"], "no NaN (back, kind %d)" % kind)
-		check(result["settled"], "every corpse is frozen after 7 s (back, kind %d)" % kind)
+		check(result["settled"], "every corpse ends frozen (back, kind %d)%s" % [kind, result["why"]])
 	return true
 
 
@@ -312,15 +342,48 @@ func test_the_body_falls_away_from_the_attacker() -> bool:
 	return true
 
 
+## The seed that failed the suite on 14/12/2026 (the blow at tick 14068, victims 119 to 124 of the suite, the
+## attacker on the right): one of the six bodies took 396 ticks to lie down, the window of the old test was 420
+## and a rest of 60 ticks is needed. Found by running the suite alone with the global tick moved by 7428
+## (`CombatResolver.tick`), which reproduced it to the tick: no other suite, no leaked ragdoll and no real
+## time was involved (`_active_ragdolls` held only that corpse).
+const SLOW_SEED_SPOT: int = 118
+const SLOW_SEED_TICK: int = 14065
+
+
+func test_a_corpse_that_topples_late_still_ends_frozen() -> bool:
+	_spot = SLOW_SEED_SPOT
+	var first: Dictionary = await _batch(Vector3(1.2, 0, 0), Unit.AttackKind.LIGHT, 6, TORSO, SLOW_SEED_TICK)
+	var lay_ticks: Array = first["lay_ticks"]
+	lay_ticks.sort()
+	print("  slow seed: bodies lay down after %s ticks" % [lay_ticks])
+	check(first["settled"], "every corpse of the slow seed ends frozen%s" % first["why"])
+	check(first["finite"], "no NaN with the slow seed")
+	# The same seed twice gives the same bodies to the tick: nothing in the death depends on the real time or
+	# on what ran before.
+	_spot = SLOW_SEED_SPOT
+	var second: Dictionary = await _batch(Vector3(1.2, 0, 0), Unit.AttackKind.LIGHT, 6, TORSO, SLOW_SEED_TICK)
+	var again: Array = second["lay_ticks"]
+	again.sort()
+	check_eq(again, lay_ticks, "the same seed lays the bodies down after the same number of ticks")
+	var ragdoll_cap: float = profile_tuning_max_time()
+	check(lay_ticks.back() < int(ceil(ragdoll_cap * 60.0)), "and none is frozen by force at ragdoll_max_time (%.0f s): each came to rest" % ragdoll_cap)
+	return true
+
+
+func profile_tuning_max_time() -> float:
+	return (load("res://game/data/visual/unit_visual_tuning.tres") as UnitVisualTuning).ragdoll_max_time
+
+
 func test_blows_from_the_sides_finish_without_nan() -> bool:
 	for offset: Vector3 in [Vector3(-1.2, 0, 0), Vector3(1.2, 0, 0)]:
 		var result: Dictionary = await _batch(offset, Unit.AttackKind.LIGHT, 6)
 		check(result["finite"], "no NaN (side %s)" % offset)
-		check(result["settled"], "every corpse is frozen (side %s)" % offset)
+		check(result["settled"], "every corpse ends frozen (side %s)%s" % [offset, result["why"]])
 	for zone: int in [HEAD, LEGS]:
 		var result: Dictionary = await _batch(Vector3(0, 0, -1.2), Unit.AttackKind.LIGHT, 6, zone)
 		check(result["finite"], "no NaN (zone %d)" % zone)
-		check(result["settled"], "every corpse is frozen (zone %d)" % zone)
+		check(result["settled"], "every corpse ends frozen (zone %d)%s" % [zone, result["why"]])
 	return true
 
 
@@ -448,4 +511,22 @@ func test_only_the_speed_on_the_ground_makes_a_victim_run() -> bool:
 	check(String(runner_visual.death_variant().id).begins_with("run_"), "...and keeps its momentum (%s)" % runner_visual.death_variant().id)
 	slayer.free()
 	runner.free()
+	return true
+
+
+## Last test of the suite (the methods run in the order they are written). A body that never rests is frozen by
+## force at `ragdoll_max_time` (840 ticks), so "every corpse is frozen" alone cannot see a ragdoll that stopped
+## coming to rest. The distribution measured on 1 600 corpses of the same blows (14/12/2026: median 150 ticks,
+## p90 192, p99 264, max 318): 90 % must lie in under 300 ticks, with room for the slow seed of this suite
+## (396-402 ticks) and the balancing bodies of other seeds, and none may be forced.
+func test_the_bodies_lie_down_in_a_realistic_time() -> bool:
+	var lying: Array[int] = _all_lay_ticks.filter(func(ticks: int) -> bool: return ticks > 0)
+	check(lying.size() >= 100, "enough ragdolls were measured (%d)" % lying.size())
+	var quick: int = lying.filter(func(ticks: int) -> bool: return ticks < 300).size()
+	var share: float = float(quick) / maxf(1.0, float(lying.size()))
+	var forced: int = lying.filter(func(ticks: int) -> bool: return ticks >= int(ceil(profile_tuning_max_time() * 60.0))).size()
+	lying.sort()
+	print("  lay-down times of %d ragdolls: median %d, p90 %d, max %d ticks; %.0f%% under 300" % [lying.size(), lying[lying.size() / 2], lying[lying.size() * 9 / 10], lying[-1], share * 100.0])
+	check(share >= 0.9, "90 %% of the bodies lie down in under 300 ticks (%.0f%%)" % (share * 100.0))
+	check_eq(forced, 0, "no body is frozen by force")
 	return true
