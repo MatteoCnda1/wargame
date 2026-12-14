@@ -114,7 +114,7 @@ if ($Phase -eq 'fetch') {
 }
 
 Set-Location $slotDir -ErrorAction Stop
-if (-not (Test-SlotRoot)) { "slot s$Slot is not a git worktree of its own at $slotDir: refusing to run git there"; exit 4 }
+if (-not (Test-SlotRoot)) { "slot s$Slot is not a git worktree of its own at ${slotDir}: refusing to run git there"; exit 4 }
 
 if ($Phase -eq 'prep') {
 	(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
