@@ -183,12 +183,14 @@ func test_the_slung_shield_stays_on_the_back_of_the_unit_when_the_trunk_turns() 
 	return true
 
 
-## The crossbow keeps the stance of the animation (the shoulder camera is level with it and its stock rests on the shoulder).
+## The crossbow keeps the stance of the animation (tried at 35 degrees: the arms bunch up round the stock and the picture is no
+## better; the shoulder camera is level with the stock): its angle in the .tres is 0 and the trunk does not turn.
 func test_the_crossbow_does_not_turn_the_trunk() -> bool:
 	var data: RangedWeaponData = load("res://game/data/ranged/crossbow.tres")
+	check(data.stance_turn_degrees == 0.0, "the crossbow has no stance angle in the .tres (%.0f)" % data.stance_turn_degrees)
 	_lane += 1
 	ProjectileSystem.reset()
-	var script := ScriptedController.new().look(0, 0.0, 0.0).attack(5, 120)
+	var script := ScriptedController.new().look(0, 0.0, 0.0).block(5, true).attack(10, 120)
 	var archer := fx.spawn(Vector3(1800.0 + 20.0 * float(_lane % 60), 0.0, 2700.0), 0.0, 120 + _lane, script, 0, _tough())
 	archer.equipment.slot = Unit.WeaponSlot.CROSSBOW
 	archer.ranged.reset()
@@ -199,7 +201,6 @@ func test_the_crossbow_does_not_turn_the_trunk() -> bool:
 	for tick_index: int in 150:
 		_step(archer, 1)
 		worst = maxf(worst, absf(_shoulder_yaw(archer) - rest))
-	check(absf(data.stance_turn_degrees) <= 100.0, "the crossbow has its angle in the .tres too (%.0f)" % data.stance_turn_degrees)
-	check(worst <= 25.0 + data.stance_turn_degrees, "the shoulders turn at most by the angle of the .tres (%.1f degrees)" % worst)
+	check(worst <= 6.0, "the shoulders keep their direction while aiming and shooting (%.1f degrees)" % worst)
 	_free(archer)
 	return true
