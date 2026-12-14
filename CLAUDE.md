@@ -2,6 +2,8 @@
 
 Jeu PC de batailles médiévales réalistes (Godot 4). Un développeur et Claude, sans deadline.
 
+**Ambition AAA : le maximum de réalisme** (décision du développeur, 14/12/2026). Combat, animation, physique, IA, son et images visent le niveau d'un jeu AAA. Quand réalisme et simplicité s'opposent, on choisit le réalisme ; seules la performance mesurée ou la lisibilité peuvent l'interdire, et on le dit au développeur. Les gestes et l'équipement suivent les techniques historiques du XIVe–XVe siècle (GDD §1 et §9). Le greybox reste la méthode : on prouve le geste et les règles avec des formes simples, mais le geste lui-même doit déjà être juste. Les relectures jugent aussi le réalisme à ce niveau.
+
 ## Documents de référence (à lire avant de travailler sur une phase)
 - `docs/GDD.md` — le jeu (modes, combat, armées, Faveur et sponsors). Les choix par défaut, validés, sont au §14.
 - `docs/TECH.md` — stack figée, architecture, budget de performance, risques.
