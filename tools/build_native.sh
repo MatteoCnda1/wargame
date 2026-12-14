@@ -5,7 +5,7 @@
 # --asan: Linux debug library instrumented with AddressSanitizer + UBSan, written next to the others
 #         as *.asan.so (never committed); run the tests with tools/test_native_asan.sh.
 # Needs scons (pipx install scons); Windows needs llvm-mingw in ~/.local/opt/llvm-mingw
-# (or MINGW_PREFIX). No window is ever opened.
+# (or MINGW_PREFIX). No window is ever opened. Each library is then checked by tools/check_native_imports.sh.
 set -euo pipefail
 cd "$(dirname "$0")/../native"
 
@@ -66,5 +66,10 @@ for p in "${platforms[@]}"; do
 		[ "$asan" = yes ] && args+=(asan=yes)
 		echo "== scons ${args[*]} ${extra[*]:-}"
 		scons "${args[@]}" "${extra[@]}"
+		# The library must not import C math functions beyond the allow-list (calculation rule, docs/TECH.md 2.1).
+		if [ "$asan" != yes ]; then
+			case "$p" in linux) ext=so ;; *) ext=dll ;; esac
+			../tools/check_native_imports.sh "../game/native/bin/libwargame_sim.$p.$t.x86_64.$ext"
+		fi
 	done
 done
