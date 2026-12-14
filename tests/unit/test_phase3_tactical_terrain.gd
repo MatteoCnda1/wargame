@@ -19,6 +19,9 @@ func before_all() -> void:
 	_map = (load(MAP_SCENE) as PackedScene).instantiate()
 	tree.root.add_child(_map)
 	_terrain = _map.get_node("Terrain3D")
+	var camera := Camera3D.new() # the terrain wants a camera for its levels of detail (it logs an error without one)
+	_map.add_child(camera)
+	_terrain.set_camera(camera)
 	for i in 10:
 		await tree.physics_frame
 	_settings = TacticalViewSettings.default()

@@ -200,7 +200,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - Scène `Unit` commune au joueur et aux bots, avec un contrôleur interchangeable.
 - Soldat IA avec un arbre de comportement LimboAI : formation → repérer → engager → combattre → repli.
 - Escouades, formations (ligne, colonne, cercle, mur de boucliers), recherche de chemin par escouade.
-- **Ordres** : raccourcis clavier, roue d'ordres, **vue tactique** (clic sur la carte).
+- **Ordres** : raccourcis clavier, roue d'ordres, **vue tactique** (clic sur la carte). La vue tactique elle-même est faite (lot `tactical-view`, [TECH §5.7](TECH.md#57-vue-tactique-phase-3)) : caméra haute, clic précis sur le terrain, curseur souris et manette, marqueurs, commande de désignation avec `player_id` ; les ordres qui la consomment restent à faire (lot `orders`).
 - **Clavier-souris et manette** ([GDD §11](GDD.md#11-contrôles), [TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)). Toutes les actions du joueur passent par des actions nommées de l'InputMap, avec une liaison clavier-souris **et** une liaison manette :
   - [x] actions nommées avec les deux liaisons (touches physiques au clavier), actions des compétences, des ordres, des escouades et de la vue tactique déclarées sans code ;
   - [x] sticks avec zone morte radiale et courbe de réponse, réglables dans un `.tres` ;
@@ -211,7 +211,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
   - [x] **préférences du joueur** dans une seule Resource (`PlayerPreferences` : sensibilités de la souris et du stick, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule, intensité de la secousse), appliquées en direct ([TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3)) ;
   - [x] brancher la secousse de caméra sur `camera_shake_intensity` (fait à la fusion des deux branches) ;
   - [ ] roue d'ordres utilisable au stick (avec les ordres) ;
-  - [ ] curseur au stick dans la vue tactique (avec la vue tactique) ;
+  - [x] curseur au stick dans la vue tactique : curseur virtuel au stick droit, zone morte radiale et courbe, aimant léger, indépendant des images par seconde ([TECH §5.7](TECH.md#57-vue-tactique-phase-3)) ;
   - [ ] compétences, escouades et interaction : les actions existent, le code viendra avec ces fonctions.
 
   On le pose ici, avant que les ordres et la vue tactique existent, pour concevoir ces deux écrans d'emblée pour les deux appareils. Le duel de la phase 2 devient aussi jouable à la manette.

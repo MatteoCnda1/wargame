@@ -25,7 +25,8 @@ func _ready() -> void:
 	_title.text = "TACTICAL VIEW"
 	_help = _label(Vector2(0.0, 1.0), Vector2(22.0, -92.0), Vector2(1100.0, -18.0), 19, HORIZONTAL_ALIGNMENT_LEFT)
 	_help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_last = _label(Vector2(1.0, 1.0), Vector2(-720.0, -92.0), Vector2(-22.0, -18.0), 19, HORIZONTAL_ALIGNMENT_RIGHT)
+	# The last command on the line above the keys, so that the two never run into each other.
+	_last = _label(Vector2(0.0, 1.0), Vector2(22.0, -128.0), Vector2(1100.0, -54.0), 19, HORIZONTAL_ALIGNMENT_LEFT)
 	_last.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	set_device(false)
 

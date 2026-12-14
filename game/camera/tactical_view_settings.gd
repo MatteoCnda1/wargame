@@ -97,7 +97,7 @@ static var _default: TacticalViewSettings
 @export_group("Markers")
 ## Size of a unit marker on the screen (pixels) while it stays between the two world sizes below (metres).
 @export var marker_size_px: float = 18.0
-@export var marker_min_world: float = 0.6
+@export var marker_min_world: float = 0.15
 @export var marker_max_world: float = 5.0
 ## The marker floats this high above the unit's feet (metres).
 @export var marker_height: float = 2.35

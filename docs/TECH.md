@@ -889,6 +889,65 @@ Une volée de 50 flèches coûte donc **au plus environ 1,2 ms par tick de 16,7 
 
 **Démos** (`tests/duel/ranged_demo.gd`, `scenario`) : `archery_range[_auto]`, `archery_crossbow_auto`, `archery_shield_auto` (les flèches suivent le bouclier jusque sur le dos), `archery_volley` (volée de 50, traînées pointillées), `archery_pose` (tenue et geste, 3e puis 1re personne), `archery_aim_all` (visée en haut et en bas, caméra par-dessus l'épaule), `archery_trajectories` (vue de profil orthographique, repères à 10, 30, 60, 100 et 200 m).
 
+### 5.7 Vue tactique (phase 3)
+
+Une caméra haute, comme dans un jeu de stratégie, d'où le joueur désigne un point de la carte ou une unité d'un clic. Elle prépare le lot `orders` : **un clic produit une commande avec l'identifiant du joueur**, qu'aucun code ne consomme encore (il est journalisé et affiché).
+
+```
+Tab / Retour ── tactical_view ──▶ TacticalView (Node, game/camera/tactical_view.gd)
+   │ entrée : UnitCameraRig.suspend()  ·  PlayerController.tactical_hold = true  ·  TacticalCamera glisse depuis la caméra de l'unité
+   │ sortie : glisse vers la caméra de l'unité (qui suit de nouveau son soldat)  ·  rig.resume()  ·  tactical_hold = false
+   ├─ TacticalCamera       orbite autour d'un point au sol : yaw, inclinaison, distance, déplacement, jamais sous le terrain
+   ├─ TacticalCursor       position du curseur : souris, ou curseur virtuel au stick droit ; défilement par les bords ; aimant
+   ├─ MapPicker            point précis du terrain + unité visée, à partir du rayon du curseur
+   ├─ TacticalCommand      ce que dit un clic : DESIGNATE_POINT ou DESIGNATE_UNIT, avec tick, player_id, army_id
+   ├─ TacticalMarkers      marqueurs d'unités (une couleur par armée), unité survolée, unité et point désignés
+   └─ TacticalOverlay      curseur de la manette, aide des touches, dernière commande
+```
+
+**Contrat avec la simulation.** La vue **lit** la simulation et n'écrit rien dedans : `Unit`, `CombatResolver` et les ticks sont intacts (la trace de déterminisme `tools/determinism_trace.gd` donne le même condensé qu'avant le lot). Elle ne fait que deux choses : poser `PlayerController.tactical_hold` (le soldat du joueur ne lit plus le clavier ni la manette et tient sa garde) et, si le joueur le demande, ralentir l'horloge (`Engine.time_scale`, voir plus bas). Tout ce que la vue change hors d'elle (garde, caméra de l'unité, mode de la souris, horloge, HUD du soldat, caméra du terrain) est remis en place à la sortie **et** si le nœud quitte l'arbre en cours de route (`_exit_tree`).
+
+**Temps réel** (GDD §14). La bataille continue pendant la vue, au rythme du jeu.
+
+**Limite à lever avec `soldier-ai`.** Le soldat du joueur n'a pas d'IA aujourd'hui : en vue tactique il **s'arrête, regarde où il regardait et lève son bouclier** (`UnitCommand.block` si l'unité a un bouclier et que l'arme active le permet, sinon rien : il ne frappe pas). Il ne se défend donc pas activement et ne se déplace pas. Quand le soldat IA existera, `tactical_hold` devra le remettre à l'IA (qui suit alors les ordres donnés depuis la vue) au lieu de le figer ; le point d'entrée est la branche « contrôleur inactif » de `PlayerController.produce`.
+
+**Ralenti (option, solo).** `PlayerPreferences.tactical_time_scale` (1,0 par défaut = temps réel, 0,1 au plus lent) règle `Engine.time_scale` pendant la vue, **seulement si `TacticalView.solo`** (une partie à plusieurs ne ralentit jamais : `slow_motion_solo_only`). Le moteur garde le même nombre et le même ordre de ticks, donc la simulation reste identique ; seul le temps réel entre deux ticks change. La vue tourne sur l'horloge réelle (son `delta` est divisé par `time_scale`). La hauteur du son suit `time_scale` (comportement du moteur) ; ce n'est pas traité ici.
+
+**Caméra** (`TacticalCamera`, valeurs dans `game/data/camera/tactical_view.tres`, jamais en dur). Elle tourne autour d'un point au sol : `yaw` (positif vers la gauche comme pour les unités), `pitch` entre 10° et 85° sous l'horizon, distance de 8 à 220 m, de 45 m au départ.
+- **Indépendante des images par seconde** : déplacement, rotation, inclinaison et zoom ont des formes fermées (lissage exponentiel intégré exactement sur le pas), donc la même trajectoire à 30, 60, 144 ou 240 images par seconde (testé, écart < 1 mm). Les crans de molette sont comptés dans les événements, pas relus par sondage.
+- **Vitesse proportionnelle à la hauteur** : déplacement à 0,9 × la distance par seconde (×2,4 avec `sprint`), mouvement dans le sens de la vue.
+- **Zoom vers le curseur** : le point du sol sous le curseur reste sous le curseur (écart < 1 cm), sinon le zoom va au centre.
+- **Jamais sous le terrain** : la hauteur minimale est `ground_clearance` (1,8 m) au-dessus du point le plus haut du terrain dans un rayon de 2,2 m autour de la caméra ; **jamais dans le décor** : une sphère est lancée du point visé vers la caméra (rochers, murs, grottes) ; le bras se raccourcit **tout de suite** et ne regrandit qu'à `arm_grow_speed` (28 m/s), sans à-coup.
+- **Commandes** : déplacement ZQSD / stick gauche ; bords de la fenêtre (14 px, 0,85 × la vitesse) ; rotation A-E (touches physiques Q et E) ou clic molette + glisser, ou RB + stick droit ; inclinaison Début / Fin ; zoom molette, PageUp / PageDown, gâchettes (RT avance, LT recule).
+- **Transition** de `transition_seconds` (0,75 s) quel que soit le nombre d'images : la caméra glisse (rotation sphérique, position, champ de vision) de la caméra de l'unité à la caméra haute et inversement, sans saut ni passage sous le sol. **Au retour, la caméra de l'unité est exactement celle d'avant** (mode, épaule, distance, champ de vision, position : écart < 1 mm), à la première et à la troisième personne.
+
+**Terrain précis** (`TerrainSurface`, `game/world/map/terrain_surface.gd`). Le tir d'un rayon sur la carte ne passe pas par la physique ni par `Terrain3DData.get_surface_height`. Le maillage de collision de Terrain3D est une grille de triangles dont la diagonale va toujours de (x, z) à (x+1, z+1) ; `get_surface_height` interpole en bilinéaire et s'écarte de la surface réelle jusqu'à 17 cm sur une pente raide (mesuré sur battle_01 : médiane 0,5 mm, 99e centile 3,3 cm), et `get_height` prend le pixel le plus proche. `TerrainSurface.height_at` calcule **le triangle réel** (même surface que la physique à 0,06 mm). `TerrainSurface.raycast` saute par grands pas dans l'air loin du sol (borne de pente `terrain_slope_limit`, 6,5) puis parcourt les cellules une à une près du sol (parcours 2D, deux triangles par cellule) : précis au dixième de millimètre, y compris au ras du sol et sur une arête vive. **La borne de pente doit rester au-dessus du triangle le plus raide de la carte** (5,84 sur battle_01) : un test le vérifie sur toute la carte. Les collisions de décor (rochers, grottes) ne sont pas du terrain : le point désigné est celui du **sol**, le décor ne le bloque pas (limite).
+
+**Curseur.** À la souris, la position de la souris (la souris est confinée à la fenêtre, jamais capturée ; en test sans écran elle n'est pas touchée). À la manette, un **curseur virtuel** au stick droit : zone morte radiale (0,12), saturation (0,03), courbe puissance 1,8 (comme les autres sticks, profil `cursor_stick`), vitesse = `tactical_cursor_speed` (0,85) hauteurs de fenêtre par seconde, donc la même sur tout écran ; indépendant du nombre d'images. **Aimant léger** (préférence `tactical_cursor_magnet`, oui par défaut) : dans 34 px d'une unité le curseur ralentit (×0,4 au plus près) et est tiré vers elle ; au repos rien ne le tire, et il peut toujours en sortir. Le changement d'appareil suit `InputDevices.device_changed` : avec la manette, le curseur reste où il est ; avec la souris, il saute à la souris.
+
+**Visée** (`MapPicker`). Le rayon part de la caméra par le curseur. L'unité visée est celle dont le segment pieds-tête projeté à l'écran est à moins de `pick_radius_px` (16 px) du curseur, la plus proche du curseur puis de la caméra, et **visible** (rayon vers le terrain et rayon physique du décor, `pick_needs_sight`). Un clic sur une unité vivante désigne l'unité, sinon le point du sol ; un clic dans le ciel ne donne rien. Une unité morte n'est ni visée ni marquée.
+
+**Commande** (`TacticalCommand`, `game/core/commands/tactical_command.gd`). `kind` (`DESIGNATE_POINT` ou `DESIGNATE_UNIT`), `tick` (le tick global du jeu), `player_id` (`TacticalView.player_id`, ou celui de l'unité du joueur si -1), `army_id`, `point`, `unit_id`, `unit_army_id` (pour qu'un ordre sache un ami d'un ennemi). `to_array()` / `from_array()` : forme réseau et rejouable (JSON comprise), validée (taille, types, NaN, genre inconnu). `TacticalView.command_issued(command)` est le signal que le lot `orders` écoutera ; `command_log` garde les 256 dernières.
+
+**Marqueurs** (`TacticalMarkers`, `tactical_marker.gdshader`). Un `MultiMesh` (un seul appel de dessin) pour toutes les unités : triangle vers le bas dans la couleur de l'armée (`ArmyPalette`), losange pour le soldat du joueur, contour blanc pour l'unité sous le curseur, contour or pour l'unité désignée ; taille constante à l'écran (18 px, bornée en mètres). Un anneau qui épouse le terrain et une épingle marquent le point désigné. Pur affichage : aucun état de jeu.
+
+**Réglages du joueur** (`PlayerPreferences`, groupe « Tactical view ») : `tactical_cursor_speed`, `tactical_pan_speed`, `tactical_zoom_speed`, `tactical_edge_scroll`, `tactical_cursor_magnet`, `tactical_time_scale`. Le menu d'options est en phase 9.
+
+**Actions de l'InputMap** (écrites par `tools/write_input_map.gd`) : `tactical_view` (Tab / Retour, déjà là), `tactical_click` (clic gauche / A), `tactical_zoom_in/out` (PageUp, PageDown / RT, LT), `tactical_wheel_in/out` (molette, sans manette), `tactical_rotate_left/right` (Q, E, sans manette : RB + stick droit), `tactical_tilt_up/down` (Début, Fin, sans manette), `tactical_orbit` (clic molette / RB). Les exceptions « sans manette » sont documentées dans l'outil et vérifiées par le test.
+
+**Tests** (`tests/unit/test_phase3_tactical_*.gd`, 729 vérifications) : précision du clic à moins de 5 cm (en pratique 0,2 mm) sur plus de 400 rayons de battle_01 depuis plusieurs hauteurs et angles, au ras du sol et sur les pentes, comparés à un rayon de la physique ; rayons qui ne touchent rien ; caméra jamais sous le terrain (balayage de plus de 2000 poses et 2400 images en mouvement) ; mur de décor ; vitesses identiques à 30 et 144 images par seconde ; retour exact de la caméra de l'unité ; zone morte et courbe du stick, aimant ; commande avec le bon `player_id` ; garde du soldat ; événements réels (Tab, clic) ; bornes de pente ; mutations ciblées notées dans `docs/MUTATIONS_TACTICAL_VIEW.md`.
+
+**Scènes de démonstration** : jouable `tests/duel/tactical_view_demo.tscn` (une mêlée de 12 duels IA sur battle_01 et le soldat du joueur à côté ; Tab) ; films pilotés `tactical_view_demo_film.tscn` et `tactical_view_demo_graze.tscn` (`tools/render_offscreen.sh capture`).
+
+**Limites connues**
+- Le soldat du joueur n'est pas piloté par une IA pendant la vue (voir plus haut) : à reprendre avec `soldier-ai`.
+- Le point désigné est le sol : un rocher ou un mur ne le bloque pas, un clic sur un toit ou un pont (des colliders, pas du terrain) donne le sol dessous.
+- La borne de pente est un réglage par carte ; une carte plus raide que 6,5 demande de la relever (le test d'une carte la vérifie).
+- Le son suit la caméra haute (l'écouteur ne change pas) et son hauteur suit le ralenti.
+- Pas de sélection de plusieurs unités ni de glissement de zone (lot `orders`).
+- Une seule vue haute : pas de mini-carte ni de plusieurs joueurs sur une machine.
+- Mesure de coût : voir `docs/MUTATIONS_TACTICAL_VIEW.md` (notes de mesure) ; la vue ajoute un lancer de rayon et une mise à jour des marqueurs par image.
+
 ## 6. Outils de développement
 
 **Règle : rien ne s'ouvre sur l'écran du développeur.** Il travaille sur la même machine, donc tout tourne en headless ou sur un écran virtuel.
