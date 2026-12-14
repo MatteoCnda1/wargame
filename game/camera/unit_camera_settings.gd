@@ -16,6 +16,10 @@ extends Resource
 @export_range(-1, 1, 2) var shoulder_side: int = 1
 ## Extra pitch (degrees, negative = looking down) added to the unit's look pitch.
 @export var pitch_offset_degrees: float = -14.0
+## Third person: the arm that holds the camera behind the unit turns up and down with the look only this far (degrees); beyond it
+## the camera stays where it is and only its view goes on turning. Looking straight up would swing the camera behind the feet,
+## under the ground, and the ground would shorten the arm to nothing.
+@export_range(0.0, 89.0) var arm_pitch_limit_degrees: float = 35.0
 @export var fov: float = 72.0
 ## Layers the camera cannot go through: 1 `world` and 2 `vegetation`, not the units.
 @export_flags_3d_physics var collision_mask: int = 3

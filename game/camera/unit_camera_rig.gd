@@ -31,6 +31,8 @@ var _shake_clock: float = 0.0
 var _shaking_visual: Object
 ## 0..1: how far the view has gone into the aim of a bow or a crossbow (zoom, camera pulled in over the shoulder).
 var _aim: float = 0.0
+## How much further than the arm the view is turned up or down (radians): the arm stops at `arm_pitch_limit_degrees`.
+var _view_extra_pitch: float = 0.0
 
 
 func _ready() -> void:
@@ -141,7 +143,12 @@ func _process(delta: float) -> void:
 	if _aim > 0.0 or camera.fov != base_fov:
 		camera.fov = base_fov * fov_scale
 	var pitch_offset := 0.0 if mode == Mode.FIRST_PERSON else deg_to_rad(settings.pitch_offset_degrees) * (1.0 - _aim)
-	var basis := Basis.from_euler(Vector3(clampf(look.y + pitch_offset, -PI * 0.5, PI * 0.5), look.x, 0.0))
+	var view_pitch := clampf(look.y + pitch_offset, -PI * 0.5, PI * 0.5)
+	var arm_limit := deg_to_rad(settings.arm_pitch_limit_degrees)
+	var arm_pitch := view_pitch if mode == Mode.FIRST_PERSON else clampf(view_pitch, -arm_limit, arm_limit)
+	_view_extra_pitch = view_pitch - arm_pitch
+	# The arm (where the camera sits) is turned by `basis`; the camera then turns by the rest of the pitch on its own.
+	var basis := Basis.from_euler(Vector3(arm_pitch, look.x, 0.0))
 	var origin: Vector3
 	if mode == Mode.FIRST_PERSON:
 		# Only the global position of the socket is used: its local transform depends on the rig
@@ -179,8 +186,9 @@ func _publish_aim_ray(raw_look: Vector2, pitch_offset: float) -> void:
 ## Only the camera node turns: the rig and the look angles (what the unit reads) stay as they are.
 func _shake(delta: float) -> void:
 	if _trauma <= 0.0:
-		if camera.rotation != Vector3.ZERO:
-			camera.rotation = Vector3.ZERO
+		var rest := Vector3(_view_extra_pitch, 0.0, 0.0)
+		if camera.rotation != rest:
+			camera.rotation = rest
 		return
 	_shake_clock += delta
 	_trauma = maxf(0.0, _trauma - settings.shake_decay_per_second * delta)
@@ -190,7 +198,7 @@ func _shake(delta: float) -> void:
 	if preferences != null:
 		amount *= preferences.camera_shake_intensity
 	var t: float = _shake_clock * settings.shake_frequency
-	camera.rotation = Vector3(sin(t * 1.0 + 0.7) * amount, sin(t * 1.31 + 2.1) * amount, sin(t * 0.83 + 4.2) * amount * 0.5)
+	camera.rotation = Vector3(_view_extra_pitch + sin(t * 1.0 + 0.7) * amount, sin(t * 1.31 + 2.1) * amount, sin(t * 0.83 + 4.2) * amount * 0.5)
 
 
 ## How far to the side the camera can sit: the same sphere as the arm is swept from the pivot to
