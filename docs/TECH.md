@@ -176,6 +176,8 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 | 12/12/2026 | Même carte, préréglage **haut**, GTX 1650 Super, 1080p, 2 passes | 22,3 – 22,5 ms | 28,5 – 39,7 ms | 803 – 1 904 | 1,9 – 3,8 M |
 | 13/12/2026 | Base `dfacf29` (avant la carte 1b), préréglage **bas**, RTX 2050, 3 passes en alternance | 7,75 – 7,80 ms | 8,86 – 8,92 ms | | |
 | 13/12/2026 | Carte 1b terminée (`d16a03b`), préréglage **bas**, 3 passes en alternance | 8,42 – 8,52 ms | 9,54 – 9,66 ms | | |
+| 13/12/2026 | Carte 1b, préréglage **bas**, **RTX 4070 Super** (PC maison n4, session 0), 1 passe | 1,80 ms | 2,57 ms | 536 – 1 059 | 0,75 – 2,15 M |
+| 13/12/2026 | Carte 1b, préréglage **haut**, RTX 4070 Super, 1 passe | 5,77 ms | 7,01 ms | 1 050 – 2 109 | 2,73 – 5,96 M |
 | 13/12/2026 | Base `dfacf29`, préréglage **haut**, 3 passes en alternance | 24,16 – 24,32 ms | 27,89 – 28,03 ms | | |
 | 13/12/2026 | Carte 1b terminée (`d16a03b`), préréglage **haut**, 3 passes en alternance | 29,29 – 29,50 ms | 33,56 – 34,08 ms | | |
 | 13/12/2026 | Base `dfacf29`, préréglage **bas**, 3 passes en alternance (après les corrections de relecture ; le GPU chauffe d'une passe à l'autre, la base aussi) | 7,78 – 8,23 ms | 8,89 – 9,36 ms | | |
@@ -189,12 +191,21 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 - Ablations en haut sur l'état final : `terrain_dual_scaling=false` 27,4 (le dual scaling coûte 2,1 ms) ; `grass_grid=1` 25,1 (toute l'herbe, les trois espèces, coûte environ 4,4 ms).
 - Le haut est donc le préréglage qui a payé le plus : sol à double échelle (2,1 ms) et trois champs d'herbe au lieu d'un. Le but du haut est la 4070 Super, non mesurée ; si elle est trop juste, les leviers sont `spacing_scale` des espèces `tall_dry` et `fine_tufts`, puis le dual scaling.
 
-**Sous Windows** (PC du réseau, GTX 1650 Super, Ryzen 5 2600) : le projet s'importe en 5 min 25 s et les 125 tests passent en 32 s. Le bench se lance dans la session ouverte par une tâche planifiée (`schtasks /IT`), car un processus lancé par SSH n'a pas de bureau et Vulkan n'y crée pas de fenêtre. La GTX 1650 Super fait jeu égal avec la RTX 2050 du portable en préréglage bas et la dépasse d'environ 9 % en haut. La vue 8 (forêt) a les pires p95 : jusqu'à 39,7 ms en haut lors d'une passe.
+**Sous Windows** (PC du réseau, GTX 1650 Super, Ryzen 5 2600) : le projet s'importe en 5 min 25 s et les 125 tests passent en 32 s. Le bench se lance dans la session ouverte par une tâche planifiée (`schtasks /IT`), car un processus lancé par SSH n'a pas de bureau visible (sur n4, Vulkan rend quand même dans cette session 0 : voir plus bas). La GTX 1650 Super fait jeu égal avec la RTX 2050 du portable en préréglage bas et la dépasse d'environ 9 % en haut. La vue 8 (forêt) a les pires p95 : jusqu'à 39,7 ms en haut lors d'une passe.
 
 **Outil** `tools/windows_pc.sh` (hôte `WINDOWS_PC`, par défaut l'alias SSH `pc197`) :
 - `sync <branche>` envoie n'importe quelle branche locale, même non poussée. Les commits absents de GitHub voyagent en bundle git, les objets LFS manquants en une archive tar.
 - `tests` lance l'import puis la suite de tests en headless.
-- `bench [low high]` lance le bench de la carte dans la session ouverte.
+- `bench [low high]` lance le bench de la carte (`WIN_BENCH_SCENE` et `WIN_BENCH_ARGS` pour une autre scène, par exemple le bench des combats). Il passe par la session ouverte seulement sur les hôtes de `WIN_VISIBLE_HOSTS` (par défaut pc197 et son adresse, prêté pour ça). Partout ailleurs, n4 sous n'importe quel nom ou adresse, il tourne dans la session 0 invisible.
+- `capture <res://scène.tscn> <dossier> [images] [fps]` rend des images avec le GPU du PC (Movie Maker, à pas de temps fixe) et les rapatrie dans le dossier local.
+- `awake [minutes]` (12 h au plus), `release` et `status` gèrent la veille (voir ci-dessous). Les arguments Godot en plus sont passés un par un entre apostrophes, pour que PowerShell ne coupe pas `--only 0,2` en deux.
+
+**PC maison n4** (RTX 4070 Super 12 Go, Ryzen 9 5900X, `WINDOWS_PC=n4`) : le développeur y travaille, donc jamais de fenêtre dans sa session. Un processus lancé par SSH tourne dans la session 0 de Windows, que personne ne voit. Sur n4, Vulkan y atteint quand même le GPU (vérifié le 13/12/2026), alors que D3D12 n'y crée pas sa chaîne d'affichage : le script force Vulkan. `capture` et le bench de n4 passent par là. 90 images du duel greybox reviennent en 18 s. Les mesures du bench sur n4 restent indicatives : le développeur peut utiliser le GPU en même temps. Un premier essai a donné 16,3 ms en bas, alors qu'un modèle de langage occupait 11,6 Go des 12 Go de VRAM. Une fois le modèle déchargé : 1,8 ms en bas et 5,8 ms en haut (tableau ci-dessus). Le préréglage haut tient donc largement sur la carte visée : il reste de la marge pour monter en qualité.
+
+**Veille des PC Windows** : le PC ne doit pas s'endormir pendant notre travail, mais doit s'endormir normalement le reste du temps.
+- Chaque PowerShell lancé par le script tient une demande « système requis » (`SetThreadExecutionState`) tant qu'il tourne.
+- Chaque commande renouvelle aussi un bail de 30 min (`D:\wargame-tools\keepawake.lease`, jamais raccourci). Un petit processus caché, lancé par WMI pour survivre à la fin de la connexion SSH, tient la demande jusqu'à l'échéance, puis s'arrête.
+- `awake 120` prolonge le bail, `release` le termine tout de suite, `status` montre le bail, le processus gardien, les demandes en cours et le délai de veille. Après la fin du bail, le PC suit son propre réglage (30 min sur secteur pour n4).
 
 Par exemple, la branche des sons passe sous Windows : 1 440 tests sur 1 440, en 57 s.
 
