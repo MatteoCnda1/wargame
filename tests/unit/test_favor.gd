@@ -431,10 +431,10 @@ func test_a_long_balanced_fight_pays_both_fighters_up_to_the_limit() -> bool:
 	var a := _spawn(origin, 0.0, 0)
 	var b := _spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 1)
 	# Alternating blows, 10 each, every 30 ticks, for 2400 ticks.
-	for t: int in range(0, 2400, 30):
+	for t: int in range(0, 3900, 30):
 		_blow(a, b, t, 10.0)
 		_blow(b, a, t + 15, 10.0)
-	check_eq(_reasons(a), [LONG_FIGHT, LONG_FIGHT, LONG_FIGHT], "three awards and no more (the limit per engagement)")
+	check_eq(_reasons(a), [LONG_FIGHT, LONG_FIGHT, LONG_FIGHT], "three awards and no more, though it goes on (the limit per engagement)")
 	check_eq(_reasons(b), [LONG_FIGHT, LONG_FIGHT, LONG_FIGHT], "the other fighter earns the same")
 	check_eq(a.favor.journal[0][0], 600, "the first award after 600 ticks of engagement")
 	_close(a.favor.value, 3.0 * rules.long_fight, "its value")
@@ -539,8 +539,17 @@ func test_a_corpse_earns_and_costs_nothing() -> bool:
 	# ...and if one ever did, it is ignored all the same (a blow at a dead unit that is not the killing blow).
 	var other := _spawn(_origin(), 0.0, 1)
 	other.combat.kill()
+	var last_fight: int = duel[0].favor._last_combat_tick
 	_blow(duel[0], other, 500, 10.0)
 	check_eq(duel[0].favor.journal.size(), entries, "an event about a corpse is ignored")
+	check_eq(duel[0].favor._last_combat_tick, last_fight, "pounding a corpse is not being in a fight (it would hide the away rule)")
+	check(duel[0].favor._engagements.get(other.unit_id) == null, "nor an engagement")
+	# A dead ally: no friendly-fire loss either.
+	var ally_corpse := _spawn(_origin(), 0.0, 0)
+	ally_corpse.combat.kill()
+	duel[0].favor.value = 40.0
+	_blow(duel[0], ally_corpse, 600, 10.0)
+	check_eq(duel[0].favor.value, 40.0, "a blow at a dead ally costs nothing")
 	for unit: Unit in duel:
 		unit.free()
 	return true
@@ -839,9 +848,12 @@ func test_the_state_round_trips_through_plain_data_and_bytes() -> bool:
 	var restored := bytes_to_var(var_to_bytes(data)) as Dictionary
 	check_eq(restored, data, "the bytes give the same data back")
 	check_eq(data["version"], UnitFavor.SERIAL_VERSION, "versioned")
+	check(not (data["parries"] as Dictionary).is_empty() and not (data["engagements"] as Dictionary).is_empty(), "the test state has parries and engagements to carry")
 	var origin := _origin()
 	var copy := _spawn(origin, 0.0, 0)
 	check(copy.favor.from_dict(restored), "accepted")
+	check_eq(copy.favor._parries, a.favor._parries, "the parries came back (a riposte is still possible)")
+	check_eq(copy.favor._kill_ticks, a.favor._kill_ticks, "and the kills (the cooldown on the same victim)")
 	check_eq(copy.favor.to_dict()["value"], data["value"], "same Favor")
 	check_eq(copy.favor.to_dict()["dishonor"], 2.0, "same dishonour")
 	var again := copy.favor.to_dict()
