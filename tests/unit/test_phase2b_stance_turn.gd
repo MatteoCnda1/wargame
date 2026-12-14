@@ -361,7 +361,9 @@ func test_the_profile_archer_is_a_narrower_target_from_the_front_at_the_shoulder
 			if not HitVolumes.first_hit(archer, from, to).is_empty():
 				width += 0.005
 		widths.append(width)
-	check(widths[1] < widths[0] - 0.05, "from the front, at the height of the shoulders, the target is narrower side on (%.2f m, %.2f m straight)" % [widths[1], widths[0]])
+	check(widths[1] < widths[0] - 0.15, "from the front, at the height of the shoulders, the target is narrower side on (%.2f m, %.2f m straight)" % [widths[1], widths[0]])
+	var head: Array = HitVolumes.volumes_of(archer)[0]
+	check(absf((head[1] as Vector3).x - data.stance_shift.x) < 1.0e-6, "the head volume sits back with the upper body (x %.3f, shift %.3f)" % [(head[1] as Vector3).x, data.stance_shift.x])
 	print("  WIDTH at the shoulders from the front: %.3f m straight, %.3f m side on" % [widths[0], widths[1]])
 	check(data.stance_turn_degrees > 0.0, "(longbow stance)")
 	_free(archer)

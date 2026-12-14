@@ -149,3 +149,49 @@ func test_zz_table_of_the_states() -> bool:
 			lines.append("%+.0f deg %s: %.1f cm (%s)" % [pitch, state_name, float(by_state[state_name][0]) * 100.0, by_state[state_name][1]])
 	print("  STATES bow, third person, turned (%.0f degrees):\n    " % data.stance_turn_degrees, "\n    ".join(lines))
 	return true
+
+
+## The causes are corrected in the pose, not only absorbed by the solver: while the arrow is nocked the bow is carried low and near
+## (not at the aim), and the string hand reaches the string without being pushed out of the body (at most 1 cm from where it goes);
+## with the string drawn the solver may move it by 5 cm at most; the bow comes up to the aim with the draw.
+func test_the_bow_is_carried_low_while_nocking_and_the_hand_reaches_the_string() -> bool:
+	for pitch: float in [-30.0, 40.0]:
+		_lane += 1
+		ProjectileSystem.reset()
+		var script := ScriptedController.new().look(0, 0.0, deg_to_rad(pitch)).attack(5, 270)
+		var archer := fx.spawn(Vector3(1800.0 + 20.0 * float(_lane % 60), 0.0, 2700.0), 0.0, 130 + _lane, script, 0, _tough())
+		archer.equipment.slot = Unit.WeaponSlot.BOW
+		archer.ranged.reset()
+		var visual := archer.visual as UnitVisual
+		var view = visual.get("_ranged_view")
+		var skeleton := visual.get_skeleton()
+		var units: Array[Unit] = [archer]
+		var worst_nock := 0.0
+		var worst_draw := 0.0
+		var raised_while_nocking := 0.0
+		var raised_at_hold := 0.0
+		var worst_rest := 0.0
+		for tick_index: int in 330:
+			fx.step(units, 1)
+			var wanted: Vector3 = view.get("_right_hand")
+			var got: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+			var deviation := wanted.distance_to(got)
+			match archer.ranged.state:
+				UnitRanged.State.NOCKING:
+					if tick_index > 20:
+						worst_nock = maxf(worst_nock, deviation)
+						raised_while_nocking = maxf(raised_while_nocking, float(view.get("_raised")))
+				UnitRanged.State.LOOSING:
+					if archer.ranged.ticks_since_loose >= 12:
+						worst_rest = maxf(worst_rest, deviation)
+				UnitRanged.State.DRAWING, UnitRanged.State.HELD:
+					worst_draw = maxf(worst_draw, deviation)
+					raised_at_hold = float(view.get("_raised"))
+		check(worst_nock <= 0.01, "%+.0f degrees: the hand reaches the arrow's place on the string while nocking without being pushed (%.1f cm)" % [pitch, worst_nock * 100.0])
+		check(worst_draw <= 0.05, "%+.0f degrees: and at most 5 cm off it while the string is drawn (%.1f cm)" % [pitch, worst_draw * 100.0])
+		check(worst_rest <= 0.01, "%+.0f degrees: after the shot the hand goes back to its rest place without being pushed (%.1f cm)" % [pitch, worst_rest * 100.0])
+		check(raised_while_nocking <= 0.05, "%+.0f degrees: the bow is carried low while the arrow is taken (%.2f)" % [pitch, raised_while_nocking])
+		check(raised_at_hold >= 0.99, "%+.0f degrees: and is up at the aim when the string is held (%.2f)" % [pitch, raised_at_hold])
+		archer.free()
+		ProjectileSystem.reset()
+	return true
