@@ -81,10 +81,10 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 Implémenté en phase 2b (formes simples, poses provisoires) ; l'architecture est dans [TECH §5.6](TECH.md#56-arc-et-arbalète-phase-2b), les valeurs dans `game/data/ranged/`.
 
-- **Arc long** : on **tend** la corde en maintenant l'attaque (clic gauche, gâchette droite) pendant 1,6 s ; on la **lâche** en relâchant. La vitesse de la flèche et ses dégâts dépendent de la tension (de 12 m/s environ à 53 m/s corde pleine, dégâts en proportion du carré de la vitesse). **Tenir la corde tendue fatigue** : après 1 s à pleine tension l'endurance baisse, la visée tremble de plus en plus (jusqu'à 3,2 degrés) et, l'endurance épuisée, la flèche part toute seule. Marcher, courir ou être fatigué agrandit le tremblement ; **viser** (clic droit, gâchette gauche) le divise par trois, zoome un peu et amène la caméra sur la ligne de la flèche. Munitions : un carquois de 30 flèches (24 au départ), pas de garde ni d'épée avec l'arc en main.
+- **Arc long** : l'archer prend d'abord **une flèche dans le sac accroché à sa hanche** et l'**encoche** (1,5 s) ; puis on **tend** la corde en maintenant l'attaque (clic gauche, gâchette droite) pendant 1,6 s ; on la **lâche** en relâchant. Une flèche toutes les 3,6 s environ au mieux (**≈ 17 flèches par minute** en tir rapide, ≈ 12 en visant 1,5 s ; un archer de guerre historique en tirait 6 à 12). La vitesse de la flèche et ses dégâts dépendent de la tension (de 17 m/s environ à 53 m/s corde pleine, dégâts en proportion du carré de la vitesse). **Tenir la corde tendue fatigue** : après 1 s à pleine tension l'endurance baisse, la visée tremble de plus en plus (jusqu'à 3,2 degrés) et, l'endurance épuisée, la flèche part toute seule. Marcher, courir ou être fatigué agrandit le tremblement ; **viser** (clic droit, gâchette gauche) le divise par trois, zoome un peu et amène la caméra **par-dessus l'épaule droite** : la flèche part vers le point que couvre le réticule (de près, la ligne de la flèche passe jusqu'à 0,5 m de la mire à cause du décalage de l'épaule, puis elle la rejoint). On vise vers le haut jusqu'à 75° (arc) et vers le bas jusqu'à 60° ; le buste se penche avec l'arme. Munitions : un carquois de 30 flèches (24 au départ), pas de garde ni d'épée avec l'arc en main.
 - **Trajectoire balistique** : gravité et traînée de l'air (équation `dv/dt = g − k·|v|·v`), de sorte qu'une flèche perd environ 17 % de sa vitesse sur 100 m et que la portée maximale est d'environ 205 m. L'arc est **réglé** pour tirer à 28 m à l'endroit visé (32 m pour l'arbalète) : au-delà il faut viser plus haut, en deçà un peu plus bas.
-- **Arbalète** : un tir à la tension pleine (60 m/s, 58 de dégâts perforants, 0,45 de pénétration d'armure contre 0,10 pour la flèche, étourdit un instant), puis un **rechargement long** (4 s) qu'un saut, un sprint, une esquive, un coup reçu ou un changement d'arme interrompent (il repart de zéro). Munitions : 24 carreaux au carquois (16 au départ). Pas de garde non plus.
-- **Les flèches se plantent** dans le corps (elles suivent l'os touché, y compris sur un cadavre), le bouclier (**un bouclier levé arrête la flèche**, qui s'y plante), le sol et les murs ; **E / X les ramasse** (rend la munition) quand elles sont dans le sol, un mur, un mort ou un bouclier ou un corps allié, mais pas dans un ennemi vivant. 300 flèches plantées au plus : les plus anciennes disparaissent.
+- **Arbalète** : un tir à la tension pleine (60 m/s, 58 de dégâts perforants, 0,45 de pénétration d'armure contre 0,10 pour la flèche, étourdit un instant), puis un **rechargement long** (4 s) qu'un saut, un sprint, une esquive, un chancellement ou un changement d'arme interrompent (il repart de zéro ; l'encochage de l'arc a les mêmes interruptions : un simple coup reçu qui ne fait pas chanceler ne l'arrête pas). Munitions : 24 carreaux au carquois (16 au départ). Pas de garde non plus.
+- **Les flèches se plantent** dans le corps (elles suivent l'os touché, y compris sur un cadavre), le bouclier (**un bouclier levé arrête la flèche**, qui s'y plante et le suit ; l'endurance n'est dépensée que si l'on est en garde), le sol et les murs ; **avec l'arc ou l'arbalète en main le bouclier est sur le dos** et arrête les flèches venues de derrière sans rien coûter. Une flèche trop lente (moins de 9 m/s) tombe aux pieds, une unité qui esquive n'est pas touchée et la flèche passe ; **E / X les ramasse** (rend la munition) quand elles sont dans le sol, un mur, un mort ou un bouclier ou un corps allié, mais pas dans un ennemi vivant. 300 flèches plantées au plus : les plus anciennes disparaissent.
 - **Changer d'arme** (épée et bouclier, arc, arbalète) : **molette de la souris** ou **RB + croix gauche/droite** à la manette (§11). Le changement prend 0,6 s environ (la garde n'est pas disponible).
 - **Un tir allié** blesse : il compte comme un coup allié (`HitInfo.friendly`).
 - **L'IA tire aussi** : l'archer garde sa distance, anticipe le déplacement de sa cible, recule ou sort l'épée si on le presse ; la précision dépend de la difficulté (écart type du tir de 3,4 / 1,5 / 0,6 degré). L'épéiste IA court vers un tireur et **lève le bouclier** quand une flèche arrive.
@@ -256,13 +256,13 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Action | Clavier-souris (par défaut) |
 |---|---|
 | Se déplacer | ZQSD / WASD |
-| Attaque (maintenir = attaque lourde) | Clic gauche |
+| Attaque (maintenir = attaque lourde ; à l'arc : encocher puis tendre, relâcher pour tirer) | Clic gauche |
 | Bloquer | Clic droit |
 | Esquive | Alt + direction |
 | Courir / Sauter / S'accroupir | Maj / Espace / Ctrl |
 | Ramasser, interagir (reprendre les flèches plantées) | E |
 | Changer d'arme (épée et bouclier, arc, arbalète) | Molette de la souris (bas = suivante, haut = précédente) |
-| Viser (arc, arbalète) | Clic droit (la même touche que bloquer) |
+| Viser (arc, arbalète ; caméra par-dessus l'épaule en 3e personne) | Clic droit (la même touche que bloquer) |
 | Compétences | A, R, F |
 | Changer de vue (1re ↔ 3e personne) | V |
 | Vue tactique | Tab |
@@ -283,7 +283,7 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Changer de vue (1re ↔ 3e personne) | Y | `toggle_view` | en place |
 | Ramasser, interagir (reprendre les flèches plantées) | X | `interact` | en place (phase 2b) |
 | Changer d'arme | RB maintenu + croix droite (suivante) / gauche (précédente) | `skill_modifier` + `weapon_next` / `weapon_prev` | en place (phase 2b) |
-| Viser (arc, arbalète) | Gâchette gauche (la même que bloquer) | `block` | en place (phase 2b) |
+| Viser (arc, arbalète ; caméra par-dessus l'épaule en 3e personne) | Gâchette gauche (la même que bloquer) | `block` | en place (phase 2b) |
 | Compétences | Maintenir la gâchette haute droite (RB), puis X, Y ou B | `skill_modifier`, `skill_1` à `skill_3` | sans code |
 | Roue d'ordres | Maintenir la gâchette haute gauche (LB), puis le stick droit | `order_wheel` | sans code |
 | Choisir une escouade | Croix directionnelle (haut, droite, bas, gauche = escouades 1 à 4) | `squad_1` à `squad_4` | sans code |
