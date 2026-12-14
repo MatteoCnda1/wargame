@@ -43,40 +43,25 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (0) : aucun
+**En cours ou en relecture** (3) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `flaky-ragdoll-test` (outils)
 
-**Prêts à démarrer, zone libre** (26), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (11), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
-| `baked-blades` Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | sim | M | 28 |
-| `on2-costs` Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | sim, visuel | S | 27 |
-| `unit-scene` Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | sim | M | 24 |
-| `tactical-view` Vue tactique : caméra haute, clic sur la carte, curseur au stick | ui, visuel | M | 20 |
-| `destruction` Pièces destructibles en bois à trois états, débris Jolt | sim | L | 16 |
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
-| `weapons-in-hand` Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | visuel | M | 10 |
 | `favor` Faveur du public : barème et paliers | jeu | M | 8 |
-| `loot` Ramasser armes, boucliers et carquois ; inventaire simple | sim | M | 8 |
 | `map-generator` Générateur de cartes v1 : relief, rivière, forêts, graine | carte | L | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
-| `vfx` Effets Effekseer (étincelles, sang, poussière, éclats), ralenti à l'impact | visuel | M | 4 |
-| `armor-damage` Armures et types de dégâts | sim | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
-| `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
-| `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
-| `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
-| `physics-interp` Interpolation de physique (3.8) | visuel | S | 1 |
-| `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (0) : aucun
+**Prêts, mais leur zone est occupée** (12) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `tactical-view` (ui, visuel, 20), `destruction` (sim, 16), `loot` (sim, 8), `vfx` (visuel, 4), `armor-damage` (sim, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -92,11 +77,12 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `fp-guard` | Garde 1re personne « bord sous les yeux » par défaut | 2b | — | visuel | S | fait |
 | `shield-choice` | Écu ou rondache : les deux restent au choix (décidé le 13/12/2026) | 2b | — | toi | S | fait |
 | `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes (fusionné le 14/12/2026 ; sortie rapide du shader des armes à mesurer au lot `weapons-in-hand`) | 2b | `ranged` | visuel | S | fait |
-| `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade` | visuel | M | à faire |
+| `archer-stance` | Archer de profil, selon le tir au grand arc de guerre : buste tourné quand l'arc est levé, encochage l'arc baissé, ancrage à l'oreille ou à la mâchoire ; bras qui ne traversent plus le corps (test de non-traversée, remarque du développeur du 14/12/2026) ; torsion calculée dans la simulation, bouclier porté et zones de coup qui suivent le buste (décidé le 14/12/2026) | 2b | `ranged` | sim, visuel | M | en cours |
+| `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade`, `archer-stance` | visuel | M | à faire |
 | `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | à faire |
-| `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | 3 | `ranged` | sim, visuel | S | à faire |
+| `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) ; démarré le 14/12/2026 en parallèle de `archer-stance` à la demande du développeur (seules les fonctions visées sont touchées dans `unit_visual.gd` et `stamina.gd`) | 3 | `ranged` | sim, visuel | S | en cours |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
 | `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests (fusionné le 14/12/2026 dans `a7434d9` : géométrie de la perception de duel, identique au bit près) | 3 | — | outils | S | fait |
 | `cpp-win-parity` | Écart C++ / GDScript sous Windows (17 cas sur 67 605 au dernier bit, vu sur n4 le 14/12/2026) : cause (`atan2` de l'UCRT ≠ celui du moteur, 93 sur 100 000), corrigé en appelant celui du moteur (`EngineMath`, 0 écart, +21 ns sous Windows) ; règle de calcul pour `sim-cpp` dans TECH §2.1, gardée par le lint et par le contrôle des imports des bibliothèques (`check_native_imports.sh`) ; `windows_pc.sh` rend le code de ce qu'il lance | 3 | `cpp-setup` | outils | S | fait |
@@ -108,7 +94,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | fait |
 | `full-tres` | Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | 3 | `ranged` | outils | S | à faire |
 | `physics-interp` | Interpolation de physique (3.8) | 3 | `ranged` | visuel | S | à faire |
-| `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | à faire |
+| `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | en cours |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
 | `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick | 3 | — | ui, visuel | M | à faire |
