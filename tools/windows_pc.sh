@@ -3,7 +3,8 @@
 #
 # Usage:
 #   tools/windows_pc.sh sync [ref=HEAD]     send <ref> (any local branch or commit) and check it out there (detached)
-#   tools/windows_pc.sh tests               headless import, then the test suite; prints the summary
+#   tools/windows_pc.sh tests [filter...]   headless import, then the test suite (only the suites whose file name
+#                                           contains a filter word, as run_tests.gd does); prints the summary
 #   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high), see the notes for where it runs
 #   tools/windows_pc.sh capture <res://scene.tscn> <out_dir> [frames=60] [fps=30] [godot args...]
 #                                           render frames there with the GPU (Movie Maker, fixed timestep)
@@ -243,6 +244,8 @@ PS
 }
 
 cmd_tests() {
+	local filters=""
+	if [[ $# -gt 0 ]]; then filters=" '--'$(ps_quote_args "$@")"; fi
 	run_ps <<EOF
 \$ProgressPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force -Path '$LOGS' | Out-Null
@@ -253,7 +256,7 @@ Set-Location '$REPO'
 \$import_code = \$LASTEXITCODE
 "import: exit " + \$import_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s, errors: " + (Select-String -Path '$LOGS\import.log' -Pattern '^ERROR|SCRIPT ERROR' | Measure-Object).Count
 \$t0 = Get-Date
-& '$GODOT' --headless --path '$REPO' --script res://tests/run_tests.gd *> '$LOGS\tests.log'
+& '$GODOT' --headless --path '$REPO' --script res://tests/run_tests.gd$filters *> '$LOGS\tests.log'
 \$tests_code = \$LASTEXITCODE
 "tests: exit " + \$tests_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s"
 # Case-sensitive: "0 failed" on every suite line must not count as a failure line (the 30 lines ended before TOTAL).
@@ -352,7 +355,7 @@ EOF
 
 case "${1:-}" in
 	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_sync "$@" ;;
-	tests) exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests ;;
+	tests) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests "$@" ;;
 	bench) shift; exec 9>"$LOCK"; flock 9; keep_awake 120 >/dev/null; cmd_bench "$@" ;;
 	capture) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_capture "$@" ;;
 	ps) keep_awake 30 >/dev/null; run_ps <"${2:?script.ps1}" ;;
