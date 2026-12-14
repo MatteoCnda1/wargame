@@ -57,7 +57,7 @@ struct DuelGeometry {
 // Positions are the float components of two Vector3 (only x and z are read), yaws are doubles.
 // Mirrors DuelPerception.update's "real-time geometry" block, line for line. `Math` supplies
 // `static double atan2(double y, double x)` (see the note at the top of this file).
-template <typename Math>
+template<typename Math>
 inline DuelGeometry read_duel_geometry(float p_self_x, float p_self_z, double p_self_yaw, float p_other_x, float p_other_z, double p_other_yaw) {
 	DuelGeometry out;
 	const float off_x = p_other_x - p_self_x; // Vector3 - Vector3: float.
