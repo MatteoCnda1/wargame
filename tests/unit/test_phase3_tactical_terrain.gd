@@ -253,8 +253,8 @@ func test_rays_at_steep_relief_from_afar() -> bool:
 		var down := _physics_ray_hit(target + Vector3.UP * 20.0, Vector3.DOWN)
 		if down.is_empty() or absf((down["position"] as Vector3).y - target.y) > 0.001:
 			continue
-		for distance: float in [25.0, 60.0, 140.0]:
-			for height: float in [2.0, 9.0]:
+		for distance: float in [25.0, 60.0, 140.0, 260.0]:
+			for height: float in [2.0, 9.0, 40.0, 90.0]:
 				var angle := _rng.randf_range(-PI, PI)
 				var origin := target + Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
 				var ground := TerrainSurface.height_at(_terrain, origin.x, origin.z)
