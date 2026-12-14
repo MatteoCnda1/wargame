@@ -12,7 +12,9 @@ extends Resource
 @export var head_radius: float = 0.13
 ## Torso: a vertical capsule between these heights (m), standing, this wide.
 @export var torso_bottom: float = 0.95
-@export var torso_top: float = 1.42
+## It stops where the head begins: its rounded top (+ the radius) must not rise in front of the head sphere, or a shot at the
+## chin would be a body shot and the band of the head would be too thin.
+@export var torso_top: float = 1.3
 @export var torso_radius: float = 0.2
 ## Shoulders and arms.
 @export var shoulder_height: float = 1.4
@@ -31,9 +33,13 @@ extends Resource
 ## The shield arm in guard: the hand is this far forward and this high (m).
 @export var guard_hand_forward: float = 0.5
 @export var guard_hand_height: float = 1.2
+## ... and this far to the side of the middle (m).
+@export var guard_hand_side: float = 0.1
 ## The sword arm during a swing.
 @export var swing_hand_forward: float = 0.55
 @export var swing_hand_height: float = 1.35
+@export var swing_hand_side: float = 0.1
 ## Both hands forward with a bow or a crossbow.
 @export var ranged_hand_forward: float = 0.55
 @export var ranged_hand_height: float = 1.3
+@export var ranged_hand_side: float = 0.12

@@ -27,6 +27,8 @@ extends Resource
 @export var aim_turn_speed_degrees: float = 220.0
 ## The string is drawn once the aim is within this many degrees of the wanted direction.
 @export var aim_tolerance_degrees: float = 2.0
+## The tolerance of the elevation is this many times the one of the azimuth (a shot is longer than it is wide).
+@export var aim_pitch_tolerance_scale: float = 1.5
 ## The tension at which the string is let go (a longbow gives its speed from the tension).
 @export_range(0.3, 1.0) var release_tension: float = 0.95
 ## Extra ticks held at full draw before the release: 0 to this, drawn.
@@ -60,6 +62,8 @@ extends Resource
 @export var switch_cooldown_ticks: int = 180
 ## Backing off, it moves at this share of its speed (1 = walk, the gait is the unit's).
 @export_range(0.0, 1.0) var retreat_speed: float = 1.0
+## Backing off faster than this share of the speed is done running, not walking.
+@export_range(0.0, 1.0) var retreat_run_above: float = 0.9
 
 @export_group("Melee fallback")
 ## With the sword in the hands: the swing is tried when the target is within this distance, every so often.

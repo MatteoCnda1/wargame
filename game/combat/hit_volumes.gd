@@ -16,6 +16,12 @@ static func ensure() -> void:
 		profile = load(PROFILE_PATH) as HitVolumeProfile
 
 
+## The profile in use (loaded on first use): tests read the head from it.
+static func profile_or_load() -> HitVolumeProfile:
+	ensure()
+	return profile
+
+
 ## The volumes of `unit`, in its own frame. Reused array: copy what must be kept.
 static func volumes_of(unit: Unit) -> Array:
 	ensure()
@@ -35,11 +41,11 @@ static func volumes_of(unit: Unit) -> Array:
 		var shoulder := Vector3(side * p.shoulder_half_width, shoulder_y, 0.0)
 		var hand := Vector3(side * (p.shoulder_half_width + p.hand_hang_out), shoulder_y - p.hand_hang_drop * scale, 0.0)
 		if ranged_active:
-			hand = Vector3(side * 0.12, p.ranged_hand_height * scale, -p.ranged_hand_forward)
+			hand = Vector3(side * p.ranged_hand_side, p.ranged_hand_height * scale, -p.ranged_hand_forward)
 		elif side < 0.0 and (state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT):
-			hand = Vector3(side * 0.1, p.guard_hand_height * scale, -p.guard_hand_forward)
+			hand = Vector3(side * p.guard_hand_side, p.guard_hand_height * scale, -p.guard_hand_forward)
 		elif side > 0.0 and (state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE):
-			hand = Vector3(side * 0.1, p.swing_hand_height * scale, -p.swing_hand_forward)
+			hand = Vector3(side * p.swing_hand_side, p.swing_hand_height * scale, -p.swing_hand_forward)
 		_out.append([Unit.Zone.ARMS, shoulder, hand, p.arm_radius])
 		_out.append([Unit.Zone.LEGS, Vector3(side * p.leg_half_gap, p.hip_height * scale, 0.0), Vector3(side * p.leg_half_gap, p.foot_height, 0.0), p.leg_radius])
 	return _out
@@ -78,7 +84,8 @@ static func segment_capsule(p0: Vector3, d: Vector3, a: Vector3, b: Vector3, r: 
 	var baoa := ba.dot(oa)
 	var rdoa := d.dot(oa)
 	var oaoa := oa.dot(oa)
-	var qa := baba - bard * bard
+	# `d` is the whole segment of the tick, not a unit direction: the quadratic carries its length (a unit `d` gives the usual form).
+	var qa := baba * d.dot(d) - bard * bard
 	var qb := baba * rdoa - baoa * bard
 	var qc := baba * oaoa - baoa * baoa - r * r * baba
 	var best := -1.0

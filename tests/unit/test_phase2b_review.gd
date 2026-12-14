@@ -348,9 +348,13 @@ func test_a_shield_slung_on_the_back_stops_an_arrow_from_behind_and_costs_no_sta
 	var wounded: Array = [0]
 	bearer.hit_received.connect(func(info: HitInfo) -> void: wounded[0] += 0 if info.blocked else 1)
 	var stamina := bearer.stamina.value
+	# The stamina grows back within the 250 ticks: the lowest value ever seen is what tells whether the shield was paid for.
+	var lowest: Array = [stamina]
+	bearer.stamina_changed.connect(func(value: float, _max: float) -> void: lowest[0] = minf(lowest[0], value))
 	var units: Array[Unit] = [shooter, bearer]
 	fx.step(units, 250)
 	check_eq(blocked[0], 1, "the arrow struck the shield on the back")
+	check_eq(lowest[0], stamina, "the stamina never went down, not even for a moment")
 	check_eq(wounded[0], 0, "and wounded nobody")
 	check_eq(bearer.stamina.value, stamina, "a shield that is not a guard costs no stamina")
 	check_eq(ProjectileSystem.stuck.size(), 1, "the arrow is stuck")
@@ -486,3 +490,116 @@ func test_a_bearer_who_advances_faster_than_the_thickness_of_the_shield_per_tick
 	check(ProjectileSystem.shield_hit_fraction(bearer, from, to, 0.02) < 0.0, "while a bearer who stands still has the arrow pass behind it (the other side of the slab)")
 	_free([bearer] as Array[Unit])
 	return true
+
+
+# --- Hit volumes (counter-review: segment against capsule, head against torso) ------------------------------------
+
+## The reference: the first sample of the segment inside the capsule (distance to the axis segment <= radius).
+func _sampled_first_hit(p0: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float) -> float:
+	var steps: int = 600
+	for i: int in steps + 1:
+		var t: float = float(i) / float(steps)
+		var point := p0 + d * t
+		var ab := b - a
+		var along := clampf((point - a).dot(ab) / maxf(ab.length_squared(), 0.000001), 0.0, 1.0)
+		if point.distance_to(a + ab * along) <= r:
+			return t
+	return -1.0
+
+
+func test_segment_against_capsule_matches_a_sampled_reference_for_every_segment_length() -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20
+	var a := Vector3(0.1, 0.0, 0.0)
+	var b := Vector3(0.1, 0.5, 0.0)
+	var radius: float = 0.1
+	var lengths: Array[float] = [0.25, 0.5, 0.88, 1.0, 1.5]
+	for length: float in lengths:
+		var wrong: int = 0
+		var worst: float = 0.0
+		var hits: int = 0
+		for i: int in 600:
+			# A segment of `length` that passes through a point near the capsule, in any direction.
+			var through := Vector3(0.1, 0.25, 0.0) + Vector3(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.15, 0.15))
+			var direction := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+			var d := direction * length
+			var p0 := through - d * rng.randf_range(0.05, 0.95)
+			var expected := _sampled_first_hit(p0, d, a, b, radius)
+			var found := HitVolumes.segment_capsule(p0, d, a, b, radius)
+			if (expected < 0.0) != (found < 0.0):
+				wrong += 1
+			elif expected >= 0.0:
+				hits += 1
+				worst = maxf(worst, absf(expected - found))
+		check(hits > 100, "enough segments reach the capsule to mean something (%d for %.2f m)" % [hits, length])
+		check(wrong <= 3, "a segment of %.2f m: hit and miss agree with the sampled reference (%d wrong of 600)" % [length, wrong])
+		check(worst <= 0.01, "and so does the fraction of the segment (worst %.4f)" % worst)
+	return true
+
+
+## An arrow of the bow, 53 m/s (0.88 m per tick) at `height` and `side` of the front of a standing man, from 12 start phases
+## (the arrow is at a different place of its stride when it reaches the man): the zone of each hit, or -1.
+func _zones_of_a_volley(height: float, side: float, start_distance: float = 4.0) -> Array:
+	var zones: Array = []
+	for phase: int in 12:
+		# A new man for each arrow: a hit shoves and staggers him.
+		var origin := _begin()
+		var shooter := _unit(origin + Vector3(300.0, 0.0, 0.0), 0.0, 1, DummyController.new(), 0)
+		var target := _unit(origin, 0.0, 2, DummyController.new(), 1, Unit.WeaponSlot.SWORD) # arms hanging: no bow in the hands
+		var current: Array = [-1]
+		target.hit_received.connect(func(info: HitInfo) -> void: current[0] = info.zone)
+		var units: Array[Unit] = [shooter, target]
+		# In front of the man (he faces -z), flying towards +z; the 3 cm make up for the fall of the arrow on the way.
+		var start := origin + Vector3(side, height + 0.03, -(start_distance + 0.88 * float(phase) / 12.0))
+		ProjectileSystem.launch(shooter, _arrow(), start, Vector3(0.0, 0.0, 53.0), 0, 1.0)
+		fx.step(units, 12)
+		zones.append(current[0])
+		_free(units)
+	return zones
+
+
+func test_arrows_at_bow_speed_hit_legs_arms_and_the_edge_of_the_torso_whatever_the_phase_of_their_stride() -> bool:
+	var legs := _zones_of_a_volley(0.5, 0.1)
+	check_eq(legs.count(Unit.Zone.LEGS), 12, "a shot at the shin hits the legs from every start phase %s" % [legs])
+	var arm := _zones_of_a_volley(1.1, 0.28)
+	check_eq(arm.count(Unit.Zone.ARMS), 12, "a shot at the arm along the body hits the arm from every start phase %s" % [arm])
+	var edge := _zones_of_a_volley(1.1, 0.17)
+	check_eq(edge.count(Unit.Zone.TORSO), 12, "a shot at the edge of the chest hits the torso from every start phase %s" % [edge])
+	return true
+
+
+func test_a_shot_from_less_than_a_metre_reaches_the_man() -> bool:
+	for distance: float in [0.8, 0.9]:
+		var zones := _zones_of_a_volley(1.1, 0.0, distance)
+		check_eq(zones.count(Unit.Zone.TORSO), 12, "from %.1f m the arrow is stopped by the body %s" % [distance, zones])
+	return true
+
+
+func test_the_head_is_hit_from_the_chin_to_the_top_of_the_skull_and_the_chest_below() -> bool:
+	var stats := UnitStats.new()
+	var head_centre: float = stats.eye_height_stand - HitVolumes.profile_or_load().head_below_eye
+	var radius: float = HitVolumes.profile_or_load().head_radius
+	for offset: float in [-radius * 0.5, -radius * 0.2, 0.0, radius * 0.5, radius * 0.9]:
+		var zones := _zones_of_a_volley(head_centre + offset - 0.03, 0.0)
+		check_eq(zones.count(Unit.Zone.HEAD), 12, "a shot %.2f m from the middle of the head is a head shot %s" % [offset, zones])
+	var chest := _zones_of_a_volley(1.15, 0.0)
+	check_eq(chest.count(Unit.Zone.TORSO), 12, "and one at the chest is a body shot %s" % [chest])
+	return true
+
+
+func test_a_crouching_man_is_lower_for_arrows() -> bool:
+	var origin := _begin()
+	var man := _unit(origin, 0.0, 5, DummyController.new(), 1, Unit.WeaponSlot.SWORD)
+	var stats := man.stats
+	var high_from := origin + Vector3(0.0, stats.eye_height_stand - 0.04, -1.0) # at the middle of the standing head
+	var high_to := high_from + Vector3(0.0, 0.0, 2.0)
+	check_eq(HitVolumes.first_hit(man, high_from, high_to).size(), 3, "standing, the arrow at the height of the head hits")
+	man.locomotion.is_crouching = true
+	check(HitVolumes.first_hit(man, high_from, high_to).is_empty(), "crouching, the same arrow passes over (the eyes are at %.2f m)" % stats.eye_height_crouch)
+	var low_from := origin + Vector3(0.0, stats.eye_height_crouch - 0.04, -1.0)
+	var found := HitVolumes.first_hit(man, low_from, low_from + Vector3(0.0, 0.0, 2.0))
+	check(not found.is_empty() and found[1] == Unit.Zone.HEAD, "and an arrow at the height of the crouching head hits the head")
+	man.locomotion.is_crouching = false
+	_free([man] as Array[Unit])
+	return true
+

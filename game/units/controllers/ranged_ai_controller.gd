@@ -240,7 +240,7 @@ func _act(unit: Unit, tick: int, cmd: UnitCommand) -> void:
 		Intent.RETREAT:
 			_abort_cycle_if_idle(unit, cmd)
 			cmd.move = Vector2(0.0, -cfg.retreat_speed)
-			cmd.run = cfg.retreat_speed > 0.9
+			cmd.run = cfg.retreat_speed > cfg.retreat_run_above
 			_turn_towards(unit, cmd, direction, 0.0)
 		Intent.APPROACH:
 			_abort_cycle_if_idle(unit, cmd)
@@ -272,7 +272,7 @@ func _shoot(unit: Unit, tick: int, cmd: UnitCommand, data: RangedWeaponData) -> 
 	_turn_to(cmd, yaw_goal, pitch_goal)
 	cmd.block = _distance >= cfg.aim_min_distance and ranged.state != UnitRanged.State.RELOADING
 	var aimed := absf(wrapf(yaw_goal - _yaw, -PI, PI)) <= deg_to_rad(cfg.aim_tolerance_degrees) \
-			and absf(pitch_goal - _pitch) <= deg_to_rad(cfg.aim_tolerance_degrees * 1.5)
+			and absf(pitch_goal - _pitch) <= deg_to_rad(cfg.aim_tolerance_degrees * cfg.aim_pitch_tolerance_scale)
 	cmd.move = Vector2.ZERO
 	_cycle_ticks += 1
 	match _cycle:

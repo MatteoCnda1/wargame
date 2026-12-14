@@ -320,3 +320,41 @@ func test_the_simulation_does_not_read_the_camera() -> bool:
 		var text := FileAccess.get_file_as_string(path)
 		check(not text.contains("Camera3D") and not text.contains("get_camera_3d") and not text.contains("UnitCameraRig"), "%s never touches a camera" % path.get_file())
 	return true
+
+
+func test_the_look_stops_at_the_limits_of_the_weapon_while_aiming() -> bool:
+	var origin := _origin()
+	var player := PlayerController.new()
+	player.capture_mouse = false
+	var unit := _archer(origin, player)
+	var data := _data(unit)
+	unit.ranged.is_aiming = true
+	Input.action_press("block")
+	for wanted: float in [1.5, -1.4]: # 86 and -80 degrees: what the mouse can ask for when walking
+		_look_of(player, 0.0, wanted)
+		var cmd := player.produce(unit, 1)
+		var limit := UnitRanged.clamp_pitch(data, wanted)
+		check(absf(cmd.look_pitch - limit) < 0.0001, "the command asks %.2f at most for %.2f (%.4f)" % [limit, wanted, cmd.look_pitch])
+		check(absf(player.live_look().y - limit) < 0.0001, "and the live look the camera follows stops there too (%.4f)" % player.live_look().y)
+	Input.action_release("block")
+	_look_of(player, 0.0, 1.5)
+	check(absf(player.produce(unit, 2).look_pitch - 1.5) < 0.0001, "not aiming, the look goes on up to the 85 degrees of walking")
+	unit.ranged.is_aiming = false
+	_free([unit] as Array[Unit])
+	return true
+
+
+func test_a_ray_the_camera_stopped_giving_is_forgotten() -> bool:
+	var origin := _origin()
+	var unit := _archer(origin, ScriptedController.new())
+	var player := _player_with_camera(unit, 0.55, 0.1, 1.9, 0.0, 0.0)
+	_look_of(player, 0.2, -0.1)
+	var fresh := player.aimed_look(unit)
+	check(fresh != Vector2(0.2, -0.1), "a fresh ray converges the arrow on the reticle")
+	for i: int in 10:
+		await tree.process_frame
+	check_eq(player.aimed_look(unit), Vector2(0.2, -0.1), "ten frames later with no new ray, the raw look is used")
+	player.set_aim_ray(unit.ranged.eye_point(), Vector3.FORWARD, 7, 400.0)
+	check(player.aimed_look(unit) != Vector2(0.2, -0.1), "and a new ray is used again")
+	_free([unit] as Array[Unit])
+	return true

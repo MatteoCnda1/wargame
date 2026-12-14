@@ -308,7 +308,7 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		var shield_unit: Unit = null
 		var shield_fraction: float = best
 		for unit: Unit in near:
-			if not unit.solid.has_shield or unit.is_dead:
+			if not unit.solid.has_shield or unit.is_dead or not _near_unit(unit, from, to):
 				continue
 			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
 				continue
@@ -345,7 +345,8 @@ static func shield_hit_fraction(unit: Unit, from: Vector3, to: Vector3, margin: 
 	var normal: Vector3 = _frame[3]
 	var inverse := unit.global_transform.affine_inverse()
 	# The unit moved during the tick, the projectile's start is where it was at the end of the previous one: seen from the
-	# shield, the start is shifted back by that move (a bearer who advances faster than the thickness of the shield per tick
+	# shield, the start is shifted back by that move (`unit.velocity` is what `move_and_slide` left after sliding along walls,
+	# not the speed asked for: a man pushing against a wall does not shift his shield). (A bearer who advances faster than the thickness of the shield per tick
 	# does not slip past an arrow that was just in front of it).
 	var a: Vector3 = inverse * (from + unit.velocity * Unit.TICK_DELTA) - centre
 	var b: Vector3 = inverse * to - centre

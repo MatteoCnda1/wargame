@@ -613,7 +613,7 @@ func test_a_jump_interrupts_the_reload_and_the_winding_starts_again() -> bool:
 	return true
 
 
-func test_a_stagger_or_a_change_of_weapon_also_stops_the_reload() -> bool:
+func test_a_change_of_weapon_also_stops_the_reload() -> bool:
 	var script := ScriptedController.new().attack(2).attack(3)
 	var units := _duel(30.0, Unit.WeaponSlot.CROSSBOW, script)
 	var shooter := units[0]

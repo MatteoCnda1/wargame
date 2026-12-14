@@ -48,6 +48,10 @@ var _aim_direction: Vector3 = Vector3.FORWARD
 var _aim_mask: int = 7
 var _aim_distance: float = 400.0
 var _requested_weapon: int = -1
+## The rendered frame the last ray came in on.
+var _aim_ray_frame: int = -1
+## A ray older than this many rendered frames is ignored (the rig stopped giving one: a menu, a cut-scene, another view).
+@export var aim_ray_max_frames: int = 6
 
 
 func on_attached(unit: Unit) -> void:
@@ -88,6 +92,7 @@ func is_local_player() -> bool:
 ## The camera rig tells the line of the reticle every frame (presentation); `produce` reads it when the weapon is aimed.
 func set_aim_ray(origin: Vector3, direction: Vector3, mask: int, distance: float) -> void:
 	aim_ray_valid = direction.length_squared() > 0.0
+	_aim_ray_frame = Engine.get_process_frames()
 	_aim_origin = origin
 	_aim_direction = direction.normalized() if aim_ray_valid else Vector3.FORWARD
 	_aim_mask = mask
@@ -100,7 +105,7 @@ func set_aim_ray(origin: Vector3, direction: Vector3, mask: int, distance: float
 func aimed_look(unit: Unit) -> Vector2:
 	var raw := Vector2(_yaw, _pitch)
 	var data := unit.equipment.active_ranged()
-	if not aim_ray_valid or data == null or not unit.is_inside_tree():
+	if not aim_ray_valid or data == null or not unit.is_inside_tree() or Engine.get_process_frames() - _aim_ray_frame > aim_ray_max_frames:
 		return raw
 	var ranged := unit.ranged
 	var eye := ranged.eye_point()
@@ -304,6 +309,9 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		_attack_down = false
 	cmd.block = _block_trigger.down
 	if cmd.block and unit.ranged.is_aiming:
+		# While aiming the look stops where the weapon stops (the limits of the .tres), not at the 85 degrees of walking: the
+		# view and the arrow never disagree about how high it goes.
+		_pitch = UnitRanged.clamp_pitch(unit.equipment.active_ranged(), _pitch)
 		var aimed := aimed_look(unit)
 		cmd.look_yaw = aimed.x
 		cmd.look_pitch = aimed.y
