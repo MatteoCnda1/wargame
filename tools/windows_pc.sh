@@ -256,7 +256,8 @@ Set-Location '$REPO'
 & '$GODOT' --headless --path '$REPO' --script res://tests/run_tests.gd *> '$LOGS\tests.log'
 \$tests_code = \$LASTEXITCODE
 "tests: exit " + \$tests_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s"
-Select-String -Path '$LOGS\tests.log' -Pattern 'TOTAL:|FAIL|SCRIPT ERROR' | Select-Object -First 30 | ForEach-Object { \$_.Line }
+# Case-sensitive: "0 failed" on every suite line must not count as a failure line (the 30 lines ended before TOTAL).
+Select-String -CaseSensitive -Path '$LOGS\tests.log' -Pattern 'TOTAL:|FAIL|SCRIPT ERROR|, [1-9][0-9]* failed' | Select-Object -First 30 | ForEach-Object { \$_.Line }
 # This command's exit code is the suite's: powershell -EncodedCommand ends with 0 whatever Godot returned.
 if (\$import_code -ne 0) { exit 1 }
 exit \$tests_code
