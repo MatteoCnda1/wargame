@@ -239,6 +239,52 @@ func test_grazing_rays_find_the_hill_in_front() -> bool:
 	return true
 
 
+## The far jumps of the ray cast must never step over a ridge: rays from far away and from a few metres up, aimed at the steepest
+## places of the map, found by their triangles (the bound on the slope is what is tested here).
+func test_rays_at_steep_relief_from_afar() -> bool:
+	var worst := 0.0
+	var count := 0
+	var tried := 0
+	for i: int in 60:
+		var target := _steep_ground(0.45) # a triangle steeper than 63 degrees
+		if target == Vector3.ZERO:
+			continue
+		# Not under a rock: the colliders of the scenery sit on the ground and hide it from the physics engine's rays.
+		var down := _physics_ray_hit(target + Vector3.UP * 20.0, Vector3.DOWN)
+		if down.is_empty() or absf((down["position"] as Vector3).y - target.y) > 0.001:
+			continue
+		for distance: float in [25.0, 60.0, 140.0]:
+			for height: float in [2.0, 9.0]:
+				var angle := _rng.randf_range(-PI, PI)
+				var origin := target + Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
+				var ground := TerrainSurface.height_at(_terrain, origin.x, origin.z)
+				if is_nan(ground):
+					continue
+				origin.y = maxf(ground, target.y) + height
+				var ray := (target + Vector3.UP * 0.3 - origin).normalized()
+				tried += 1
+				var reference := _physics_ray_hit(origin, ray)
+				if reference.is_empty():
+					continue
+				var side := ray.cross(Vector3.UP).normalized() * 0.0005
+				var near_a := _physics_ray_hit(origin, (ray + side).normalized())
+				var near_b := _physics_ray_hit(origin, (ray - side).normalized())
+				if near_a.is_empty() or near_b.is_empty() or (near_a["position"] as Vector3).distance_to(reference["position"]) > 0.5 \
+						or (near_b["position"] as Vector3).distance_to(reference["position"]) > 0.5:
+					continue
+				var hit := TerrainSurface.raycast(_terrain, origin, ray, 2500.0, _settings.terrain_slope_limit, _settings.march_max_step)
+				if hit == null:
+					check(false, "a ray at a steep place from %.0f m finds the ground the physics ray finds" % distance)
+					continue
+				count += 1
+				var error := hit.point.distance_to(reference["position"] as Vector3)
+				worst = maxf(worst, error)
+	print("tactical steep relief rays: %d of %d well defined, worst %.2f mm" % [count, tried, worst * 1000.0])
+	check(count > 80, "rays at steep relief compared (%d of %d well defined)" % [count, tried])
+	check(worst < CLICK_TOLERANCE, "within %.0f cm of the physics surface (worst %.2f cm)" % [CLICK_TOLERANCE * 100.0, worst * 100.0])
+	return true
+
+
 func test_rays_that_hit_nothing() -> bool:
 	var spot := _random_ground()
 	var up := TerrainSurface.raycast(_terrain, spot + Vector3.UP * 10.0, Vector3(0.3, 0.2, 0.1), 2500.0)

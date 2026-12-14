@@ -357,6 +357,61 @@ func test_a_click_on_a_unit_designates_the_unit() -> bool:
 	return true
 
 
+func test_a_unit_behind_a_wall_cannot_be_designated() -> bool:
+	await _build()
+	view.enter()
+	await _until_active()
+	var chest := foe.global_position + Vector3(0.0, 0.9, 0.0)
+	var pixel := _pixel_of(chest)
+	await _frames(1, _hover_at(pixel))
+	check(view.hovered_unit == foe, "(control) in plain sight the foe is under the cursor")
+	# A wall of stone on the line of sight, close to the foe (far from the arm of the camera).
+	var eye := view.camera_rig.pose().origin
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(5.0, 5.0, 1.0)
+	shape.shape = box
+	wall.add_child(shape)
+	fx.root.add_child(wall)
+	wall.global_position = eye.lerp(chest, 0.85)
+	wall.look_at(eye)
+	await tree.physics_frame
+	await tree.physics_frame
+	await _frames(1, _hover_at(pixel))
+	check(view.hovered_unit != foe, "behind a wall it is not (no clicking through scenery)")
+	await _frames(1, _click_at(pixel))
+	check(view.command_log.is_empty() or view.command_log[-1].kind != TacticalCommand.Kind.DESIGNATE_UNIT, "a click there does not designate it")
+	wall.queue_free()
+	await tree.physics_frame
+	await tree.physics_frame
+	await _frames(1, _hover_at(pixel))
+	check(view.hovered_unit == foe, "once the wall is gone it is back")
+	await _drop()
+	return true
+
+
+func test_zoom_goes_to_the_cursor() -> bool:
+	await _build()
+	view.enter()
+	await _until_active()
+	view.camera_rig.place(Vector3(0.0, 0.0, -6.0), 0.0, deg_to_rad(50.0), 40.0)
+	var pixel := Vector2(WINDOW.x * 0.78, WINDOW.y * 0.3)
+	await _frames(3, _hover_at(pixel))
+	var before := view.last_pick.point
+	check(view.last_pick.has_point, "there is ground under the cursor")
+	var zoom := _hover_at(pixel)
+	zoom.zoom_steps = 4.0
+	await _frames(1, zoom)
+	await _frames(60, _hover_at(pixel))
+	var after := view.last_pick.point
+	check(view.camera_rig.distance < 30.0, "the view came closer (%.1f m)" % view.camera_rig.distance)
+	check(before.distance_to(after) < 0.1, "the point under the cursor stays under it (%.3f m)" % before.distance_to(after))
+	await _drop()
+	return true
+
+
 # --- Markers -----------------------------------------------------------------------------------------------------------------
 
 func test_every_living_unit_has_a_marker_in_the_colour_of_its_army() -> bool:
