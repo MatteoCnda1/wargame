@@ -7,6 +7,8 @@
 
 Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une cinquantaine de soldats et tu te bats en personne au milieu d'eux, à la 1re ou à la 3e personne. Plusieurs armées s'affrontent jusqu'à ce qu'il n'en reste qu'une. Le public regarde : les beaux combats rapportent des largages de sponsors, parfois piégés.
 
+**Ambition : un jeu AAA, avec le maximum de réalisme** (décision du 14/12/2026). Gestes, combat, physique et images suivent la réalité et les techniques historiques (tir à l'arc de guerre, escrime, port de l'armure). Les compromis ne viennent que de la performance mesurée ou de la lisibilité, et ils sont écrits. Cela remplace la consigne du 13/12/2026 (« pas trop réaliste, ce n'est pas grave » pour les armes).
+
 **Les trois piliers** (toute fonctionnalité doit servir au moins l'un d'eux) :
 
 1. **Être dans la mêlée.** Un combat à la 1re ou à la 3e personne, lisible, lourd et brutal.
