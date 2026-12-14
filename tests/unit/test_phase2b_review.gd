@@ -195,7 +195,7 @@ func test_a_wall_in_front_of_the_muzzle_stops_the_arrow_there() -> bool:
 	shape.shape = box
 	wall.add_child(shape)
 	fx.root.add_child(wall)
-	wall.global_position = origin + Vector3(0.0, 2.5, -0.65) # 0.2 m in front of the muzzle
+	wall.global_position = origin + Vector3(0.0, 2.5, -0.3) # between the eye (faces at z -0.2 and -0.4) and the muzzle (z -0.45): the shaft would start beyond it
 	await tree.physics_frame
 	await tree.physics_frame
 	var hits: Array = [0]
@@ -207,7 +207,7 @@ func test_a_wall_in_front_of_the_muzzle_stops_the_arrow_there() -> bool:
 	if not ProjectileSystem.stuck.is_empty():
 		var item: ProjectileSystem.Stuck = ProjectileSystem.stuck[0]
 		check_eq(item.host_kind, ProjectileSystem.HostKind.WORLD, "in the wall")
-		check(item.position.z > origin.z - 1.2, "just in front of the archer, not beyond the wall (z %.2f)" % (item.position.z - origin.z))
+		check(item.position.z > origin.z - 0.45, "stopped at the face of the wall, not beyond it (z %.2f)" % (item.position.z - origin.z))
 	wall.free()
 	_free(units)
 	return true
