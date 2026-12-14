@@ -362,8 +362,8 @@ func test_a_blow_between_units_of_one_army_is_flagged_friendly() -> bool:
 	var hostile := enemy.combat.receive_hit(attacker, TORSO, enemy.global_position, Vector3.BACK, LIGHT, 0, attacker.equipment.weapon)
 	check(friendly.friendly, "same army: friendly")
 	check(not hostile.friendly, "another army: not friendly")
-	check_eq(friendly.to_array()[-1], true, "the flag travels in the flat form")
-	check_eq(hostile.to_array()[-1], false, "in both cases")
+	check_eq(friendly.to_array()[11], true, "the flag travels in the flat form")
+	check_eq(hostile.to_array()[11], false, "in both cases")
 	var anonymous := enemy.combat.receive_hit(null, TORSO, enemy.global_position, Vector3.BACK, LIGHT, 0, attacker.equipment.weapon)
 	check(anonymous == null or not anonymous.friendly, "a blow with no attacker is never friendly")
 	for unit: Unit in [attacker, ally, enemy]:
