@@ -606,14 +606,17 @@ func _follow_fist() -> void:
 
 func _setup_aim_all() -> void:
 	var script := ScriptedController.new()
-	var pitches: Array[float] = [0.0, 0.7, 1.15, -0.5, -0.95, 0.0]
+	# From -57 to +75 degrees: the aim button (block) is HELD all along, so the camera is the over-the-shoulder aim one.
+	var pitches: Array[float] = [0.0, 0.7, 1.3, -0.5, -1.0, 0.0]
 	var yaws: Array[float] = [0.0, 0.0, -0.5, 0.6, 0.0, 0.0]
 	var t := 20
+	script.block(t, true)
 	script.attack(t, 5000)
 	for i: int in pitches.size():
 		script.look(t, yaws[i], pitches[i])
 		t += 150
 	script.attack(t + 100, 1)
+	script.block(t + 100, false)
 	_player = _archer(SPAWN, 0.0, 1, 0, script, Unit.WeaponSlot.BOW, 2000.0)
 	_player.ranged.set_nocked(true)
 	_make_rig(_player, false)
@@ -621,4 +624,4 @@ func _setup_aim_all() -> void:
 
 
 func _follow_aim_all() -> void:
-	caption("pitch %d deg   yaw %d deg" % [roundi(rad_to_deg(_player.look_pitch)), roundi(rad_to_deg(_player.look_yaw))])
+	caption("%s   pitch %d deg   yaw %d deg" % ["AIMING" if _player.ranged.is_aiming else "not aiming", roundi(rad_to_deg(_player.look_pitch)), roundi(rad_to_deg(_player.look_yaw))])
