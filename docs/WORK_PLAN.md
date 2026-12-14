@@ -43,9 +43,9 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (5) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `favor` (jeu)
+**En cours ou en relecture** (3) : `archer-stance` (sim, visuel), `tactical-view` (ui, visuel), `favor` (jeu)
 
-**Prêts à démarrer, zone libre** (8), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (11), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -57,8 +57,11 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
+| `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
+| `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
+| `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (12) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `menus` (ui, 6), `vfx` (visuel, 4), `armor-damage` (sim, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
+**Prêts, mais leur zone est occupée** (10) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `menus` (ui, 6), `vfx` (visuel, 4), `armor-damage` (sim, 2), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -79,7 +82,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | à faire |
-| `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) ; démarré le 14/12/2026 en parallèle de `archer-stance` à la demande du développeur (seules les fonctions visées sont touchées dans `unit_visual.gd` et `stamina.gd`) | 3 | `ranged` | sim, visuel | S | en cours |
+| `on2-costs` | Coûts en O(n²) : `_threat_near` (grille des attaquants, −1,3 ms par tick à 150), `stamina_changed` (une fois par pas) (3.3) ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | `ranged` | sim, visuel | S | fait |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
 | `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests (fusionné le 14/12/2026 dans `a7434d9` : géométrie de la perception de duel, identique au bit près) | 3 | — | outils | S | fait |
 | `cpp-win-parity` | Écart C++ / GDScript sous Windows (17 cas sur 67 605 au dernier bit, vu sur n4 le 14/12/2026) : cause (`atan2` de l'UCRT ≠ celui du moteur, 93 sur 100 000), corrigé en appelant celui du moteur (`EngineMath`, 0 écart, +21 ns sous Windows) ; règle de calcul pour `sim-cpp` dans TECH §2.1, gardée par le lint et par le contrôle des imports des bibliothèques (`check_native_imports.sh`) ; `windows_pc.sh` rend le code de ce qu'il lance | 3 | `cpp-setup` | outils | S | fait |
@@ -92,7 +95,8 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `full-tres` | Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | 3 | `ranged` | outils | S | à faire |
 | `physics-interp` | Interpolation de physique (3.8) | 3 | `ranged` | visuel | S | à faire |
 | `n4-test-slots` | Suites de tests complètes lancées sur n4 (24 fils, 64 Go) en plusieurs exemplaires à la fois, une copie du dépôt par emplacement, en priorité basse pour ne pas gêner le développeur (demandé le 14/12/2026 : cinq agents se partagent les 14 Go du portable ; fusionné le 14/12/2026, `tools/run_suite.sh`) | 3 | — | outils | S | fait |
-| `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | en cours |
+| `flaky-ragdoll-test` | Test fragile des pantins (3.9) : cause trouvée (temps de pose selon le tick global du coup), test corrigé ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | — | outils | S | fait |
+| `ragdoll-settle` | Chute des pantins réaliste : certains corps restent 2 à 3 s en équilibre sur un genou avant de basculer (vu à la relecture du 14/12/2026) ; mesurer la distribution des temps de pose et des poses finales, régler articulations, amortissements et poussée de mort | 5 | — | visuel | S | à faire |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
 | `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick ; démarré le 14/12/2026 en parallèle à la demande du développeur (ne touche pas aux fichiers de `archer-stance`) | 3 | — | ui, visuel | M | en cours |
