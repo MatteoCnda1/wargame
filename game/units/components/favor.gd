@@ -385,7 +385,7 @@ func _context_bonuses(victim: Unit, tick: int) -> void:
 	for other: Unit in UnitContacts.units():
 		if other == unit or other == victim or not is_instance_valid(other) or other.is_dead:
 			continue
-		if position.distance_squared_to(other.global_position) > radius_squared:
+		if position.distance_squared_to(other.seen().position) > radius_squared:
 			continue
 		if other.army_id == unit.army_id:
 			allies += 1
@@ -535,10 +535,14 @@ func _opponent_unit() -> Unit:
 	if _opponent != null and is_instance_valid(_opponent) and _opponent.unit_id == _opponent_id:
 		return _opponent
 	_opponent = null
+	if _opponent_id < 0:
+		return null
 	for other: Unit in UnitContacts.units():
 		if is_instance_valid(other) and other.unit_id == _opponent_id:
 			_opponent = other
 			break
+	if _opponent == null:
+		_opponent_id = -1 # freed: do not look for it again at every sample
 	return _opponent
 
 
@@ -548,7 +552,7 @@ func _enemy_within(radius: float) -> bool:
 	for other: Unit in UnitContacts.units():
 		if other == unit or not is_instance_valid(other) or other.is_dead or other.army_id == unit.army_id:
 			continue
-		if position.distance_squared_to(other.global_position) <= radius_squared:
+		if position.distance_squared_to(other.seen().position) <= radius_squared:
 			return true
 	return false
 

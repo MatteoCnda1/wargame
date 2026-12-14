@@ -316,3 +316,9 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Moral et déroute | V2, désactivable (avancé en phase 5b le 13/12/2026, en version simple) | Jamais (les soldats se battent jusqu'à la mort) |
 | Livraison des sponsors | Coffre lancé par les Maîtres du jeu (trébuchet) en Hunger Games, chariot ou écuyer en bataille | Le coffre apparaît simplement avec une bannière |
 | Composition des armées | Modèles prêts à l'emploi | Budget de points libre |
+| Faveur : paliers | Gain unique par partie : un palier atteint ne se perd pas et ne se redéclenche pas (décision du 15/12/2026) | Monnaie à dépenser, palier réarmé après une chute |
+| Faveur : portée | La Faveur appartient au soldat (pas au joueur) | Faveur du joueur qui suit d'un soldat à l'autre |
+| Faveur : coup sur un allié | −5 conservé ; déshonneur +1 en plus du −25 d'une mort alliée, dans tous les cas, flèches comprises | Pas de déshonneur, ou pénalité réduite |
+| Faveur : « gagner un combat » | Tuer. Un système d'**assistance** viendra plus tard (suite à prévoir, non codé) | Récompenser aussi la mise en fuite |
+| Faveur : plafonds, crédit posthume, flèches | Comme codé : fenêtres de 60 s, flèche tardive d'un mort non payée, flèches hors engagement, fuite et combat long | — |
+| Faveur : seuils | Les seuils dépendent du **nombre de combattants** et du **mode de jeu** ; à régler par mode et par effectif (voir TECH §5.7) | Une seule échelle pour tous les modes |
