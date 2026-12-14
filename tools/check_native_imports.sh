@@ -4,11 +4,12 @@
 # doors (std::, godot::Math::, trigonometric methods of godot-cpp's Vector3, Basis, Quaternion...), the lint
 # cannot know them all; the binary cannot hide: whatever it imports from the C math library is listed here.
 #   tools/check_native_imports.sh [library ...]      default: the four committed libraries
-# Allowed imports: floor (exact) and log10 (pulled in by godot-cpp's number formatting, not by our code).
+# Allowed imports: the exact functions (see `allowed`) and log10 (pulled in by godot-cpp's number formatting, not by our code).
 # Anything else (sinf, cosf, atan2f, pow, ...) fails with code 1. Needs llvm-objdump (llvm-mingw) for DLLs, nm for .so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-allowed=" floor log10 "
+# Exact by IEEE 754 or by definition (sqrt, floor, ceil, trunc, round, fmod, fabs and their float forms), plus log10.
+allowed=" floor floorf ceil ceilf trunc truncf round roundf fmod fmodf sqrt sqrtf fabs fabsf log10 "
 mingw_prefix="${MINGW_PREFIX:-$HOME/.local/opt/llvm-mingw}"
 
 libs=("$@")

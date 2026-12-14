@@ -10,9 +10,13 @@
 // that do not agree on the last bit of atan2.
 //
 // Never call std::sin / cos / tan / asin / acos / atan / atan2 / pow / exp / log (or their `f`
-// variants, or the C versions) from the simulation: tools/lint_native.sh refuses them. To add one,
-// wrap the matching godot::UtilityFunctions function here, and add a bit-for-bit test of the port
-// that uses it (tests/unit/test_cpp_*.gd).
+// variants, or the C versions), nor godot::Math::* or the trigonometric methods of godot-cpp's types
+// (Vector2::rotated, Vector3::angle_to, Basis(axis, angle), Quaternion::slerp...: they are compiled
+// into this library and call its own C runtime): tools/lint_native.sh refuses the obvious ones and
+// tools/check_native_imports.sh refuses a library that imports any other C math function. To add one,
+// wrap the matching engine function here (godot::UtilityFunctions, or a builtin method through
+// variant_get_ptr_builtin_method), when a port needs it, with a bit-for-bit test of that port
+// (tests/unit/test_cpp_*.gd) run on Windows too.
 namespace wargame {
 
 struct EngineMath {

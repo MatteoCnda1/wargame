@@ -23,14 +23,19 @@ a port is correct when the whole suite and `tools/determinism_trace.gd` give the
   build is baseline x86-64 (no FMA/AVX instruction may appear). Do not add `-march=native`, `-mfma`, `-Ofast`.
   `SimInfo.describe()` reports `fast_math` / `fma_or_avx`; `tests/unit/test_cpp_duel_geometry.gd` asserts them.
 - **Math library.** Transcendental functions (`atan2`, `sin`, `cos`, `tan`, `asin`, `acos`, `pow`, `exp`, `log`...) are
-  **never** called from the C library (`std::`, `::`, `f` variants): the DLL's UCRT and the engine's MinGW-w64 libm differ by one ulp
-  (measured: 93 `atan2` in 100 000, lot `cpp-win-parity`) and neither is correctly rounded. Go through `wargame::EngineMath`
-  (`native/src/engine_math.h`), which calls the engine's own utility function, the one GDScript runs: same bits as GDScript on every
-  platform. Pure code is a `template <typename Math>`. To add a function: one line in `EngineMath` and a bit-for-bit test.
-  `tools/lint_native.sh` rejects direct libm calls. Exact operations (`+ - * /`, `sqrt`, `floor`, `fabs`) stay plain C++.
-  Linux and Windows still do not match each other (their engines differ): docs/TECH.md 2.1 "Règle de calcul" and 2.7.
-  Godot's own helpers (`wrapf`, `is_equal_approx`) are copied in `duel_geometry_math.h` and checked against GDScript in the tests;
-  copy and test, never "recall".
+  **never** called from the C library (`std::`, `::`, `__builtin_`, `f` variants) **nor from godot-cpp**: `godot::Math::*`
+  (except the exact ones) and the trigonometric methods of its types (`Vector2::angle/from_angle/rotated`, `Vector3::angle_to`,
+  `Basis(axis, angle)`, `get_euler`, `Quaternion::slerp`...) are compiled into our library and import `sinf/cosf/atan2f` from the DLL's
+  UCRT, which differs from the engine's MinGW-w64 libm by one ulp (measured: 93 `atan2` in 100 000, lot `cpp-win-parity`).
+  Go through `wargame::EngineMath` (`native/src/engine_math.h`), which calls the engine's own function, the one GDScript runs. Pure
+  code is a `template <typename MathFns>`. A missing function, or a `float` version like the engine's `Vector3` methods, is added there
+  through the engine's function (utility function pointer, or `variant_get_ptr_builtin_method` for builtin-type methods), with a
+  bit-for-bit parity test, when a port needs it; never reimplemented. Exact operations (`+ - * /`, `sqrt`, `floor`, `ceil`, `trunc`,
+  `round`, `fmod`, `fabs`) stay plain C++; `std::lerp/fmin/fmax` are not Godot's formulas: forbidden.
+  Guards: `tools/lint_native.sh` (text search) and, the real one, `tools/check_native_imports.sh` (run after every build and by the lint):
+  allow-list of the math functions each library imports. Linux and Windows still do not match each other (their engines differ):
+  docs/TECH.md 2.1 "Règle de calcul" and 2.7. Godot's own helpers (`wrapf`, `is_equal_approx`) are copied in
+  `duel_geometry_math.h` and checked against GDScript in the tests; copy and test, never "recall".
 - **Fixed iteration order.** Iterate arrays by index, ids in ascending order. Never let the order of an
   `unordered_map/set`, a pointer value or a hash decide a result. Merging results of several threads: sort by id first.
 - **Random numbers only from a seeded generator** passed in or owned by the simulation (`RandomNumberGenerator` with
@@ -107,4 +112,5 @@ Windows is cross-compiled from Linux with llvm-mingw (`use_mingw=yes use_llvm=ye
 11. Tests added or kept: the GDScript suites still pass unchanged; new native behaviour has a GDScript test.
 12. A build from a **fresh clone** works at the first attempt (`git clone`, `git submodule update --init`, `tools/build_native.sh linux debug`): SCons must see the generated godot-cpp headers as dependencies (keep godot-cpp in `CPPPATH` next to `-isystem`).
 13. Float functions: `std::sin(float)` calls `sinf`, while GDScript always computes `sin` in double. Port `sqrt` on the type GDScript really uses (usually `double`), never the overload picked by the argument type; `Vector3::length()` and other Vector methods are the float ones. Transcendental functions come from `EngineMath` only (checklist 14).
-14. No libm call (`std::sin/cos/atan2/pow/exp/log`...) in `native/src`: `tools/lint_native.sh` clean; every new `EngineMath` function has a bit-for-bit test that was run **on Windows too** (`WINDOWS_PC=n4 tools/windows_pc.sh tests`, which now exits with the suite's code).
+14. No libm / `godot::Math` / godot-cpp trigonometric call in `native/src`: `tools/lint_native.sh` clean **and** `tools/check_native_imports.sh` ok on the four libraries (their math imports are only the allow-list); every new `EngineMath` function has a bit-for-bit test that was run **on Windows too** (`WINDOWS_PC=n4 tools/windows_pc.sh tests`, which exits with the suite's code).
+15. Windows DLLs are byte-reproducible (`-Wl,--no-insert-timestamp`): two builds of the same sources give the same SHA-256.

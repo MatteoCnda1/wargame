@@ -61,7 +61,10 @@ BENCH_ARGS="${WIN_BENCH_ARGS:-}"
 ps_quote_args() {  # each argument single-quoted for a PowerShell command line
 	local a out=""
 	for a in "$@"; do
-		out+=" '${a//\'/\'\'}'"
+		# PowerShell also reads U+2018 to U+201B as single quotes: double them too.
+		a=${a//\'/\'\'}
+		a=${a//‘/‘‘}; a=${a//’/’’}; a=${a//‚/‚‚}; a=${a//‛/‛‛}
+		out+=" '$a'"
 	done
 	printf '%s' "$out"
 }
@@ -206,6 +209,8 @@ $fetch_bundle
 \$env:GIT_LFS_SKIP_SMUDGE = '1'
 git checkout -q -f --detach '$sha'
 Remove-Item Env:GIT_LFS_SKIP_SMUDGE
+\$head = (git rev-parse HEAD)
+if (\$head -ne '$sha') { "sync failed: the PC is at " + \$head + ", not at $sha (fetch or checkout failed)"; exit 1 }
 cmd /c "git lfs pull >nul 2>&1"
 "synced: " + (git log --oneline -1)
 "lfs missing: " + (git lfs ls-files | Where-Object { \$_ -match ' - ' } | Measure-Object).Count
@@ -252,6 +257,8 @@ New-Item -ItemType Directory -Force -Path '$LOGS' | Out-Null
 Set-Location '$REPO'
 "commit: " + (git log --oneline -1)
 \$t0 = Get-Date
+if (-not (Test-Path '$GODOT')) { "tests: Godot not found: $GODOT"; exit 1 }
+Remove-Item '$LOGS\tests.log' -ErrorAction SilentlyContinue
 & '$GODOT' --headless --path '$REPO' --import *> '$LOGS\import.log'
 \$import_code = \$LASTEXITCODE
 "import: exit " + \$import_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s, errors: " + (Select-String -Path '$LOGS\import.log' -Pattern '^ERROR|SCRIPT ERROR' | Measure-Object).Count
@@ -262,8 +269,11 @@ Set-Location '$REPO'
 # Case-sensitive: "0 failed" on every suite line must not count as a failure line (the 30 lines ended before TOTAL).
 Select-String -CaseSensitive -Path '$LOGS\tests.log' -Pattern 'TOTAL:|FAIL|SCRIPT ERROR|, [1-9][0-9]* failed' | Select-Object -First 30 | ForEach-Object { \$_.Line }
 # This command's exit code is the suite's: powershell -EncodedCommand ends with 0 whatever Godot returned.
-if (\$import_code -ne 0) { exit 1 }
-exit \$tests_code
+# exit N is cut to its low byte by ssh: only 0 and 1 are used. A run that left no TOTAL line (Godot did not start, or died) fails too.
+if (\$import_code -ne 0) { "tests: import failed"; exit 1 }
+if (-not (Select-String -CaseSensitive -Path '$LOGS\tests.log' -Pattern '^TOTAL:' -Quiet)) { "tests: no TOTAL line in tests.log (the suite did not finish)"; exit 1 }
+if (\$tests_code -ne 0) { exit 1 }
+exit 0
 EOF
 }
 
@@ -294,9 +304,9 @@ EOF
 \$lines = @('@echo off', 'set rc=0')
 foreach (\$p in '$list'.Split(' ')) {
   \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics ' + \$p + ' $BENCH_ARGS > $LOGS\bench_' + \$p + '.log 2>&1'
-  \$lines += 'if errorlevel 1 set rc=1'
+  \$lines += 'if not %errorlevel%==0 set rc=1'
 }
-\$lines += 'echo %rc%> $LOGS\bench_done.txt'
+\$lines += '>$LOGS\bench_done.txt echo %rc%'
 Set-Content -Path '$LOGS\bench.cmd' -Value \$lines -Encoding ascii
 Remove-Item '$LOGS\bench_done.txt' -ErrorAction SilentlyContinue
 schtasks /Create /TN WargameBench /TR '$LOGS\bench.cmd' /SC ONCE /ST 23:59 /IT /F | Out-Null
