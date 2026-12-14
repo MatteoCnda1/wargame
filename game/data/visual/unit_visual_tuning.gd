@@ -131,6 +131,16 @@ extends Resource
 ## First person: the Head bone is scaled down to this (the arms and the weapon stay).
 @export var first_person_head_scale: float = 0.001
 
+@export_group("Slung shield while aiming")
+## Third person, aiming a bow or a crossbow over the shoulder: the shield slung on the back of the unit the camera
+## follows would hide the lower left quarter of the screen. It is drawn dithered (hashed alpha, no blending: no sorting
+## problem, a see-through shadow) with this opacity, 1 = opaque. It only concerns the unit of the camera; the other units, the
+## shield on the forearm and the first person are not touched. Here and not in UnitCameraSettings: it is how a shield is
+## drawn (UnitVisual), the camera only says that the view is aiming. Presentation only: the shield still stops arrows.
+@export_range(0.0, 1.0, 0.01) var aimed_slung_shield_opacity: float = 0.35
+## Seconds the shield takes to go from opaque to `aimed_slung_shield_opacity` when the aim starts, and back when it ends (0 = at once).
+@export_range(0.0, 1.0, 0.01) var slung_shield_fade_seconds: float = 0.15
+
 @export_group("Proximity fade")
 ## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens
 ## never ends up inside a body (ProximityFade). A `max` of 0 switches the fade off.

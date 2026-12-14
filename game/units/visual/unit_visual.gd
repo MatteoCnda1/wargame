@@ -123,6 +123,9 @@ var _twist_value: float = 0.0
 var _lean: Vector2 = Vector2.ZERO
 var _first_person: bool = false
 var _aim_view: bool = false
+## Opacity the slung shield is drawn with now (1 = opaque; DitherFade) and the copies of the materials made for it.
+var _slung_opacity: float = 1.0
+var _dither_variants: Dictionary = {}
 ## Shield and sword materials of the player drawn over the world: [material shown, draw order] -> its overdrawn copy.
 var _overdraw_cache: Dictionary = {}
 var _head_stale: bool = true
@@ -213,7 +216,7 @@ func _ready() -> void:
 	_apply_proximity_fade()
 	_zones = HumanoidHitZones.new()
 	set_physics_process(true)
-	set_process(false) # only while a blade is stopped or thrown back (_process)
+	set_process(false) # only while a blade is stopped or thrown back, or the slung shield fades (_process)
 
 
 func _exit_tree() -> void:
@@ -433,12 +436,14 @@ func set_first_person(enabled: bool) -> void:
 
 
 ## Third person, aiming a bow or a crossbow: the camera sits on the line of the arrow, right behind the head, which is
-## scaled away like in first person so that it does not hide the target.
+## scaled away like in first person so that it does not hide the target, and the shield slung on the back becomes see-through
+## (see `_slung_opacity_target`). Only the unit the camera follows is ever called with `true`.
 func set_aim_view(enabled: bool) -> void:
 	if enabled == _aim_view:
 		return
 	_aim_view = enabled
 	_apply_head_scale()
+	_retarget_slung_fade()
 
 
 ## The camera must never end up inside a body: the body and the gear dissolve below a distance from the
@@ -456,6 +461,44 @@ func _apply_proximity_fade() -> void:
 	ProximityFade.apply(_shield_socket, gear.x, gear.y)
 	if _first_person and tuning.own_shield_overdraw:
 		_overdraw_own_gear()
+	# The fade above put the shared materials back on the shield: the opacity of the aim goes on top again.
+	if _slung_opacity < 1.0:
+		_apply_slung_opacity()
+
+
+## The opacity the slung shield goes towards: the tuned opacity while the view aims over the shoulder and the shield is on the
+## back, 1 otherwise (the shield on the forearm and the first person never change: `_aim_view` is third person only).
+func _slung_opacity_target() -> float:
+	return tuning.aimed_slung_shield_opacity if (_aim_view and _shield_slung) else 1.0
+
+
+## The view starts or stops aiming, or the shield changes place: the opacity goes towards its new target in `_process`
+## (at once when the tuned time is 0).
+func _retarget_slung_fade() -> void:
+	if _shield_node == null or is_equal_approx(_slung_opacity, _slung_opacity_target()):
+		return
+	if tuning.slung_shield_fade_seconds <= 0.0:
+		_slung_opacity = _slung_opacity_target()
+		_apply_slung_opacity()
+	else:
+		set_process(true)
+
+
+## One step of the fade of the slung shield, `delta` seconds long. Returns true while it is not at its target.
+func _step_slung_fade(delta: float) -> bool:
+	var target: float = _slung_opacity_target()
+	if is_equal_approx(_slung_opacity, target):
+		return false
+	var full_swing: float = 1.0 - clampf(tuning.aimed_slung_shield_opacity, 0.0, 1.0)
+	var speed: float = full_swing / maxf(tuning.slung_shield_fade_seconds, 0.001)
+	_slung_opacity = move_toward(_slung_opacity, target, maxf(speed, 0.001) * delta)
+	_apply_slung_opacity()
+	return not is_equal_approx(_slung_opacity, target)
+
+
+func _apply_slung_opacity() -> void:
+	if _shield_node != null:
+		DitherFade.apply(_shield_node, _slung_opacity, _dither_variants)
 
 
 ## The shield and the sword of the player drawn over the world (no depth test, late in the draw order),
@@ -1400,6 +1443,7 @@ func _set_shield_slung(on: bool) -> void:
 	if on == _shield_slung:
 		return
 	_shield_slung = on
+	_retarget_slung_fade()
 	if not on:
 		_socket_bones[&"shield_l"] = _shield_arm_entry
 		return
@@ -1494,10 +1538,12 @@ func _push_bones(chain: Array, axis: Vector3, angle: float) -> void:
 
 ## The blade that landed stops at the surface it met and is let go; the blade that was parried is
 ## thrown back. Cosmetic and after the simulation: the simulation reads the blade at the end of the
-## tick (advance_pose), and the next tick puts the socket back on its bone.
-func _process(_delta: float) -> void:
+## tick (advance_pose), and the next tick puts the socket back on its bone. The same process steps the fade of
+## the slung shield (`_step_slung_fade`) and stays on while either has work to do.
+func _process(delta: float) -> void:
+	var fading: bool = _step_slung_fade(delta)
 	if _blade_reaction == null:
-		set_process(false)
+		set_process(fading)
 		return
 	_weapon_socket.transform = _weapon_base
 	var age: float = float(_tick - _blade_start) / 60.0
@@ -1506,7 +1552,7 @@ func _process(_delta: float) -> void:
 	var end: float = maxf(reaction.blade_stop_seconds + release, reaction.rebound_seconds)
 	if age >= end or _blade_dir == Vector3.ZERO or _dead:
 		_blade_reaction = null
-		set_process(false)
+		set_process(fading)
 		return
 	var offset := Vector3.ZERO
 	if age < reaction.blade_stop_seconds + release:
