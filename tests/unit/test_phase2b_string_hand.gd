@@ -4,7 +4,7 @@ extends TestSuite
 ## put on the string, the string hooked by the index, the middle finger and the ring finger from the tension to the loose (the index above
 ## the arrow, the middle finger under it, their tips at the string), the hand open after the loose, the fingers clear of the head.
 
-## The most the hand bone may be off the line of the forearm (degrees).
+## The most the hand bone may be off the line of the forearm (degrees), at every tick of the shot.
 const WRIST_LIMIT := 5.0
 ## The fingertips that hook the string are this near it (m), the arrow between them; aiming steeply up (the forearm far from the line of the
 ## arrow, the bent string) the best the arm allows: a little wider.
@@ -188,6 +188,54 @@ func test_the_hand_opens_when_the_string_is_let_go_and_is_not_a_fist_at_rest() -
 		check(float(open_reach[0]) >= 0.215, "%+.0f degrees: after the loose the fingers are open (index tip %.1f cm from the wrist)" % [pitch, float(open_reach[0]) * 100.0])
 		check(float(hooked_reach[0]) <= 0.15, "%+.0f degrees: and hooked while the string is held (%.1f cm)" % [pitch, float(hooked_reach[0]) * 100.0])
 		check(float(rest_reach[0]) >= 0.17 and float(rest_reach[0]) <= 0.215, "%+.0f degrees: at rest the hand is loose, not a fist, not stretched (%.1f cm)" % [pitch, float(rest_reach[0]) * 100.0])
+	return true
+
+
+## The hand turns smoothly: between two ticks it turns by this many degrees at most (`RangedView.HAND_TURN_PER_TICK`: it follows the forearm, which the elbow swings by 60 degrees and more in a tick as the string goes; a flip is 90 or more).
+const TURN_LIMIT := 31.0
+
+
+func test_the_hand_never_flips_between_two_ticks() -> bool:
+	var table: Array[String] = []
+	for pitch: float in PITCHES:
+		var worst: Array = [0.0, ""]
+		var before: Array[Basis] = []
+		var sample := func(archer: Unit, _view: RangedView, skeleton: Skeleton3D, _tick: int) -> void:
+			var now := _hand(skeleton).basis
+			if not before.is_empty():
+				var angle := rad_to_deg(Quaternion(before[0]).angle_to(Quaternion(now)))
+				if angle > float(worst[0]):
+					worst[0] = angle
+					worst[1] = "%s %d%% (%d ticks since the loose)" % [UnitRanged.State.keys()[archer.ranged.state], roundi(archer.ranged.tension * 100.0), mini(archer.ranged.ticks_since_loose, 999)]
+				before[0] = now
+			else:
+				before.append(now)
+		_play(pitch, false, sample, 450)
+		check(float(worst[0]) <= TURN_LIMIT, "%+.0f degrees: the hand turns by %.0f degrees at most between two ticks (%.1f, %s)" % [pitch, TURN_LIMIT, worst[0], worst[1]])
+		table.append("%+.0f: %.1f" % [pitch, worst[0]])
+	print("  HAND turn per tick (degrees, worst): ", " | ".join(table))
+	return true
+
+
+## Once the arm hangs again the hand hangs with it: the fingers down, the palm to the thigh, the thumb to the front (the hand rolled back from
+## the roll of the string, where the palm faces the face).
+func test_the_hand_hangs_with_the_palm_to_the_thigh_at_rest() -> bool:
+	for pitch: float in [0.0, 40.0]:
+		var worst: Array = [1.0, 1.0, 1.0] # the least: palm to the thigh, thumb side to the front, fingers down
+		var counted: Array[int] = [0]
+		var sample := func(archer: Unit, _view: RangedView, skeleton: Skeleton3D, _tick: int) -> void:
+			var ranged := archer.ranged
+			if ranged.state != UnitRanged.State.READY or ranged.ticks_since_loose < 100:
+				return
+			var hand := _hand(skeleton)
+			var body := archer.global_transform.basis
+			counted[0] += 1
+			worst[0] = minf(float(worst[0]), hand.basis.z.dot(body * Vector3.LEFT))
+			worst[1] = minf(float(worst[1]), hand.basis.x.dot(body * Vector3.FORWARD))
+			worst[2] = minf(float(worst[2]), hand.basis.y.dot(Vector3.DOWN))
+		_play(pitch, false, sample, 450)
+		check(counted[0] > 20, "%+.0f degrees: the hand at rest was sampled (%d ticks)" % [pitch, counted[0]])
+		check(float(worst[0]) >= 0.5 and float(worst[1]) >= 0.5 and float(worst[2]) >= 0.5, "%+.0f degrees: at rest the palm is to the thigh (%.2f), the thumb side to the front (%.2f), the fingers down (%.2f)" % [pitch, worst[0], worst[1], worst[2]])
 	return true
 
 

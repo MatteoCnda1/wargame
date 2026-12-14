@@ -45,6 +45,8 @@ const MIN_DRAW_LENGTH := 0.3
 ## `grip`) and put where the point of the hand that holds (the nock between the fingertips, the string in the hook) meets the arrow or the string.
 ## The fingers close on the arrow from this share of the nocking: the hand is at the bag at 0.3.
 const PINCH_FROM_PROGRESS := 0.2
+## The most the hand turns in a tick (degrees): the elbow can swing the forearm much faster in the first ticks after the loose (60 degrees and more).
+const HAND_TURN_PER_TICK := 30.0
 ## The time the hand takes to roll from the string to the arm hanging, and back (s).
 const REST_ROLL_SECONDS := 0.2
 enum FingerPose { RELAXED, PINCH, HOOK, OPEN }
@@ -70,6 +72,8 @@ const RAISE_FROM_TENSION := 0.3
 ## The hand that has let go of the string goes back and out this far (frame of the bow) in the first ticks of the loose.
 const LOOSE_RECOIL := Vector3(0.12, -0.02, 0.1)
 const LOOSE_RECOIL_TICKS := 8
+## ... then the elbow goes from that bend to the one of the arm hanging in this many ticks.
+const HINT_RETURN_TICKS := 30
 ## Where the hand lifts the arrow to before laying it on the rest, relative to the nock point (bow frame).
 const NOCK_LIFT := Vector3(0.06, 0.14, 0.12)
 const CROSSBOW_ANCHOR := Vector3(0.08, -0.27, -0.32)
@@ -105,6 +109,8 @@ var _grip_local: Vector3 = Vector3.ZERO
 ## The basis the hand bone ended with at the last pose (world): where the solve of the next starts from (the hand changes little in a tick).
 var _hand_basis: Basis = Basis.IDENTITY
 var _hand_basis_known: bool = false
+## The bend of the string arm at the last tick the string was held (frame of the bow): the elbow keeps it while the hand flies back after the loose.
+var _string_hint: Vector3 = Vector3(0.6, -0.2, 0.4)
 ## 0..1: how far the hand has gone from the roll of the string (the index side up) to the roll of the arm hanging (the index side to the front).
 var _rest_roll: float = 1.0
 var _hand_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
@@ -305,12 +311,14 @@ func update(delta: float) -> void:
 			# face and the chest on its way down to the hip).
 			var full_hand: Vector3 = origin + basis * Vector3(-ARROW_SIDE, 0.0, BRACE + draw_length)
 			wanted_right = full_hand + basis * LOOSE_RECOIL
-			right_hint = Vector3(0.6, -0.2, 0.4)
+			right_hint = _string_hint # the elbow stays where it was while the hand flies back (the forearm would swing 60 degrees in a tick)
 			finger_pose = FingerPose.OPEN
 			frozen_grip = true # the hand goes back with the point it held the string by: the wrist does not jump
 		else:
 			wanted_right = _turned(body, HAND_REST, _turn_profile.rest_hand_share)
 			right_hint = Vector3(0.6, -0.5, 0.2)
+			if ranged.ticks_since_loose < LOOSE_RECOIL_TICKS + HINT_RETURN_TICKS:
+				right_hint = _string_hint.lerp(right_hint, smoothstep(0.0, 1.0, float(ranged.ticks_since_loose - LOOSE_RECOIL_TICKS) / float(HINT_RETURN_TICKS)))
 			if ranged.ticks_since_loose < _hand_profile.open_ticks:
 				finger_pose = FingerPose.OPEN
 		# The hand follows the wanted place at a high rate (the changes of state are smooth, the nocking is exact).
@@ -336,12 +344,15 @@ func update(delta: float) -> void:
 		right_basis = _hand_basis if _hand_basis_known else ArmReach.straight_hand(along_forearm, across, basis)
 		right_hand = _right_hand - right_basis * _grip_local
 		right_grip = [_grip_local, _right_hand, across]
+		if _hand_basis_known:
+			right_grip.append_array([_hand_basis, deg_to_rad(HAND_TURN_PER_TICK) * delta * 60.0])
 		# The collar of the string arm stays low from the bag to the string (side on, the high swing of the default would carry the
 		# shoulder across the chest).
 		var low_collar: bool = string_drawn or (data.stance_turn_degrees > 0.0 and ranged.state == UnitRanged.State.NOCKING)
 		_string_collar = move_toward(_string_collar, 1.0 if low_collar else 0.0, delta / _turn_profile.collar_blend_seconds)
 		if string_drawn:
 			right_hint = _string_elbow_hint(basis, nock, right_hand, tension)
+			_string_hint = right_hint
 		else:
 			_elbow_pole = Vector3.ZERO
 		_pose_bow(tension, nock_distance, have_arrow, arrow_tail, arrow_dir)
