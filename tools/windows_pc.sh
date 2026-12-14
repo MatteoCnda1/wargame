@@ -550,6 +550,7 @@ cmd_suite() {
 	rc=0
 	out=$(run_ps <<EOF
 New-Item -ItemType Directory -Force -Path '$AWAKE_DIR', '$LOGS\\s$SLOT' | Out-Null
+Get-ChildItem '$AWAKE_DIR' -Filter 'suite_slot_*.ps1' | Where-Object { \$_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -ErrorAction SilentlyContinue
 Test-Path '$REMOTE_HELPER'
 EOF
 	) || rc=$?
