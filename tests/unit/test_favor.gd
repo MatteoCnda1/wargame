@@ -935,6 +935,32 @@ func test_the_state_survives_a_json_round_trip_with_string_keys() -> bool:
 	return true
 
 
+func test_a_new_game_clears_every_table_that_depends_on_the_clock() -> bool:
+	_new_game()
+	var fighters := _busy_fighter()
+	var a := fighters[0]
+	var f: UnitFavor = a.favor
+	var prey := _spawn(_origin() + Vector3(40.0, 0.0, 0.0), 0.0, 1)
+	_blow(a, prey, 1300, 5.0, true)
+	f._cooldowns[1] = 1300
+	f._caps[UnitFavor.Group.ALL] = PackedFloat64Array([1300.0, 5.0])
+	f._streak_ids = PackedInt32Array([5])
+	f._streak_ticks = PackedInt32Array([1300])
+	f._parries[9] = 1290
+	check(not f._kill_ticks.is_empty() and not f._engagements.is_empty() and not f._parries.is_empty(), "something to clear")
+	var kept := f.value
+	CombatResolver.new_game()
+	f.tick()
+	check(f._kill_ticks.is_empty(), "kill cooldowns cleared")
+	check(f._parries.is_empty(), "parries cleared")
+	check(f._cooldowns.is_empty(), "cooldowns cleared")
+	check(f._engagements.is_empty(), "engagements cleared")
+	check(f._caps.is_empty(), "windows cleared")
+	check(f._streak_ids.is_empty() and f._streak_ticks.is_empty(), "streak cleared")
+	check_eq(f.value, kept, "the Favor itself is kept")
+	return true
+
+
 func test_a_blow_received_from_an_ally_opens_no_engagement() -> bool:
 	_new_game()
 	var origin := _origin()
