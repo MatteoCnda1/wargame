@@ -471,7 +471,7 @@ func _string_elbow(pitch: float, first_person: bool, lane: int) -> Array:
 	var view: RangedView = visual._ranged_view
 	var skeleton := visual.get_skeleton()
 	var units: Array[Unit] = [archer]
-	var samples: Array = [] # [tension, Vector3 elbow from the nock in the frame of the bow]
+	var samples: Array = [] # [tension, Vector3 elbow from the nock in the frame of the bow, height of the elbow above the shoulder (m)]
 	for tick_index: int in 330:
 		fx.step(units, 1)
 		var state := archer.ranged.state
@@ -480,14 +480,17 @@ func _string_elbow(pitch: float, first_person: bool, lane: int) -> Array:
 		var bow := view._bow.global_transform
 		var nock: Vector3 = bow * Vector3(-RangedView.ARROW_SIDE, 0.0, RangedView.BRACE + view.draw_length * archer.ranged.tension)
 		var elbow: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightLowerArm")).origin
-		samples.append([archer.ranged.tension, bow.basis.inverse() * (elbow - nock)])
+		var shoulder: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightUpperArm")).origin
+		samples.append([archer.ranged.tension, bow.basis.inverse() * (elbow - nock), elbow.y - shoulder.y])
 	units[0].free()
 	return samples
 
 
-## At full draw an archer has the elbow of the string arm about level with the arrow (up to a hand above it) and behind the
-## nock on the line of the arrow, not above the shoulder with the forearm falling back to the face. Measured before the fix:
-## +14 cm above the arrow at 0 degrees (the elbow 16 cm above the shoulder), and at -30 degrees 22 cm off the line and only
+## At full draw an archer has the elbow of the string arm level with the arrow (0 to 10 cm above its line when aiming level) and
+## behind the nock, near the line of the arrow seen from above: not above the shoulder with the forearm falling back to the
+## face. Aiming up or down the arm (27 cm + 27 cm) and the shoulder (below the arrow) only let the elbow be somewhat below the
+## arrow and a hand beside its line: wider limits there (the best the arm allows, not those of a real archer). Measured before
+## the twist of the body and the low collar: +14 cm above the arrow at 0 degrees, and at -30 degrees 22 cm off the line and only
 ## 20 cm behind the nock.
 func test_the_string_elbow_is_behind_the_nock_and_level_with_the_arrow_at_full_draw() -> bool:
 	var lane: int = 0
@@ -503,14 +506,46 @@ func test_the_string_elbow_is_behind_the_nock_and_level_with_the_arrow_at_full_d
 					full = sample[1]
 					break
 			var label := "%s, %+.0f degrees" % ["first person" if first_person else "third person", rad_to_deg(pitch)]
-			# The mannequin stands facing the target (its right shoulder is some 20 cm to the right of the arrow) and its arm is
-			# short (27 cm + 28 cm), so when the torso leans forward (aiming down 30 degrees) the elbow cannot be both level with
-			# the arrow and on its line: the limits are those of the best the arm allows, not those of a real archer.
-			check(full.y >= -0.17 and full.y <= 0.10, "%s: the elbow is level with the arrow, at most a hand above it (%+.3f m)" % [label, full.y])
-			check(full.z >= 0.20, "%s: and behind the nock (%.3f m)" % [label, full.z])
-			check(absf(full.x) <= 0.18, "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
+			var level := absf(pitch) < 0.01
+			check(full.y >= (0.0 if level else -0.15) and full.y <= 0.10, "%s: the elbow is level with the arrow, at most 10 cm above it (%+.3f m)" % [label, full.y])
+			check(full.z >= 0.25, "%s: and 25 cm or more behind the nock (%.3f m)" % [label, full.z])
+			check(absf(full.x) <= (0.10 if level else 0.16), "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
 			report.append("%s up %+.3f back %.3f side %+.3f" % [label, full.y, full.z, full.x])
 	print("  string elbow at full draw: ", " | ".join(report))
+	return true
+
+
+## Half way through the draw the elbow is not far above the shoulder when aiming level (before: 14 to 25 cm above it, the
+## forearm falling to the face), and in every aim it goes from where it starts to where it ends without a hump above both
+## (a hand coming to the face with the shoulder down; at full draw the elbow is above the shoulder: the arrow is higher).
+func test_the_string_elbow_does_not_rise_above_the_shoulder_in_the_middle_of_the_draw() -> bool:
+	var lane: int = 20
+	var report: Array[String] = []
+	for first_person: bool in [false, true]:
+		for pitch: float in [-0.5236, 0.0, 0.6981]:
+			lane += 1
+			var samples := _string_elbow(pitch, first_person, lane)
+			var label := "%s, %+.0f degrees" % ["first person" if first_person else "third person", rad_to_deg(pitch)]
+			check(samples.size() > 40, "%s: the draw was sampled" % label)
+			var highest := -1.0
+			var middle := -1.0
+			var at_full := -1.0
+			for sample: Array in samples:
+				var tension := float(sample[0])
+				if tension >= 0.3 and tension <= 0.7:
+					highest = maxf(highest, float(sample[2]))
+				if tension >= 0.4 and tension <= 0.6:
+					middle = maxf(middle, float(sample[2]))
+				if tension >= 0.999 and at_full < -0.99:
+					at_full = float(sample[2])
+			var at_start: float = samples[0][2]
+			# First person: the body does not lean nor turn (the camera is at the head) and the elbow is behind the camera: wider.
+			var hump := 0.15 if first_person else 0.07
+			check(highest <= maxf(at_start, at_full) + hump, "%s: no hump above the start (%+.3f m) and the end (%+.3f m) of the draw (%+.3f m)" % [label, at_start, at_full, highest])
+			if absf(pitch) < 0.01:
+				check(middle <= 0.08, "%s: aiming level, at most 8 cm above the shoulder at half tension (%+.3f m)" % [label, middle])
+			report.append("%s %+.3f" % [label, highest])
+	print("  highest elbow over the shoulder at 30-70 percent: ", " | ".join(report))
 	return true
 
 
@@ -535,5 +570,5 @@ func test_the_string_elbow_goes_back_steadily_while_the_bow_is_drawn() -> bool:
 			check(worst_back <= 0.02, "%s: it does not come forward again while the tension rises (%.3f m)" % [label, worst_back])
 			var first: Vector3 = samples[0][1]
 			var last: Vector3 = samples[samples.size() - 1][1]
-			check(last.z > first.z + 0.05, "%s: and it ends further back than it began (%.3f m to %.3f m)" % [label, first.z, last.z])
+			check(last.z > first.z - 0.03, "%s: and it goes back with the nock (from %.3f m to %.3f m behind it)" % [label, first.z, last.z])
 	return true

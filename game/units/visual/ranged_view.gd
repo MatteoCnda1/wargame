@@ -66,6 +66,8 @@ var _unit: Unit
 var _built: bool = false
 ## The bend of the string arm of the last tick while the string is drawn (world direction across the line shoulder-hand), or zero.
 var _elbow_pole: Vector3 = Vector3.ZERO
+## 0..1: how far the collar of the string arm has gone to its low swing (`BodyTurnProfile.string_collar_*`).
+var _string_collar: float = 0.0
 var _weight: float = 0.0
 var _draw_blend: float = 0.0
 var _reload_pose: float = 0.0
@@ -91,6 +93,9 @@ var _bolt_string: Array[MeshInstance3D] = []
 var _materials: Dictionary = {}
 var _melee_shown: bool = true
 var _posed_data: RangedWeaponData
+## 0..1: how far the body has turned side on to the target (presentation; see BodyTurnProfile).
+var _turn: float = 0.0
+var _turn_profile: BodyTurnProfile = preload("res://game/data/visual/body_turn_profile.tres")
 
 
 func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
@@ -103,6 +108,8 @@ func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
 func bind(unit: Unit) -> void:
 	_unit = unit
 	_posed_data = null
+	_turn = 0.0
+	_string_collar = 0.0
 	_weight = 0.0
 	_draw_blend = 0.0
 	_reload_pose = 0.0
@@ -140,6 +147,8 @@ func update(delta: float) -> void:
 		_melee_shown = melee
 		_visual.set_melee_gear_visible(melee)
 	if data == null and _weight <= 0.001:
+		_turn = 0.0
+		_string_collar = 0.0
 		if _built:
 			visible = false
 		return
@@ -164,6 +173,8 @@ func update(delta: float) -> void:
 	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var eye := ranged.eye_point()
 	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees))
+	_turn = move_toward(_turn, 1.0 if _bow_is_up(ranged, data) else 0.0, delta / (_turn_profile.turn_seconds if _bow_is_up(ranged, data) else _turn_profile.return_seconds))
+	_visual.turn_body(_turn_profile, deg_to_rad(data.stance_turn_degrees) * smoothstep(0.0, 1.0, _turn) * _weight)
 	_visual.lean_torso(Basis.from_euler(Vector3(0.0, yaw, 0.0)).x, lean * _weight)
 	var left_hand: Vector3
 	var right_hand: Vector3
@@ -247,6 +258,7 @@ func update(delta: float) -> void:
 		else:
 			_right_hand = _right_hand.lerp(wanted_right, 1.0 - exp(-delta * 30.0))
 		right_hand = _right_hand
+		_string_collar = move_toward(_string_collar, 1.0 if string_drawn else 0.0, delta / _turn_profile.collar_blend_seconds)
 		if string_drawn:
 			right_hint = _string_elbow_hint(basis, nock, right_hand, tension)
 		else:
@@ -255,7 +267,7 @@ func update(delta: float) -> void:
 	var to_model := _skeleton.global_transform.affine_inverse()
 	var weight := _weight
 	_visual.pose_arm("Left", left_hand, left_basis, -1.0, basis, weight, to_model, left_hint)
-	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint)
+	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint, _right_collar())
 
 
 ## The direction the solver bends the string arm towards (frame of the bow; always across the line shoulder-hand). With
@@ -271,7 +283,7 @@ func _string_elbow_hint(basis: Basis, nock: Vector3, hand: Vector3, tension: flo
 	if upper < 0 or lower < 0 or wrist < 0:
 		return natural
 	var to_world: Transform3D = _skeleton.global_transform
-	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(upper).origin
+	var shoulder: Vector3 = _visual.shoulder_after_reach("Right", hand, _right_collar())
 	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(lower).origin
 	var l1: float = shoulder.distance_to(elbow)
 	var l2: float = elbow.distance_to(to_world * _skeleton.get_bone_global_pose(wrist).origin)
@@ -318,6 +330,22 @@ func _string_elbow_hint(basis: Basis, nock: Vector3, hand: Vector3, tension: flo
 			best = pole
 	_elbow_pole = best
 	return basis.inverse() * best
+
+
+## The swing of the collar of the string arm (share, maximum degrees): the default of the arm solve while the hand is not at the
+## string, the low swing of the profile with the string drawn.
+func _right_collar() -> Vector2:
+	var view: FirstPersonView = _visual.first_person_view
+	return Vector2(lerpf(view.collar_share, _turn_profile.string_collar_share, _string_collar),
+			lerpf(view.collar_max_degrees, _turn_profile.string_collar_max_degrees, _string_collar))
+
+
+## Whether the archer stands side on: the bow is being nocked, drawn, held or loosed, or the player aims.
+func _bow_is_up(ranged: UnitRanged, data: RangedWeaponData) -> bool:
+	if data.is_crossbow():
+		return false
+	return ranged.is_aiming or ranged.state == UnitRanged.State.NOCKING or ranged.state == UnitRanged.State.DRAWING \
+			or ranged.state == UnitRanged.State.HELD or ranged.state == UnitRanged.State.LOOSING
 
 
 ## The longest draw (up to DRAW_LENGTH) for which the wrist, a fixed `wrist_from_origin` away from the bow centre, stays

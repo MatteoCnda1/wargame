@@ -92,6 +92,9 @@ enum Kind { BOW, CROSSBOW }
 ## up to `aim_lean_max_degrees` (the arm that holds the weapon follows it, the muzzle of the simulation does not move).
 @export_range(0.0, 1.0) var aim_lean_per_pitch: float = 0.3
 @export_range(0.0, 45.0) var aim_lean_max_degrees: float = 18.0
+## Presentation: how far the archer turns the body to stand side on to the target (left shoulder towards it) while the weapon
+## is up; shared along the body by BodyTurnProfile. 0 = faces the target. The simulation never reads it.
+@export_range(0.0, 100.0) var stance_turn_degrees: float = 0.0
 
 @export_group("Muzzle and view")
 ## Where the projectile leaves, from the eye point (the head height of the unit): x to the right, y up, z forward.
