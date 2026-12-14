@@ -1424,7 +1424,7 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 		hint = view_basis * hint_override
 	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint,
 			view.collar_share if collar.x < 0.0 else collar.x, view.collar_max_degrees if collar.y < 0.0 else collar.y,
-			_body_clearance() if clear_of_body else [])
+			_body_clearance() if clear_of_body and _lod == 0 else [])
 	if weight < 0.999:
 		for i: int in bones.size():
 			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
@@ -1434,8 +1434,8 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 ## Puts one arm on a world target for the ranged poses (RangedView): the same solve as the first person view, with
 ## the hint for the elbow given in the frame of `view_basis` (x right, y up, -z forward).
 func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, elbow_hint: Vector3,
-		collar: Vector2 = Vector2(-1.0, -1.0)) -> void:
-	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint, collar, true)
+		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = true) -> void:
+	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint, collar, clear_of_body)
 
 
 ## The volumes the arms of the ranged poses stay out of, for the arm solve: [profile, body points in the space of the skeleton],
