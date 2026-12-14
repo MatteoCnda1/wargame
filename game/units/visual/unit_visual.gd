@@ -1619,16 +1619,11 @@ func _update_zones() -> void:
 		_zones.set_active(false)
 
 
+## Whether a blade that is coming can reach this unit (UnitThreats.any_near: a grid of the attackers
+## answers exactly what the loop over all of them would).
 func _threat_near() -> bool:
-	var here: Vector3 = global_position
-	for threat: Unit in UnitThreats.attackers:
-		if threat == _unit or not is_instance_valid(threat):
-			continue
-		var reach: float = UnitThreats.reach_of(threat, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach)
-		var radius: float = reach + tuning.hit_zone_alert_margin
-		if here.distance_squared_to(threat.global_position) < radius * radius:
-			return true
-	return false
+	return UnitThreats.any_near(_unit, global_position, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach, \
+			tuning.hit_zone_alert_margin, tuning.hit_zone_threat_drift)
 
 
 # ---------------------------------------------------------------- death and ragdoll

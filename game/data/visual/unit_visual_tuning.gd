@@ -111,6 +111,9 @@ extends Resource
 @export var hit_zone_arm_reach: float = 0.7
 @export var hit_zone_alert_margin: float = 1.8
 @export var hit_zone_default_reach: float = 2.0
+## The most (m) an attacker may walk in one round for the grid of UnitThreats to see it where it is
+## (any_near looks in the cells around the unit): a margin on the cell size, never on the answer.
+@export var hit_zone_threat_drift: float = 1.0
 ## Ticks the zones stay on after the last close threat (a swing may still be in flight).
 @export var hit_zone_hold_ticks: int = 20
 @export var hit_zones: Array[HitZoneData] = []
