@@ -51,6 +51,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 |---|---|---|---|
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
+| `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
 | `favor` Faveur du public : barème et paliers | jeu | M | 8 |
 | `map-generator` Générateur de cartes v1 : relief, rivière, forêts, graine | carte | L | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
@@ -60,13 +61,12 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `determinism-win` Déterminisme Linux / Windows comparé tick par tick (3.6) | outils | S | 1 |
 | `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
 **Prêts, mais leur zone est occupée** (2) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16)
 
-**Décisions attendues** : `sketchfab-choice` (Choisir les modèles Sketchfab à garder)
+**Décisions attendues** : aucune
 <!-- ready:end -->
 
 ## Les lots
@@ -82,12 +82,14 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice` | visuel | M | à faire |
 | `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
-| `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail (3.1) | 3 | `ranged` | sim | M | à faire |
+| `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | à faire |
 | `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | 3 | `ranged` | sim, visuel | S | à faire |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
+| `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests (fusionné le 14/12/2026 dans `a7434d9` : géométrie de la perception de duel, identique au bit près) | 3 | — | outils | S | fait |
+| `sim-cpp` | Cœur de la simulation en C++ : tick d'unité et combat, trajet des lames, contacts, perception et décision de l'IA, projectiles ; mêmes tests GDScript (3.10) | 3 | `cpp-setup`, `tick-budget` | sim | L | à faire |
 | `unit-scene` | Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | 3 | `ranged` | sim | M | à faire |
 | `limb-zones` | Zones de dégâts des avant-bras et des tibias (3.5) | 3 | `ranged` | sim | S | à faire |
-| `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | à faire |
+| `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | fait |
 | `full-tres` | Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | 3 | `ranged` | outils | S | à faire |
 | `physics-interp` | Interpolation de physique (3.8) | 3 | `ranged` | visuel | S | à faire |
 | `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | à faire |
@@ -97,11 +99,11 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `orders` | Ordres : raccourcis, roue d'ordres (souris et stick), ordres en vue tactique | 3 | `squads`, `tactical-view` | ui | M | à faire |
 | `morale-hooks` | Direction des coups (face, flanc, dos) et pertes par escouade | 3 | `squads` | sim | S | à faire |
 | `commander-v0` | Commandant IA v0 : tenir, attaquer de front, déborder | 3 | `orders`, `soldier-ai` | ia | M | à faire |
-| `bench-150` | Bench 150 soldats avec IA, niveaux de détail de l'IA et des animations | 3 | `tick-budget`, `soldier-ai` | sim | M | à faire |
+| `bench-150` | Bench 150 soldats avec IA, niveaux de détail de l'IA et des animations | 3 | `sim-cpp`, `soldier-ai` | sim | M | à faire |
 | `battle-v0` | Bataille rangée v0 : 75 contre 75, reprise d'un soldat à la mort | 3 | `commander-v0`, `bench-150` | jeu | M | à faire |
 | `ai-tools-n4` | Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | 4 | — | assets | M | à faire |
-| `sketchfab-choice` | Choisir les modèles Sketchfab à garder | 4 | — | toi | S | décision |
-| `sketchfab-import` | Intégrer les modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | 4 | `sketchfab-choice` | assets | M | à faire |
+| `sketchfab-choice` | Choisir les modèles Sketchfab à garder : casques (bassinet, chapel de fer, salade), gambison, maille, armure de chevalier, tente, charrette, tonneaux, palissade ; les armes restent les nôtres (tranché le 14/12) | 4 | — | toi | S | fait |
+| `sketchfab-import` | Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | 4 | `sketchfab-choice` | assets | M | à faire |
 | `better-trees` | Arbres de meilleure qualité (MTree, feuilles scannées) | 1b | `blender-tools` | assets | M | à faire |
 | `map-props` | Objets médiévaux sur la carte : tentes, charrettes, tonneaux, palissades, clôtures | 1b | `sketchfab-import` | carte | M | à faire |
 | `dream-loop` | Boucles de rendu sur 5 points de vue de référence | 1b | `ai-tools-n4` | carte | M | à faire |

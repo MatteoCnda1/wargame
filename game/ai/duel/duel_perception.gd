@@ -54,6 +54,7 @@ var fatigue_winded_ratio: float = 0.5
 var held_detected_count: int = 0
 
 var _delay_goal: int = 12
+var _geometry := DuelGeometry.new()
 
 var _ring_state: PackedInt32Array = PackedInt32Array()
 var _ring_kind: PackedInt32Array = PackedInt32Array()
@@ -112,16 +113,12 @@ func update(me: Unit, opp: Unit, tick: int) -> void:
 	if delay != _delay_goal:
 		delay += signi(_delay_goal - delay)
 	var seen := opp.seen()
-	var off := seen.position - me.global_position
-	var flat := Vector2(off.x, off.z)
-	distance = flat.length()
-	if distance > 0.001:
-		var to_opp_yaw := atan2(-off.x, -off.z)
-		bearing = wrapf(to_opp_yaw - me.look_yaw, -PI, PI)
-		facing_error = absf(wrapf(seen.yaw - (to_opp_yaw + PI), -PI, PI))
-	else:
-		bearing = 0.0
-		facing_error = 0.0
+	# Real-time geometry: C++ (native/src/duel_geometry_math.h), bit for bit the GDScript it replaced
+	# (tests/unit/duel_geometry_reference.gd, checked by test_cpp_duel_geometry.gd).
+	_geometry.update(me.global_position, me.look_yaw, seen.position, seen.yaw)
+	distance = _geometry.get_distance()
+	bearing = _geometry.get_bearing()
+	facing_error = _geometry.get_facing_error()
 
 	# What the opponent's body showed at the end of the previous round goes into the ring; the brain
 	# reads it later.

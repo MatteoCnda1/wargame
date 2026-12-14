@@ -1,0 +1,26 @@
+# Checks for our sources (native/src). Chosen to catch real bugs without noise: godot-cpp's macros
+# (GDCLASS, D_METHOD, bind_method) trip the stylistic checks, so only bug, performance, analyzer
+# and a few readability checks are on. Every warning is an error (tools/lint_native.sh).
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-reserved-identifier,
+  -bugprone-macro-parentheses,
+  performance-*,
+  clang-analyzer-*,
+  readability-container-size-empty,
+  readability-else-after-return,
+  readability-misleading-indentation,
+  readability-non-const-parameter,
+  readability-redundant-control-flow,
+  readability-redundant-declaration,
+  readability-redundant-member-init,
+  readability-simplify-boolean-expr,
+  readability-braces-around-statements,
+  readability-inconsistent-declaration-parameter-name,
+  readability-make-member-function-const,
+  readability-static-accessed-through-instance
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'native/src/.*'
+FormatStyle: file

@@ -8,9 +8,20 @@ extends SceneTree
 ## whose file name contains one of the given words.
 
 const SUITES_DIR := "res://tests/unit"
+## Classes of the C++ extension (native/, docs/TECH.md 2.1) that game scripts use. Without them those
+## scripts do not compile, so the runner stops here with a clear message instead of hanging.
+const REQUIRED_NATIVE_CLASSES: Array[StringName] = [&"DuelGeometry", &"SimInfo"]
 
 
 func _initialize() -> void:
+	var missing := PackedStringArray()
+	for native_class in REQUIRED_NATIVE_CLASSES:
+		if not ClassDB.class_exists(native_class):
+			missing.append(native_class)
+	if not missing.is_empty():
+		push_error("C++ extension missing (%s): git lfs pull, then godot --headless --path . --import" % ", ".join(missing))
+		quit(1)
+		return
 	await process_frame
 	var total_passed := 0
 	var total_failed := 0
@@ -21,6 +32,10 @@ func _initialize() -> void:
 		if not filters.is_empty() and not filters.any(func(word: String) -> bool: return file.contains(word)):
 			continue
 		var script := load(SUITES_DIR.path_join(file)) as GDScript
+		if script == null or not script.can_instantiate():
+			total_failed += 1
+			push_error("FAIL %s does not load (script error above)" % file)
+			continue
 		var suite := script.new() as TestSuite
 		if suite == null:
 			total_failed += 1

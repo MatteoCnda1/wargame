@@ -21,12 +21,65 @@ On ne change pas de version en cours de phase. Toute montée de version se déci
 
 ## 2. Choix techniques et raisons
 
-### 2.1 Langage : GDScript typé, C++ seulement si le profiler l'exige
+### 2.1 Langage : GDScript typé, C++ pour le cœur de la simulation
 
 - On écrit du **GDScript avec typage statique** partout : itération rapide, skills et MCP adaptés.
-- 150 unités, c'est jouable en GDScript si on respecte les règles du §3.
-- On passe en **C++ (GDExtension)** uniquement les points chauds mesurés au profiler : recherche de cibles, formations, simulation de masse si on vise 250 unités.
+- On passe en **C++ (GDExtension, godot-cpp de la même version que le moteur)** les points chauds mesurés au profiler.
+- **Décidé le 14/12/2026 :** le cœur de la simulation passera en C++ en phase 3 (lots `cpp-setup` et `sim-cpp`). Le bench « carte + combats » montre que 150 mannequins avec l'IA de duel coûtent 18 à 25 ms par tick en GDScript, pour un budget de 16,7 ms. Le moteur rattrape alors son retard à 8 ticks par image, et l'image tombe à 4 ou 5 par seconde.
+  - Passent en C++ les boucles faites pour chaque soldat à chaque tick :
+    - le tick d'unité et l'état de combat ;
+    - le test du trajet des lames ;
+    - les contacts entre corps et boucliers ;
+    - la perception et la décision de l'IA ;
+    - les projectiles.
+  - Le reste (interface, scènes, modes de jeu, réglages, outils, tests) reste en GDScript.
+  - Les gains de méthode passent d'abord, car ils divisent le travail : décision espacée, niveaux de détail, lames cuites. Le C++ accélère ensuite ce qui reste.
+  - Les deux plateformes (Linux et Windows) se compilent. Pour le déterminisme, l'ordre des opérations reste fixé ; si une partie passe sur plusieurs cœurs, ses résultats sont fusionnés dans un ordre stable.
 - **Pas de C#** : il ajoute une chaîne d'outils sans gain pour notre cas.
+
+#### Construire le C++ (lot `cpp-setup`, 14/12/2026)
+
+La compétence `.claude/skills/godot-cpp/SKILL.md` résume les règles d'écriture (déterminisme, performance, sûreté) et la liste de relecture. Ici : la chaîne d'outils et ce qui a été mesuré.
+
+**Versions**
+
+| Élément | Version | Remarque |
+|---|---|---|
+| Godot | 4.7.2-stable | moteur figé |
+| godot-cpp | `10.0.0-stable` (commit `507ed9d`), sous-module `native/godot-cpp`, `api_version=4.7` | godot-cpp n'a pas d'étiquette 4.7 (la dernière étiquette de moteur est `godot-4.5-stable`) : la v10 cible une version d'API par option. Son `extension_api-4-7.json` est identique à l'API extraite de notre 4.7.2 (`tools/check_godot_cpp_api.py` : 114 fonctions utilitaires, 1 036 classes, 16 822 méthodes et 38 types intégrés, aucune empreinte différente) |
+| scons | 4.11.1 (pipx) | |
+| Compilateur Linux | g++ 14.2 (Debian) | |
+| Compilateur Windows | llvm-mingw `20261202` (clang 23.1.7, UCRT), `~/.local/opt/llvm-mingw`, archive `llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz`, SHA-256 `a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b` (vérifié) | `use_mingw=yes use_llvm=yes` |
+| clang-format / clang-tidy | 23.1.5 / 23.1.6 (pipx, roues PyPI) | style du moteur Godot ; vérifications `bugprone-*`, `performance-*`, `clang-analyzer-*` et quelques `readability-*`, toutes en erreur |
+
+**Clone neuf et Git LFS** : les quatre bibliothèques sont dans Git LFS. Sans `git lfs pull`, les fichiers `.so` et `.dll` sont de simples pointeurs de texte, l'extension ne se charge pas et `DuelPerception` ne compile plus ; `tests/run_tests.gd` le détecte (`ClassDB.class_exists`) et sort en code 1 avec « extension C++ absente : git lfs pull, puis godot --headless --import ». Il faut aussi un `--import` après un changement de branche qui ajoute une classe ou un `.gdextension` (`.godot/extension_list.cfg` n'est pas versionné). Le sous-module godot-cpp ne sert qu'à compiler.
+
+**Compatibilité glibc (à traiter avant toute distribution)** : la bibliothèque Linux est compilée sur Debian 13 et exige glibc 2.38 (symboles `GLIBC_2.38`) ; elle ne se chargera donc pas sur Ubuntu 22.04 ni Debian 12. Avant de distribuer le jeu, la compiler dans un conteneur ou une chaîne d'outils à glibc plus ancienne. Les exécutions C++ (libstdc++, libgcc ; libc++ et mingw-w64 côté Windows) sont liées statiquement : leurs licences sont dans `assets/LICENSES.md`.
+
+**Arborescence** : `native/` (`SConstruct`, `.clang-format`, `.clang-tidy`, `src/` : `register_types.cpp`, `duel_geometry.{h,cpp}` + `duel_geometry_math.h` (le calcul pur, sans type Godot), `sim_info.{h,cpp}`, sous-module `godot-cpp/`) ; `game/native/wargame_sim.gdextension` et `game/native/bin/` (les quatre bibliothèques `linux|windows` × `debug|release`, versionnées par Git LFS) ; `tools/build_native.sh`, `tools/lint_native.sh`, `tools/test_native_asan.sh`, `tools/native/no_deepbind.c`, `tools/check_godot_cpp_api.py`. Après avoir cloné ou ajouté une classe : `git submodule update --init native/godot-cpp` puis un `godot --headless --path . --import` (il écrit `.godot/extension_list.cfg`). L'éditeur et les lancements `--script` chargent l'entrée **debug** du `.gdextension`.
+
+**Règles de compilation de nos sources** (godot-cpp garde les siennes) : `-Wall -Wextra -Werror` (les en-têtes de godot-cpp sont en `-isystem`), `-ffp-contract=off` (pas de FMA implicite), `-fno-fast-math -fno-associative-math`, cible x86-64 de base (`-march=x86-64`, aucune instruction FMA ni AVX), pas d'exceptions. `SimInfo.describe()` rend ces réglages à l'exécution ; `test_cpp_duel_geometry.gd` vérifie `fast_math == false` et `fma_or_avx == false`.
+
+**Commandes**
+
+```
+tools/build_native.sh [linux|windows|all] [debug|release|all] [--asan]   # défaut : tout (environ 8 min la première fois, 15 s ensuite)
+tools/lint_native.sh [--fix]                                            # clang-format + clang-tidy, code 1 au moindre écart
+godot --headless --path . --script res://tests/run_tests.gd             # tests, extension chargée
+tools/test_native_asan.sh [--no-build] [filtre ...]                     # mêmes tests avec ASan + UBSan
+godot --headless --path . --script res://tests/bench/duel_geometry_bench.gd
+```
+
+**Sanitizers** : `tools/build_native.sh --asan` produit `libwargame_sim.linux.template_debug.x86_64.asan.so` (`-fsanitize=address,undefined -fno-sanitize-recover=undefined`, jamais versionnée). Le moteur n'étant pas instrumenté, `tools/test_native_asan.sh` lance Godot avec `LD_PRELOAD=libasan.so`. Deux pièges réglés par le script : (1) Godot charge les extensions avec `RTLD_DEEPBIND`, que ASan refuse : un petit module `LD_PRELOAD` (`tools/native/no_deepbind.c`), placé avant libasan, retire ce drapeau ; (2) pour ne pas toucher aux bibliothèques versionnées, les tests tournent dans un projet « surcouche » (`build_asan/`, liens symboliques vers l'arbre réel) dont le seul fichier propre est un `.gdextension` qui pointe vers la bibliothèque ASan. Options : `detect_leaks=0` (le moteur fuit à la sortie), `verify_asan_link_order=0`, arrêt au premier rapport. `--run <arguments de godot>` lance autre chose que les tests (par exemple la trace de déterminisme).
+
+**Windows** : `tools/build_native.sh windows` cross-compile depuis Linux. Les deux DLL sont produites (PE32+ x86-64), exportent `wargame_sim_init` (`llvm-objdump -p`) et n'importent que `KERNEL32.dll` et l'UCRT (`api-ms-win-crt-*`) : pas de dépendance à une bibliothèque MinGW (`use_static_cpp=yes`). **Le chargement sous Windows n'est pas encore testé** (le PC du réseau ne répondait pas) ; à faire avec `tools/windows_pc.sh` dès qu'il est joignable. Point d'attention : `atan2`, `sin` et `cos` de la DLL viennent de l'UCRT, ceux du moteur Windows de sa propre compilation : l'identité au bit près entre GDScript et C++ est démontrée sur Linux seulement.
+
+**Premier portage : le relevé de géométrie de l'IA de duel** (`DuelPerception.update`, distance, relèvement et erreur de face : `Vector3 - Vector3`, `length`, `atan2`, deux `wrapf`). Choisi parce qu'il est pur, sans état, exécuté une fois par IA et par tick, couvert par `test_phase2_duel_ai.gd` et par la trace de déterminisme, et que `duel_perception.gd` n'est pas touché par la branche `t3/phase2b-ranged`. Précisions reproduites : les composantes de `Vector3` en `float`, `length()` en `float`, tout le reste en `double`, même ordre des opérations ; `wrapf` et `is_equal_approx` de Godot sont recopiés (`duel_geometry_math.h`). Le GDScript d'origine reste comme référence dans `tests/unit/duel_geometry_reference.gd`.
+- **Identité** : `test_cpp_duel_geometry.gd` compare 67 605 cas (limites, zéro signé, ±π, lacet de 10⁶, positions confondues, 60 000 tirages avec graine, 7 605 combinaisons de limites) **au bit près** (`var_to_bytes`) : aucun écart. La trace `tools/determinism_trace.gd` (duel IA contre IA, graine 7, 3 600 ticks) est **identique octet pour octet** avant et après, SHA-256 `5c32df84b3d4084b666a61b6de3756b45be24aa9c305b3f9120c3d4d9dde26ab`, y compris avec la bibliothèque ASan.
+- **Coût** (`tests/bench/duel_geometry_bench.gd`, médiane de 9 séries de 400 000 appels, portable de développement, bibliothèque debug) : **GDScript 414 ns, C++ 169 ns par appel**, boucle d'accès aux tableaux comprise (69 ns) ; sans la boucle : 345 ns contre 100 ns, soit ×3,4. Un appel de méthode GDScript → C++ coûte 15 à 35 ns ; **lire un résultat comme propriété coûte environ 70 ns, contre 13 ns avec une méthode `get_*()`** : les propriétés natives sont donc à éviter dans les chemins chauds (première version : 319 ns, plus lente que ce qu'elle devait gagner).
+- **Ce que cela dit pour `sim-cpp`** : le gain d'une fonction isolée est réel mais minuscule : 245 ns × 150 IA = 0,04 ms par tick, soit 0,2 % du budget. L'appel lui-même (arguments, valeur de retour) coûte environ autant que la moitié du calcul. Le C++ ne rapportera que **par lots** : une seule traversée GDScript → C++ par tick pour toutes les unités, sur des tableaux contigus (`PackedFloat32Array`, `PackedVector3Array`), sans `Variant` ni propriété lue dans la boucle, et en rendant les résultats par tableaux.
+- **Sanitizers** : `test_cpp_duel_geometry.gd` (13 vérifications) et `test_phase2_duel_ai.gd` (134) passent avec ASan + UBSan, sans rapport ; la trace de déterminisme aussi.
+- **Tests** : suite complète avec l'extension chargée, **6 514 réussites, 0 échec** (6 500 + 1 échec avant : « every corpse is frozen », test de cadavres qui dépend du temps et que la machine chargée a fait échouer ; il passe maintenant, et la suite compte 13 vérifications de plus, celles de `test_cpp_duel_geometry.gd`).
 
 ### 2.2 Physique (Jolt)
 
@@ -129,6 +182,7 @@ On ne code pas le réseau avant la phase 10, mais on évite de le rendre impossi
 3. **Logique dans `_physics_process`**, à tick fixe (60 Hz).
 4. **Aucune hypothèse « un seul joueur local »** : un `player_id` et un `army_id` partout.
 5. **Aléatoire avec graine** par partie (cartes, loot, sponsors).
+6. **Déterminisme entre Linux et Windows, mesuré le 13/12/2026** (`tools/determinism_trace.gd`, duel IA contre IA, graine 7, 3 600 ticks, commit `f064858`, PC fixe Windows 11). Les deux traces divergent au tick 41, d'un bit de poids faible d'un flottant 32 bits sur la position d'une unité. L'écart ne dépasse jamais 3 µm en 60 s, et les états de combat, les PV et l'issue restent identiques à chaque tick. La cause probable : les fonctions mathématiques (sinus, cosinus) et la compilation des calculs flottants diffèrent entre les deux plateformes. **Conséquence pour la phase 10** : un multijoueur en simulation verrouillée (lockstep), où chaque machine rejoue les commandes et doit obtenir un état identique au bit près, ne tiendrait pas entre Linux et Windows. On garde le schéma prévu : un **serveur qui fait autorité** (netfox, hôte puis serveurs dédiés), les clients prédisent et se recalent. Si un jour il fallait le lockstep, il faudrait des fonctions mathématiques déterministes ou du calcul en virgule fixe.
 
 ### 2.8 Données dans des fichiers Resource
 
@@ -166,6 +220,8 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 | 12/12/2026 | Même carte, préréglage **haut**, GTX 1650 Super, 1080p, 2 passes | 22,3 – 22,5 ms | 28,5 – 39,7 ms | 803 – 1 904 | 1,9 – 3,8 M |
 | 13/12/2026 | Base `dfacf29` (avant la carte 1b), préréglage **bas**, RTX 2050, 3 passes en alternance | 7,75 – 7,80 ms | 8,86 – 8,92 ms | | |
 | 13/12/2026 | Carte 1b terminée (`d16a03b`), préréglage **bas**, 3 passes en alternance | 8,42 – 8,52 ms | 9,54 – 9,66 ms | | |
+| 13/12/2026 | Carte 1b, préréglage **bas**, **RTX 4070 Super** (PC maison n4, session 0), 1 passe | 1,80 ms | 2,57 ms | 536 – 1 059 | 0,75 – 2,15 M |
+| 13/12/2026 | Carte 1b, préréglage **haut**, RTX 4070 Super, 1 passe | 5,77 ms | 7,01 ms | 1 050 – 2 109 | 2,73 – 5,96 M |
 | 13/12/2026 | Base `dfacf29`, préréglage **haut**, 3 passes en alternance | 24,16 – 24,32 ms | 27,89 – 28,03 ms | | |
 | 13/12/2026 | Carte 1b terminée (`d16a03b`), préréglage **haut**, 3 passes en alternance | 29,29 – 29,50 ms | 33,56 – 34,08 ms | | |
 | 13/12/2026 | Base `dfacf29`, préréglage **bas**, 3 passes en alternance (après les corrections de relecture ; le GPU chauffe d'une passe à l'autre, la base aussi) | 7,78 – 8,23 ms | 8,89 – 9,36 ms | | |
@@ -179,12 +235,21 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 - Ablations en haut sur l'état final : `terrain_dual_scaling=false` 27,4 (le dual scaling coûte 2,1 ms) ; `grass_grid=1` 25,1 (toute l'herbe, les trois espèces, coûte environ 4,4 ms).
 - Le haut est donc le préréglage qui a payé le plus : sol à double échelle (2,1 ms) et trois champs d'herbe au lieu d'un. Le but du haut est la 4070 Super, non mesurée ; si elle est trop juste, les leviers sont `spacing_scale` des espèces `tall_dry` et `fine_tufts`, puis le dual scaling.
 
-**Sous Windows** (PC du réseau, GTX 1650 Super, Ryzen 5 2600) : le projet s'importe en 5 min 25 s et les 125 tests passent en 32 s. Le bench se lance dans la session ouverte par une tâche planifiée (`schtasks /IT`), car un processus lancé par SSH n'a pas de bureau et Vulkan n'y crée pas de fenêtre. La GTX 1650 Super fait jeu égal avec la RTX 2050 du portable en préréglage bas et la dépasse d'environ 9 % en haut. La vue 8 (forêt) a les pires p95 : jusqu'à 39,7 ms en haut lors d'une passe.
+**Sous Windows** (PC du réseau, GTX 1650 Super, Ryzen 5 2600) : le projet s'importe en 5 min 25 s et les 125 tests passent en 32 s. Le bench se lance dans la session ouverte par une tâche planifiée (`schtasks /IT`), car un processus lancé par SSH n'a pas de bureau visible (sur n4, Vulkan rend quand même dans cette session 0 : voir plus bas). La GTX 1650 Super fait jeu égal avec la RTX 2050 du portable en préréglage bas et la dépasse d'environ 9 % en haut. La vue 8 (forêt) a les pires p95 : jusqu'à 39,7 ms en haut lors d'une passe.
 
 **Outil** `tools/windows_pc.sh` (hôte `WINDOWS_PC`, par défaut l'alias SSH `pc197`) :
 - `sync <branche>` envoie n'importe quelle branche locale, même non poussée. Les commits absents de GitHub voyagent en bundle git, les objets LFS manquants en une archive tar.
 - `tests` lance l'import puis la suite de tests en headless.
-- `bench [low high]` lance le bench de la carte dans la session ouverte.
+- `bench [low high]` lance le bench de la carte (`WIN_BENCH_SCENE` et `WIN_BENCH_ARGS` pour une autre scène, par exemple le bench des combats). Il passe par la session ouverte seulement sur les hôtes de `WIN_VISIBLE_HOSTS` (par défaut pc197 et son adresse, prêté pour ça). Partout ailleurs, n4 sous n'importe quel nom ou adresse, il tourne dans la session 0 invisible.
+- `capture <res://scène.tscn> <dossier> [images] [fps]` rend des images avec le GPU du PC (Movie Maker, à pas de temps fixe) et les rapatrie dans le dossier local.
+- `awake [minutes]` (12 h au plus), `release` et `status` gèrent la veille (voir ci-dessous). Les arguments Godot en plus sont passés un par un entre apostrophes, pour que PowerShell ne coupe pas `--only 0,2` en deux.
+
+**PC maison n4** (RTX 4070 Super 12 Go, Ryzen 9 5900X, `WINDOWS_PC=n4`) : le développeur y travaille, donc jamais de fenêtre dans sa session. Un processus lancé par SSH tourne dans la session 0 de Windows, que personne ne voit. Sur n4, Vulkan y atteint quand même le GPU (vérifié le 13/12/2026), alors que D3D12 n'y crée pas sa chaîne d'affichage : le script force Vulkan. `capture` et le bench de n4 passent par là. 90 images du duel greybox reviennent en 18 s. Les mesures du bench sur n4 restent indicatives : le développeur peut utiliser le GPU en même temps. Un premier essai a donné 16,3 ms en bas, alors qu'un modèle de langage occupait 11,6 Go des 12 Go de VRAM. Une fois le modèle déchargé : 1,8 ms en bas et 5,8 ms en haut (tableau ci-dessus). Le préréglage haut tient donc largement sur la carte visée : il reste de la marge pour monter en qualité.
+
+**Veille des PC Windows** : le PC ne doit pas s'endormir pendant notre travail, mais doit s'endormir normalement le reste du temps.
+- Chaque PowerShell lancé par le script tient une demande « système requis » (`SetThreadExecutionState`) tant qu'il tourne.
+- Chaque commande renouvelle aussi un bail de 30 min (`D:\wargame-tools\keepawake.lease`, jamais raccourci). Un petit processus caché, lancé par WMI pour survivre à la fin de la connexion SSH, tient la demande jusqu'à l'échéance, puis s'arrête.
+- `awake 120` prolonge le bail, `release` le termine tout de suite, `status` montre le bail, le processus gardien, les demandes en cours et le délai de veille. Après la fin du bail, le PC suit son propre réglage (30 min sur secteur pour n4).
 
 Par exemple, la branche des sons passe sous Windows : 1 440 tests sur 1 440, en 57 s.
 
@@ -805,7 +870,7 @@ Une volée de 50 flèches coûte donc **au plus environ 1,2 ms par tick de 16,7 
 | **Animations insuffisantes** (tout gratuit ou généré) → mêlée peu crédible | Figer la liste des animations en phase 2. Un squelette humanoïde unique + le retargeting de Godot permettent de mélanger les sources. |
 | **Modèles IA de qualité inégale** → style incohérent | Même base humaine pour tous les soldats (MPFB2). L'IA sert aux armes, armures et props, avec un passage de nettoyage obligatoire dans Blender. |
 | **Effekseer** : petit projet, bug connu sous 4.7 | Essai dès la phase 0. Solution de repli : `GPUParticles3D` de Godot. |
-| **Performances** de 150 unités animées | Bench en phase 3, niveaux de détail, C++ si le profiler l'exige |
+| **Performances** de 150 unités animées | Mesuré le 14/12/2026 : trop lent en GDScript (18 à 25 ms par tick). Niveaux de détail, décision espacée, puis cœur de la simulation en C++ (phase 3) |
 | **godot_voxel** en GDExtension expérimentale | Isolé, et seulement en phase 8 |
 | **Mixamo** en simple maintenance | Sources alternatives : Quaternius (CC0), Blender Rigify |
 | **RTX 2050** (4 Go de VRAM) | Aucune génération IA dessus, tout se fait sur la 4070 Super |

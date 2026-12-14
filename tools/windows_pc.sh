@@ -4,17 +4,38 @@
 # Usage:
 #   tools/windows_pc.sh sync [ref=HEAD]     send <ref> (any local branch or commit) and check it out there (detached)
 #   tools/windows_pc.sh tests               headless import, then the test suite; prints the summary
-#   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high) in the open Windows session
+#   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high), see the notes for where it runs
+#   tools/windows_pc.sh capture <res://scene.tscn> <out_dir> [frames=60] [fps=30] [godot args...]
+#                                           render frames there with the GPU (Movie Maker, fixed timestep)
+#                                           and copy them to <out_dir>/frameNNNNNNNN.png here
 #   tools/windows_pc.sh ps <script.ps1>     run a PowerShell script there and print its output
+#   tools/windows_pc.sh awake [minutes=30]  keep the PC awake for that long (renews the lease)
+#   tools/windows_pc.sh release             end the lease now: the PC may sleep again
+#   tools/windows_pc.sh status              lease, keeper process, power requests, sleep timeout
 #
 # Environment: WINDOWS_PC (ssh host, default pc197), WIN_REPO (default D:\wargame),
 # WIN_GODOT (default D:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe).
 #
 # Notes:
-# - Processes started over SSH have no desktop, so the bench goes through a scheduled task
-#   (schtasks /IT) that runs in the logged-on session: a Godot window shows on that PC while it runs.
+# - Processes started over SSH run in Windows session 0: no desktop anyone can see, yet Vulkan still
+#   reaches the GPU (checked on n4, RTX 4070 SUPER, 2026-12-13; D3D12 fails to build its swap chain
+#   there, so Vulkan is forced). `capture` always runs there, and so does `bench` on the hosts where
+#   the developer works (below): nothing ever shows on their screen. On the other hosts (pc197) the
+#   bench still goes through a scheduled task (schtasks /IT) in the logged-on session, where a Godot
+#   window shows while it runs.
 # - Audio always goes to the Dummy driver.
 # - Only one user of the Windows PC at a time: a lock file guards sync, tests and bench.
+# - The PC must not fall asleep in the middle of our work, and must sleep normally otherwise:
+#   * every remote PowerShell holds a "system required" power request while it runs;
+#   * every command also renews a lease (30 min by default, `awake` for more) kept by a small
+#     hidden process on the PC, which drops the request when the lease runs out or on `release`.
+#   Anything run with plain `ssh` should start with `tools/windows_pc.sh awake`.
+# - A window in the logged-on session is only allowed on the hosts listed in WIN_VISIBLE_HOSTS
+#   (default: pc197 and its address, lent for that). Every other host, n4 under any name or address,
+#   runs the bench in session 0: no window, and bench numbers there are indicative only since the
+#   developer may be using the GPU.
+# - Extra Godot arguments (capture, WIN_BENCH_ARGS) are passed one by one, quoted, so PowerShell does
+#   not split `--only 0,2` into two arguments.
 set -euo pipefail
 
 HOST="${WINDOWS_PC:-pc197}"
@@ -23,13 +44,136 @@ GODOT="${WIN_GODOT:-D:\\tools\\godot-4.7.2\\Godot_v4.7.2-stable_win64_console.ex
 LOGS='D:\wargame-logs'
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK=/tmp/wargame-windows-pc.lock
+AWAKE_DIR='D:\wargame-tools'
+VISIBLE_HOSTS="${WIN_VISIBLE_HOSTS:-pc197 192.168.1.197}"
+LEASE_LOCK=/tmp/wargame-windows-lease.lock
+# Longest lease `awake` may take: a forgotten `release` must not keep the PC up for days.
+MAX_AWAKE_MINUTES=720
+# Bench scene and extra user arguments, e.g. WIN_BENCH_SCENE=res://tests/bench/battle_01_fight_bench.tscn WIN_BENCH_ARGS="--lods".
+BENCH_SCENE="${WIN_BENCH_SCENE:-res://tests/bench/battle_01_bench.tscn}"
+BENCH_ARGS="${WIN_BENCH_ARGS:-}"
+
+ps_quote_args() {  # each argument single-quoted for a PowerShell command line
+	local a out=""
+	for a in "$@"; do
+		out+=" '${a//\'/\'\'}'"
+	done
+	printf '%s' "$out"
+}
+
+# Preamble of every remote PowerShell: no progress noise, and a "system required" power request held
+# for the life of the process (ES_CONTINUOUS | ES_SYSTEM_REQUIRED), so the PC cannot sleep mid-command.
+PS_PREAMBLE=$(cat <<'PS'
+$ProgressPreference = 'SilentlyContinue'
+Add-Type -Namespace WargameAwake -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+[void][WargameAwake.Native]::SetThreadExecutionState([uint32]2147483649)
+PS
+)
 
 run_ps() {  # run PowerShell text from stdin on the Windows PC
 	local enc
 	# Progress records would come back as CLIXML noise on stderr.
-	enc=$( { echo "\$ProgressPreference = 'SilentlyContinue'"; cat; } | iconv -f UTF-8 -t UTF-16LE | base64 -w0)
+	enc=$( { echo "$PS_PREAMBLE"; cat; } | iconv -f UTF-8 -t UTF-16LE | base64 -w0)
+	# cmd.exe, the SSH shell on Windows, refuses command lines over 8191 characters.
+	if (( ${#enc} > 8000 )); then
+		echo "windows_pc.sh: PowerShell command too long for cmd.exe (${#enc} characters encoded); shorten it" >&2
+		return 1
+	fi
 	ssh -o BatchMode=yes -o ServerAliveInterval=30 "$HOST" \
 		"powershell -NoProfile -NonInteractive -EncodedCommand $enc" | tr -d '\r'
+}
+
+# The keeper: holds the power request while the lease file names a time still to come, and exits
+# when the lease runs out or is deleted. An expired, missing or unreadable lease is read twice more,
+# 2 s apart, before it leaves, so a renewal written meanwhile is not missed.
+# Its text travels inside every keep_awake command, and cmd.exe caps a command line at 8191
+# characters (about 2.7 encoded characters per character of PowerShell): keep comments out of it.
+KEEPER_PS=$(cat <<'PS'
+# wargame keep-awake keeper (tools/windows_pc.sh): holds a power request until keepawake.lease expires.
+$lease = 'D:\wargame-tools\keepawake.lease'
+Add-Type -Namespace WargameAwake -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+[void][WargameAwake.Native]::SetThreadExecutionState([uint32]2147483649)
+try {
+  $misses = 0
+  while ($misses -lt 3) {
+    $until = $null
+    try { $until = [DateTime]::Parse((Get-Content -Raw $lease -ErrorAction Stop).Trim(), $null, 'RoundtripKind') } catch {}
+    if ($until -and [DateTime]::UtcNow -lt $until) { $misses = 0; Start-Sleep -Seconds 20; continue }
+    $misses += 1
+    Start-Sleep -Seconds 2
+  }
+} finally {
+  [void][WargameAwake.Native]::SetThreadExecutionState([uint32]2147483648)
+}
+PS
+)
+
+keep_awake() {  # renew the lease for $1 minutes (never shortens a longer one) and start the keeper if needed
+	local minutes="${1:-30}"
+	[[ "$minutes" =~ ^[0-9]+$ ]] || { echo "minutes must be a number" >&2; return 1; }
+	if (( minutes > MAX_AWAKE_MINUTES )); then
+		echo "awake: capped at $MAX_AWAKE_MINUTES minutes" >&2
+		minutes=$MAX_AWAKE_MINUTES
+	fi
+	# One lease writer at a time on this side (awake, ps and the locked commands may run together).
+	exec 8>"$LEASE_LOCK"
+	flock 8
+	# On the PC: write the keeper if it changed; renew the lease (written aside then moved, so the
+	# keeper never reads half a file); start a keeper if none runs, or if the old lease was already
+	# over, since a keeper seen then may be on its way out (two keepers at once are harmless). The
+	# keeper is created through WMI so it outlives the SSH session, in session 0 (no window).
+	{
+		echo "\$minutes = $minutes"
+		echo "\$dir = '$AWAKE_DIR'"
+		echo "\$keeper = @'"
+		echo "$KEEPER_PS"
+		echo "'@"
+		cat <<'PS'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$path = Join-Path $dir 'keepawake.ps1'
+$lease = Join-Path $dir 'keepawake.lease'
+if (-not (Test-Path $path) -or (Get-Content -Raw $path) -ne $keeper) { Set-Content -Path $path -Value $keeper -Encoding UTF8 -NoNewline }
+$now = [DateTime]::UtcNow
+$until = $now.AddMinutes($minutes)
+$valid = $false
+try { $old = [DateTime]::Parse((Get-Content -Raw $lease -ErrorAction Stop).Trim(), $null, 'RoundtripKind'); $valid = $old -gt $now; if ($old -gt $until) { $until = $old } } catch {}
+Set-Content -Path "$lease.tmp" -Value $until.ToString('o') -NoNewline
+Move-Item -Force "$lease.tmp" $lease
+$running = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*keepawake.ps1*' }
+if (-not $running -or -not $valid) {
+  $cmd = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $path + '"'
+  Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd } | Out-Null
+}
+"awake until " + $until.ToLocalTime().ToString('HH:mm')
+PS
+	} | run_ps
+	flock -u 8
+}
+
+cmd_release() {
+	run_ps <<PS
+Remove-Item '$AWAKE_DIR\\keepawake.lease' -ErrorAction SilentlyContinue
+"lease released: the keeper stops within 20 s, then the PC follows its own sleep settings"
+PS
+}
+
+cmd_status() {
+	run_ps <<PS
+\$lease = '$AWAKE_DIR\\keepawake.lease'
+if (Test-Path \$lease) { "lease until: " + ([DateTime]::Parse((Get-Content -Raw \$lease).Trim(), \$null, 'RoundtripKind')).ToLocalTime().ToString('yyyy-MM-dd HH:mm') } else { "lease: none" }
+"keeper running: " + [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { \$_.CommandLine -like '*keepawake.ps1*' })
+"sleep after (AC, s): " + [Convert]::ToInt32(((powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE | Select-String '0x[0-9a-fA-F]+' | Select-Object -Last 2 | Select-Object -First 1).Matches[0].Value), 16)
+"system power requests:"
+powercfg /requests | Out-String -Stream | Select-String -Pattern '^SYST' -Context 0,3 | ForEach-Object { \$_.Context.PostContext } | Where-Object { \$_ -match 'PROCESS|SERVICE' }
+PS
+}
+
+allows_visible_window() {  # a window in the logged-on session is allowed on HOST (WIN_VISIBLE_HOSTS)
+	local h
+	for h in $VISIBLE_HOSTS; do
+		[[ "${HOST,,}" == "${h,,}" ]] && return 0
+	done
+	return 1
 }
 
 cmd_sync() {
@@ -114,11 +258,25 @@ cmd_bench() {
 	local presets=("$@")
 	[[ ${#presets[@]} -gt 0 ]] || presets=(low high)
 	local list="${presets[*]}"
+	local args
+	# shellcheck disable=SC2086 # WIN_BENCH_ARGS is a space-separated list of arguments
+	args=$(ps_quote_args $BENCH_ARGS)
+	if ! allows_visible_window; then
+		# Session 0: no window anywhere, and the command simply waits for the bench.
+		run_ps <<EOF
+foreach (\$p in '$list'.Split(' ')) {
+  & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics \$p$args *> "$LOGS\bench_\$p.log"
+  "== \$p (session 0; the developer may be using this PC: indicative numbers)"
+  Select-String -Path "$LOGS\bench_\$p.log" -Pattern 'Using Device|BENCH|^ERROR' | ForEach-Object { \$_.Line }
+}
+EOF
+		return
+	fi
 	run_ps <<EOF
 \$ProgressPreference = 'SilentlyContinue'
 \$lines = @('@echo off')
 foreach (\$p in '$list'.Split(' ')) {
-  \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 res://tests/bench/battle_01_bench.tscn -- --graphics ' + \$p + ' > $LOGS\bench_' + \$p + '.log 2>&1'
+  \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics ' + \$p + ' $BENCH_ARGS > $LOGS\bench_' + \$p + '.log 2>&1'
 }
 \$lines += 'echo done > $LOGS\bench_done.txt'
 Set-Content -Path '$LOGS\bench.cmd' -Value \$lines -Encoding ascii
@@ -134,10 +292,44 @@ EOF
 	done
 }
 
+cmd_capture() {
+	local scene="${1:?usage: capture <res://scene.tscn> <out_dir> [frames] [fps] [godot args...]}"
+	local out="${2:?usage: capture <res://scene.tscn> <out_dir> [frames] [fps] [godot args...]}"
+	local frames="${3:-60}" fps="${4:-30}"
+	[[ "$frames" =~ ^[0-9]+$ && "$fps" =~ ^[0-9]+$ ]] || {
+		echo "capture: frames and fps must be numbers (give both before any Godot argument)" >&2
+		return 1
+	}
+	shift $(( $# < 4 ? $# : 4 ))
+	local extra
+	extra=$(ps_quote_args "$@")
+	mkdir -p "$out"
+	# Frames of an earlier, longer capture would be counted and filmed with these.
+	find "$out" -maxdepth 1 -name 'frame*.png' -delete
+	run_ps <<EOF
+\$dir = '$LOGS\capture'
+Remove-Item -Recurse -Force \$dir, '$LOGS\capture.tar' -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force \$dir | Out-Null
+& '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --write-movie "\$dir\frame.png" --fixed-fps $fps --quit-after $frames '$scene'$extra *> '$LOGS\capture.log'
+"capture: exit " + \$LASTEXITCODE + ", " + (Get-ChildItem \$dir -Filter 'frame*.png' | Measure-Object).Count + " frames"
+Select-String -Path '$LOGS\capture.log' -Pattern 'Using Device|SCRIPT ERROR|^ERROR' | Select-Object -First 20 | ForEach-Object { \$_.Line }
+Set-Location \$dir
+tar.exe -cf '$LOGS\capture.tar' frame*.png
+EOF
+	scp -q -o BatchMode=yes "$HOST:/${LOGS//\\//}/capture.tar" "$out/capture.tar"
+	tar -xf "$out/capture.tar" -C "$out"
+	rm -f "$out/capture.tar"
+	echo "$(find "$out" -maxdepth 1 -name 'frame*.png' | wc -l) frames in $out"
+}
+
 case "${1:-}" in
-	sync) shift; exec 9>"$LOCK"; flock 9; cmd_sync "$@" ;;
-	tests) exec 9>"$LOCK"; flock 9; cmd_tests ;;
-	bench) shift; exec 9>"$LOCK"; flock 9; cmd_bench "$@" ;;
-	ps) run_ps <"${2:?script.ps1}" ;;
-	*) sed -n '2,9p' "$0"; exit 1 ;;
+	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_sync "$@" ;;
+	tests) exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests ;;
+	bench) shift; exec 9>"$LOCK"; flock 9; keep_awake 120 >/dev/null; cmd_bench "$@" ;;
+	capture) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_capture "$@" ;;
+	ps) keep_awake 30 >/dev/null; run_ps <"${2:?script.ps1}" ;;
+	awake) keep_awake "${2:-30}" ;;
+	release) cmd_release ;;
+	status) cmd_status ;;
+	*) sed -n '2,15p' "$0"; exit 1 ;;
 esac
