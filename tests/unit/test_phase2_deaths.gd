@@ -14,6 +14,8 @@ const Sector = DeathRule.Sector
 var fx: Phase2Fixture
 var profile: DeathProfile
 var _spot: int = 0
+## Ticks every ragdoll of every batch of the suite took to lie down (see test_the_bodies_lie_down_in_a_realistic_time).
+var _all_lay_ticks: Array[int] = []
 
 
 func before_all() -> void:
@@ -257,7 +259,8 @@ func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO, start_tic
 		var victim := victims[i]
 		var attacker := attackers[i]
 		victim.combat.receive_hit(attacker, zone, victim.global_position + Vector3.UP * 1.2, (victim.global_position - attacker.global_position).normalized(), kind, 0, attacker.equipment.weapon)
-	var cap: int = int(ceil((victims[0].visual as UnitVisual).tuning.ragdoll_max_time * 60.0)) + 120 # the longest ragdoll, plus the fall that precedes it
+	var max_ticks: int = int(ceil((victims[0].visual as UnitVisual).tuning.ragdoll_max_time * 60.0)) # the game freezes by force here
+	var cap: int = max_ticks + 120 # the longest ragdoll, plus the fall that precedes it
 	var waited: int = 0
 	while waited < cap:
 		await fx.run_ticks(6)
@@ -274,10 +277,15 @@ func _batch(offset: Vector3, kind: int, count: int, zone: int = TORSO, start_tic
 		result["away"].append(moved.dot(away_direction))
 		result["belly"].append(_belly_y(visual))
 		result["finite"] = result["finite"] and victim.global_position.is_finite() and is_finite(_belly_y(visual))
-		result["settled"] = result["settled"] and visual.is_corpse_settled()
+		# Frozen BY REST: the game also freezes any ragdoll by force at `ragdoll_max_time`, which would make a body that
+		# never rests look settled (the mutation "never at rest" passed the first version of this test).
+		var forced: bool = visual._ragdoll_ticks >= max_ticks
+		var lies: bool = visual.is_corpse_settled() and not forced
+		result["settled"] = result["settled"] and lies
 		result["lay_ticks"].append(visual._ragdoll_ticks)
-		if not visual.is_corpse_settled():
-			result["why"] += " [corpse %d: ragdoll %d, %d ticks simulated, %d at rest, speed %.3f]" % [i, visual._ragdoll, visual._ragdoll_ticks, visual._rest_ticks, visual.ragdoll_max_speed()]
+		_all_lay_ticks.append(visual._ragdoll_ticks)
+		if not lies:
+			result["why"] += " [corpse %d: ragdoll %d, %d ticks simulated (forced at %d), %d at rest, speed %.3f]" % [i, visual._ragdoll, visual._ragdoll_ticks, max_ticks, visual._rest_ticks, visual.ragdoll_max_speed()]
 	for unit: Unit in victims + attackers:
 		unit.free()
 	await fx.run_ticks(2)
@@ -359,7 +367,7 @@ func test_a_corpse_that_topples_late_still_ends_frozen() -> bool:
 	again.sort()
 	check_eq(again, lay_ticks, "the same seed lays the bodies down after the same number of ticks")
 	var ragdoll_cap: float = profile_tuning_max_time()
-	check(lay_ticks.back() <= int(ceil(ragdoll_cap * 60.0)), "and none takes longer than ragdoll_max_time (%.0f s)" % ragdoll_cap)
+	check(lay_ticks.back() < int(ceil(ragdoll_cap * 60.0)), "and none is frozen by force at ragdoll_max_time (%.0f s): each came to rest" % ragdoll_cap)
 	return true
 
 
@@ -503,4 +511,22 @@ func test_only_the_speed_on_the_ground_makes_a_victim_run() -> bool:
 	check(String(runner_visual.death_variant().id).begins_with("run_"), "...and keeps its momentum (%s)" % runner_visual.death_variant().id)
 	slayer.free()
 	runner.free()
+	return true
+
+
+## Last test of the suite (the methods run in the order they are written). A body that never rests is frozen by
+## force at `ragdoll_max_time` (840 ticks), so "every corpse is frozen" alone cannot see a ragdoll that stopped
+## coming to rest. The distribution measured on 1 600 corpses of the same blows (14/12/2026: median 150 ticks,
+## p90 192, p99 264, max 318): 90 % must lie in under 300 ticks, with room for the slow seed of this suite
+## (396-402 ticks) and the balancing bodies of other seeds, and none may be forced.
+func test_the_bodies_lie_down_in_a_realistic_time() -> bool:
+	var lying: Array[int] = _all_lay_ticks.filter(func(ticks: int) -> bool: return ticks > 0)
+	check(lying.size() >= 100, "enough ragdolls were measured (%d)" % lying.size())
+	var quick: int = lying.filter(func(ticks: int) -> bool: return ticks < 300).size()
+	var share: float = float(quick) / maxf(1.0, float(lying.size()))
+	var forced: int = lying.filter(func(ticks: int) -> bool: return ticks >= int(ceil(profile_tuning_max_time() * 60.0))).size()
+	lying.sort()
+	print("  lay-down times of %d ragdolls: median %d, p90 %d, max %d ticks; %.0f%% under 300" % [lying.size(), lying[lying.size() / 2], lying[lying.size() * 9 / 10], lying[-1], share * 100.0])
+	check(share >= 0.9, "90 %% of the bodies lie down in under 300 ticks (%.0f%%)" % (share * 100.0))
+	check_eq(forced, 0, "no body is frozen by force")
 	return true

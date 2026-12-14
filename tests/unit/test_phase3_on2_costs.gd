@@ -564,3 +564,18 @@ func test_stamina_signals_when_something_is_spent_and_when_it_resets() -> bool:
 	check_eq(probe.emissions, 3, "a full unit emits nothing")
 	_free_pair({"units": pair})
 	return true
+
+
+func test_stamina_regeneration_signals_relative_to_what_spending_signalled() -> bool:
+	CombatResolver.new_game()
+	var pair := _stamina_pair(100.0, 1.0, 4)
+	var unit := pair[1]
+	var probe := HudProbe.new(unit)
+	unit.stamina.consume(3.0) # 97.0, signalled
+	fx.step(pair, 41) # the first regeneration tick (delay 40): 97.37, still inside the step 97..98
+	check_eq(probe.emissions, 1, "the first regenerated tenth of a point says nothing: the listeners hold 97.0 from the spending")
+	fx.step(pair, 2) # 97.73, then 98.10: a new step
+	check_eq(probe.emissions, 2, "and the next step is announced once it is crossed")
+	check(absf(probe.last_value - unit.stamina.value) < 1.0, "a listener never lags the exact value by a whole step")
+	_free_pair({"units": pair})
+	return true

@@ -72,9 +72,10 @@ static func reach_of(unit: Unit, arm_reach: float, fallback: float) -> float:
 	return weapon.grip_length + weapon.blade_length + arm_reach
 
 
-## Forgets the grid: the next query builds it again. Anything that moves an attacker further than
-## `drift` between two rounds, or gives one a longer weapon, calls it (Unit.reset, the weapon of
-## UnitEquipment).
+## Forgets the grid: the next query builds it again. The weapon setter of UnitEquipment calls it. Nothing
+## calls it for a teleport: whoever moves an attacker further than `drift` in one round (a respawn
+## placed while it still threatens, a scripted move, a test) must call it, or the blade may go unseen at
+## the edge of its range until the next round (`drift_violations` counts it afterwards).
 static func invalidate() -> void:
 	_built = false
 
@@ -148,9 +149,9 @@ static func _rebuild(arm_reach: float, default_reach: float, margin: float, drif
 	_margin = margin
 	_drift = maxf(drift, 0.0)
 	var longest: float = default_reach
-	for threat: Unit in attackers:
-		if is_instance_valid(threat):
-			longest = maxf(longest, reach_of(threat, arm_reach, default_reach))
+	for i: int in attackers.size():
+		if is_instance_valid(attackers[i]):
+			longest = maxf(longest, reach_of(attackers[i], arm_reach, default_reach))
 	_cell_size = maxf(longest + margin + _drift, 0.5)
 	_inverse_cell = 1.0 / _cell_size
 	_cells.clear()
@@ -159,7 +160,11 @@ static func _rebuild(arm_reach: float, default_reach: float, margin: float, drif
 	_seen_at.resize(attackers.size())
 	_built = true
 	for i: int in attackers.size():
-		_place(i, attackers[i])
+		if is_instance_valid(attackers[i]):
+			_place(i, attackers[i])
+		else:
+			_cell_keys[i] = -1
+			_seen_at[i] = Vector3.ZERO
 
 
 static func _grid_add(unit: Unit) -> void:
