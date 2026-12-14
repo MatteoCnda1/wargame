@@ -13,6 +13,10 @@
 #   tools/windows_pc.sh release             end the lease now: the PC may sleep again
 #   tools/windows_pc.sh status              lease, keeper process, power requests, sleep timeout
 #
+# Exit codes: `tests` exits with the suite's own code (1 if a check failed or the import failed), `bench`
+# with 1 if a Godot run of it failed, `capture` with 1 if Godot failed or wrote no frame, `ps` with the
+# script's own code. A failure of ssh itself (PC unreachable) comes back as ssh's code (255).
+#
 # Environment: WINDOWS_PC (ssh host, default pc197), WIN_REPO (default D:\wargame),
 # WIN_GODOT (default D:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe).
 #
@@ -246,11 +250,16 @@ Set-Location '$REPO'
 "commit: " + (git log --oneline -1)
 \$t0 = Get-Date
 & '$GODOT' --headless --path '$REPO' --import *> '$LOGS\import.log'
-"import: " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s, errors: " + (Select-String -Path '$LOGS\import.log' -Pattern '^ERROR|SCRIPT ERROR' | Measure-Object).Count
+\$import_code = \$LASTEXITCODE
+"import: exit " + \$import_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s, errors: " + (Select-String -Path '$LOGS\import.log' -Pattern '^ERROR|SCRIPT ERROR' | Measure-Object).Count
 \$t0 = Get-Date
 & '$GODOT' --headless --path '$REPO' --script res://tests/run_tests.gd *> '$LOGS\tests.log'
-"tests: exit " + \$LASTEXITCODE + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s"
+\$tests_code = \$LASTEXITCODE
+"tests: exit " + \$tests_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s"
 Select-String -Path '$LOGS\tests.log' -Pattern 'TOTAL:|FAIL|SCRIPT ERROR' | Select-Object -First 30 | ForEach-Object { \$_.Line }
+# This command's exit code is the suite's: powershell -EncodedCommand ends with 0 whatever Godot returned.
+if (\$import_code -ne 0) { exit 1 }
+exit \$tests_code
 EOF
 }
 
@@ -264,21 +273,26 @@ cmd_bench() {
 	if ! allows_visible_window; then
 		# Session 0: no window anywhere, and the command simply waits for the bench.
 		run_ps <<EOF
+\$failed = 0
 foreach (\$p in '$list'.Split(' ')) {
   & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics \$p$args *> "$LOGS\bench_\$p.log"
-  "== \$p (session 0; the developer may be using this PC: indicative numbers)"
+  \$code = \$LASTEXITCODE
+  if (\$code -ne 0) { \$failed = 1 }
+  "== \$p (session 0; the developer may be using this PC: indicative numbers), exit " + \$code
   Select-String -Path "$LOGS\bench_\$p.log" -Pattern 'Using Device|BENCH|^ERROR' | ForEach-Object { \$_.Line }
 }
+exit \$failed
 EOF
 		return
 	fi
 	run_ps <<EOF
 \$ProgressPreference = 'SilentlyContinue'
-\$lines = @('@echo off')
+\$lines = @('@echo off', 'set rc=0')
 foreach (\$p in '$list'.Split(' ')) {
   \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics ' + \$p + ' $BENCH_ARGS > $LOGS\bench_' + \$p + '.log 2>&1'
+  \$lines += 'if errorlevel 1 set rc=1'
 }
-\$lines += 'echo done > $LOGS\bench_done.txt'
+\$lines += 'echo %rc%> $LOGS\bench_done.txt'
 Set-Content -Path '$LOGS\bench.cmd' -Value \$lines -Encoding ascii
 Remove-Item '$LOGS\bench_done.txt' -ErrorAction SilentlyContinue
 schtasks /Create /TN WargameBench /TR '$LOGS\bench.cmd' /SC ONCE /ST 23:59 /IT /F | Out-Null
@@ -290,6 +304,8 @@ EOF
 		echo "== $p"
 		run_ps <<<"Select-String -Path '$LOGS\bench_$p.log' -Pattern 'BENCH|^ERROR' | ForEach-Object { \$_.Line }"
 	done
+	# bench.cmd wrote 0 if every run returned 0, else 1.
+	[[ "$(run_ps <<<"(Get-Content '$LOGS\bench_done.txt').Trim()")" == 0 ]]
 }
 
 cmd_capture() {
@@ -306,20 +322,31 @@ cmd_capture() {
 	mkdir -p "$out"
 	# Frames of an earlier, longer capture would be counted and filmed with these.
 	find "$out" -maxdepth 1 -name 'frame*.png' -delete
-	run_ps <<EOF
+	local rc=0
+	run_ps <<EOF || rc=$?
 \$dir = '$LOGS\capture'
 Remove-Item -Recurse -Force \$dir, '$LOGS\capture.tar' -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force \$dir | Out-Null
 & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --write-movie "\$dir\frame.png" --fixed-fps $fps --quit-after $frames '$scene'$extra *> '$LOGS\capture.log'
-"capture: exit " + \$LASTEXITCODE + ", " + (Get-ChildItem \$dir -Filter 'frame*.png' | Measure-Object).Count + " frames"
+\$code = \$LASTEXITCODE
+\$count = (Get-ChildItem \$dir -Filter 'frame*.png' | Measure-Object).Count
+"capture: exit " + \$code + ", " + \$count + " frames"
 Select-String -Path '$LOGS\capture.log' -Pattern 'Using Device|SCRIPT ERROR|^ERROR' | Select-Object -First 20 | ForEach-Object { \$_.Line }
-Set-Location \$dir
-tar.exe -cf '$LOGS\capture.tar' frame*.png
+if (\$count -gt 0) {
+  Set-Location \$dir
+  tar.exe -cf '$LOGS\capture.tar' frame*.png
+}
+# Failed when Godot returned an error or wrote nothing.
+if (\$code -ne 0 -or \$count -eq 0) { exit 1 }
 EOF
-	scp -q -o BatchMode=yes "$HOST:/${LOGS//\\//}/capture.tar" "$out/capture.tar"
-	tar -xf "$out/capture.tar" -C "$out"
-	rm -f "$out/capture.tar"
+	# Frames are brought back even when Godot failed, to look at what it did write.
+	if run_ps <<<"Test-Path '$LOGS\capture.tar'" | grep -q True; then
+		scp -q -o BatchMode=yes "$HOST:/${LOGS//\\//}/capture.tar" "$out/capture.tar"
+		tar -xf "$out/capture.tar" -C "$out"
+		rm -f "$out/capture.tar"
+	fi
 	echo "$(find "$out" -maxdepth 1 -name 'frame*.png' | wc -l) frames in $out"
+	return "$rc"
 }
 
 case "${1:-}" in
