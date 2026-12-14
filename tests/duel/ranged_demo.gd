@@ -269,7 +269,7 @@ func _setup_volley() -> void:
 	for row: int in 5:
 		for column: int in 5:
 			_targets.append(_dummy(block_centre + Vector3((column - 2) * 1.8, 0.0, (row - 2) * 1.5), 100 + row * 5 + column, 1, false, 4000.0))
-	_setup_tracers(6000, 0.12)
+	_setup_tracers(6000, 0.22)
 	_tracer_every = 3
 	for unit: Unit in _volley_archers:
 		_tracer_colors[unit.unit_id] = Color(1.0, 0.85, 0.2)
@@ -399,7 +399,8 @@ func _physics_process(delta: float) -> void:
 				caption("shield %s, %s   arrows stuck in it: %d" % ["raised" if _shield_unit.combat.is_blocking() else "down", where, _stuck_in(_shield_unit)])
 		"volley":
 			_follow_volley()
-			_trace_flying()
+			if tick() < 560:
+				_trace_flying() # no dots in the close view of the block: the arrows stuck in it are what counts
 		"trajectories":
 			_trace_flying()
 		"pose":
@@ -460,13 +461,13 @@ func _follow_volley() -> void:
 	if t < 150:
 		look_camera(Vector3(9.0, 3.2, 8.0), Vector3(0.0, 1.8, -8.0)) # the line of archers drawing
 	elif t < 330:
-		look_camera(Vector3(30.0, 9.0, -26.0), Vector3(0.0, 7.0, -27.0)) # from the side, wide: the arcs of the first volley
+		look_camera(Vector3(24.0, 6.0, -26.0), Vector3(0.0, 4.0, -27.0)) # from the side, wide: the arcs of the first volley
 	elif t < 420:
 		look_camera(Vector3(9.0, 3.2, 8.0), Vector3(0.0, 1.8, -8.0)) # the archers: the hand goes to the bag, nocks, draws
 	elif t < 560:
-		look_camera(Vector3(30.0, 9.0, -26.0), Vector3(0.0, 7.0, -27.0)) # the arcs of the second volley
+		look_camera(Vector3(24.0, 6.0, -26.0), Vector3(0.0, 4.0, -27.0)) # the arcs of the second volley
 	else:
-		look_camera(Vector3(9.0, 3.0, -41.0), Vector3(0.0, 1.2, -55.0)) # the block that took the volley, with the arrows in it
+		look_camera(Vector3(7.0, 2.4, -44.0), Vector3(0.0, 1.2, -55.0)) # the block that took the volley, with the arrows in it
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
