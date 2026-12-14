@@ -43,28 +43,40 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (1) : `ranged` (sim, visuel, ia)
+**En cours ou en relecture** (0) : aucun
 
-**Prêts à démarrer, zone libre** (14), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (26), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
+| `baked-blades` Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | sim | M | 26 |
+| `on2-costs` Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | sim, visuel | S | 25 |
+| `unit-scene` Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | sim | M | 24 |
+| `tactical-view` Vue tactique : caméra haute, clic sur la carte, curseur au stick | ui, visuel | M | 20 |
+| `destruction` Pièces destructibles en bois à trois états, débris Jolt | sim | L | 16 |
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
+| `weapons-in-hand` Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | visuel | M | 10 |
 | `favor` Faveur du public : barème et paliers | jeu | M | 8 |
+| `loot` Ramasser armes, boucliers et carquois ; inventaire simple | sim | M | 8 |
 | `map-generator` Générateur de cartes v1 : relief, rivière, forêts, graine | carte | L | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
+| `vfx` Effets Effekseer (étincelles, sang, poussière, éclats), ralenti à l'impact | visuel | M | 4 |
+| `armor-damage` Armures et types de dégâts | sim | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
 | `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
+| `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
+| `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
+| `physics-interp` Interpolation de physique (3.8) | visuel | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (2) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16)
+**Prêts, mais leur zone est occupée** (0) : aucun
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -76,7 +88,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | Id | Lot | Phase | Dépend de | Zone | Taille | État |
 |---|---|---|---|---|---|---|
 | `weapon-models` | Armes réalistes modélisées par script (16 modèles) | 2b | — | assets | M | fait |
-| `ranged` | Arc et arbalète en formes simples, joueur et IA | 2b | — | sim, visuel, ia | L | en cours |
+| `ranged` | Arc et arbalète en formes simples, joueur et IA (fusionné le 14/12/2026 dans `3633c9f`) | 2b | — | sim, visuel, ia | L | fait |
 | `fp-guard` | Garde 1re personne « bord sous les yeux » par défaut | 2b | — | visuel | S | fait |
 | `shield-choice` | Écu ou rondache : les deux restent au choix (décidé le 13/12/2026) | 2b | — | toi | S | fait |
 | `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice` | visuel | M | à faire |
