@@ -20,9 +20,7 @@ func setup(scene_tree: SceneTree) -> void:
 	floor_body.collision_layer = 1
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	# Wide enough for the suites that give every test its own lane (50 to 70 m apart): a lane past the edge of the former 6 km
-	# floor made the man fall during the test and the arrows go over his head (seen only in some orders of the tests).
-	box.size = Vector3(40000.0, 1.0, 40000.0)
+	box.size = Vector3(6000.0, 1.0, 6000.0)
 	shape.shape = box
 	floor_body.add_child(shape)
 	floor_body.position = Vector3(0.0, -0.5, 0.0)
