@@ -224,7 +224,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 ## Phase 4 — Pipeline d'assets et premiers vrais soldats
 
 - **Accès à distance au PC maison (Windows)** : réveil par le réseau (Wake-on-LAN) et serveur OpenSSH Windows, pour que Claude lance les générations à distance et rapatrie les résultats.
-- Sur le PC maison : installer Forge (fork Classic), ComfyUI avec CHORD, TRELLIS.2, et vérifier qu'ils tiennent dans 16 Go de VRAM.
+- Sur le PC maison : installer Forge (fork Classic), ComfyUI avec CHORD, TRELLIS.2, et vérifier qu'ils tiennent dans 12 Go de VRAM.
 - Mettre Blender à jour (5.x), installer MPFB2 et le skill `cc-blender-skill`.
 - Base humaine MPFB2, rig et retargeting des animations V1 (Quaternius, Mixamo).
 - **Un épéiste complet**, avec 2 variantes d'armure (gambison, cotte de mailles, plates) : il reprend les armes de la phase 2b, et le tabard et le blason sont paramétrables par armée. Le corps MPFB2 a peut-être déjà été préparé en phase 2b.
