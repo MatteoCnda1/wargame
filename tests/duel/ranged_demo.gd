@@ -20,8 +20,10 @@ extends DemoStage
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/<scene>.tscn <dir> <frames> 30
 
 @export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories", "fist", "elbow") var scenario: String = "range"
-## The shot of the scenario `elbow`: the camera at the side of the archer (his right), above him, behind him, or over his shoulder (aim button held).
-@export_enum("side", "top", "back", "shoulder") var elbow_view: String = "side"
+## The shot of the scenario `elbow`: the camera at the side of the archer (his right), above him, behind him, or over his shoulder
+## (aim button held); `gesture` and `gesture_first`: the whole gesture (the arrow taken from the bag, nocked, drawn, held, loosed) seen
+## three quarters from the front in the third person, or through his eyes.
+@export_enum("side", "top", "back", "shoulder", "gesture", "gesture_first") var elbow_view: String = "side"
 @export var autoplay: bool = false
 ## Tick at which an autoplayed range switches from the first to the third person view (0 = no switch, `start_first_person`).
 @export var switch_tick: int = 0
@@ -621,13 +623,16 @@ func _setup_elbow() -> void:
 	for i: int in ELBOW_PITCHES.size():
 		var t := 10 + i * ELBOW_SEGMENT
 		script.look(t, 0.0, ELBOW_PITCHES[i])
-		script.attack(t + 20, 110) # 96 ticks of draw, then the hold
+		if elbow_view.begins_with("gesture"):
+			script.attack(t + 20, 215) # the nocking (90 ticks), the draw (96 ticks), the hold, the shot
+		else:
+			script.attack(t + 20, 110) # 96 ticks of draw, then the hold
 	if elbow_view == "shoulder":
 		script.block(5, true)
 	_pose_unit = _archer(SPAWN, 0.0, 1, 0, script, Unit.WeaponSlot.CROSSBOW if archer_crossbow else Unit.WeaponSlot.BOW, 2000.0)
 	_dummy(Vector3(0.0, 0.0, -30.0), 100)
-	if elbow_view == "shoulder":
-		_make_rig(_pose_unit, false)
+	if elbow_view == "shoulder" or elbow_view == "gesture_first":
+		_make_rig(_pose_unit, elbow_view == "gesture_first")
 		_rig.settings.shake_enabled = false
 		return
 	camera.fov = 38.0
@@ -642,9 +647,9 @@ func _follow_elbow() -> void:
 	if tick() > 0 and tick() % ELBOW_SEGMENT == 5:
 		# Every draw starts from a ready bow with an arrow on the string (the nocking after a shot takes five seconds).
 		ranged.reset()
-		ranged.set_nocked(true)
+		ranged.set_nocked(not elbow_view.begins_with("gesture"))
 	caption("%s   tension %d%%   elevation %d deg   %s" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), roundi(rad_to_deg(_pose_unit.look_pitch)), elbow_view])
-	if elbow_view == "shoulder":
+	if elbow_view == "shoulder" or elbow_view == "gesture_first":
 		return
 	var eye := ranged.eye_point()
 	var yaw := Basis(Vector3.UP, _pose_unit.look_yaw)
@@ -656,6 +661,8 @@ func _follow_elbow() -> void:
 			look_camera(focus + yaw * Vector3(0.0, 2.4, 0.35), focus)
 		"back":
 			look_camera(focus + yaw * Vector3(0.45, 0.25, 2.0), focus + yaw * Vector3(0.0, 0.0, -0.6))
+		"gesture":
+			look_camera(eye + yaw * Vector3(2.3, 0.15, -1.6), eye + yaw * Vector3(0.0, -0.35, 0.1))
 
 
 func _setup_aim_all() -> void:
