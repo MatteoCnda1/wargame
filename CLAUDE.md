@@ -26,7 +26,7 @@ Il travaille sur la même machine. Tout se lance en headless ou hors écran :
 - Godot est installé dans `~/.local/opt/godot-4.7.2/`, avec la commande `godot` dans `~/.local/bin`.
 
 ## Règles de code
-- GDScript avec typage statique partout. Pas de C#. C++ (GDExtension) seulement si le profiler le justifie.
+- GDScript avec typage statique partout. Pas de C#. C++ (GDExtension) pour le cœur de la simulation (décidé le 14/12/2026, phase 3, TECH §2.1) et pour les autres points chauds mesurés au profiler.
 - Une seule scène `Unit` pour le joueur et les bots, avec un contrôleur interchangeable.
 - Préparer le multi : toute action passe par une commande ; la logique tourne dans `_physics_process` ; le visuel, le son et l'UI réagissent à des signaux ; `player_id` et `army_id` partout ; aléatoire avec graine.
 - Équilibrage dans des Resources `.tres` (`game/data/`), pas de valeurs en dur dans le code.

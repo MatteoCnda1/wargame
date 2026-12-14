@@ -21,11 +21,20 @@ On ne change pas de version en cours de phase. Toute montée de version se déci
 
 ## 2. Choix techniques et raisons
 
-### 2.1 Langage : GDScript typé, C++ seulement si le profiler l'exige
+### 2.1 Langage : GDScript typé, C++ pour le cœur de la simulation
 
 - On écrit du **GDScript avec typage statique** partout : itération rapide, skills et MCP adaptés.
-- 150 unités, c'est jouable en GDScript si on respecte les règles du §3.
-- On passe en **C++ (GDExtension)** uniquement les points chauds mesurés au profiler : recherche de cibles, formations, simulation de masse si on vise 250 unités.
+- On passe en **C++ (GDExtension, godot-cpp de la même version que le moteur)** les points chauds mesurés au profiler.
+- **Décidé le 14/12/2026 :** le cœur de la simulation passera en C++ en phase 3 (lots `cpp-setup` et `sim-cpp`). Le bench « carte + combats » montre que 150 mannequins avec l'IA de duel coûtent 18 à 25 ms par tick en GDScript, pour un budget de 16,7 ms. Le moteur rattrape alors son retard à 8 ticks par image, et l'image tombe à 4 ou 5 par seconde.
+  - Passent en C++ les boucles faites pour chaque soldat à chaque tick :
+    - le tick d'unité et l'état de combat ;
+    - le test du trajet des lames ;
+    - les contacts entre corps et boucliers ;
+    - la perception et la décision de l'IA ;
+    - les projectiles.
+  - Le reste (interface, scènes, modes de jeu, réglages, outils, tests) reste en GDScript.
+  - Les gains de méthode passent d'abord, car ils divisent le travail : décision espacée, niveaux de détail, lames cuites. Le C++ accélère ensuite ce qui reste.
+  - Les deux plateformes (Linux et Windows) se compilent. Pour le déterminisme, l'ordre des opérations reste fixé ; si une partie passe sur plusieurs cœurs, ses résultats sont fusionnés dans un ordre stable.
 - **Pas de C#** : il ajoute une chaîne d'outils sans gain pour notre cas.
 
 ### 2.2 Physique (Jolt)
@@ -732,7 +741,7 @@ Joueur = `PlayerController`, adversaire = IA du duel ; l'aide en bas à gauche p
 | **Animations insuffisantes** (tout gratuit ou généré) → mêlée peu crédible | Figer la liste des animations en phase 2. Un squelette humanoïde unique + le retargeting de Godot permettent de mélanger les sources. |
 | **Modèles IA de qualité inégale** → style incohérent | Même base humaine pour tous les soldats (MPFB2). L'IA sert aux armes, armures et props, avec un passage de nettoyage obligatoire dans Blender. |
 | **Effekseer** : petit projet, bug connu sous 4.7 | Essai dès la phase 0. Solution de repli : `GPUParticles3D` de Godot. |
-| **Performances** de 150 unités animées | Bench en phase 3, niveaux de détail, C++ si le profiler l'exige |
+| **Performances** de 150 unités animées | Mesuré le 14/12/2026 : trop lent en GDScript (18 à 25 ms par tick). Niveaux de détail, décision espacée, puis cœur de la simulation en C++ (phase 3) |
 | **godot_voxel** en GDExtension expérimentale | Isolé, et seulement en phase 8 |
 | **Mixamo** en simple maintenance | Sources alternatives : Quaternius (CC0), Blender Rigify |
 | **RTX 2050** (4 Go de VRAM) | Aucune génération IA dessus, tout se fait sur la 4070 Super |
