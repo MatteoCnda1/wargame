@@ -1,5 +1,7 @@
 shader_type spatial;
 #include "weapon_wear.gdshaderinc"
+// First of the instance uniforms (see weapon_fade.gdshaderinc): dither_opacity is the first of this shader and of weapon_surface.
+#include "weapon_fade.gdshaderinc"
 // Painted face of the shields and of the pavise (phase 2b). The colours of an army and its blazon are parameters of
 // the material: `army_color` (the field), `blazon_color` and `blazon_cell` (which of the 8 charges of the atlas) are
 // INSTANCE uniforms, so that every shield of an army can have its own without a copy of the material
@@ -46,4 +48,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.45;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_strength;
+	// Proximity fade and the opacity of this shield (weapon_fade.gdshaderinc): hashed alpha, opaque pass.
+	ALPHA = fade_alpha(length(VERTEX));
+	ALPHA_HASH_SCALE = 1.0;
 }

@@ -6,11 +6,18 @@ extends RefCounted
 ## opaque beyond. It works for any camera (third person, first person, the free camera of a replay) with
 ## no code per frame, and costs nothing once the pixel is beyond `max`.
 ## The faded variant of a material is made once and shared by every unit (the draw calls stay batched).
-## Only BaseMaterial3D (StandardMaterial3D, ORMMaterial3D) can fade; a ShaderMaterial is left as it is
-## with a warning (its shader has to do the fade itself).
+## A BaseMaterial3D (StandardMaterial3D, ORMMaterial3D) fades with its own distance fade. A ShaderMaterial fades when
+## its shader includes weapon_fade.gdshaderinc (the realistic weapons and shields): the variant is a copy of the
+## material with the two `proximity_fade_*` uniforms set. Any other ShaderMaterial is left as it is with a warning
+## (its shader has to do the fade itself).
 ## The numbers live in UnitVisualTuning; docs/TECH.md §5.2 explains the choice and the measure.
 
 const SOURCE_META := &"proximity_fade_source"
+## The include of the weapon shaders that holds the fade, and its uniforms (the headless renderer cannot list the uniforms
+## of a shader, and an include is not part of `Shader.code`, so the source is read for the name of the include or of a uniform).
+const FADE_INCLUDE := "weapon_fade.gdshaderinc"
+const MIN_PARAM := &"proximity_fade_min"
+const MAX_PARAM := &"proximity_fade_max"
 
 static var _variants: Dictionary = {}
 static var _warned: Dictionary = {}
@@ -22,6 +29,9 @@ static func variant(source: Material, min_distance: float, max_distance: float) 
 	source = original_of(source)
 	if max_distance <= 0.0:
 		return source
+	var shader_material := source as ShaderMaterial
+	if shader_material != null and shader_fades(shader_material):
+		return _shader_variant(shader_material, min_distance, max_distance)
 	var base := source as BaseMaterial3D
 	if base == null:
 		var key: int = source.get_instance_id()
@@ -37,6 +47,27 @@ static func variant(source: Material, min_distance: float, max_distance: float) 
 	faded.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	faded.distance_fade_min_distance = min_distance
 	faded.distance_fade_max_distance = maxf(max_distance, min_distance + 0.01)
+	faded.set_meta(SOURCE_META, source)
+	_variants[cache_key] = faded
+	return faded
+
+
+## True when the shader of `material` has the fade of weapon_fade.gdshaderinc (the uniforms of ProximityFade and DitherFade).
+static func shader_fades(material: ShaderMaterial) -> bool:
+	if material == null or material.shader == null:
+		return false
+	var code: String = material.shader.code
+	return code.contains(FADE_INCLUDE) or code.contains(String(MAX_PARAM))
+
+
+static func _shader_variant(source: ShaderMaterial, min_distance: float, max_distance: float) -> Material:
+	var cache_key := "%d:%.4f:%.4f" % [source.get_instance_id(), min_distance, max_distance]
+	var found: Variant = _variants.get(cache_key)
+	if found != null and is_instance_valid(found):
+		return found as Material
+	var faded := source.duplicate() as ShaderMaterial
+	faded.set_shader_parameter(MIN_PARAM, min_distance)
+	faded.set_shader_parameter(MAX_PARAM, maxf(max_distance, min_distance + 0.01))
 	faded.set_meta(SOURCE_META, source)
 	_variants[cache_key] = faded
 	return faded

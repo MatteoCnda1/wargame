@@ -90,6 +90,7 @@ var _bolt_shaft: MeshInstance3D
 var _bolt_string: Array[MeshInstance3D] = []
 var _materials: Dictionary = {}
 var _melee_shown: bool = true
+var _posed_data: RangedWeaponData
 
 
 func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
@@ -101,6 +102,7 @@ func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
 
 func bind(unit: Unit) -> void:
 	_unit = unit
+	_posed_data = null
 	_weight = 0.0
 	_draw_blend = 0.0
 	_reload_pose = 0.0
@@ -150,7 +152,11 @@ func update(delta: float) -> void:
 	_crossbow.visible = show_crossbow
 	_quiver.visible = (show_bow or show_crossbow) and alive
 	_place_quiver()
-	if _weight <= 0.001 or not alive:
+	if data != null:
+		_posed_data = data
+	else:
+		data = _posed_data # the weapon was put away: the arms leave the pose it had
+	if _weight <= 0.001 or not alive or data == null:
 		return
 	var ranged := _unit.ranged
 	var yaw := _unit.look_yaw + ranged.aim_offset.x
