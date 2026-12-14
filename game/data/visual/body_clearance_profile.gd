@@ -30,3 +30,11 @@ extends Resource
 ## `solver_steps` bends round the circle (nearest to the hint first).
 @export var solver_tolerance: float = 0.004
 @export_range(4, 72) var solver_steps: int = 36
+## How many times the hand may be pushed out of the body when no bend of the elbow is clear, and the farthest it may go (m).
+@export_range(0, 8) var solver_pushes: int = 6
+@export_range(0.0, 0.2) var solver_hand_push: float = 0.04
+## The farthest (degrees) the elbow may be turned round the line shoulder-hand to clear the body: beyond, it would jump to the other
+## side of the body (the hand is pushed out instead).
+@export_range(10.0, 180.0) var solver_max_turn_degrees: float = 60.0
+## How fast the elbow may turn round the line shoulder-hand (degrees per second), so that it does not jump between two frames.
+@export_range(60.0, 3600.0) var solver_elbow_degrees_per_second: float = 900.0

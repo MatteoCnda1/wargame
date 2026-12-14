@@ -431,6 +431,10 @@ func create_hitboxes() -> Array[Hitbox]:
 
 ## First person: the head is scaled away (the arms and the weapon stay in view) and the `head`
 ## socket, on the Neck, stays where the eyes are.
+func is_first_person() -> bool:
+	return _first_person
+
+
 func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
 	_head_stale = true
@@ -1131,6 +1135,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	_update_zones()
 	_apply_flinch(combat)
 	var view_active: bool = _drive_first_person(combat, delta)
+	_evaluated_delta = delta
 	_clearance = []
 	if _ranged_view != null:
 		_ranged_view.update(delta)
@@ -1437,7 +1442,12 @@ func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: fl
 ## built once per evaluation (after the trunk is turned and leaned, before the arms are put on their targets).
 func _body_clearance() -> Array:
 	if _clearance.is_empty():
-		_clearance = [BODY_CLEARANCE, BodyClearance.body_points(_skeleton, BODY_CLEARANCE, true)]
+		var body: Array[Vector3] = BodyClearance.body_points(_skeleton, BODY_CLEARANCE, true)
+		if _first_person:
+			# The head is shrunk and hidden in first person (the camera is inside it): only the trunk is kept clear of.
+			for i: int in 3:
+				body[i] = Vector3(0.0, -1000.0, 0.0)
+		_clearance = [BODY_CLEARANCE, body, clearance_push, pole_memory, deg_to_rad(BODY_CLEARANCE.solver_elbow_degrees_per_second) * _evaluated_delta]
 	return _clearance
 
 
@@ -1560,17 +1570,22 @@ func lean_torso(axis: Vector3, angle: float) -> void:
 var _shifted_bones: Array = []
 ## The volumes of the body for the arm solve of this evaluation (`_body_clearance`).
 var _clearance: Array = []
+## The farthest (m) the arm solve may push a hand out of the body for the weapon in the hands (0 = the profile's): the ranged view sets it.
+var clearance_push: float = 0.0
+## The bend of the elbow of each arm at the last solve (the ranged view clears it when the arm is not posed), and the seconds of this evaluation.
+var pole_memory: Dictionary = {}
+var _evaluated_delta: float = Unit.TICK_DELTA
 
 
 ## `upper_body_shift` (world, m) moves the whole upper body as well (the archer sits back, away from the string: `UnitRanged.stance_offset`).
 ## The archer stands side on: the trunk turns about the vertical by `angle` radians (positive: the left shoulder goes
 ## forward, the right shoulder back), shared along the body by `profile`. The head turns back by its share and the legs keep
 ## their orientation, so the look and the feet are the ones of the simulation. Presentation only; called by the ranged view
-## before it poses the arms (and before the lean, which then bends the turned trunk); not in first person (the camera is on the
-## neck) nor on a far level of detail.
+## before it poses the arms (and before the lean, which then bends the turned trunk); not on a far level of detail. In first person
+## the trunk turns as well (the arms hang from it) and the neck stays where it was: the camera does not move.
 func turn_body(profile: BodyTurnProfile, angle: float, upper_body_shift: Vector3 = Vector3.ZERO) -> void:
 	_restore_spine()
-	if _skeleton == null or _first_person or _lod != 0 or profile == null or absf(angle) < 1.0e-4:
+	if _skeleton == null or _lod != 0 or profile == null or absf(angle) < 1.0e-4:
 		return
 	var trunk: float = profile.pelvis_share + profile.spine_share + profile.chest_share + profile.upper_chest_share + profile.neck_share
 	var chain: Array = [["Hips", profile.pelvis_share], ["Spine", profile.spine_share], ["Chest", profile.chest_share],
@@ -1604,6 +1619,14 @@ func turn_body(profile: BodyTurnProfile, angle: float, upper_body_shift: Vector3
 	var spine_shifted: Vector3 = spine_base + parent_basis.inverse() * shift
 	_skeleton.set_bone_pose_position(spine, spine_shifted)
 	_shifted_bones.append([spine, spine_base, spine_shifted])
+	_skeleton.force_update_all_bone_transforms()
+	if _first_person:
+		# The camera is on the neck: the upper body sits back below it, the neck stays where it was.
+		var neck_parent: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(neck)).basis
+		var neck_base: Vector3 = _skeleton.get_bone_pose_position(neck)
+		var neck_kept: Vector3 = neck_base + neck_parent.inverse() * (neck_before - _skeleton.get_bone_global_pose(neck).origin)
+		_skeleton.set_bone_pose_position(neck, neck_kept)
+		_shifted_bones.append([neck, neck_base, neck_kept])
 	_skeleton.force_update_all_bone_transforms()
 
 

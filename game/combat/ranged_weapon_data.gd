@@ -103,11 +103,17 @@ enum Kind { BOW, CROSSBOW }
 @export_range(1, 120) var stance_turn_ticks: int = 21
 @export_range(1, 120) var stance_return_ticks: int = 27
 @export var stance_shift: Vector3 = Vector3.ZERO
+## Presentation: the farthest (m) the arm solve may push a hand out of the body to keep the arm clear of it (0 = the default of
+## BodyClearanceProfile). The crossbow is held against the chest, its grip is nearer the trunk than the string hand of the bow.
+@export_range(0.0, 0.2) var hand_push_limit: float = 0.0
 ## Presentation (the simulation never reads it): the bow is carried and nocked LOW (chest height, this pitch whatever the aim, so the arms stay below the head) and
 ## comes up to the aim over `raise_seconds` when the arrow is on the string and the draw starts. `nock_drop` is how far under the
 ## eye (m) the string hand is then. 0 and the pitch of the aim = no low carry (the crossbow).
 @export_range(-45.0, 45.0) var nock_pitch_degrees: float = -8.0
 @export_range(0.0, 0.6) var nock_drop: float = 0.0
+## And how far back towards the body (m, along the aim): the bow is held nearer to the chest while the arrow is nocked, so the string arm
+## is not stretched straight across the chest to reach the string.
+@export_range(0.0, 0.4) var nock_back: float = 0.0
 @export_range(0.05, 2.0) var raise_seconds: float = 0.35
 
 @export_group("Muzzle and view")

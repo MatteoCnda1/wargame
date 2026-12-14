@@ -57,6 +57,8 @@ const BAG_MOUTH := Vector3(0.24, 1.04, 0.05)
 const HAND_REST := Vector3(0.27, 0.9, -0.12)
 ## Where the spine is (z in the frame of the unit): what the quiver and the hand at rest turn about.
 const SPINE_Z := 0.065
+## The bow comes up to the aim once the string is this far drawn (the first third of the draw is made with the bow low).
+const RAISE_FROM_TENSION := 0.3
 ## The hand that has let go of the string goes back and out this far (frame of the bow) in the first ticks of the loose.
 const LOOSE_RECOIL := Vector3(0.12, -0.02, 0.1)
 const LOOSE_RECOIL_TICKS := 8
@@ -160,6 +162,7 @@ func update(delta: float) -> void:
 		_melee_shown = melee
 		_visual.set_melee_gear_visible(melee)
 	if data == null and _weight <= 0.001:
+		_visual.pole_memory.clear()
 		_raised = 1.0
 		_string_collar = 0.0
 		if _built:
@@ -181,6 +184,7 @@ func update(delta: float) -> void:
 	if _weight <= 0.001 or not alive or data == null:
 		return
 	var ranged := _unit.ranged
+	_visual.clearance_push = data.hand_push_limit
 	var yaw := _unit.look_yaw + ranged.aim_offset.x
 	var pitch := ranged.weapon_pitch(data) + ranged.aim_offset.y
 	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
@@ -189,13 +193,14 @@ func update(delta: float) -> void:
 	if data.is_crossbow():
 		_raised = 1.0
 	else:
-		var up := ranged.state != UnitRanged.State.NOCKING and (ranged.nocked or ranged.is_aiming)
+		var up := ranged.state != UnitRanged.State.NOCKING and (ranged.nocked or ranged.is_aiming) \
+				and (ranged.state != UnitRanged.State.DRAWING or ranged.tension >= RAISE_FROM_TENSION)
 		_raised = move_toward(_raised, 1.0 if up else 0.0, delta / data.raise_seconds)
 		var low := smoothstep(0.0, 1.0, 1.0 - _raised)
 		if low > 0.0:
 			var low_basis := Basis.from_euler(Vector3(deg_to_rad(data.nock_pitch_degrees), yaw, 0.0))
 			basis = Basis(Quaternion(basis).slerp(Quaternion(low_basis), low))
-			eye += Vector3(0.0, -data.nock_drop * low, 0.0)
+			eye += Vector3(0.0, -data.nock_drop * low, 0.0) + Basis.from_euler(Vector3(0.0, yaw, 0.0)) * Vector3(0.0, 0.0, data.nock_back * low)
 	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees)) * smoothstep(0.0, 1.0, _raised)
 	_visual.lean_torso(Basis.from_euler(Vector3(0.0, yaw, 0.0)).x, lean * _weight)
 	var left_hand: Vector3
@@ -286,7 +291,10 @@ func update(delta: float) -> void:
 		else:
 			_right_hand = _right_hand.lerp(wanted_right, 1.0 - exp(-delta * 30.0))
 		right_hand = _right_hand
-		_string_collar = move_toward(_string_collar, 1.0 if string_drawn else 0.0, delta / _turn_profile.collar_blend_seconds)
+		# The collar of the string arm stays low from the bag to the string (side on, the high swing of the default would carry the
+		# shoulder across the chest).
+		var low_collar: bool = string_drawn or (data.stance_turn_degrees > 0.0 and ranged.state == UnitRanged.State.NOCKING)
+		_string_collar = move_toward(_string_collar, 1.0 if low_collar else 0.0, delta / _turn_profile.collar_blend_seconds)
 		if string_drawn:
 			right_hint = _string_elbow_hint(basis, nock, right_hand, tension)
 		else:

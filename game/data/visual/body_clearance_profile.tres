@@ -17,3 +17,7 @@ fist_along = 0.03
 fist_radius = 0.045
 solver_tolerance = 0.004
 solver_steps = 36
+solver_pushes = 6
+solver_hand_push = 0.04
+solver_max_turn_degrees = 60.0
+solver_elbow_degrees_per_second = 900.0

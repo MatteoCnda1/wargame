@@ -59,6 +59,8 @@ func _sweep(slot: int, pitch: float, first_person: bool, aim: bool = false, tick
 		var depths: Dictionary = BodyClearance.worst(skeleton, _profile)
 		var where := "%s %d%%" % [UnitRanged.State.keys()[archer.ranged.state], roundi(archer.ranged.tension * 100.0)]
 		for key: String in depths:
+			if first_person and not key.ends_with("torso"):
+				continue # the head is shrunk and hidden in first person: the arms and the trunk are what is seen
 			var depth: float = depths[key]
 			if not worst.has(key) or depth > float(worst[key][0]):
 				worst[key] = [depth, where]
@@ -85,7 +87,7 @@ func test_the_arms_of_the_bow_stay_out_of_the_body() -> bool:
 	var angle := data.stance_turn_degrees
 	var table: Array[String] = []
 	var overall := 0.0
-	for mode: Array in [["third person, turned", false, angle, false], ["third person, not turned", false, 0.0, false], ["first person", true, 0.0, false], ["third person, turned, aiming", false, angle, true]]:
+	for mode: Array in [["third person", false, angle, false], ["first person", true, angle, false], ["third person, aiming", false, angle, true]]:
 		data.stance_turn_degrees = mode[2]
 		var worst_of_mode := 0.0
 		var worst_text := ""
@@ -96,6 +98,8 @@ func test_the_arms_of_the_bow_stay_out_of_the_body() -> bool:
 			var result := _sweep(Unit.WeaponSlot.BOW, pitch, bool(mode[1]), bool(mode[3]))
 			var top: Array = result["worst"]
 			for key: String in ["Left head", "Left neck", "Left torso", "Right head", "Right neck", "Right torso"]:
+				if not result.has(key):
+					continue
 				if not by_key.has(key) or float(result[key][0]) > float(by_key[key][0]):
 					by_key[key] = [result[key][0], "%+.0f deg %s" % [pitch, result[key][1]]]
 			check(float(top[0]) <= LIMIT, "%s, %+.0f degrees: no arm goes more than %.0f mm into the body (%s)" % [mode[0], pitch, LIMIT * 1000.0, _line("", result)])

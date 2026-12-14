@@ -75,6 +75,51 @@ static func arm_penetration(arm: Array[Vector3], body: Array[Vector3], profile: 
 	return [deepest, part]
 
 
+## The closest points of the segments a-b and c-d: [on a-b, on c-d].
+static func closest_points(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Array[Vector3]:
+	var u: Vector3 = b - a
+	var v: Vector3 = d - c
+	var w: Vector3 = a - c
+	var uu: float = u.dot(u)
+	var uv: float = u.dot(v)
+	var vv: float = v.dot(v)
+	var uw: float = u.dot(w)
+	var vw: float = v.dot(w)
+	var denominator: float = uu * vv - uv * uv
+	var s: float = 0.0
+	var t: float = 0.0
+	if denominator > 1.0e-9:
+		s = clampf((uv * vw - vv * uw) / denominator, 0.0, 1.0)
+	t = vv if vv < 1.0e-9 else clampf((uv * s + vw) / vv, 0.0, 1.0)
+	if uu > 1.0e-9:
+		s = clampf((uv * t - uw) / uu, 0.0, 1.0)
+	else:
+		s = 0.0
+	return [a + u * s, c + v * t]
+
+
+## The deepest penetration of an arm into the body as [depth, direction]: the direction (unit vector) the arm has to move to get out
+## along the shortest way (from the closest point of the body to the closest point of the arm).
+static func arm_push(arm: Array[Vector3], body: Array[Vector3], profile: BodyClearanceProfile) -> Array:
+	var radii: Array[float] = [profile.head_radius, profile.neck_radius, profile.torso_radius]
+	var froms: Array[Vector3] = [body[0], body[1], body[3]]
+	var tos: Array[Vector3] = [body[0], body[2], body[4]]
+	var upper_from: Vector3 = arm[0] + (arm[1] - arm[0]).normalized() * minf(profile.upper_arm_skip, arm[0].distance_to(arm[1]))
+	var segments: Array = [[upper_from, arm[1], profile.upper_arm_radius], [arm[1], arm[2], profile.forearm_radius], [arm[2], arm[3], profile.fist_radius]]
+	var deepest: float = 0.0
+	var direction: Vector3 = Vector3.ZERO
+	for i: int in 3:
+		for segment: Array in segments:
+			var here: float = depth(segment[0], segment[1], segment[2], froms[i], tos[i], radii[i])
+			if here > deepest:
+				var points: Array[Vector3] = closest_points(segment[0], segment[1], froms[i], tos[i])
+				var away: Vector3 = points[0] - points[1]
+				if away.length() > 1.0e-6:
+					deepest = here
+					direction = away.normalized()
+	return [deepest, direction]
+
+
 ## The worst penetration of each arm into each part of the body: {"Right head": m, "Right neck": m, ..., "Left torso": m}.
 static func worst(skeleton: Skeleton3D, profile: BodyClearanceProfile) -> Dictionary:
 	var body: Array[Vector3] = body_points(skeleton, profile)

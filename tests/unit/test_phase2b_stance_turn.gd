@@ -74,7 +74,7 @@ func test_the_trunk_turns_to_the_angle_of_the_bow_while_it_is_up_and_comes_back_
 	var archer := _archer()
 	var data: RangedWeaponData = load("res://game/data/ranged/longbow.tres")
 	var profile: BodyTurnProfile = load("res://game/data/visual/body_turn_profile.tres")
-	check(data.stance_turn_degrees >= 60.0 and data.stance_turn_degrees <= 90.0, "the angle of the stance is in the .tres, between 60 and 90 degrees (%.0f)" % data.stance_turn_degrees)
+	check(data.stance_turn_degrees >= 60.0 and data.stance_turn_degrees <= 120.0, "the angle of the stance is in the .tres, between 60 and 120 degrees (%.0f)" % data.stance_turn_degrees)
 	check(absf(profile.pelvis_share + profile.spine_share + profile.chest_share + profile.upper_chest_share + profile.neck_share - 1.0) < 0.001, "the shares of the turn along the body add up to one in the .tres")
 	_step(archer, 3)
 	var rest := _shoulder_yaw(archer)

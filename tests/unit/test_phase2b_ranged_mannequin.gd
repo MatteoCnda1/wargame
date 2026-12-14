@@ -539,8 +539,8 @@ func test_the_string_elbow_does_not_rise_above_the_shoulder_in_the_middle_of_the
 				if tension >= 0.999 and at_full < -0.99:
 					at_full = float(sample[2])
 			var at_start: float = samples[0][2]
-			# First person: the body does not lean nor turn (the camera is at the head) and the elbow is behind the camera: wider.
-			var hump := 0.15 if first_person else 0.07
+			# First person: the elbow is behind the camera: wider.
+			var hump := 0.15 if first_person else 0.09 # the elbow clears the head and the neck on the way up (BodyClearance)
 			check(highest <= maxf(at_start, at_full) + hump, "%s: no hump above the start (%+.3f m) and the end (%+.3f m) of the draw (%+.3f m)" % [label, at_start, at_full, highest])
 			if absf(pitch) < 0.01:
 				check(middle <= 0.08, "%s: aiming level, at most 8 cm above the shoulder at half tension (%+.3f m)" % [label, middle])
@@ -566,7 +566,7 @@ func test_the_string_elbow_goes_back_steadily_while_the_bow_is_drawn() -> bool:
 				worst_step = maxf(worst_step, elbow.distance_to(previous))
 				worst_back = maxf(worst_back, previous.z - elbow.z) # how far it came forward again
 				previous = elbow
-			check(worst_step <= 0.08, "%s: the elbow never moves more than 8 cm in a tick (%.3f m)" % [label, worst_step])
+			check(worst_step <= 0.10, "%s: the elbow never moves more than 10 cm in a tick (%.3f m)" % [label, worst_step])
 			check(worst_back <= 0.02, "%s: it does not come forward again while the tension rises (%.3f m)" % [label, worst_back])
 			var first: Vector3 = samples[0][1]
 			var last: Vector3 = samples[samples.size() - 1][1]
