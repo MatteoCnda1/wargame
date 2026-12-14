@@ -264,30 +264,51 @@ func test_grid_follows_other_tunings_and_odd_positions() -> bool:
 	_ask(stats, units[1], Vector3(5.0e8, 0.0, 5.0e8 + 1.0))
 	wild.global_position = wild_position
 	UnitThreats.invalidate()
-	# A longer weapon given in the middle of a round: the grid is built again, not blind.
-	var near_point := units[20].global_position + Vector3(6.0, 0.0, 0.0)
-	var before := _ask(stats, null, near_point)
-	var spear := units[20].equipment.weapon
-	if spear == null:
-		spear = units[0].equipment.weapon.duplicate() as WeaponData
-	var long_spear := spear.duplicate() as WeaponData
-	long_spear.blade_length = 5.0
-	units[20].equipment.weapon = long_spear
-	var after := _ask(stats, null, near_point)
-	check(after, "a point 6 m away is inside the reach of a 5 m blade given this round (before: %s)" % before)
-	# And a new attacker with a longer weapon than the grid was built for.
-	var newcomer := units[31]
-	UnitThreats.set_threat(newcomer, false)
-	var huge := newcomer.equipment.weapon.duplicate() as WeaponData if newcomer.equipment.weapon != null else units[0].equipment.weapon.duplicate() as WeaponData
-	huge.blade_length = 9.0
-	_ask(stats, null, newcomer.global_position + Vector3(10.0, 0.0, 0.0))
-	newcomer.equipment.weapon = huge
-	UnitThreats.set_threat(newcomer, true)
-	check(_ask(stats, null, newcomer.global_position + Vector3(10.0, 0.0, 0.0)), "a 9 m blade that starts to swing this round is seen at 10 m")
 	print("  other tunings and odd positions: %d questions, %d near, %d differences" % [stats[0], stats[1], stats[2]])
 	check_eq(stats[2], 0, "the grid gives the answer of the loop for other tunings, positions that are not finite and new weapons")
 	_free(units)
 	return true
+
+
+func test_grid_sees_a_longer_weapon_given_in_the_middle_of_a_round() -> bool:
+	CombatResolver.new_game()
+	var stats: Array[int] = [0, 0, 0]
+	# Attackers 60 m from each other: only the blade of the unit itself can reach the points around it.
+	var units := _spawn_crowd(12, 60.0, 4, Vector3(-500.0, 0.0, -500.0), false, false)
+	for unit: Unit in units:
+		UnitThreats.set_threat(unit, true)
+	var spear := units[5].equipment.weapon
+	var ring_near: int = 0
+	for k: int in 16:
+		ring_near += 1 if _ask(stats, null, units[5].global_position + _ring(k, 7.0)) else 0
+	var long_spear := spear.duplicate() as WeaponData
+	long_spear.blade_length = 5.0 # reach 5.2 + 0.7 + 1.8 = 7.7 m
+	units[5].equipment.weapon = long_spear
+	var after: int = 0
+	for k: int in 16:
+		after += 1 if _ask(stats, null, units[5].global_position + _ring(k, 7.0)) else 0
+	check_eq(ring_near, 0, "a sword (reach 3.6 m) does not reach the points 7 m away")
+	check_eq(after, 16, "all 16 points 7 m from a 5 m blade given this round are seen")
+	# A new attacker with a longer weapon than the grid was built for.
+	var newcomer := units[9]
+	UnitThreats.set_threat(newcomer, false)
+	var huge := newcomer.equipment.weapon.duplicate() as WeaponData
+	huge.blade_length = 9.0 # reach 10.1 + 1.8
+	newcomer.equipment.weapon = huge
+	_ask(stats, null, Vector3.ZERO) # the grid is built for the swords of the others
+	UnitThreats.set_threat(newcomer, true)
+	var seen: int = 0
+	for k: int in 16:
+		seen += 1 if _ask(stats, null, newcomer.global_position + _ring(k, 11.0)) else 0
+	check_eq(seen, 16, "all 16 points 11 m from a 9 m blade that starts to swing this round are seen")
+	check_eq(stats[2], 0, "and the grid agrees with the loop everywhere")
+	_free(units)
+	return true
+
+
+func _ring(k: int, distance: float) -> Vector3:
+	var angle := TAU * (float(k) + 0.37) / 16.0
+	return Vector3(cos(angle), 0.0, sin(angle)) * distance
 
 
 func test_a_walk_past_the_drift_is_counted() -> bool:
