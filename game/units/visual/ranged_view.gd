@@ -42,7 +42,10 @@ const MIN_DRAW_LENGTH := 0.3
 const STRING_HAND_BEHIND_NOCK := 0.07
 ## The elbow of the string arm at full draw is about level with the arrow, a little above its line, and in line with it.
 const ELBOW_ABOVE_ARROW := 0.02
-## ... and at least this far behind the nock when the arm lets it (the elbow in front of the nock folds the arm across the face).
+## The most the elbow turns round the line shoulder-hand in a tick (degrees): half a turn takes 30 ticks, about the third of a draw.
+const ELBOW_TURN_PER_TICK := 6.0
+## ... and at least this far behind the nock at full draw when the arm lets it (less before: the elbow in front of the nock folds
+## the arm across the face, but asking for it while the hand is still forward would lift the elbow above the shoulder).
 const ELBOW_BEHIND_NOCK := 0.28
 const LIMB_HALF_LENGTH := 0.68
 const BRACE := 0.17
@@ -61,6 +64,8 @@ var _visual: UnitVisual
 var _skeleton: Skeleton3D
 var _unit: Unit
 var _built: bool = false
+## The bend of the string arm of the last tick while the string is drawn (world direction across the line shoulder-hand), or zero.
+var _elbow_pole: Vector3 = Vector3.ZERO
 var _weight: float = 0.0
 var _draw_blend: float = 0.0
 var _reload_pose: float = 0.0
@@ -238,6 +243,8 @@ func update(delta: float) -> void:
 		right_hand = _right_hand
 		if string_drawn:
 			right_hint = _string_elbow_hint(basis, nock, right_hand, tension)
+		else:
+			_elbow_pole = Vector3.ZERO
 		_pose_bow(tension, nock_distance, have_arrow, arrow_tail, arrow_dir)
 	var to_model := _skeleton.global_transform.affine_inverse()
 	var weight := _weight
@@ -275,23 +282,36 @@ func _string_elbow_hint(basis: Basis, nock: Vector3, hand: Vector3, tension: flo
 	var line_up: Vector3 = basis * Vector3.UP
 	var line_right: Vector3 = basis * Vector3.RIGHT
 	var line_back: Vector3 = basis * Vector3.BACK
-	var best: Vector3 = across
+	var natural_pole: Vector3 = basis * natural
+	natural_pole = natural_pole - axis * natural_pole.dot(axis)
+	natural_pole = natural_pole.normalized() if natural_pole.length() > 0.001 else across
+	var share: float = smoothstep(0.0, 1.0, tension)
+	# The bend of the last tick is followed (only the points of the circle within `ELBOW_TURN_PER_TICK` of it are looked at):
+	# two points of the circle can be about as good, and the elbow must turn round the shoulder, not jump from one to the other.
+	var previous: Vector3 = _elbow_pole - axis * _elbow_pole.dot(axis)
+	var follow: bool = previous.length() > 0.001
+	if follow:
+		previous = previous.normalized()
+	var best: Vector3 = natural_pole
 	var best_cost: float = INF
-	for step: int in 48:
-		var angle: float = TAU * float(step) / 48.0
+	for step: int in 72:
+		var angle: float = TAU * float(step) / 72.0
 		var pole: Vector3 = across * cos(angle) + across2 * sin(angle)
+		if follow and pole.dot(previous) < cos(deg_to_rad(ELBOW_TURN_PER_TICK)):
+			continue
 		var spot: Vector3 = shoulder + axis * along + pole * radius - nock
 		var behind: float = spot.dot(line_back)
-		var cost: float = spot.dot(line_right) * spot.dot(line_right) + pow(spot.dot(line_up) - ELBOW_ABOVE_ARROW, 2.0) + 4.0 * pow(maxf(0.0, ELBOW_BEHIND_NOCK - behind), 2.0)
+		var wanted_cost: float = spot.dot(line_right) * spot.dot(line_right) + pow(spot.dot(line_up) - ELBOW_ABOVE_ARROW, 2.0) \
+				+ 4.0 * pow(maxf(0.0, ELBOW_BEHIND_NOCK * tension - behind), 2.0)
+		# Mixed with the natural bend on the circle itself (not by turning one bend into the other: the way between them may
+		# go over the shoulder): the elbow moves from where it hangs to where it is wanted along the nearest points.
+		var natural_cost: float = (pole - natural_pole).length_squared() * radius * radius
+		var cost: float = share * wanted_cost + (1.0 - share) * natural_cost
 		if cost < best_cost:
 			best_cost = cost
 			best = pole
-	var natural_pole: Vector3 = basis * natural
-	natural_pole = natural_pole - axis * natural_pole.dot(axis)
-	if natural_pole.length() < 0.001:
-		return basis.inverse() * best
-	var mixed: Vector3 = natural_pole.normalized().slerp(best, smoothstep(0.0, 1.0, tension))
-	return basis.inverse() * mixed
+	_elbow_pole = best
+	return basis.inverse() * best
 
 
 ## The longest draw (up to DRAW_LENGTH) for which the wrist, a fixed `wrist_from_origin` away from the bow centre, stays

@@ -613,7 +613,7 @@ func _follow_fist() -> void:
 
 
 const ELBOW_PITCHES: Array[float] = [0.0, 0.6981, -0.5236] # level, +40 and -30 degrees
-const ELBOW_SEGMENT := 420
+const ELBOW_SEGMENT := 260
 
 
 func _setup_elbow() -> void:
@@ -639,6 +639,10 @@ func _setup_elbow() -> void:
 
 func _follow_elbow() -> void:
 	var ranged := _pose_unit.ranged
+	if tick() > 0 and tick() % ELBOW_SEGMENT == 5:
+		# Every draw starts from a ready bow with an arrow on the string (the nocking after a shot takes five seconds).
+		ranged.reset()
+		ranged.set_nocked(true)
 	caption("%s   tension %d%%   elevation %d deg   %s" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), roundi(rad_to_deg(_pose_unit.look_pitch)), elbow_view])
 	if elbow_view == "shoulder":
 		return
