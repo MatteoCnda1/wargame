@@ -43,7 +43,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (6) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `n4-test-slots` (outils), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `favor` (jeu)
+**En cours ou en relecture** (5) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `favor` (jeu)
 
 **Prêts à démarrer, zone libre** (8), du plus prioritaire (chemin critique) au moins prioritaire :
 
@@ -91,7 +91,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | fait |
 | `full-tres` | Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | 3 | `ranged` | outils | S | à faire |
 | `physics-interp` | Interpolation de physique (3.8) | 3 | `ranged` | visuel | S | à faire |
-| `n4-test-slots` | Suites de tests complètes lancées sur n4 (24 fils, 64 Go) en plusieurs exemplaires à la fois, une copie du dépôt par emplacement, en priorité basse pour ne pas gêner le développeur (demandé le 14/12/2026 : cinq agents se partagent les 14 Go du portable) | 3 | — | outils | S | en cours |
+| `n4-test-slots` | Suites de tests complètes lancées sur n4 (24 fils, 64 Go) en plusieurs exemplaires à la fois, une copie du dépôt par emplacement, en priorité basse pour ne pas gêner le développeur (demandé le 14/12/2026 : cinq agents se partagent les 14 Go du portable ; fusionné le 14/12/2026, `tools/run_suite.sh`) | 3 | — | outils | S | fait |
 | `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | en cours |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
