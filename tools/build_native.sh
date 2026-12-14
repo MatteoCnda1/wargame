@@ -69,7 +69,7 @@ for p in "${platforms[@]}"; do
 		# The library must not import C math functions beyond the allow-list (calculation rule, docs/TECH.md 2.1).
 		if [ "$asan" != yes ]; then
 			case "$p" in linux) ext=so ;; *) ext=dll ;; esac
-			../tools/check_native_imports.sh "../game/native/bin/libwargame_sim.$p.$t.x86_64.$ext"
+			../tools/check_native_imports.sh "$PWD/../game/native/bin/libwargame_sim.$p.$t.x86_64.$ext"
 		fi
 	done
 done

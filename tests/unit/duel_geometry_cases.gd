@@ -17,8 +17,11 @@ static func build() -> Array[Array]:
 		Vector3.ZERO, Vector3(0.0009, 0.0, 0.0), Vector3(0.001, 0.0, 0.0), Vector3(0.0011, 0.0, 0.0),
 		Vector3(0.0, 0.0, 0.0011), Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0),
 		Vector3(0.0, 0.0, -1.0), Vector3(3.0, 0.0, 4.0), Vector3(-3.0, 5.0, -4.0), Vector3(1e-7, 0.0, 0.0),
-		Vector3(0.0, 0.0, -0.0), Vector3(250.0, 0.0, 250.0), Vector3(-0.0, 0.0, 1.0)]
-	var yaws: Array[float] = [0.0, -0.0, PI, -PI, 2.0 * PI, -2.0 * PI, PI / 2.0, -PI / 2.0, 3.0 * PI, 1.0e6, -1.0e6, 0.5, -2.5]
+		Vector3(0.0, 0.0, -0.0), Vector3(250.0, 0.0, 250.0), Vector3(-0.0, 0.0, 1.0),
+		# Bearing just under +PI (atan2 = PI - 1e-6 or - 1e-5): wrapf's snap (result close to the maximum -> the minimum) fires.
+		Vector3(-1e-6, 0.0, 1.0), Vector3(-1e-5, 0.0, 10.0), Vector3(-1e-3, 0.0, 100.0)]
+	var yaws: Array[float] = [0.0, -0.0, PI, -PI, 2.0 * PI, -2.0 * PI, PI / 2.0, -PI / 2.0, 3.0 * PI, 1.0e6, -1.0e6, 0.5, -2.5,
+			PI - 1.0e-6, -PI + 1.0e-6, PI + 1.0e-6, 2.0 * PI - 1.0e-6, PI - 2.0e-5]
 	for self_position in self_positions:
 		for offset in offsets:
 			for self_yaw in yaws:
