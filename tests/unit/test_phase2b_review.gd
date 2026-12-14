@@ -550,7 +550,8 @@ func _zones_of_a_volley(height: float, side: float, start_distance: float = 4.0)
 		target.hit_received.connect(func(info: HitInfo) -> void: current[0] = info.zone)
 		var units: Array[Unit] = [shooter, target]
 		# In front of the man (he faces -z), flying towards +z; the 3 cm make up for the fall of the arrow on the way.
-		var start := origin + Vector3(side, height + 0.03, -(start_distance + 0.88 * float(phase) / 12.0))
+		# Heights are counted from where the man really stands (the floor of the fixture may have moved him a little).
+		var start := target.global_position + Vector3(side, height + 0.03, -(start_distance + 0.88 * float(phase) / 12.0))
 		ProjectileSystem.launch(shooter, _arrow(), start, Vector3(0.0, 0.0, 53.0), 0, 1.0)
 		fx.step(units, 12)
 		zones.append(current[0])
