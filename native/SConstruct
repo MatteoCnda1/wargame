@@ -45,6 +45,8 @@ else:
     )
     if ours["platform"] == "windows":
         ours.Append(CCFLAGS=["-march=x86-64"])
+        # No build time in the PE header: the same sources give the same DLL, byte for byte.
+        ours.Append(LINKFLAGS=["-Wl,--no-insert-timestamp"])
 
 suffix = ours["suffix"]
 if ours["asan"]:

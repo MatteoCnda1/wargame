@@ -6,7 +6,7 @@
 
 | Machine | Rôle |
 |---|---|
-| **PC maison, Windows, RTX 4070 Super 16 Go** | Toute la génération IA (Forge, ComfyUI, TRELLIS.2) et les gros bakes Blender. Réveillé à distance (Wake-on-LAN) ; les tâches s'y lancent à distance (à mettre en place en phase 4). |
+| **PC maison, Windows, RTX 4070 Super 12 Go** | Toute la génération IA (Forge, ComfyUI, TRELLIS.2) et les gros bakes Blender. Réveillé à distance (Wake-on-LAN) ; les tâches s'y lancent à distance (à mettre en place en phase 4). |
 | **Portable, RTX 2050 4 Go** (machine de dev actuelle) | Godot, Blender pour les retouches légères. **Aucune génération IA**, la VRAM est insuffisante. |
 
 - **Assets finaux** : dans le dépôt, via Git LFS.
@@ -72,7 +72,7 @@ Une image générée n'est qu'une couleur de base. Il faut produire les autres m
 
 **À vérifier en phase 4** :
 
-- TRELLIS.2 tourne-t-il dans 16 Go de VRAM ? Les sources parlent de 16 à 24 Go.
+- TRELLIS.2 tourne-t-il dans 12 Go de VRAM ? Les sources parlent de 16 à 24 Go : sans doute pas sans réglages de mémoire (à vérifier en phase 4).
 - Quelle est la licence de l'outil de détourage utilisé par son script ? La licence MIT couvre le modèle 3D, pas forcément chaque dépendance.
 
 **Exclu : Hunyuan3D** (Tencent). Sa licence ne s'applique pas dans l'Union européenne.

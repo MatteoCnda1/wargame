@@ -3,7 +3,8 @@
 #
 # Usage:
 #   tools/windows_pc.sh sync [ref=HEAD]     send <ref> (any local branch or commit) and check it out there (detached)
-#   tools/windows_pc.sh tests               headless import, then the test suite; prints the summary
+#   tools/windows_pc.sh tests [filter...]   headless import, then the test suite (only the suites whose file name
+#                                           contains a filter word, as run_tests.gd does); prints the summary
 #   tools/windows_pc.sh bench [presets...]  GPU map bench (default: low high), see the notes for where it runs
 #   tools/windows_pc.sh capture <res://scene.tscn> <out_dir> [frames=60] [fps=30] [godot args...]
 #                                           render frames there with the GPU (Movie Maker, fixed timestep)
@@ -12,6 +13,10 @@
 #   tools/windows_pc.sh awake [minutes=30]  keep the PC awake for that long (renews the lease)
 #   tools/windows_pc.sh release             end the lease now: the PC may sleep again
 #   tools/windows_pc.sh status              lease, keeper process, power requests, sleep timeout
+#
+# Exit codes: `tests` exits with the suite's own code (1 if a check failed or the import failed), `bench`
+# with 1 if a Godot run of it failed, `capture` with 1 if Godot failed or wrote no frame, `ps` with the
+# script's own code. A failure of ssh itself (PC unreachable) comes back as ssh's code (255).
 #
 # Environment: WINDOWS_PC (ssh host, default pc197), WIN_REPO (default D:\wargame),
 # WIN_GODOT (default D:\tools\godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe).
@@ -56,7 +61,10 @@ BENCH_ARGS="${WIN_BENCH_ARGS:-}"
 ps_quote_args() {  # each argument single-quoted for a PowerShell command line
 	local a out=""
 	for a in "$@"; do
-		out+=" '${a//\'/\'\'}'"
+		# PowerShell also reads U+2018 to U+201B as single quotes: double them too.
+		a=${a//\'/\'\'}
+		a=${a//‘/‘‘}; a=${a//’/’’}; a=${a//‚/‚‚}; a=${a//‛/‛‛}
+		out+=" '$a'"
 	done
 	printf '%s' "$out"
 }
@@ -201,6 +209,8 @@ $fetch_bundle
 \$env:GIT_LFS_SKIP_SMUDGE = '1'
 git checkout -q -f --detach '$sha'
 Remove-Item Env:GIT_LFS_SKIP_SMUDGE
+\$head = (git rev-parse HEAD)
+if (\$head -ne '$sha') { "sync failed: the PC is at " + \$head + ", not at $sha (fetch or checkout failed)"; exit 1 }
 cmd /c "git lfs pull >nul 2>&1"
 "synced: " + (git log --oneline -1)
 "lfs missing: " + (git lfs ls-files | Where-Object { \$_ -match ' - ' } | Measure-Object).Count
@@ -239,18 +249,31 @@ PS
 }
 
 cmd_tests() {
+	local filters=""
+	if [[ $# -gt 0 ]]; then filters=" '--'$(ps_quote_args "$@")"; fi
 	run_ps <<EOF
 \$ProgressPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force -Path '$LOGS' | Out-Null
 Set-Location '$REPO'
 "commit: " + (git log --oneline -1)
 \$t0 = Get-Date
+if (-not (Test-Path '$GODOT')) { "tests: Godot not found: $GODOT"; exit 1 }
+Remove-Item '$LOGS\tests.log' -ErrorAction SilentlyContinue
 & '$GODOT' --headless --path '$REPO' --import *> '$LOGS\import.log'
-"import: " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s, errors: " + (Select-String -Path '$LOGS\import.log' -Pattern '^ERROR|SCRIPT ERROR' | Measure-Object).Count
+\$import_code = \$LASTEXITCODE
+"import: exit " + \$import_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s, errors: " + (Select-String -Path '$LOGS\import.log' -Pattern '^ERROR|SCRIPT ERROR' | Measure-Object).Count
 \$t0 = Get-Date
-& '$GODOT' --headless --path '$REPO' --script res://tests/run_tests.gd *> '$LOGS\tests.log'
-"tests: exit " + \$LASTEXITCODE + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s"
-Select-String -Path '$LOGS\tests.log' -Pattern 'TOTAL:|FAIL|SCRIPT ERROR' | Select-Object -First 30 | ForEach-Object { \$_.Line }
+& '$GODOT' --headless --path '$REPO' --script res://tests/run_tests.gd$filters *> '$LOGS\tests.log'
+\$tests_code = \$LASTEXITCODE
+"tests: exit " + \$tests_code + ", " + [math]::Round(((Get-Date)-\$t0).TotalSeconds) + " s"
+# Case-sensitive: "0 failed" on every suite line must not count as a failure line (the 30 lines ended before TOTAL).
+Select-String -CaseSensitive -Path '$LOGS\tests.log' -Pattern 'TOTAL:|FAIL|SCRIPT ERROR|, [1-9][0-9]* failed' | Select-Object -First 30 | ForEach-Object { \$_.Line }
+# This command's exit code is the suite's: powershell -EncodedCommand ends with 0 whatever Godot returned.
+# exit N is cut to its low byte by ssh: only 0 and 1 are used. A run that left no TOTAL line (Godot did not start, or died) fails too.
+if (\$import_code -ne 0) { "tests: import failed"; exit 1 }
+if (-not (Select-String -CaseSensitive -Path '$LOGS\tests.log' -Pattern '^TOTAL:' -Quiet)) { "tests: no TOTAL line in tests.log (the suite did not finish)"; exit 1 }
+if (\$tests_code -ne 0) { exit 1 }
+exit 0
 EOF
 }
 
@@ -264,21 +287,26 @@ cmd_bench() {
 	if ! allows_visible_window; then
 		# Session 0: no window anywhere, and the command simply waits for the bench.
 		run_ps <<EOF
+\$failed = 0
 foreach (\$p in '$list'.Split(' ')) {
   & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics \$p$args *> "$LOGS\bench_\$p.log"
-  "== \$p (session 0; the developer may be using this PC: indicative numbers)"
+  \$code = \$LASTEXITCODE
+  if (\$code -ne 0) { \$failed = 1 }
+  "== \$p (session 0; the developer may be using this PC: indicative numbers), exit " + \$code
   Select-String -Path "$LOGS\bench_\$p.log" -Pattern 'Using Device|BENCH|^ERROR' | ForEach-Object { \$_.Line }
 }
+exit \$failed
 EOF
 		return
 	fi
 	run_ps <<EOF
 \$ProgressPreference = 'SilentlyContinue'
-\$lines = @('@echo off')
+\$lines = @('@echo off', 'set rc=0')
 foreach (\$p in '$list'.Split(' ')) {
   \$lines += '"$GODOT" --path $REPO --audio-driver Dummy --resolution 320x180 --disable-vsync --quit-after 100000 $BENCH_SCENE -- --graphics ' + \$p + ' $BENCH_ARGS > $LOGS\bench_' + \$p + '.log 2>&1'
+  \$lines += 'if not %errorlevel%==0 set rc=1'
 }
-\$lines += 'echo done > $LOGS\bench_done.txt'
+\$lines += '>$LOGS\bench_done.txt echo %rc%'
 Set-Content -Path '$LOGS\bench.cmd' -Value \$lines -Encoding ascii
 Remove-Item '$LOGS\bench_done.txt' -ErrorAction SilentlyContinue
 schtasks /Create /TN WargameBench /TR '$LOGS\bench.cmd' /SC ONCE /ST 23:59 /IT /F | Out-Null
@@ -290,6 +318,8 @@ EOF
 		echo "== $p"
 		run_ps <<<"Select-String -Path '$LOGS\bench_$p.log' -Pattern 'BENCH|^ERROR' | ForEach-Object { \$_.Line }"
 	done
+	# bench.cmd wrote 0 if every run returned 0, else 1.
+	[[ "$(run_ps <<<"(Get-Content '$LOGS\bench_done.txt').Trim()")" == 0 ]]
 }
 
 cmd_capture() {
@@ -306,25 +336,36 @@ cmd_capture() {
 	mkdir -p "$out"
 	# Frames of an earlier, longer capture would be counted and filmed with these.
 	find "$out" -maxdepth 1 -name 'frame*.png' -delete
-	run_ps <<EOF
+	local rc=0
+	run_ps <<EOF || rc=$?
 \$dir = '$LOGS\capture'
 Remove-Item -Recurse -Force \$dir, '$LOGS\capture.tar' -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force \$dir | Out-Null
 & '$GODOT' --path '$REPO' --audio-driver Dummy --rendering-driver vulkan --write-movie "\$dir\frame.png" --fixed-fps $fps --quit-after $frames '$scene'$extra *> '$LOGS\capture.log'
-"capture: exit " + \$LASTEXITCODE + ", " + (Get-ChildItem \$dir -Filter 'frame*.png' | Measure-Object).Count + " frames"
+\$code = \$LASTEXITCODE
+\$count = (Get-ChildItem \$dir -Filter 'frame*.png' | Measure-Object).Count
+"capture: exit " + \$code + ", " + \$count + " frames"
 Select-String -Path '$LOGS\capture.log' -Pattern 'Using Device|SCRIPT ERROR|^ERROR' | Select-Object -First 20 | ForEach-Object { \$_.Line }
-Set-Location \$dir
-tar.exe -cf '$LOGS\capture.tar' frame*.png
+if (\$count -gt 0) {
+  Set-Location \$dir
+  tar.exe -cf '$LOGS\capture.tar' frame*.png
+}
+# Failed when Godot returned an error or wrote nothing.
+if (\$code -ne 0 -or \$count -eq 0) { exit 1 }
 EOF
-	scp -q -o BatchMode=yes "$HOST:/${LOGS//\\//}/capture.tar" "$out/capture.tar"
-	tar -xf "$out/capture.tar" -C "$out"
-	rm -f "$out/capture.tar"
+	# Frames are brought back even when Godot failed, to look at what it did write.
+	if run_ps <<<"Test-Path '$LOGS\capture.tar'" | grep -q True; then
+		scp -q -o BatchMode=yes "$HOST:/${LOGS//\\//}/capture.tar" "$out/capture.tar"
+		tar -xf "$out/capture.tar" -C "$out"
+		rm -f "$out/capture.tar"
+	fi
 	echo "$(find "$out" -maxdepth 1 -name 'frame*.png' | wc -l) frames in $out"
+	return "$rc"
 }
 
 case "${1:-}" in
 	sync) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_sync "$@" ;;
-	tests) exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests ;;
+	tests) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_tests "$@" ;;
 	bench) shift; exec 9>"$LOCK"; flock 9; keep_awake 120 >/dev/null; cmd_bench "$@" ;;
 	capture) shift; exec 9>"$LOCK"; flock 9; keep_awake 30 >/dev/null; cmd_capture "$@" ;;
 	ps) keep_awake 30 >/dev/null; run_ps <"${2:?script.ps1}" ;;
