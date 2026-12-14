@@ -23,6 +23,16 @@ if [ "${1:-}" = "--fix" ]; then
 fi
 
 status=0
+# The simulation core never calls the C library's transcendental functions: they are not the engine's
+# (docs/TECH.md 2.1, "Règle de calcul"); engine_math.h is the way in. Only comment lines are skipped.
+echo "== libm calls"
+libm_names='a?sin|a?cos|a?tan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|pow|exp|exp2|expm1|log|log2|log10|log1p|cbrt|hypot|sincos|fma'
+libm_re="(^|[^A-Za-z0-9_:.>])((std)?::)?($libm_names)(f|l)?[[:space:]]*\\("
+if grep -nE "$libm_re" native/src/*.cpp native/src/*.h | grep -vE '^native/src/engine_math\.h:' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//'; then
+	echo "libm call in native/src: use wargame::EngineMath (native/src/engine_math.h)" >&2
+	status=1
+fi
+
 echo "== clang-format"
 clang-format --dry-run --Werror --style=file "${files[@]}" || status=1
 
