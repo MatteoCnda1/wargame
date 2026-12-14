@@ -444,3 +444,28 @@ func test_both_fades_stack_on_a_realistic_weapon() -> bool:
 	check_eq(float(model.lod(0).get_instance_shader_parameter(&"dither_opacity")), 0.35, "and the opacity is on the instance")
 	root.free()
 	return true
+
+
+func test_a_material_with_an_alpha_of_its_own_or_a_foreign_shader_is_left_alone() -> bool:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(1.0, 1.0, 1.0, 0.5)
+	var foreign := ShaderMaterial.new()
+	foreign.shader = Shader.new()
+	foreign.shader.code = "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(1.0); }\n"
+	for material: Material in [glass, foreign]:
+		var root := Node3D.new()
+		var mesh_instance := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.material = material
+		mesh_instance.mesh = box
+		root.add_child(mesh_instance)
+		var variants: Dictionary = {}
+		DitherFade.apply(root, 0.3, variants)
+		check(mesh_instance.get_active_material(0) == material, "%s: the material is left as it is" % material.get_class())
+		check(mesh_instance.get_surface_override_material(0) == null, "%s: no override" % material.get_class())
+		check(variants.is_empty(), "%s: no copy made" % material.get_class())
+		check(mesh_instance.get_instance_shader_parameter(&"dither_opacity") == null, "%s: no instance parameter set" % material.get_class())
+		root.free()
+	check_eq(glass.albedo_color.a, 0.5, "the alpha of the glass is untouched")
+	return true
