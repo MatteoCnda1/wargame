@@ -43,9 +43,9 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (7) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `n4-test-slots` (outils), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `map-generator` (carte), `favor` (jeu)
+**En cours ou en relecture** (6) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `n4-test-slots` (outils), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `favor` (jeu)
 
-**Prêts à démarrer, zone libre** (6), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (8), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -54,9 +54,11 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
+| `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
+| `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 
-**Prêts, mais leur zone est occupée** (14) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `menus` (ui, 6), `day-night-weather` (carte, 4), `vfx` (visuel, 4), `armor-damage` (sim, 2), `trenches` (carte, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
+**Prêts, mais leur zone est occupée** (12) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `menus` (ui, 6), `vfx` (visuel, 4), `armor-damage` (sim, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -126,7 +128,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | à faire |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
-| `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine | 7 | — | carte | L | en cours |
+| `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | en cours |
 | `sponsor-chests` | Coffres des sponsors, avantageux ou piégés | 7 | `favor`, `loot` | jeu | M | à faire |
 | `hunger-games` | Mode Hunger Games : 2 × 2 km, zone qui se resserre, loot | 7 | `map-generator`, `squads`, `soldier-ai`, `sponsor-chests`, `menus` | jeu | L | à faire |
