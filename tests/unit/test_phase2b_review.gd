@@ -587,6 +587,35 @@ func test_the_head_is_hit_from_the_chin_to_the_top_of_the_skull_and_the_chest_be
 	return true
 
 
+func test_the_sides_of_the_hands_come_from_the_profile() -> bool:
+	var origin := Vector3(-1900.0, 0.0, 0.0)
+	var unit := _unit(origin, 0.0, 880, ScriptedController.new(), 0, Unit.WeaponSlot.BOW)
+	var saved := HitVolumes.profile_or_load()
+	var changed := saved.duplicate() as HitVolumeProfile
+	changed.ranged_hand_side = 0.31
+	changed.guard_hand_side = 0.27
+	changed.swing_hand_side = 0.23
+	HitVolumes.profile = changed
+	var bow_hands: Array[float] = []
+	for volume: Array in HitVolumes.volumes_of(unit):
+		if volume[0] == Unit.Zone.ARMS:
+			bow_hands.append(absf((volume[2] as Vector3).x))
+	check(bow_hands.size() == 2 and is_equal_approx(bow_hands[0], 0.31) and is_equal_approx(bow_hands[1], 0.31), "with the bow in hand both hands are ranged_hand_side from the axis (%s)" % [bow_hands])
+	unit.equipment.slot = Unit.WeaponSlot.SWORD
+	var seen: Dictionary = {}
+	for state: int in [Unit.CombatState.BLOCKING, Unit.CombatState.WINDUP]:
+		unit.combat.state = state
+		for volume: Array in HitVolumes.volumes_of(unit):
+			if volume[0] == Unit.Zone.ARMS:
+				seen["%d%s" % [state, "L" if (volume[2] as Vector3).x < 0.0 else "R"]] = absf((volume[2] as Vector3).x)
+	unit.combat.state = Unit.CombatState.IDLE
+	HitVolumes.profile = saved
+	check(is_equal_approx(float(seen.get("%dL" % Unit.CombatState.BLOCKING, -1.0)), 0.27), "the guard hand is guard_hand_side from the axis (%s)" % seen)
+	check(is_equal_approx(float(seen.get("%dR" % Unit.CombatState.WINDUP, -1.0)), 0.23), "the swinging hand is swing_hand_side from the axis (%s)" % seen)
+	_free([unit] as Array[Unit])
+	return true
+
+
 func test_a_crouching_man_is_lower_for_arrows() -> bool:
 	var origin := _begin()
 	var man := _unit(origin, 0.0, 5, DummyController.new(), 1, Unit.WeaponSlot.SWORD)
