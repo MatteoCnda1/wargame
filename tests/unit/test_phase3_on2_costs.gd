@@ -293,15 +293,45 @@ func test_grid_sees_a_longer_weapon_given_in_the_middle_of_a_round() -> bool:
 	var newcomer := units[9]
 	UnitThreats.set_threat(newcomer, false)
 	var huge := newcomer.equipment.weapon.duplicate() as WeaponData
-	huge.blade_length = 9.0 # reach 10.1 + 1.8
+	huge.blade_length = 15.0 # reach 15.9 + 1.8 = 17.7 m: wider than the cells of the grid built for the swords and the 7.7 m reach above
 	newcomer.equipment.weapon = huge
 	_ask(stats, null, Vector3.ZERO) # the grid is built for the swords of the others
 	UnitThreats.set_threat(newcomer, true)
 	var seen: int = 0
 	for k: int in 16:
-		seen += 1 if _ask(stats, null, newcomer.global_position + _ring(k, 11.0)) else 0
-	check_eq(seen, 16, "all 16 points 11 m from a 9 m blade that starts to swing this round are seen")
+		seen += 1 if _ask(stats, null, newcomer.global_position + _ring(k, 17.0)) else 0
+	check_eq(seen, 16, "all 16 points 17 m from a 15 m blade that starts to swing this round are seen")
 	check_eq(stats[2], 0, "and the grid agrees with the loop everywhere")
+	_free(units)
+	return true
+
+
+func test_an_attacker_that_walks_less_than_the_drift_is_found_at_the_edge_of_its_range() -> bool:
+	CombatResolver.new_game()
+	var stats: Array[int] = [0, 0, 0]
+	var units := _spawn_crowd(2, 500.0, 2, Vector3(-800.0, 0.0, 800.0), false, false)
+	var attacker := units[0]
+	UnitThreats.set_threat(attacker, true)
+	UnitThreats.set_threat(units[1], true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var radius := UnitThreats.reach_of(attacker, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach) + tuning.hit_zone_alert_margin
+	var near: int = 0
+	var trials: int = 400
+	for trial: int in trials:
+		# Where the attacker is when the grid sees it: anywhere in a cell. Then it walks 0.9 m (the drift is 1 m) and
+		# a point at the edge of its range, on the far side of the walk, asks.
+		attacker.global_position = Vector3(-800.0 + rng.randf_range(0.0, 20.0), 0.0, 800.0 + rng.randf_range(0.0, 20.0))
+		UnitThreats.invalidate()
+		_ask(stats, null, Vector3.ZERO)
+		var direction := Vector3(1.0, 0.0, 0.0) if trial % 2 == 0 else Vector3(0.0, 0.0, 1.0)
+		if (trial / 2) % 2 == 1:
+			direction = -direction
+		attacker.global_position += direction * 0.9
+		near += 1 if _ask(stats, null, attacker.global_position + direction * radius * 0.9999) else 0
+	check_eq(near, trials, "every point just inside the range of an attacker that walked 0.9 m is seen")
+	check_eq(stats[2], 0, "and the grid agrees with the loop")
+	check_eq(UnitThreats.drift_violations, 0, "a walk of 0.9 m is under the drift")
 	_free(units)
 	return true
 
@@ -499,9 +529,9 @@ func test_stamina_listeners_perceive_the_same_with_fewer_signals() -> bool:
 
 func test_stamina_breath_with_thresholds_between_steps() -> bool:
 	CombatResolver.new_game()
-	# 77 points: the recovery threshold of the breath (50 %) is 38.5, inside a step. The listener hears
+	# 77.5 points: the recovery threshold of the breath (50 %) is 38.75, inside a step, and the full bar is not a multiple of the step. The listener hears
 	# about it at the next step, 3 ticks at the very most after the loop would have.
-	var run := _drive_stamina(77.0, 1.0, 2)
+	var run := _drive_stamina(77.5, 1.0, 2)
 	var old_breath: PackedByteArray = run["breaths"][0]
 	var new_breath: PackedByteArray = run["breaths"][1]
 	var started_old := _first_change(old_breath, 0, 1)
@@ -510,6 +540,7 @@ func test_stamina_breath_with_thresholds_between_steps() -> bool:
 	var stopped_new := _first_change(new_breath, started_new, 0)
 	check_eq(started_new, started_old, "the breath starts at the same tick (spending always signals)")
 	check(stopped_old > 0 and stopped_new >= stopped_old and stopped_new - stopped_old <= 3, "and stops at most 3 ticks later (%d against %d)" % [stopped_new, stopped_old])
+	check_eq((run["probes"][1] as HudProbe).last_value, 77.5, "a HUD ends on the full bar even when it is not a whole number of steps")
 	check_eq((run["probes"][1] as HudProbe).shown_changes, (run["probes"][0] as HudProbe).shown_changes, "the HUD sees `exhausted` change at the same ticks")
 	_free_pair(run)
 	return true
