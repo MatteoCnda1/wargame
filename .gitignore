@@ -34,3 +34,4 @@ __pycache__/
 /build_asan/
 /native/src/*.os
 /native/src/*.o
+/native/build/

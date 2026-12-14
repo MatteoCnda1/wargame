@@ -24,11 +24,12 @@ LIB_NAME = "wargame_sim"
 # Warnings are errors for our code.
 ours.Append(CPPPATH=["src/"])
 if not ours.get("is_msvc", False):
-    # godot-cpp's headers are not ours: -isystem keeps -Werror from firing on them.
-    bindings = [path for path in ours["CPPPATH"] if "godot-cpp" in str(path)]
-    ours["CPPPATH"] = [path for path in ours["CPPPATH"] if path not in bindings]
-    for path in bindings:
-        ours.Append(CCFLAGS=["-isystem", str(path)])
+    # godot-cpp's headers are not ours: -isystem keeps -Werror from firing on them (GCC and clang
+    # then ignore the same directory given with -I). The paths stay in CPPPATH too: SCons scans our
+    # includes through it, and that is how it knows our sources depend on the *generated* headers
+    # (godot-cpp/gen/include, not yet on disk in a fresh clone) and on every godot-cpp header.
+    for path in [str(path) for path in ours["CPPPATH"] if "godot-cpp" in str(path)]:
+        ours.Append(CCFLAGS=["-isystem", path])
 if ours.get("is_msvc", False):
     ours.Append(CCFLAGS=["/W4", "/WX", "/fp:strict"])
 else:
@@ -54,10 +55,14 @@ if ours["asan"]:
     ours.Append(CCFLAGS=sanitizers, LINKFLAGS=["-fsanitize=address,undefined"], CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"])
     suffix += ".asan"
 
-sources = Glob("src/*.cpp")
+# Objects per platform / target / sanitizer, so that the four configurations never share them.
+objects = [
+    ours.SharedObject(os.path.join("build", suffix.lstrip("."), os.path.splitext(os.path.basename(str(source)))[0]), source)
+    for source in Glob("src/*.cpp")
+]
 library = ours.SharedLibrary(
     os.path.join(ours["out_dir"], "{}{}{}{}".format("lib", LIB_NAME, suffix, ours["SHLIBSUFFIX"])),
-    source=sources,
+    source=objects,
 )
 ours.NoCache(library)
 Default(library)

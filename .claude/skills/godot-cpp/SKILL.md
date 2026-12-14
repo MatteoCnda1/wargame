@@ -98,5 +98,7 @@ Windows is cross-compiled from Linux with llvm-mingw (`use_mingw=yes use_llvm=ye
 7. Lifetime: `Ref<>` for RefCounted, no `Object *` stored; nothing freed while GDScript still holds it.
 8. The call granularity is a batch, not one native call per unit per tick (call cost vs gain was measured).
 9. clang-format and clang-tidy clean, `-Werror` build clean on Linux **and** Windows; ASan/UBSan run on the concerned suites reported.
-10. Libraries rebuilt from the committed sources (all four), `.gdextension` paths match the file names, `.import` refreshed, no `*.asan.so` committed.
+10. Libraries rebuilt from the committed sources (all four): compare the SHA-256 of a rebuilt library with the committed one (the same source must give the same bytes); `.gdextension` paths match the file names; `*.asan.so` never committed.
 11. Tests added or kept: the GDScript suites still pass unchanged; new native behaviour has a GDScript test.
+12. A build from a **fresh clone** works at the first attempt (`git clone`, `git submodule update --init`, `tools/build_native.sh linux debug`): SCons must see the generated godot-cpp headers as dependencies (keep godot-cpp in `CPPPATH` next to `-isystem`).
+13. Float functions: `std::sin(float)` calls `sinf`, while GDScript always computes `sin` in double. Port `sin/cos/atan2/pow/sqrt` on the type GDScript really uses (usually `double`), never the overload picked by the argument type; `Vector3::length()` and other Vector methods are the float ones.

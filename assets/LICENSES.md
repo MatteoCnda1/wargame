@@ -94,3 +94,6 @@ Copies locales du texte de licence de chaque page (hors dépôt) : `scratchpad/r
 | LimboAI | 1.8.1 (GDExtension, API 4.6+) | https://github.com/limbonaut/limboai | MIT (`addons/limboai/LICENSE.md`) |
 | EffekseerForGodot4 | 1.80.7 | https://github.com/effekseer/EffekseerForGodot4 | MIT (`addons/effekseer/LICENSE`) |
 | godot-cpp (liaisons C++ de notre extension `native/`, sous-module Git) | 10.0.0-stable (`api_version` 4.7) | https://github.com/godotengine/godot-cpp | MIT (`native/godot-cpp/LICENSE.md`) ; liée statiquement dans `game/native/bin/*` |
+| Exécution C++ liée statiquement dans la bibliothèque Linux (`libstdc++`, `libgcc`, vérifié : aucune dépendance `NEEDED` autre que libc et libm) | GCC 14.2 | https://gcc.gnu.org | GPL-3.0 avec l'exception d'exécution GCC (GCC Runtime Library Exception) : autorise la redistribution du binaire lié |
+| Exécution C++ liée statiquement dans les DLL Windows (libc++, libc++abi, libunwind, compiler-rt) | llvm-mingw 20261202 (LLVM 23.1.7) | https://github.com/mstorsjo/llvm-mingw | Apache-2.0 avec l'exception LLVM (`~/.local/opt/llvm-mingw/LICENSE.TXT`) ; libc++ aussi sous MIT |
+| Exécution mingw-w64 liée statiquement dans les DLL Windows (CRT, `libmingw32`, `libmingwex`) | llvm-mingw 20261202 | https://www.mingw-w64.org | ZPL-2.1 et domaine public ; les DLL n'importent que KERNEL32 et l'UCRT de Windows |
