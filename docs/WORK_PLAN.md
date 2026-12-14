@@ -45,12 +45,13 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 <!-- ready:start -->
 **En cours ou en relecture** (1) : `ranged` (sim, visuel, ia)
 
-**Prêts à démarrer, zone libre** (13), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (14), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
+| `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
 | `favor` Faveur du public : barème et paliers | jeu | M | 8 |
 | `map-generator` Générateur de cartes v1 : relief, rivière, forêts, graine | carte | L | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
@@ -65,7 +66,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 
 **Prêts, mais leur zone est occupée** (2) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16)
 
-**Décisions attendues** : `sketchfab-choice` (Choisir les modèles Sketchfab à garder)
+**Décisions attendues** : aucune
 <!-- ready:end -->
 
 ## Les lots
@@ -99,8 +100,8 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `bench-150` | Bench 150 soldats avec IA, niveaux de détail de l'IA et des animations | 3 | `tick-budget`, `soldier-ai` | sim | M | à faire |
 | `battle-v0` | Bataille rangée v0 : 75 contre 75, reprise d'un soldat à la mort | 3 | `commander-v0`, `bench-150` | jeu | M | à faire |
 | `ai-tools-n4` | Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | 4 | — | assets | M | à faire |
-| `sketchfab-choice` | Choisir les modèles Sketchfab à garder | 4 | — | toi | S | décision |
-| `sketchfab-import` | Intégrer les modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | 4 | `sketchfab-choice` | assets | M | à faire |
+| `sketchfab-choice` | Choisir les modèles Sketchfab à garder : casques (bassinet, chapel de fer, salade), gambison, maille, armure de chevalier, tente, charrette, tonneaux, palissade ; les armes restent les nôtres (tranché le 14/12) | 4 | — | toi | S | fait |
+| `sketchfab-import` | Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | 4 | `sketchfab-choice` | assets | M | à faire |
 | `better-trees` | Arbres de meilleure qualité (MTree, feuilles scannées) | 1b | `blender-tools` | assets | M | à faire |
 | `map-props` | Objets médiévaux sur la carte : tentes, charrettes, tonneaux, palissades, clôtures | 1b | `sketchfab-import` | carte | M | à faire |
 | `dream-loop` | Boucles de rendu sur 5 points de vue de référence | 1b | `ai-tools-n4` | carte | M | à faire |
