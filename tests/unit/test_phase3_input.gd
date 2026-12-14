@@ -815,6 +815,8 @@ const EXPECTED_PREFERENCES: Array[StringName] = [
 	&"stick_invert_y", &"fov_third_person", &"fov_first_person", &"camera_distance", &"shoulder_side", &"camera_shake_intensity",
 	&"sprint_mode_gamepad", &"sprint_mode_keyboard", &"crouch_mode_gamepad", &"crouch_mode_keyboard",
 	&"show_reticle",
+	&"tactical_cursor_speed", &"tactical_pan_speed", &"tactical_zoom_speed", &"tactical_edge_scroll", &"tactical_cursor_magnet",
+	&"tactical_time_scale",
 ]
 
 

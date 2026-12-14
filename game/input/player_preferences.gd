@@ -84,6 +84,39 @@ static var _current: PlayerPreferences
 		show_reticle = value
 		emit_changed()
 
+@export_group("Tactical view")
+## Speed of the virtual cursor (gamepad) at full tilt, in window heights per second.
+@export_range(0.2, 3.0, 0.05) var tactical_cursor_speed: float = 0.85:
+	set(value):
+		tactical_cursor_speed = clampf(value, 0.2, 3.0)
+		emit_changed()
+## Multiplier of the pan speed of the high camera (keys, left stick, edges of the window).
+@export_range(0.25, 3.0, 0.05) var tactical_pan_speed: float = 1.0:
+	set(value):
+		tactical_pan_speed = clampf(value, 0.25, 3.0)
+		emit_changed()
+## Multiplier of the zoom speed (wheel notch and analog zoom).
+@export_range(0.25, 3.0, 0.05) var tactical_zoom_speed: float = 1.0:
+	set(value):
+		tactical_zoom_speed = clampf(value, 0.25, 3.0)
+		emit_changed()
+## The view moves when the cursor touches the edge of the window.
+@export var tactical_edge_scroll: bool = true:
+	set(value):
+		tactical_edge_scroll = value
+		emit_changed()
+## Gamepad: the virtual cursor is pulled lightly towards the units it passes over.
+@export var tactical_cursor_magnet: bool = true:
+	set(value):
+		tactical_cursor_magnet = value
+		emit_changed()
+## Speed of the game during the tactical view (1 = real time, the default of GDD 14; below 1 = the optional slow motion,
+## solo games only).
+@export_range(0.1, 1.0, 0.05) var tactical_time_scale: float = 1.0:
+	set(value):
+		tactical_time_scale = clampf(value, 0.1, 1.0)
+		emit_changed()
+
 @export_group("Hold or toggle")
 ## Sprint and crouch: HOLD = while the button is down, TOGGLE = each press switches. Separate for
 ## the gamepad (usual habit for L3: toggle) and the keyboard (hold).
