@@ -576,3 +576,385 @@ func test_the_commander_and_the_direction_of_blows_are_only_hooks() -> bool:
 	_close(a.favor.value, rules.kill, "a kill pays the base, nothing for a position (face, flank, back come with the morale hooks)")
 	check(rules.commander_kill > 0.0, "the value of a commander is in the scale already")
 	return true
+
+
+# --- Losses: flight and distance ------------------------------------------------------------------------
+
+## The right unit is struck at tick ~15 (so it is engaged), then does `after`.
+func _runner(after: ScriptedController, slot: int = Unit.WeaponSlot.SWORD, hit: bool = true) -> Array[Unit]:
+	var attacker := ScriptedController.new()
+	if hit:
+		attacker.attack(2)
+	var units := _pair(0, 1, attacker, 1.0e6, after)
+	units[1].favor.value = 30.0
+	units[1].equipment.slot = slot
+	return units
+
+
+func test_running_away_from_an_engaged_fight_costs_favor_once() -> bool:
+	_new_game()
+	# Turn away (yaw 0 looks along -Z, the other fighter is behind) and sprint.
+	var flight := ScriptedController.new().look(30, 0.0).move(30, Vector2(0.0, 1.0)).sprint(30, true)
+	var units := _runner(flight)
+	fx.step(units, 400)
+	check_eq(_reasons(units[1]), [FLEE], "one flight, written once (the cooldown holds the next)")
+	_close(units[1].favor.value, 30.0 + rules.flee, "its cost")
+	check(units[1].favor.journal[0][0] >= 30 + 3 * rules.flee_sample_ticks, "after the samples it takes (%d)" % units[1].favor.journal[0][0])
+	check_eq(units[0].favor.value, 0.0, "the one who stayed loses nothing")
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+func test_what_is_not_a_flight() -> bool:
+	_new_game()
+	# Holding the guard and standing: not a flight.
+	var stand := _runner(ScriptedController.new().block(0, true))
+	fx.step(stand, 400)
+	check(stand[1].favor.journal.is_empty(), "standing one's ground")
+	# Running away without ever having been in the fight (no blow dealt or taken): not engaged.
+	var unhurt := _runner(ScriptedController.new().look(30, 0.0).move(30, Vector2(0.0, 1.0)).sprint(30, true), Unit.WeaponSlot.SWORD, false)
+	fx.step(unhurt, 400)
+	check(unhurt[1].favor.journal.is_empty(), "walking away from a man who never fought it")
+	# Running towards the opponent.
+	var charge := _runner(ScriptedController.new().move(30, Vector2(0.0, 1.0)).sprint(30, true))
+	fx.step(charge, 400)
+	check(charge[1].favor.journal.is_empty(), "closing in is not fleeing")
+	# A bow in the hands: stepping back to shoot is tactics.
+	var archer := _runner(ScriptedController.new().look(30, 0.0).move(30, Vector2(0.0, 1.0)).sprint(30, true), Unit.WeaponSlot.BOW)
+	fx.step(archer, 400)
+	check(archer[1].favor.journal.is_empty(), "an archer that backs off")
+	# A single dodge backwards is a step, not a flight.
+	var dodge := _runner(ScriptedController.new().dodge(30, Vector2(0.0, -1.0)))
+	fx.step(dodge, 400)
+	check(dodge[1].favor.journal.is_empty(), "a dodge")
+	# The opponent died: nobody is left to flee from.
+	var won := _runner(ScriptedController.new().look(60, 0.0).move(60, Vector2(0.0, 1.0)).sprint(60, true))
+	won[0].combat.kill()
+	fx.step(won, 400)
+	check(won[1].favor.journal.is_empty(), "running away from a corpse")
+	for units: Array in [stand, unhurt, charge, archer, dodge, won]:
+		for unit: Unit in units:
+			unit.free()
+	return true
+
+
+func test_staying_away_from_every_fight_for_long_costs_favor_but_never_before_the_first() -> bool:
+	_new_game()
+	var origin := _origin()
+	# A fighter that never fought, alone for five minutes: nothing to lose.
+	var idle := _spawn(origin + Vector3(0.0, 0.0, 400.0), 0.0, 0)
+	idle.favor.value = 50.0
+	# A fighter that kills at tick ~15 and then stands about with nobody left.
+	var duel := _pair(0, 1, ScriptedController.new().attack(2), 1.0)
+	duel[0].favor.value = 50.0
+	var units: Array[Unit] = [idle, duel[0], duel[1]]
+	fx.step(units, 3000)
+	check(duel[1].is_dead, "the enemy is dead")
+	check_eq(_reasons(idle), [], "never in a fight: no loss")
+	var kills := _reasons(duel[0]).count(KILL)
+	check_eq(kills, 1, "one kill")
+	var away: Array = duel[0].favor.journal.filter(func(entry: Array) -> bool: return entry[1] == AWAY)
+	check_eq(away.size(), 1, "one loss for the 3000 ticks, 45 s after the fight")
+	if not away.is_empty():
+		check(away[0][0] >= 15 + rules.away_after_ticks and away[0][0] <= 15 + rules.away_after_ticks + rules.away_sample_ticks + 10,
+				"at the first sample after 45 s (%d)" % away[0][0])
+		_close(duel[0].favor.value, 50.0 + rules.kill + rules.away, "its cost")
+	# And again one period later while it lasts.
+	fx.step(units, rules.away_period_ticks)
+	check_eq(_reasons(duel[0]).count(AWAY), 2, "charged again after `away_period_ticks`")
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+func test_an_enemy_in_sight_counts_as_being_in_the_fight() -> bool:
+	_new_game()
+	var duel := _pair(0, 1, ScriptedController.new().attack(2), 1.0)
+	duel[0].favor.value = 50.0
+	var watcher := _spawn(duel[0].global_position + Vector3(20.0, 0.0, 0.0), PI, 1) # alive, 20 m away, a bystander
+	var units: Array[Unit] = [duel[0], duel[1], watcher]
+	fx.step(units, 4000)
+	check_eq(_reasons(duel[0]).count(AWAY), 0, "an enemy within %.0f m: not away (4000 ticks)" % rules.away_radius)
+	watcher.combat.kill()
+	var killed_at := CombatResolver.tick
+	fx.step(units, 3500)
+	var away: Array = duel[0].favor.journal.filter(func(entry: Array) -> bool: return entry[1] == AWAY)
+	check(not away.is_empty(), "once the last enemy is gone it is away after a while")
+	if not away.is_empty():
+		check(away[0][0] > killed_at, "and never before it was gone (%d after %d)" % [away[0][0], killed_at])
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+# --- Tiers ---------------------------------------------------------------------------------------------
+
+func test_a_tier_fires_once_and_a_lost_tier_is_not_given_back() -> bool:
+	_new_game()
+	var unit := _spawn(_origin(), 0.0, 0)
+	var own := _own_rules(unit)
+	own.gain_window_cap = 0.0
+	var reached: Array = []
+	unit.favor_tier_reached.connect(func(tier: int, value: float) -> void: reached.append([tier, value]))
+	var changes: Array = []
+	unit.favor_changed.connect(func(value: float, delta: float, reason: int) -> void: changes.append([value, delta, reason]))
+	var favor := unit.favor
+	favor._apply(KILL, own.tier_thresholds[0] - 0.1, 1)
+	check(reached.is_empty(), "just under the first threshold: no tier")
+	check_eq(favor.tier, 0, "tier 0")
+	favor._apply(KILL, 0.2, 2)
+	check_eq(reached.size(), 1, "the first tier fires")
+	check_eq(reached[0][0], 1, "it is tier 1")
+	_close(reached[0][1], own.tier_thresholds[0] + 0.1, "with the Favor it was reached at")
+	favor._apply(FLEE, -20.0, 3)
+	check_eq(favor.tier, 1, "losing Favor takes no tier away")
+	_close(favor.value, own.tier_thresholds[0] + 0.1 - 20.0, "the Favor is lower")
+	favor._apply(KILL, 20.0, 4)
+	check_eq(reached.size(), 1, "back over the first threshold: nothing fires again")
+	favor._apply(KILL, own.tier_thresholds[1], 5)
+	check_eq(reached.size(), 2, "the second tier fires")
+	# A very large gain crosses all the tiers left, one signal each, in order.
+	favor._apply(KILL, 10000.0, 6)
+	check_eq(reached.size(), own.tier_thresholds.size(), "every tier reached once")
+	for i: int in reached.size():
+		check_eq(reached[i][0], i + 1, "in order (%d)" % (i + 1))
+	favor._apply(FLEE, -1.0e6, 7)
+	check_eq(favor.value, 0.0, "the Favor cannot go below zero")
+	check_eq(favor.tier, own.tier_thresholds.size(), "and the tiers stay")
+	favor._apply(KILL, 10000.0, 8)
+	check_eq(reached.size(), own.tier_thresholds.size(), "climbing all the way again fires nothing")
+	check_eq(favor.next_threshold(), -1.0, "no tier left to look for")
+	# Only real changes are announced.
+	check(changes.all(func(change: Array) -> bool: return change[1] != 0.0), "favor_changed carries only real changes")
+	check_eq(changes[0][2], KILL, "with the reason")
+	return true
+
+
+func test_the_next_threshold_follows_the_tier() -> bool:
+	_new_game()
+	var unit := _spawn(_origin(), 0.0, 0)
+	check_eq(unit.favor.next_threshold(), rules.tier_thresholds[0], "the first threshold at the start")
+	unit.favor._apply(KILL, rules.tier_thresholds[0], 1)
+	check_eq(unit.favor.next_threshold(), rules.tier_thresholds[1], "then the second")
+	return true
+
+
+# --- Limits against abuse ----------------------------------------------------------------------------------
+
+func test_the_overall_cap_limits_a_window_and_a_new_window_starts_again() -> bool:
+	_new_game()
+	var origin := _origin()
+	var killer := _spawn(origin, 0.0, 0)
+	var own := _own_rules(killer)
+	own.gain_window_cap = 25.0
+	var victims: Array[Unit] = []
+	for i: int in 6:
+		victims.append(_spawn(origin + Vector3(0.0, 0.0, -50.0 - 5.0 * i), 0.0, 1))
+	for i: int in 4:
+		_blow(killer, victims[i], 100 + 10 * i, 5.0, true)
+	_close(killer.favor.value, 25.0, "four kills inside the cap of 25")
+	var capped: Array = killer.favor.journal.filter(func(entry: Array) -> bool: return entry[1] == KILL and entry[3] == 0.0)
+	check(not capped.is_empty(), "the capped ones are in the journal with 0 applied")
+	_blow(killer, victims[4], 100 + own.window_ticks, 5.0, true)
+	_close(killer.favor.value, 35.0, "a window later the next kill pays again")
+	return true
+
+
+func test_head_shots_are_capped_per_window() -> bool:
+	_new_game()
+	var origin := _origin()
+	var shooter := _spawn(origin, 0.0, 0)
+	for i: int in 6:
+		var target := _spawn(origin + Vector3(0.0, 0.0, -50.0 - 5.0 * i), 0.0, 1)
+		_blow(shooter, target, 100 + 10 * i, 30.0, false, false, Unit.Zone.HEAD, true)
+	_close(shooter.favor.value, rules.head_shot_window_cap, "six head shots at six men: no more than the cap")
+	return true
+
+
+func test_a_dead_fighter_earns_and_loses_nothing_but_a_simultaneous_blow_counts() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var b := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 1)
+	var c := _spawn(origin + Vector3(0.0, 0.0, -50.0), 0.0, 1)
+	_blow(b, a, 100, 5.0, true) # a is dead
+	check_eq(_reasons(b).count(KILL), 1, "b killed a")
+	# In the same round a also lands a lethal blow on c (its swing was already in the resolver queue).
+	_blow(a, c, 100, 5.0, true)
+	check_eq(_reasons(a).count(KILL), 1, "a blow of the same round still pays a dead fighter")
+	check(not _reasons(a).has(LOW_HEALTH), "but a dead man had no health left to be proud of (it would depend on the order of the blows)")
+	var entries := a.favor.journal.size()
+	var d := _spawn(origin + Vector3(0.0, 0.0, -60.0), 0.0, 1)
+	_blow(a, d, 101, 5.0, true)
+	check_eq(a.favor.journal.size(), entries, "a later blow of the dead pays nothing")
+	# A real simultaneous exchange: two fragile men strike each other in the same tick.
+	var duel := _pair(0, 1, ScriptedController.new().attack(2), 1.0, ScriptedController.new().attack(2), 1.0)
+	fx.step(duel, 80)
+	check(duel[0].is_dead and duel[1].is_dead, "both died in the same round")
+	_close(duel[0].favor.value, rules.kill, "the first one is paid for its kill")
+	_close(duel[1].favor.value, rules.kill, "so is the second, the same")
+	for unit: Unit in duel:
+		unit.free()
+	return true
+
+
+func test_favor_signals_carry_the_value_the_delta_and_the_reason() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var b := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 1)
+	var seen: Array = []
+	a.favor_changed.connect(func(value: float, delta: float, reason: int) -> void: seen.append([value, delta, reason]))
+	_blow(a, b, 100, 5.0, true)
+	check_eq(seen.size(), 1, "one change")
+	check_eq(seen[0], [rules.kill, rules.kill, KILL], "value, delta, reason")
+	check_eq(UnitFavor.reason_name(KILL), "kill", "a readable reason")
+	check(UnitFavor.describe(a.favor.journal[0]).contains("kill"), "and a readable journal line")
+	return true
+
+
+# --- Serialisation and repeatability ------------------------------------------------------------------------
+
+func _busy_fighter() -> Array[Unit]:
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var b := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 1)
+	var c := _spawn(origin + Vector3(3.0, 0.0, -2.0), 0.0, 1)
+	for t: int in range(0, 700, 30):
+		_blow(a, b, t, 10.0)
+		_blow(b, a, t + 15, 10.0, false, t % 60 == 0)
+	_blow(a, c, 900, 5.0, true)
+	_blow(a, b, 910, 5.0, false, false, Unit.Zone.HEAD, true)
+	return [a, b, c] as Array[Unit]
+
+
+func test_the_state_round_trips_through_plain_data_and_bytes() -> bool:
+	_new_game()
+	var fighters := _busy_fighter()
+	var a := fighters[0]
+	check(a.favor.value > 0.0, "something happened (%.1f)" % a.favor.value)
+	a.favor.dishonor = 2.0
+	var data := a.favor.to_dict()
+	var restored := bytes_to_var(var_to_bytes(data)) as Dictionary
+	check_eq(restored, data, "the bytes give the same data back")
+	check_eq(data["version"], UnitFavor.SERIAL_VERSION, "versioned")
+	var origin := _origin()
+	var copy := _spawn(origin, 0.0, 0)
+	check(copy.favor.from_dict(restored), "accepted")
+	check_eq(copy.favor.to_dict()["value"], data["value"], "same Favor")
+	check_eq(copy.favor.to_dict()["dishonor"], 2.0, "same dishonour")
+	var again := copy.favor.to_dict()
+	again["unit_id"] = data["unit_id"] # the ids belong to the unit
+	check_eq(again, data, "every field, windows and records included")
+	return true
+
+
+func test_a_restored_state_goes_on_exactly_like_the_original() -> bool:
+	_new_game()
+	var fighters := _busy_fighter()
+	var a := fighters[0]
+	var b := fighters[1]
+	var origin := _origin()
+	var copy := _spawn(origin, 0.0, 0)
+	check(copy.favor.from_dict(a.favor.to_dict()), "restored")
+	_close(copy.favor.value, a.favor.value, "the same Favor at the start")
+	var twin := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 1)
+	var prey_a := _spawn(origin + Vector3(40.0, 0.0, 0.0), 0.0, 1)
+	var prey_copy := _spawn(origin + Vector3(50.0, 0.0, 0.0), 0.0, 1)
+	for t: int in range(1000, 1200, 30):
+		_blow(a, b, t, 10.0)
+		_blow(b, a, t + 15, 10.0)
+		_blow(copy, twin, t, 10.0)
+		_blow(twin, copy, t + 15, 10.0)
+	_blow(a, prey_a, 1300, 5.0, true)
+	_blow(copy, prey_copy, 1300, 5.0, true)
+	check_eq(copy.favor.value, a.favor.value, "the same Favor after the same events")
+	var fresh := copy.favor.journal.size()
+	check(fresh >= 2, "the continuation earned something (%d entries)" % fresh)
+	var tail := func(unit: Unit) -> Array:
+		return unit.favor.journal.slice(unit.favor.journal.size() - fresh).map(func(e: Array) -> Array: return [e[0], e[1], e[2], e[3]])
+	check_eq(tail.call(copy), tail.call(a), "and the same entries, tick for tick")
+	check_eq(copy.favor.tier, a.favor.tier, "and the same tier")
+	return true
+
+
+func test_data_of_the_wrong_shape_or_version_is_refused() -> bool:
+	_new_game()
+	var unit := _spawn(_origin(), 0.0, 0)
+	unit.favor.value = 12.0
+	var good := unit.favor.to_dict()
+	var wrong_version := good.duplicate(true)
+	wrong_version["version"] = 99
+	check(not unit.favor.from_dict(wrong_version), "an unknown version")
+	var missing := good.duplicate(true)
+	missing.erase("parries")
+	check(not unit.favor.from_dict(missing), "a missing table")
+	var bad_record := good.duplicate(true)
+	(bad_record["engagements"] as Dictionary)[5] = [1.0, 2.0]
+	check(not unit.favor.from_dict(bad_record), "an engagement record of the wrong size")
+	check(not unit.favor.from_dict({}), "an empty dictionary")
+	check_eq(unit.favor.value, 12.0, "nothing changed after the refusals")
+	return true
+
+
+## The same fight twice: two armies of two duel AIs on a flat floor. `reverse` creates and ticks them in the opposite order.
+func _melee(reverse: bool) -> Array:
+	_new_game()
+	var origin := Vector3(-2900.0, 0.0, 400.0) # always the same place: the positions are part of the state
+	var specs: Array = [
+		[1, 0, Vector3(0.0, 0.0, 6.0), 0.0], [2, 0, Vector3(4.0, 0.0, 6.0), 0.0],
+		[3, 1, Vector3(0.0, 0.0, -6.0), PI], [4, 1, Vector3(4.0, 0.0, -6.0), PI],
+	]
+	if reverse:
+		specs.reverse()
+	var units: Array[Unit] = []
+	for spec: Array in specs:
+		var controller := DuelAIController.new()
+		controller.difficulty = load("res://game/data/ai/duel_ai_hard.tres") as DuelAIDifficulty
+		controller.rng_seed = 700 + int(spec[0])
+		var unit := fx.spawn(origin + (spec[2] as Vector3), float(spec[3]), int(spec[0]), controller, int(spec[1]), _stats(100.0))
+		units.append(unit)
+	var ordered: Array[Unit] = units.duplicate()
+	ordered.sort_custom(func(a: Unit, b: Unit) -> bool: return a.unit_id < b.unit_id)
+	fx.step(units, 3000)
+	var out: Array = []
+	for unit: Unit in ordered:
+		var entry: Array = [unit.unit_id, unit.favor.to_dict(), unit.favor.journal.map(func(e: Array) -> Array: return [e[0], e[1], e[2], e[3]])]
+		out.append(entry)
+		unit.free()
+	return out
+
+
+func test_the_same_fight_gives_the_same_favor_tick_for_tick() -> bool:
+	var first := _melee(false)
+	var second := _melee(false)
+	check_eq(first, second, "two runs of the same melee: the same Favor, journal and windows")
+	var total := 0.0
+	var entries := 0
+	for unit_entry: Array in first:
+		total += float(unit_entry[1]["value"])
+		entries += (unit_entry[2] as Array).size()
+	check(entries >= 2, "something was earned (%d entries, %.1f Favor)" % [entries, total])
+	check_eq(_melee(true), first, "created and ticked in the opposite order")
+	return true
+
+
+# --- The overlay and the hooks ------------------------------------------------------------------------------
+
+func test_the_overlay_shows_favor_tier_and_the_journal() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var b := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 1)
+	var overlay := DebugOverlay.new()
+	check_eq(overlay.favor_lines().size(), 0, "nothing without a watched unit")
+	overlay.watch_favor(a)
+	_blow(a, b, 100, 5.0, true)
+	var lines := overlay.favor_lines()
+	check(lines.size() >= 2, "a summary and the journal")
+	check(lines[0].contains("Favor 10.0") and lines[0].contains("tier 0/%d" % rules.tier_thresholds.size()), "total and tier: %s" % lines[0])
+	check(lines[0].contains("next 25"), "and the next threshold: %s" % lines[0])
+	check(lines[1].contains("kill") and lines[1].contains("+10.0"), "the gain with its reason: %s" % lines[1])
+	overlay.free()
+	return true

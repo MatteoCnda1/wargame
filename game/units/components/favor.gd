@@ -395,7 +395,9 @@ func _context_bonuses(victim: Unit, tick: int) -> void:
 	if difference >= rules.outnumbered_min_difference and difference > 0:
 		_apply(Reason.OUTNUMBERED, minf(rules.outnumbered_cap, rules.outnumbered_per_extra_enemy * float(difference)), tick)
 	var maximum := unit.health.max_value
-	if maximum > 0.0 and unit.health.value <= rules.low_health_fraction * maximum:
+	# (A killer that died in the same round has no health left to be proud of, and whether it counts would
+	# depend on the order of the two blows.)
+	if not unit.is_dead and maximum > 0.0 and unit.health.value <= rules.low_health_fraction * maximum:
 		_apply(Reason.LOW_HEALTH, rules.low_health, tick)
 
 
