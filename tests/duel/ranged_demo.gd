@@ -10,6 +10,8 @@ extends DemoStage
 ##   pose          one archer in front of the camera: the hold of the bow, the gesture bag -> nock -> draw -> loose, twice.
 ##   fist          close-ups of the bow hand on the handle, from the side and from the front: at rest, at half and full draw,
 ##                 aiming high and aiming low (the camera follows the bow, caption: state, tension, elevation).
+##   elbow         the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
+##                 the shoulder with the aim button held (`elbow_view`); caption: state, tension, elevation.
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
 ##   trajectories  twelve archers side by side loose once each (bow at 50, 75 and 100 % tension, crossbow; three elevations),
@@ -17,7 +19,9 @@ extends DemoStage
 ## Film with:
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/<scene>.tscn <dir> <frames> 30
 
-@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories", "fist") var scenario: String = "range"
+@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories", "fist", "elbow") var scenario: String = "range"
+## The shot of the scenario `elbow`: the camera at the side of the archer (his right), above him, behind him, or over his shoulder (aim button held).
+@export_enum("side", "top", "back", "shoulder") var elbow_view: String = "side"
 @export var autoplay: bool = false
 ## Tick at which an autoplayed range switches from the first to the third person view (0 = no switch, `start_first_person`).
 @export var switch_tick: int = 0
@@ -68,6 +72,8 @@ func _ready() -> void:
 			_setup_trajectories()
 		"fist":
 			_setup_fist()
+		"elbow":
+			_setup_elbow()
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------
@@ -411,6 +417,8 @@ func _physics_process(delta: float) -> void:
 			_trace_flying()
 		"fist":
 			_follow_fist()
+		"elbow":
+			_follow_elbow()
 		"pose":
 			_follow_pose()
 		"aim_all":
@@ -602,6 +610,48 @@ func _follow_fist() -> void:
 		look_camera(grip + bow_basis * Vector3(-0.62, 0.08, 0.28), grip + bow_basis * Vector3(0.0, 0.0, 0.1))
 	else:
 		look_camera(grip + bow_basis * Vector3(0.22, 0.1, -0.6), grip + bow_basis * Vector3(0.0, -0.02, 0.1))
+
+
+const ELBOW_PITCHES: Array[float] = [0.0, 0.6981, -0.5236] # level, +40 and -30 degrees
+const ELBOW_SEGMENT := 420
+
+
+func _setup_elbow() -> void:
+	var script := ScriptedController.new()
+	for i: int in ELBOW_PITCHES.size():
+		var t := 10 + i * ELBOW_SEGMENT
+		script.look(t, 0.0, ELBOW_PITCHES[i])
+		script.attack(t + 20, 110) # 96 ticks of draw, then the hold
+	if elbow_view == "shoulder":
+		script.block(5, true)
+	_pose_unit = _archer(SPAWN, 0.0, 1, 0, script, Unit.WeaponSlot.CROSSBOW if archer_crossbow else Unit.WeaponSlot.BOW, 2000.0)
+	_dummy(Vector3(0.0, 0.0, -30.0), 100)
+	if elbow_view == "shoulder":
+		_make_rig(_pose_unit, false)
+		_rig.settings.shake_enabled = false
+		return
+	camera.fov = 38.0
+	_hud = RangedHud.new()
+	add_child(_hud)
+	_hud.bind(_pose_unit)
+	_hud.force_reticle = false
+
+
+func _follow_elbow() -> void:
+	var ranged := _pose_unit.ranged
+	caption("%s   tension %d%%   elevation %d deg   %s" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), roundi(rad_to_deg(_pose_unit.look_pitch)), elbow_view])
+	if elbow_view == "shoulder":
+		return
+	var eye := ranged.eye_point()
+	var yaw := Basis(Vector3.UP, _pose_unit.look_yaw)
+	var focus := eye + yaw * Vector3(0.12, -0.12, 0.3) # the right shoulder and the elbow behind it
+	match elbow_view:
+		"side":
+			look_camera(focus + yaw * Vector3(2.0, 0.1, 0.0), focus)
+		"top":
+			look_camera(focus + yaw * Vector3(0.0, 2.4, 0.35), focus)
+		"back":
+			look_camera(focus + yaw * Vector3(0.45, 0.25, 2.0), focus + yaw * Vector3(0.0, 0.0, -0.6))
 
 
 func _setup_aim_all() -> void:

@@ -453,3 +453,87 @@ func test_an_archer_aiming_up_leans_back_and_aiming_down_leans_forward_and_the_a
 	var first_level := _pose_at_pitch(0.0, true, 5)
 	check(absf(first_up[0].z - first_level[0].z) < 0.01, "in first person the body does not lean (the camera is at the head)")
 	return true
+
+
+# --- The string arm: elbow behind the nock, level with the arrow ---------------------------------------------
+
+## The right elbow in the frame of the bow, from the nock: x to the right, y up, z BEHIND (so `back` is z), at each tension
+## sampled while the string is drawn, then held. `first_person` and `pitch` as for the fist.
+func _string_elbow(pitch: float, first_person: bool, lane: int) -> Array:
+	ProjectileSystem.reset()
+	var script := ScriptedController.new().look(0, 0.0, pitch).attack(5, 270)
+	var archer := fx.spawn(Vector3(1800.0 + 20.0 * lane, 0.0, 2900.0), 0.0, 90 + lane, script, 0, _stats(1.0e9))
+	archer.equipment.slot = Unit.WeaponSlot.BOW
+	archer.ranged.reset()
+	archer.ranged.set_nocked(true)
+	var visual := archer.visual as UnitVisual
+	visual.set_first_person(first_person)
+	var view: RangedView = visual._ranged_view
+	var skeleton := visual.get_skeleton()
+	var units: Array[Unit] = [archer]
+	var samples: Array = [] # [tension, Vector3 elbow from the nock in the frame of the bow]
+	for tick_index: int in 330:
+		fx.step(units, 1)
+		var state := archer.ranged.state
+		if view._weight < 0.999 or view._bow == null or (state != UnitRanged.State.DRAWING and state != UnitRanged.State.HELD):
+			continue
+		var bow := view._bow.global_transform
+		var nock: Vector3 = bow * Vector3(-RangedView.ARROW_SIDE, 0.0, RangedView.BRACE + view.draw_length * archer.ranged.tension)
+		var elbow: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightLowerArm")).origin
+		samples.append([archer.ranged.tension, bow.basis.inverse() * (elbow - nock)])
+	units[0].free()
+	return samples
+
+
+## At full draw an archer has the elbow of the string arm about level with the arrow (up to a hand above it) and behind the
+## nock on the line of the arrow, not above the shoulder with the forearm falling back to the face. Measured before the fix:
+## +14 cm above the arrow at 0 degrees (the elbow 16 cm above the shoulder), and at -30 degrees 22 cm off the line and only
+## 20 cm behind the nock.
+func test_the_string_elbow_is_behind_the_nock_and_level_with_the_arrow_at_full_draw() -> bool:
+	var lane: int = 0
+	var report: Array[String] = []
+	for first_person: bool in [false, true]:
+		for pitch: float in [-0.5236, 0.0, 0.6981, 1.0]:
+			lane += 1
+			var samples := _string_elbow(pitch, first_person, lane)
+			check(samples.size() > 40, "the draw was sampled (pitch %.2f)" % pitch)
+			var full: Vector3 = Vector3.ZERO
+			for sample: Array in samples:
+				if float(sample[0]) >= 0.999:
+					full = sample[1]
+					break
+			var label := "%s, %+.0f degrees" % ["first person" if first_person else "third person", rad_to_deg(pitch)]
+			# The mannequin stands facing the target (its right shoulder is some 20 cm to the right of the arrow) and its arm is
+			# short (27 cm + 28 cm), so when the torso leans forward (aiming down 30 degrees) the elbow cannot be both level with
+			# the arrow and on its line: the limits are those of the best the arm allows, not those of a real archer.
+			check(full.y >= -0.17 and full.y <= 0.10, "%s: the elbow is level with the arrow, at most a hand above it (%+.3f m)" % [label, full.y])
+			check(full.z >= 0.20, "%s: and behind the nock (%.3f m)" % [label, full.z])
+			check(absf(full.x) <= 0.18, "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
+			report.append("%s up %+.3f back %.3f side %+.3f" % [label, full.y, full.z, full.x])
+	print("  string elbow at full draw: ", " | ".join(report))
+	return true
+
+
+## While the string is drawn the elbow goes back with the hand, steadily: no jump of the elbow from one side of the body to
+## the other (before the fix: 33 cm up and 23 cm sideways between half and full tension at 0 degrees).
+func test_the_string_elbow_goes_back_steadily_while_the_bow_is_drawn() -> bool:
+	var lane: int = 40
+	for first_person: bool in [false, true]:
+		for pitch: float in [-0.5236, 0.0, 0.6981]:
+			lane += 1
+			var samples := _string_elbow(pitch, first_person, lane)
+			var label := "%s, %+.0f degrees" % ["first person" if first_person else "third person", rad_to_deg(pitch)]
+			var worst_step := 0.0
+			var worst_back := 0.0
+			var previous: Vector3 = samples[0][1]
+			for sample: Array in samples:
+				var elbow: Vector3 = sample[1]
+				worst_step = maxf(worst_step, elbow.distance_to(previous))
+				worst_back = maxf(worst_back, previous.z - elbow.z) # how far it came forward again
+				previous = elbow
+			check(worst_step <= 0.08, "%s: the elbow never moves more than 8 cm in a tick (%.3f m)" % [label, worst_step])
+			check(worst_back <= 0.02, "%s: it does not come forward again while the tension rises (%.3f m)" % [label, worst_back])
+			var first: Vector3 = samples[0][1]
+			var last: Vector3 = samples[samples.size() - 1][1]
+			check(last.z > first.z + 0.05, "%s: and it ends further back than it began (%.3f m to %.3f m)" % [label, first.z, last.z])
+	return true

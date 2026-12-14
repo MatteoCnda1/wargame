@@ -40,6 +40,10 @@ const ARM_REACH_SHARE := 0.97
 ## The shortest draw the bow hand lets the string hand do (the archer aiming up or down cannot extend the arm as far).
 const MIN_DRAW_LENGTH := 0.3
 const STRING_HAND_BEHIND_NOCK := 0.07
+## The elbow of the string arm at full draw is about level with the arrow, a little above its line, and in line with it.
+const ELBOW_ABOVE_ARROW := 0.02
+## ... and at least this far behind the nock when the arm lets it (the elbow in front of the nock folds the arm across the face).
+const ELBOW_BEHIND_NOCK := 0.28
 const LIMB_HALF_LENGTH := 0.68
 const BRACE := 0.17
 const DRAW_LENGTH := 0.45
@@ -195,6 +199,7 @@ func update(delta: float) -> void:
 		var arrow_dir := -basis.z
 		var string_hand := nock + basis * Vector3(0.0, 0.0, STRING_HAND_BEHIND_NOCK)
 		var wanted_right: Vector3
+		var string_drawn := false
 		var have_arrow := ranged.nocked
 		if ranged.state == UnitRanged.State.NOCKING:
 			var p := ranged.nock_progress()
@@ -220,7 +225,7 @@ func update(delta: float) -> void:
 			right_hint = Vector3(0.5, -0.3 + 0.3 * smoothstep(0.0, 1.0, p), 0.3)
 		elif ranged.nocked:
 			wanted_right = string_hand
-			right_hint = Vector3(0.6, 0.35 * tension - 0.4, 0.2 + 0.8 * tension)
+			string_drawn = true
 		else:
 			wanted_right = body * HAND_REST
 			right_hint = Vector3(0.6, -0.5, 0.2)
@@ -231,11 +236,62 @@ func update(delta: float) -> void:
 		else:
 			_right_hand = _right_hand.lerp(wanted_right, 1.0 - exp(-delta * 30.0))
 		right_hand = _right_hand
+		if string_drawn:
+			right_hint = _string_elbow_hint(basis, nock, right_hand, tension)
 		_pose_bow(tension, nock_distance, have_arrow, arrow_tail, arrow_dir)
 	var to_model := _skeleton.global_transform.affine_inverse()
 	var weight := _weight
 	_visual.pose_arm("Left", left_hand, left_basis, -1.0, basis, weight, to_model, left_hint)
 	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint)
+
+
+## The direction the solver bends the string arm towards (frame of the bow; always across the line shoulder-hand). With
+## the string back it is the bend that puts the elbow where an archer has it, level with the arrow (`ELBOW_ABOVE_ARROW`
+## over its line) and in line with it seen from above, as far behind as the arm allows: the elbow can be anywhere on the circle
+## round the line shoulder-hand, and the point of that circle nearest to the line of the arrow is taken. It is mixed with the
+## natural bend (the elbow out and down) by the tension: the elbow goes back with the hand, no sudden change.
+func _string_elbow_hint(basis: Basis, nock: Vector3, hand: Vector3, tension: float) -> Vector3:
+	var natural := Vector3(0.6, -0.4, 0.2)
+	var upper: int = _skeleton.find_bone("RightUpperArm")
+	var lower: int = _skeleton.find_bone("RightLowerArm")
+	var wrist: int = _skeleton.find_bone("RightHand")
+	if upper < 0 or lower < 0 or wrist < 0:
+		return natural
+	var to_world: Transform3D = _skeleton.global_transform
+	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(upper).origin
+	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(lower).origin
+	var l1: float = shoulder.distance_to(elbow)
+	var l2: float = elbow.distance_to(to_world * _skeleton.get_bone_global_pose(wrist).origin)
+	var axis: Vector3 = hand - shoulder
+	var distance: float = clampf(axis.length(), 0.05, l1 + l2 - 0.002)
+	if axis.length() < 0.001:
+		return natural
+	axis = axis.normalized()
+	var along: float = (l1 * l1 - l2 * l2 + distance * distance) / (2.0 * distance)
+	var radius: float = sqrt(maxf(l1 * l1 - along * along, 0.0))
+	var across: Vector3 = axis.cross(Vector3.UP)
+	across = across.normalized() if across.length() > 0.1 else axis.cross(Vector3.RIGHT).normalized()
+	var across2: Vector3 = axis.cross(across)
+	var line_up: Vector3 = basis * Vector3.UP
+	var line_right: Vector3 = basis * Vector3.RIGHT
+	var line_back: Vector3 = basis * Vector3.BACK
+	var best: Vector3 = across
+	var best_cost: float = INF
+	for step: int in 48:
+		var angle: float = TAU * float(step) / 48.0
+		var pole: Vector3 = across * cos(angle) + across2 * sin(angle)
+		var spot: Vector3 = shoulder + axis * along + pole * radius - nock
+		var behind: float = spot.dot(line_back)
+		var cost: float = spot.dot(line_right) * spot.dot(line_right) + pow(spot.dot(line_up) - ELBOW_ABOVE_ARROW, 2.0) + 4.0 * pow(maxf(0.0, ELBOW_BEHIND_NOCK - behind), 2.0)
+		if cost < best_cost:
+			best_cost = cost
+			best = pole
+	var natural_pole: Vector3 = basis * natural
+	natural_pole = natural_pole - axis * natural_pole.dot(axis)
+	if natural_pole.length() < 0.001:
+		return basis.inverse() * best
+	var mixed: Vector3 = natural_pole.normalized().slerp(best, smoothstep(0.0, 1.0, tension))
+	return basis.inverse() * mixed
 
 
 ## The longest draw (up to DRAW_LENGTH) for which the wrist, a fixed `wrist_from_origin` away from the bow centre, stays
