@@ -891,6 +891,61 @@ func test_a_restored_state_goes_on_exactly_like_the_original() -> bool:
 	return true
 
 
+func test_only_a_fight_with_an_enemy_resets_the_away_counter() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var ally := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 0)
+	var enemy := _spawn(origin + Vector3(0.0, 0.0, 2.0), PI, 1)
+	_blow(a, enemy, 100, 5.0)
+	check_eq(a.favor._last_combat_tick, 100, "a blow on an enemy is a fight")
+	_blow(a, ally, 2600, 5.0)
+	check_eq(a.favor._last_combat_tick, 100, "a blow on an ally is not")
+	_blow(ally, a, 2650, 5.0)
+	check_eq(a.favor._last_combat_tick, 100, "nor is a blow received from an ally")
+	a.projectile_loosed.emit(0, 1.0, Vector3.ZERO, Vector3.ZERO)
+	check_eq(a.favor._last_combat_tick, 100, "nor an arrow shot into the air")
+	_blow(a, ally, 2700, 5.0, false, false, Unit.Zone.TORSO, true)
+	check_eq(a.favor._last_combat_tick, 100, "nor an arrow that hit an ally")
+	_blow(a, enemy, 2800, 5.0, false, false, Unit.Zone.TORSO, true)
+	check_eq(a.favor._last_combat_tick, 2800, "an arrow that hit an enemy is")
+	for unit: Unit in [a, ally, enemy]:
+		unit.free()
+	return true
+
+
+func test_the_state_survives_a_json_round_trip_with_string_keys() -> bool:
+	_new_game()
+	var fighters := _busy_fighter()
+	var a := fighters[0]
+	var data := a.favor.to_dict()
+	var parsed: Variant = JSON.parse_string(JSON.stringify(data))
+	check(parsed is Dictionary, "the JSON parses")
+	var copy := _spawn(_origin(), 0.0, 0)
+	check(copy.favor.from_dict(parsed as Dictionary), "accepted although every key is a string and every number a float")
+	check_eq(copy.favor._parries, a.favor._parries, "the parries came back with integer keys")
+	check_eq(copy.favor._kill_ticks, a.favor._kill_ticks, "and the kills")
+	check_eq(copy.favor._cooldowns, a.favor._cooldowns, "and the cooldowns")
+	check_eq(copy.favor._streak_ids, a.favor._streak_ids, "and the streak")
+	var lopsided := data.duplicate(true)
+	lopsided["streak_ids"] = [1, 2, 3]
+	lopsided["streak_ticks"] = [10]
+	var other := _spawn(_origin(), 0.0, 0)
+	check(not other.favor.from_dict(lopsided), "a streak with more victims than ticks is refused")
+	return true
+
+
+func test_a_blow_received_from_an_ally_opens_no_engagement() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var ally := _spawn(origin + Vector3(0.0, 0.0, -2.0), 0.0, 0)
+	_blow(ally, a, 1000, 10.0)
+	check(a.favor._engagements.is_empty(), "no engagement with an ally")
+	check_eq(a.favor._exchange_tick, -1, "and no melee exchange to watch for a flight")
+	return true
+
+
 func test_data_of_the_wrong_shape_or_version_is_refused() -> bool:
 	_new_game()
 	var unit := _spawn(_origin(), 0.0, 0)

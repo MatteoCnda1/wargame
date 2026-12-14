@@ -243,10 +243,10 @@ func _on_hit_landed(info: HitInfo) -> void:
 		return
 	if target.is_dead and not info.lethal:
 		return # a corpse: nothing to earn, nothing to lose
-	_last_combat_tick = info.tick
 	if info.friendly:
 		_friendly(info)
 		return
+	_last_combat_tick = info.tick
 	if info.blocked or info.damage_applied > 0.0:
 		_exchange(target, info.tick, true, info.damage_applied)
 	if info.lethal:
@@ -257,7 +257,8 @@ func _on_hit_landed(info: HitInfo) -> void:
 func _on_hit_received(info: HitInfo) -> void:
 	if not _counts(info.tick):
 		return
-	_last_combat_tick = info.tick
+	if not info.friendly:
+		_last_combat_tick = info.tick
 	if info.lethal or info.projectile or info.friendly or info.attacker == null or not is_instance_valid(info.attacker):
 		return
 	_exchange(info.attacker, info.tick, false, info.damage_applied)
@@ -267,7 +268,8 @@ func _on_hit_received(info: HitInfo) -> void:
 func _on_blocked(info: HitInfo) -> void:
 	if not _counts(info.tick):
 		return
-	_last_combat_tick = info.tick
+	if not info.friendly:
+		_last_combat_tick = info.tick
 	if info.projectile or info.friendly or info.block_broken or info.attacker == null or not is_instance_valid(info.attacker):
 		return
 	_parries[info.attacker.unit_id] = info.tick
@@ -280,10 +282,10 @@ func _on_projectile_landed(info: HitInfo) -> void:
 		return # (an arrow falling back on its own shooter earns and costs nothing)
 	if target.is_dead and not info.lethal:
 		return
-	_last_combat_tick = info.tick
 	if info.friendly:
 		_friendly(info)
 		return
+	_last_combat_tick = info.tick
 	if info.zone == Unit.Zone.HEAD and info.damage_applied > 0.0 and _cooldown_ready(target.unit_id, 0, info.tick, rules.head_shot_target_cooldown_ticks):
 		if _apply(Reason.HEAD_SHOT, rules.head_shot, info.tick, Group.HEAD) != 0.0:
 			_cooldowns[_cooldown_key(target.unit_id, 0)] = info.tick
@@ -292,7 +294,7 @@ func _on_projectile_landed(info: HitInfo) -> void:
 
 
 func _on_projectile_loosed(_shot_index: int, _tension: float, _muzzle: Vector3, _velocity: Vector3) -> void:
-	_last_combat_tick = CombatResolver.tick
+	pass # (an arrow shot anywhere is not a fight: only one that reaches an enemy is, see _on_projectile_landed)
 
 
 func _on_died(_info: HitInfo) -> void:
@@ -596,6 +598,17 @@ func from_dict(data: Dictionary) -> bool:
 	for key: String in ["streak_ids", "streak_ticks"]:
 		if not data.get(key, null) is Array:
 			return false
+	var streak_ids := PackedInt32Array()
+	var streak_ticks := PackedInt32Array()
+	if (data["streak_ids"] as Array).size() != (data["streak_ticks"] as Array).size():
+		return false
+	for entry: Variant in (data["streak_ids"] as Array):
+		streak_ids.append(int(entry))
+	for entry: Variant in (data["streak_ticks"] as Array):
+		streak_ticks.append(int(entry))
+	var parries := _int_table(data["parries"] as Dictionary)
+	var kill_ticks := _int_table(data["kill_ticks"] as Dictionary)
+	var cooldowns := _int_table(data["cooldowns"] as Dictionary)
 	var engagements := {}
 	for key: Variant in (data["engagements"] as Dictionary):
 		var fields: Array = data["engagements"][key]
@@ -623,12 +636,20 @@ func from_dict(data: Dictionary) -> bool:
 	_flee_samples = int(data.get("flee_samples", 0))
 	_flee_travel = float(data.get("flee_travel", 0.0))
 	_flee_cooldown_until = int(data.get("flee_cooldown_until", 0))
-	_parries = (data["parries"] as Dictionary).duplicate()
-	_kill_ticks = (data["kill_ticks"] as Dictionary).duplicate()
-	_cooldowns = (data["cooldowns"] as Dictionary).duplicate()
-	_streak_ids = PackedInt32Array(data["streak_ids"] as Array)
-	_streak_ticks = PackedInt32Array(data["streak_ticks"] as Array)
+	_parries = parries
+	_kill_ticks = kill_ticks
+	_cooldowns = cooldowns
+	_streak_ids = streak_ids
+	_streak_ticks = streak_ticks
 	_engagements = engagements
 	_caps = caps
 	_clock_epoch = CombatResolver.game_epoch
 	return true
+
+
+## A table of integer keys and values, whatever JSON (string keys, float numbers) made of them.
+static func _int_table(source: Dictionary) -> Dictionary:
+	var table := {}
+	for key: Variant in source:
+		table[int(key)] = int(source[key])
+	return table
