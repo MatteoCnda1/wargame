@@ -11,7 +11,7 @@ extends DemoStage
 ##   fist          close-ups of the bow hand on the handle, from the side and from the front: at rest, at half and full draw,
 ##                 aiming high and aiming low (the camera follows the bow, caption: state, tension, elevation).
 ##   elbow         the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
-##                 the shoulder with the aim button held (`elbow_view`); caption: state, tension, elevation.
+##                 the shoulder with the aim button held, from the front or three quarters from behind (`elbow_view`); caption: state, tension, elevation.
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
 ##   trajectories  twelve archers side by side loose once each (bow at 50, 75 and 100 % tension, crossbow; three elevations),
@@ -23,7 +23,7 @@ extends DemoStage
 ## The shot of the scenario `elbow`: the camera at the side of the archer (his right), above him, behind him, or over his shoulder
 ## (aim button held); `gesture` and `gesture_first`: the whole gesture (the arrow taken from the bag, nocked, drawn, held, loosed) seen
 ## three quarters from the front in the third person, or through his eyes.
-@export_enum("side", "top", "back", "shoulder", "gesture", "gesture_first") var elbow_view: String = "side"
+@export_enum("side", "top", "back", "shoulder", "gesture", "gesture_first", "front", "back3q") var elbow_view: String = "side"
 @export var autoplay: bool = false
 ## Tick at which an autoplayed range switches from the first to the third person view (0 = no switch, `start_first_person`).
 @export var switch_tick: int = 0
@@ -663,6 +663,10 @@ func _follow_elbow() -> void:
 			look_camera(focus + yaw * Vector3(0.45, 0.25, 2.0), focus + yaw * Vector3(0.0, 0.0, -0.6))
 		"gesture":
 			look_camera(eye + yaw * Vector3(2.3, 0.15, -1.6), eye + yaw * Vector3(0.0, -0.35, 0.1))
+		"front":
+			look_camera(eye + yaw * Vector3(0.5, 0.1, -2.4), eye + yaw * Vector3(0.0, -0.3, 0.1))
+		"back3q":
+			look_camera(eye + yaw * Vector3(1.7, 0.35, 1.7), eye + yaw * Vector3(0.0, -0.3, 0.1))
 
 
 func _setup_aim_all() -> void:
