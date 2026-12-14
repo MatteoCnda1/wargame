@@ -233,9 +233,8 @@ func test_a_shield_that_goes_back_to_the_arm_while_the_view_aims_is_opaque() -> 
 	var units: Array[Unit] = [archer]
 	_run_aiming(units, rig, 40, true)
 	check(_shield_opacity(archer) < 1.0, "see-through while aiming")
-	# The shield goes to the arm (what the ranged view does when the sword is taken back) and has to be opaque, whatever the
-	# camera says. Called by hand: swapping the weapon of an archer that is still posing hits a separate, older error of RangedView.
-	(archer.visual as UnitVisual).set_melee_gear_visible(true)
+	# The sword is taken back: the shield goes to the arm and has to be opaque, whatever the camera says.
+	archer.equipment.slot = Unit.WeaponSlot.SWORD
 	_run_aiming(units, rig, 40, true)
 	check(not ((archer.visual as UnitVisual).get("_shield_slung") as bool), "the shield is on the arm")
 	check_eq(_shield_opacity(archer), 1.0, "it is opaque on the arm")
@@ -387,8 +386,7 @@ func test_a_realistic_shield_takes_the_dithered_opacity_on_every_level_and_keeps
 		check(before == after, "%s: the materials are the shared ones, no copy" % weapon_id)
 		DitherFade.apply(model, 1.0, {})
 		for level: MeshInstance3D in model.lods():
-			var value: Variant = level.get_instance_shader_parameter(&"dither_opacity")
-			check(value == null or is_equal_approx(float(value), 1.0), "%s %s: opaque again" % [weapon_id, level.name])
+			check(level.get_instance_shader_parameter(&"dither_opacity") == null, "%s %s: opaque again, and the mesh keeps no instance data of its own" % [weapon_id, level.name])
 		root.free()
 	# Two shields: the opacity of one is not the opacity of the other (instance uniform).
 	var a := _weapon("shield_round")
@@ -468,4 +466,164 @@ func test_a_material_with_an_alpha_of_its_own_or_a_foreign_shader_is_left_alone(
 		check(mesh_instance.get_instance_shader_parameter(&"dither_opacity") == null, "%s: no instance parameter set" % material.get_class())
 		root.free()
 	check_eq(glass.albedo_color.a, 0.5, "the alpha of the glass is untouched")
+	return true
+
+
+# --- Real engine frames (no call of _process by hand), switches, camera leaving ---------------------------------------
+
+## Counts the script errors the engine logs while it is installed.
+class ErrorCounter extends Logger:
+	var count: int = 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			count += 1
+
+
+## Ticks the units by hand and lets the engine draw a frame (the camera and the visuals run their own `_process`), `aiming` held
+## or let go, until `condition` holds or `seconds` of real time have gone by. Returns whether it held.
+func _frames_until(units: Array[Unit], aiming: bool, condition: Callable, seconds: float = 5.0) -> bool:
+	var deadline: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not condition.call():
+		if Time.get_ticks_msec() > deadline:
+			return false
+		fx.step(units, 1)
+		for unit: Unit in units:
+			unit.ranged.is_aiming = aiming
+		await tree.process_frame
+	return true
+
+
+func test_with_real_frames_the_shield_goes_see_through_on_entry_and_opaque_on_exit_and_the_process_stops() -> bool:
+	var archer := _archer(_origin(), 81, false)
+	var rig := _rig(archer)
+	var visual := archer.visual as UnitVisual
+	var units: Array[Unit] = [archer]
+	var tuned: float = visual.tuning.aimed_slung_shield_opacity
+	fx.step(units, 5)
+	await tree.process_frame
+	check(not visual.is_processing(), "at rest the visual does not process (no cost for a unit that does not fade)")
+	# The aim blend of the camera has to pass half way before the view aims: from then on the fade is under way, and the visual has to
+	# be processing it.
+	check(await _frames_until(units, true, func() -> bool: return visual.is_processing()), "the aim has started: the visual processes the fade")
+	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), tuned)), "entry: the shield reaches the tuned opacity in real frames")
+	await tree.process_frame
+	check(not visual.is_processing(), "...and stops processing once it is there")
+	# Exit.
+	check(await _frames_until(units, false, func() -> bool: return visual.is_processing()), "the aim has stopped: the visual processes the way back")
+	check(await _frames_until(units, false, func() -> bool: return is_equal_approx(_shield_opacity(archer), 1.0)), "exit: the shield is opaque again in real frames")
+	await tree.process_frame
+	check(not visual.is_processing(), "...and stops processing again")
+	check(_none_hashed(archer), "with the shared materials back")
+	_free([rig, archer])
+	return true
+
+
+func test_with_real_frames_a_shield_that_goes_to_the_back_while_the_view_already_aims_fades() -> bool:
+	# No camera rig: the visual is told that the view aims while the shield is still on the arm (sword), then the bow is taken.
+	var archer := _archer(_origin(), 82, false, Unit.WeaponSlot.SWORD)
+	var visual := archer.visual as UnitVisual
+	var units: Array[Unit] = [archer]
+	var tuned: float = visual.tuning.aimed_slung_shield_opacity
+	fx.step(units, 5)
+	visual.set_aim_view(true)
+	await tree.process_frame
+	check_eq(_shield_opacity(archer), 1.0, "on the arm the shield stays opaque while the view aims")
+	check(not visual.is_processing(), "...and nothing is processing")
+	archer.equipment.slot = Unit.WeaponSlot.BOW # the ranged view slings the shield on the next tick
+	archer.ranged.reset()
+	archer.ranged.set_nocked(true)
+	fx.step(units, 2)
+	check(visual.get("_shield_slung") as bool, "the shield is on the back")
+	check(visual.is_processing(), "the shield changed place while the view aims: the fade has to start")
+	check(await _frames_until(units, false, func() -> bool: return is_equal_approx(_shield_opacity(archer), tuned)), "in real frames it reaches the tuned opacity")
+	visual.set_aim_view(false)
+	check(await _frames_until(units, false, func() -> bool: return is_equal_approx(_shield_opacity(archer), 1.0)), "and it comes back when the view stops aiming")
+	_free([archer])
+	return true
+
+
+func test_with_real_frames_a_shield_that_returns_to_the_arm_while_aiming_becomes_opaque() -> bool:
+	var archer := _archer(_origin(), 83, true)
+	var rig := _rig(archer)
+	var units: Array[Unit] = [archer]
+	var tuned: float = (archer.visual as UnitVisual).tuning.aimed_slung_shield_opacity
+	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), tuned)), "see-through while aiming")
+	archer.equipment.slot = Unit.WeaponSlot.SWORD
+	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), 1.0)), "taking the sword gives the shield back, in real frames")
+	_free([rig, archer])
+	return true
+
+
+# --- A weapon switch is no error, the camera changes target or goes away -------------------------------------------
+
+func test_putting_the_bow_away_raises_no_script_error_and_the_arms_leave_the_pose_in_a_fade() -> bool:
+	var archer := _archer(_origin(), 84, true)
+	var units: Array[Unit] = [archer]
+	var view := (archer.visual as UnitVisual).get("_ranged_view") as RangedView
+	fx.step(units, 40)
+	check(view != null and view.is_posing(), "the bow is in the hands and the arms pose")
+	var hand_bone: int = ((archer.visual as UnitVisual).get("_skeleton") as Skeleton3D).find_bone("LeftHand")
+	var skeleton := (archer.visual as UnitVisual).get("_skeleton") as Skeleton3D
+	var counter := ErrorCounter.new()
+	OS.add_logger(counter)
+	archer.equipment.slot = Unit.WeaponSlot.SWORD
+	var weights: Array[float] = []
+	var steps: Array[float] = []
+	var last: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(hand_bone).origin
+	for i: int in 40:
+		fx.step(units, 1)
+		weights.append(view.get("_weight") as float)
+		var now: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(hand_bone).origin
+		steps.append(now.distance_to(last))
+		last = now
+	OS.remove_logger(counter)
+	check_eq(counter.count, 0, "no script error while the bow is put away (%d)" % counter.count)
+	check(not view.is_posing(), "the arms are out of the pose in the end")
+	var falling: int = 0
+	for i: int in range(1, weights.size()):
+		if weights[i] < weights[i - 1] - 0.0001:
+			falling += 1
+	check(falling >= 5, "the pose weight goes down over several ticks, a fade (%d)" % falling)
+	# The hand of the pose goes back to the animation by steps, not in one jump.
+	check(steps.max() < 0.25, "the left hand never jumps (largest step %.3f m in a tick)" % steps.max())
+	_free([archer])
+	return true
+
+
+func test_a_camera_that_changes_target_does_not_put_the_new_one_in_the_aim_view() -> bool:
+	var origin := _origin()
+	var first := _archer(origin, 85, true)
+	var second := _archer(origin + Vector3(6.0, 0.0, 0.0), 86, false)
+	var rig := _rig(first)
+	var units: Array[Unit] = [first, second]
+	_run_aiming(units, rig, 30, true)
+	check(first.visual.get("_aim_view") as bool, "the first unit is in the aim view")
+	second.ranged.is_aiming = false
+	rig.set_target(second)
+	var entered: bool = false
+	for i: int in 6:
+		fx.step(units, 1)
+		first.ranged.is_aiming = true
+		second.ranged.is_aiming = false
+		rig._process(1.0 / 60.0)
+		entered = entered or (second.visual.get("_aim_view") as bool)
+	check(not entered, "the new target, which does not aim, never goes into the aim view")
+	check_eq(_shield_opacity(second), 1.0, "...and its shield stays opaque")
+	_free([rig, first, second])
+	return true
+
+
+func test_a_camera_that_goes_away_during_the_aim_gives_the_unit_its_normal_view_back() -> bool:
+	var archer := _archer(_origin(), 87, true)
+	var rig := _rig(archer)
+	var units: Array[Unit] = [archer]
+	var visual := archer.visual as UnitVisual
+	var tuned: float = visual.tuning.aimed_slung_shield_opacity
+	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), tuned)), "see-through while aiming")
+	check(visual.get("_aim_view") as bool, "in the aim view")
+	rig.free()
+	check(not (visual.get("_aim_view") as bool), "the camera is gone: the unit is out of the aim view (head back)")
+	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), 1.0)), "and its shield is opaque again")
+	_free([archer])
 	return true
