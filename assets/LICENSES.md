@@ -82,7 +82,7 @@ Copies locales du texte de licence de chaque page (hors dépôt) : `scratchpad/r
 | Dossier | Source | Licence |
 |---|---|---|
 | `.claude/skills/dream-loop/` | [achimala/dream-loop](https://github.com/achimala/dream-loop), commit `9bddb901` (outil de développement, pas livré avec le jeu) | MIT (`.claude/skills/dream-loop/LICENSE`) |
-| `.claude/skills/` sauf `cross-review/`, `dream-loop/` et `godot-gdscript-patterns/` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (outils de développement, pas livrés avec le jeu) | Apache-2.0 (`.claude/skills/LICENSE-awesome-gamedev-agent-skills`, notice dans `.claude/skills/NOTICE-awesome-gamedev-agent-skills`) |
+| `.claude/skills/` sauf `cross-review/`, `dream-loop/`, `godot-cpp/` et `godot-gdscript-patterns/` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (outils de développement, pas livrés avec le jeu) | Apache-2.0 (`.claude/skills/LICENSE-awesome-gamedev-agent-skills`, notice dans `.claude/skills/NOTICE-awesome-gamedev-agent-skills`) |
 | `.claude/skills/godot-gdscript-patterns/` | [wshobson/agents](https://github.com/wshobson/agents), `plugins/game-development/skills/godot-gdscript-patterns` (outil de développement, pas livré avec le jeu) | MIT (`.claude/skills/godot-gdscript-patterns/LICENSE`) |
 | `.claude/skills/cross-review/` | Écrit pour ce projet | Celle du projet |
 
@@ -93,3 +93,4 @@ Copies locales du texte de licence de chaque page (hors dépôt) : `scratchpad/r
 | Terrain3D | 1.1.0 | https://github.com/TokisanGames/Terrain3D | MIT (`addons/terrain_3d/LICENSE.txt`) |
 | LimboAI | 1.8.1 (GDExtension, API 4.6+) | https://github.com/limbonaut/limboai | MIT (`addons/limboai/LICENSE.md`) |
 | EffekseerForGodot4 | 1.80.7 | https://github.com/effekseer/EffekseerForGodot4 | MIT (`addons/effekseer/LICENSE`) |
+| godot-cpp (liaisons C++ de notre extension `native/`, sous-module Git) | 10.0.0-stable (`api_version` 4.7) | https://github.com/godotengine/godot-cpp | MIT (`native/godot-cpp/LICENSE.md`) ; liée statiquement dans `game/native/bin/*` |

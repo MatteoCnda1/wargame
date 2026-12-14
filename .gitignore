@@ -25,3 +25,12 @@ Thumbs.db
 # tools/setup_mannequin_import.gd, so they are not tracked either.
 /assets/animations/source/
 __pycache__/
+
+# C++ extension build (native/): scons state; godot-cpp keeps its own ignores. Libraries in game/native/bin are committed (Git LFS), except the sanitizer build.
+/native/.sconsign*.dblite
+/native/compile_commands.json
+/native/.cache/
+*.asan.so
+/build_asan/
+/native/src/*.os
+/native/src/*.o
