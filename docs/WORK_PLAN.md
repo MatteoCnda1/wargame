@@ -43,13 +43,12 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (1) : `ranged` (sim, visuel, ia)
+**En cours ou en relecture** (2) : `ranged` (sim, visuel, ia), `cpp-setup` (outils)
 
-**Prêts à démarrer, zone libre** (15), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (11), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
-| `cpp-setup` Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests | outils | S | 21 |
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
@@ -61,11 +60,8 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
-| `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
-| `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (2) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16)
+**Prêts, mais leur zone est occupée** (5) : `tactical-view` (ui, visuel, 20), `destruction` (sim, 16), `voxel-trial` (outils, 2), `flaky-ragdoll-test` (outils, 1), `windows-build` (outils, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -86,7 +82,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | à faire |
 | `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | 3 | `ranged` | sim, visuel | S | à faire |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
-| `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests | 3 | — | outils | S | à faire |
+| `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests | 3 | — | outils | S | en cours |
 | `sim-cpp` | Cœur de la simulation en C++ : tick d'unité et combat, trajet des lames, contacts, perception et décision de l'IA, projectiles ; mêmes tests GDScript (3.10) | 3 | `cpp-setup`, `tick-budget` | sim | L | à faire |
 | `unit-scene` | Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | 3 | `ranged` | sim | M | à faire |
 | `limb-zones` | Zones de dégâts des avant-bras et des tibias (3.5) | 3 | `ranged` | sim | S | à faire |
