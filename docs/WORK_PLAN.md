@@ -43,25 +43,20 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (3) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `flaky-ragdoll-test` (outils)
+**En cours ou en relecture** (6) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `map-generator` (carte), `favor` (jeu)
 
-**Prêts à démarrer, zone libre** (11), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (6), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
-| `favor` Faveur du public : barème et paliers | jeu | M | 8 |
-| `map-generator` Générateur de cartes v1 : relief, rivière, forêts, graine | carte | L | 8 |
-| `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
-| `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
-| `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 
-**Prêts, mais leur zone est occupée** (12) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `tactical-view` (ui, visuel, 20), `destruction` (sim, 16), `loot` (sim, 8), `vfx` (visuel, 4), `armor-damage` (sim, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
+**Prêts, mais leur zone est occupée** (14) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `menus` (ui, 6), `day-night-weather` (carte, 4), `vfx` (visuel, 4), `armor-damage` (sim, 2), `trenches` (carte, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -97,7 +92,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | en cours |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
-| `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick | 3 | — | ui, visuel | M | à faire |
+| `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick ; démarré le 14/12/2026 en parallèle à la demande du développeur (ne touche pas aux fichiers de `archer-stance`) | 3 | — | ui, visuel | M | en cours |
 | `orders` | Ordres : raccourcis, roue d'ordres (souris et stick), ordres en vue tactique | 3 | `squads`, `tactical-view` | ui | M | à faire |
 | `morale-hooks` | Direction des coups (face, flanc, dos) et pertes par escouade | 3 | `squads` | sim | S | à faire |
 | `commander-v0` | Commandant IA v0 : tenir, attaquer de front, déborder | 3 | `orders`, `soldier-ai` | ia | M | à faire |
@@ -130,8 +125,8 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | à faire |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
-| `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine | 7 | — | carte | L | à faire |
-| `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | à faire |
+| `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine | 7 | — | carte | L | en cours |
+| `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | en cours |
 | `sponsor-chests` | Coffres des sponsors, avantageux ou piégés | 7 | `favor`, `loot` | jeu | M | à faire |
 | `hunger-games` | Mode Hunger Games : 2 × 2 km, zone qui se resserre, loot | 7 | `map-generator`, `squads`, `soldier-ai`, `sponsor-chests`, `menus` | jeu | L | à faire |
 | `tournament` | Mode Tournoi | 7 | `arena`, `battle-v0`, `menus` | jeu | M | à faire |
