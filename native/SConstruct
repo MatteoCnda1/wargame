@@ -1,0 +1,68 @@
+#!/usr/bin/env python
+"""Build of the wargame GDExtension (the C++ core of the simulation, docs/TECH.md 2.1).
+
+Use tools/build_native.sh rather than calling scons by hand: it sets the platform, the target and the
+toolchain paths. Options on top of godot-cpp's own (platform=, target=, arch=, use_mingw=...):
+  asan=yes   Linux debug build instrumented with AddressSanitizer + UBSan (output name ends in .asan).
+"""
+import os
+
+env = SConscript("godot-cpp/SConstruct", {"api_version": "4.7"})
+
+# godot-cpp's targets read `env` lazily, so our flags go on a clone: they must not leak into them.
+ours = env.Clone()
+opts = Variables([], ARGUMENTS)
+opts.Add(BoolVariable("asan", "Build our sources with AddressSanitizer and UBSan (Linux)", False))
+opts.Add(PathVariable("out_dir", "Where the libraries are written", "../game/native/bin", PathVariable.PathAccept))
+opts.Update(ours)
+
+LIB_NAME = "wargame_sim"
+
+# --- Our sources only (godot-cpp is built with its own flags) -----------------------------------
+# Determinism (docs/TECH.md 2.7): no fast-math, no implicit fused multiply-add, baseline x86-64 (no
+# FMA or AVX instruction can appear; godot-cpp already passes -march=x86-64 on Linux).
+# Warnings are errors for our code.
+ours.Append(CPPPATH=["src/"])
+if not ours.get("is_msvc", False):
+    # godot-cpp's headers are not ours: -isystem keeps -Werror from firing on them (GCC and clang
+    # then ignore the same directory given with -I). The paths stay in CPPPATH too: SCons scans our
+    # includes through it, and that is how it knows our sources depend on the *generated* headers
+    # (godot-cpp/gen/include, not yet on disk in a fresh clone) and on every godot-cpp header.
+    for path in [str(path) for path in ours["CPPPATH"] if "godot-cpp" in str(path)]:
+        ours.Append(CCFLAGS=["-isystem", path])
+if ours.get("is_msvc", False):
+    ours.Append(CCFLAGS=["/W4", "/WX", "/fp:strict"])
+else:
+    ours.Append(
+        CCFLAGS=[
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-ffp-contract=off",
+            "-fno-fast-math",
+            "-fno-associative-math",
+        ]
+    )
+    if ours["platform"] == "windows":
+        ours.Append(CCFLAGS=["-march=x86-64"])
+
+suffix = ours["suffix"]
+if ours["asan"]:
+    if ours["platform"] != "linux":
+        print("asan=yes is only supported on Linux")
+        Exit(1)
+    sanitizers = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-fno-omit-frame-pointer"]
+    ours.Append(CCFLAGS=sanitizers, LINKFLAGS=["-fsanitize=address,undefined"], CPPDEFINES=["ASAN_ENABLED", "UBSAN_ENABLED"])
+    suffix += ".asan"
+
+# Objects per platform / target / sanitizer, so that the four configurations never share them.
+objects = [
+    ours.SharedObject(os.path.join("build", suffix.lstrip("."), os.path.splitext(os.path.basename(str(source)))[0]), source)
+    for source in Glob("src/*.cpp")
+]
+library = ours.SharedLibrary(
+    os.path.join(ours["out_dir"], "{}{}{}{}".format("lib", LIB_NAME, suffix, ours["SHLIBSUFFIX"])),
+    source=objects,
+)
+ours.NoCache(library)
+Default(library)

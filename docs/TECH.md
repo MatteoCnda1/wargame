@@ -37,6 +37,50 @@ On ne change pas de version en cours de phase. Toute montée de version se déci
   - Les deux plateformes (Linux et Windows) se compilent. Pour le déterminisme, l'ordre des opérations reste fixé ; si une partie passe sur plusieurs cœurs, ses résultats sont fusionnés dans un ordre stable.
 - **Pas de C#** : il ajoute une chaîne d'outils sans gain pour notre cas.
 
+#### Construire le C++ (lot `cpp-setup`, 14/12/2026)
+
+La compétence `.claude/skills/godot-cpp/SKILL.md` résume les règles d'écriture (déterminisme, performance, sûreté) et la liste de relecture. Ici : la chaîne d'outils et ce qui a été mesuré.
+
+**Versions**
+
+| Élément | Version | Remarque |
+|---|---|---|
+| Godot | 4.7.2-stable | moteur figé |
+| godot-cpp | `10.0.0-stable` (commit `507ed9d`), sous-module `native/godot-cpp`, `api_version=4.7` | godot-cpp n'a pas d'étiquette 4.7 (la dernière étiquette de moteur est `godot-4.5-stable`) : la v10 cible une version d'API par option. Son `extension_api-4-7.json` est identique à l'API extraite de notre 4.7.2 (`tools/check_godot_cpp_api.py` : 114 fonctions utilitaires, 1 036 classes, 16 822 méthodes et 38 types intégrés, aucune empreinte différente) |
+| scons | 4.11.1 (pipx) | |
+| Compilateur Linux | g++ 14.2 (Debian) | |
+| Compilateur Windows | llvm-mingw `20261202` (clang 23.1.7, UCRT), `~/.local/opt/llvm-mingw`, archive `llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz`, SHA-256 `a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b` (vérifié) | `use_mingw=yes use_llvm=yes` |
+| clang-format / clang-tidy | 23.1.5 / 23.1.6 (pipx, roues PyPI) | style du moteur Godot ; vérifications `bugprone-*`, `performance-*`, `clang-analyzer-*` et quelques `readability-*`, toutes en erreur |
+
+**Clone neuf et Git LFS** : les quatre bibliothèques sont dans Git LFS. Sans `git lfs pull`, les fichiers `.so` et `.dll` sont de simples pointeurs de texte, l'extension ne se charge pas et `DuelPerception` ne compile plus ; `tests/run_tests.gd` le détecte (`ClassDB.class_exists`) et sort en code 1 avec « extension C++ absente : git lfs pull, puis godot --headless --import ». Il faut aussi un `--import` après un changement de branche qui ajoute une classe ou un `.gdextension` (`.godot/extension_list.cfg` n'est pas versionné). Le sous-module godot-cpp ne sert qu'à compiler.
+
+**Compatibilité glibc (à traiter avant toute distribution)** : la bibliothèque Linux est compilée sur Debian 13 et exige glibc 2.38 (symboles `GLIBC_2.38`) ; elle ne se chargera donc pas sur Ubuntu 22.04 ni Debian 12. Avant de distribuer le jeu, la compiler dans un conteneur ou une chaîne d'outils à glibc plus ancienne. Les exécutions C++ (libstdc++, libgcc ; libc++ et mingw-w64 côté Windows) sont liées statiquement : leurs licences sont dans `assets/LICENSES.md`.
+
+**Arborescence** : `native/` (`SConstruct`, `.clang-format`, `.clang-tidy`, `src/` : `register_types.cpp`, `duel_geometry.{h,cpp}` + `duel_geometry_math.h` (le calcul pur, sans type Godot), `sim_info.{h,cpp}`, sous-module `godot-cpp/`) ; `game/native/wargame_sim.gdextension` et `game/native/bin/` (les quatre bibliothèques `linux|windows` × `debug|release`, versionnées par Git LFS) ; `tools/build_native.sh`, `tools/lint_native.sh`, `tools/test_native_asan.sh`, `tools/native/no_deepbind.c`, `tools/check_godot_cpp_api.py`. Après avoir cloné ou ajouté une classe : `git submodule update --init native/godot-cpp` puis un `godot --headless --path . --import` (il écrit `.godot/extension_list.cfg`). L'éditeur et les lancements `--script` chargent l'entrée **debug** du `.gdextension`.
+
+**Règles de compilation de nos sources** (godot-cpp garde les siennes) : `-Wall -Wextra -Werror` (les en-têtes de godot-cpp sont en `-isystem`), `-ffp-contract=off` (pas de FMA implicite), `-fno-fast-math -fno-associative-math`, cible x86-64 de base (`-march=x86-64`, aucune instruction FMA ni AVX), pas d'exceptions. `SimInfo.describe()` rend ces réglages à l'exécution ; `test_cpp_duel_geometry.gd` vérifie `fast_math == false` et `fma_or_avx == false`.
+
+**Commandes**
+
+```
+tools/build_native.sh [linux|windows|all] [debug|release|all] [--asan]   # défaut : tout (environ 8 min la première fois, 15 s ensuite)
+tools/lint_native.sh [--fix]                                            # clang-format + clang-tidy, code 1 au moindre écart
+godot --headless --path . --script res://tests/run_tests.gd             # tests, extension chargée
+tools/test_native_asan.sh [--no-build] [filtre ...]                     # mêmes tests avec ASan + UBSan
+godot --headless --path . --script res://tests/bench/duel_geometry_bench.gd
+```
+
+**Sanitizers** : `tools/build_native.sh --asan` produit `libwargame_sim.linux.template_debug.x86_64.asan.so` (`-fsanitize=address,undefined -fno-sanitize-recover=undefined`, jamais versionnée). Le moteur n'étant pas instrumenté, `tools/test_native_asan.sh` lance Godot avec `LD_PRELOAD=libasan.so`. Deux pièges réglés par le script : (1) Godot charge les extensions avec `RTLD_DEEPBIND`, que ASan refuse : un petit module `LD_PRELOAD` (`tools/native/no_deepbind.c`), placé avant libasan, retire ce drapeau ; (2) pour ne pas toucher aux bibliothèques versionnées, les tests tournent dans un projet « surcouche » (`build_asan/`, liens symboliques vers l'arbre réel) dont le seul fichier propre est un `.gdextension` qui pointe vers la bibliothèque ASan. Options : `detect_leaks=0` (le moteur fuit à la sortie), `verify_asan_link_order=0`, arrêt au premier rapport. `--run <arguments de godot>` lance autre chose que les tests (par exemple la trace de déterminisme).
+
+**Windows** : `tools/build_native.sh windows` cross-compile depuis Linux. Les deux DLL sont produites (PE32+ x86-64), exportent `wargame_sim_init` (`llvm-objdump -p`) et n'importent que `KERNEL32.dll` et l'UCRT (`api-ms-win-crt-*`) : pas de dépendance à une bibliothèque MinGW (`use_static_cpp=yes`). **Le chargement sous Windows n'est pas encore testé** (le PC du réseau ne répondait pas) ; à faire avec `tools/windows_pc.sh` dès qu'il est joignable. Point d'attention : `atan2`, `sin` et `cos` de la DLL viennent de l'UCRT, ceux du moteur Windows de sa propre compilation : l'identité au bit près entre GDScript et C++ est démontrée sur Linux seulement.
+
+**Premier portage : le relevé de géométrie de l'IA de duel** (`DuelPerception.update`, distance, relèvement et erreur de face : `Vector3 - Vector3`, `length`, `atan2`, deux `wrapf`). Choisi parce qu'il est pur, sans état, exécuté une fois par IA et par tick, couvert par `test_phase2_duel_ai.gd` et par la trace de déterminisme, et que `duel_perception.gd` n'est pas touché par la branche `t3/phase2b-ranged`. Précisions reproduites : les composantes de `Vector3` en `float`, `length()` en `float`, tout le reste en `double`, même ordre des opérations ; `wrapf` et `is_equal_approx` de Godot sont recopiés (`duel_geometry_math.h`). Le GDScript d'origine reste comme référence dans `tests/unit/duel_geometry_reference.gd`.
+- **Identité** : `test_cpp_duel_geometry.gd` compare 67 605 cas (limites, zéro signé, ±π, lacet de 10⁶, positions confondues, 60 000 tirages avec graine, 7 605 combinaisons de limites) **au bit près** (`var_to_bytes`) : aucun écart. La trace `tools/determinism_trace.gd` (duel IA contre IA, graine 7, 3 600 ticks) est **identique octet pour octet** avant et après, SHA-256 `5c32df84b3d4084b666a61b6de3756b45be24aa9c305b3f9120c3d4d9dde26ab`, y compris avec la bibliothèque ASan.
+- **Coût** (`tests/bench/duel_geometry_bench.gd`, médiane de 9 séries de 400 000 appels, portable de développement, bibliothèque debug) : **GDScript 414 ns, C++ 169 ns par appel**, boucle d'accès aux tableaux comprise (69 ns) ; sans la boucle : 345 ns contre 100 ns, soit ×3,4. Un appel de méthode GDScript → C++ coûte 15 à 35 ns ; **lire un résultat comme propriété coûte environ 70 ns, contre 13 ns avec une méthode `get_*()`** : les propriétés natives sont donc à éviter dans les chemins chauds (première version : 319 ns, plus lente que ce qu'elle devait gagner).
+- **Ce que cela dit pour `sim-cpp`** : le gain d'une fonction isolée est réel mais minuscule : 245 ns × 150 IA = 0,04 ms par tick, soit 0,2 % du budget. L'appel lui-même (arguments, valeur de retour) coûte environ autant que la moitié du calcul. Le C++ ne rapportera que **par lots** : une seule traversée GDScript → C++ par tick pour toutes les unités, sur des tableaux contigus (`PackedFloat32Array`, `PackedVector3Array`), sans `Variant` ni propriété lue dans la boucle, et en rendant les résultats par tableaux.
+- **Sanitizers** : `test_cpp_duel_geometry.gd` (13 vérifications) et `test_phase2_duel_ai.gd` (134) passent avec ASan + UBSan, sans rapport ; la trace de déterminisme aussi.
+- **Tests** : suite complète avec l'extension chargée, **6 514 réussites, 0 échec** (6 500 + 1 échec avant : « every corpse is frozen », test de cadavres qui dépend du temps et que la machine chargée a fait échouer ; il passe maintenant, et la suite compte 13 vérifications de plus, celles de `test_cpp_duel_geometry.gd`).
+
 ### 2.2 Physique (Jolt)
 
 - **Unités** : des `CharacterBody3D` cinématiques, pas des corps rigides.
