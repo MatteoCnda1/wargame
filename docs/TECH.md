@@ -186,9 +186,9 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 **Outil** `tools/windows_pc.sh` (hôte `WINDOWS_PC`, par défaut l'alias SSH `pc197`) :
 - `sync <branche>` envoie n'importe quelle branche locale, même non poussée. Les commits absents de GitHub voyagent en bundle git, les objets LFS manquants en une archive tar.
 - `tests` lance l'import puis la suite de tests en headless.
-- `bench [low high]` lance le bench de la carte : dans la session ouverte sur pc197, dans la session 0 invisible sur n4.
+- `bench [low high]` lance le bench de la carte (`WIN_BENCH_SCENE` et `WIN_BENCH_ARGS` pour une autre scène, par exemple le bench des combats). Il passe par la session ouverte seulement sur les hôtes de `WIN_VISIBLE_HOSTS` (par défaut pc197 et son adresse, prêté pour ça). Partout ailleurs, n4 sous n'importe quel nom ou adresse, il tourne dans la session 0 invisible.
 - `capture <res://scène.tscn> <dossier> [images] [fps]` rend des images avec le GPU du PC (Movie Maker, à pas de temps fixe) et les rapatrie dans le dossier local.
-- `awake [minutes]`, `release`, `status` gèrent la veille (voir ci-dessous).
+- `awake [minutes]` (12 h au plus), `release` et `status` gèrent la veille (voir ci-dessous). Les arguments Godot en plus sont passés un par un entre apostrophes, pour que PowerShell ne coupe pas `--only 0,2` en deux.
 
 **PC maison n4** (RTX 4070 Super 12 Go, Ryzen 9 5900X, `WINDOWS_PC=n4`) : le développeur y travaille, donc jamais de fenêtre dans sa session. Un processus lancé par SSH tourne dans la session 0 de Windows, que personne ne voit. Sur n4, Vulkan y atteint quand même le GPU (vérifié le 13/12/2026), alors que D3D12 n'y crée pas sa chaîne d'affichage : le script force Vulkan. `capture` et le bench de n4 passent par là. 90 images du duel greybox reviennent en 18 s. Les mesures du bench sur n4 restent indicatives : le développeur peut utiliser le GPU en même temps. Un premier essai a donné 16,3 ms en bas, alors qu'un modèle de langage occupait 11,6 Go des 12 Go de VRAM. Une fois le modèle déchargé : 1,8 ms en bas et 5,8 ms en haut (tableau ci-dessus). Le préréglage haut tient donc largement sur la carte visée : il reste de la marge pour monter en qualité.
 
