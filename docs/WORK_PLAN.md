@@ -43,9 +43,9 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (0) : aucun
+**En cours ou en relecture** (1) : `cpp-win-parity` (outils)
 
-**Prêts à démarrer, zone libre** (26), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (22), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -69,14 +69,10 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `vfx` Effets Effekseer (étincelles, sang, poussière, éclats), ralenti à l'impact | visuel | M | 4 |
 | `armor-damage` Armures et types de dégâts | sim | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
-| `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `flaky-ragdoll-test` Test fragile des pantins (3.9) | outils | S | 1 |
-| `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
 | `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
 | `physics-interp` Interpolation de physique (3.8) | visuel | S | 1 |
-| `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (0) : aucun
+**Prêts, mais leur zone est occupée** (4) : `voxel-trial` (outils, 2), `flaky-ragdoll-test` (outils, 1), `full-tres` (outils, 1), `windows-build` (outils, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -99,6 +95,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) | 3 | `ranged` | sim, visuel | S | à faire |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
 | `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests (fusionné le 14/12/2026 dans `a7434d9` : géométrie de la perception de duel, identique au bit près) | 3 | — | outils | S | fait |
+| `cpp-win-parity` | Écart C++ / GDScript sous Windows (17 cas sur 67 605 au dernier bit, vu sur n4 le 14/12/2026) : cause, correction ou tolérance documentée, règle de calcul pour `sim-cpp` ; code de sortie de `windows_pc.sh tests` | 3 | `cpp-setup` | outils | S | en cours |
 | `sim-cpp` | Cœur de la simulation en C++ : tick d'unité et combat, trajet des lames, contacts, perception et décision de l'IA, projectiles ; mêmes tests GDScript (3.10) | 3 | `cpp-setup`, `tick-budget` | sim | L | à faire |
 | `unit-scene` | Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | 3 | `ranged` | sim | M | à faire |
 | `limb-zones` | Zones de dégâts des avant-bras et des tibias (3.5) | 3 | `ranged` | sim | S | à faire |
