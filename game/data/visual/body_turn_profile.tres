@@ -4,9 +4,9 @@
 
 [resource]
 script = ExtResource("1")
-pelvis_share = 0.2
-spine_share = 0.3
-chest_share = 0.3
+pelvis_share = 0.4
+spine_share = 0.2
+chest_share = 0.2
 upper_chest_share = 0.2
 neck_share = 0.0
 head_gaze_share = 1.0
@@ -15,3 +15,6 @@ return_seconds = 0.45
 string_collar_share = 0.15
 string_collar_max_degrees = 8.0
 collar_blend_seconds = 0.25
+quiver_share = 0.6
+rest_hand_share = 0.9
+upper_body_shift = Vector3(-0.1, 0, 0)

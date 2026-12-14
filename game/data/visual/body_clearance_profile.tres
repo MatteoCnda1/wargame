@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BodyClearanceProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/body_clearance_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+head_up = 0.13
+head_forward = 0.0
+head_radius = 0.12
+neck_radius = 0.06
+torso_top_above_upper_chest = 0.10
+torso_radius = 0.1
+upper_arm_radius = 0.045
+forearm_radius = 0.04
+upper_arm_skip = 0.1
+fist_along = 0.03
+fist_radius = 0.045
+solver_tolerance = 0.004
+solver_steps = 36

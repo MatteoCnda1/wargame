@@ -55,6 +55,11 @@ const ARROW_LENGTH := 0.8
 const BAG_CENTRE := Vector3(0.24, 0.86, 0.05)
 const BAG_MOUTH := Vector3(0.24, 1.04, 0.05)
 const HAND_REST := Vector3(0.27, 0.9, -0.12)
+## Where the spine is (z in the frame of the unit): what the quiver and the hand at rest turn about.
+const SPINE_Z := 0.065
+## The hand that has let go of the string goes back and out this far (frame of the bow) in the first ticks of the loose.
+const LOOSE_RECOIL := Vector3(0.12, -0.02, 0.1)
+const LOOSE_RECOIL_TICKS := 8
 ## Where the hand lifts the arrow to before laying it on the rest, relative to the nock point (bow frame).
 const NOCK_LIFT := Vector3(0.06, 0.14, 0.12)
 const CROSSBOW_ANCHOR := Vector3(0.08, -0.27, -0.32)
@@ -68,6 +73,10 @@ var _built: bool = false
 var _elbow_pole: Vector3 = Vector3.ZERO
 ## 0..1: how far the collar of the string arm has gone to its low swing (`BodyTurnProfile.string_collar_*`).
 var _string_collar: float = 0.0
+## 1 = the bow is up on the line of the aim, 0 = carried low (nocking, bow down): see `RangedWeaponData.nock_drop`.
+var _raised: float = 1.0
+## The angle the trunk is turned by now (radians, as for `UnitVisual.turn_body`).
+var _turn_angle: float = 0.0
 var _weight: float = 0.0
 var _draw_blend: float = 0.0
 var _reload_pose: float = 0.0
@@ -110,6 +119,7 @@ func bind(unit: Unit) -> void:
 	_posed_data = null
 	_turn = 0.0
 	_string_collar = 0.0
+	_raised = 1.0
 	_weight = 0.0
 	_draw_blend = 0.0
 	_reload_pose = 0.0
@@ -148,6 +158,7 @@ func update(delta: float) -> void:
 		_visual.set_melee_gear_visible(melee)
 	if data == null and _weight <= 0.001:
 		_turn = 0.0
+		_raised = 1.0
 		_string_collar = 0.0
 		if _built:
 			visible = false
@@ -172,9 +183,21 @@ func update(delta: float) -> void:
 	var pitch := ranged.weapon_pitch(data) + ranged.aim_offset.y
 	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var eye := ranged.eye_point()
-	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees))
+	# The bow is carried low while the arrow is taken and nocked, and comes up to the aim when the draw starts.
+	if data.is_crossbow():
+		_raised = 1.0
+	else:
+		var up := ranged.state != UnitRanged.State.NOCKING and (ranged.nocked or ranged.is_aiming)
+		_raised = move_toward(_raised, 1.0 if up else 0.0, delta / data.raise_seconds)
+		var low := smoothstep(0.0, 1.0, 1.0 - _raised)
+		if low > 0.0:
+			var low_basis := Basis.from_euler(Vector3(deg_to_rad(data.nock_pitch_degrees), yaw, 0.0))
+			basis = Basis(Quaternion(basis).slerp(Quaternion(low_basis), low))
+			eye += Vector3(0.0, -data.nock_drop * low, 0.0)
+	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees)) * smoothstep(0.0, 1.0, _raised)
 	_turn = move_toward(_turn, 1.0 if _bow_is_up(ranged, data) else 0.0, delta / (_turn_profile.turn_seconds if _bow_is_up(ranged, data) else _turn_profile.return_seconds))
-	_visual.turn_body(_turn_profile, deg_to_rad(data.stance_turn_degrees) * smoothstep(0.0, 1.0, _turn) * _weight)
+	_turn_angle = deg_to_rad(data.stance_turn_degrees) * smoothstep(0.0, 1.0, _turn) * _weight
+	_visual.turn_body(_turn_profile, _turn_angle, Basis.from_euler(Vector3(0.0, yaw, 0.0)) * _turn_profile.upper_body_shift * smoothstep(0.0, 1.0, _turn) * _weight)
 	_visual.lean_torso(Basis.from_euler(Vector3(0.0, yaw, 0.0)).x, lean * _weight)
 	var left_hand: Vector3
 	var right_hand: Vector3
@@ -225,8 +248,8 @@ func update(delta: float) -> void:
 		var have_arrow := ranged.nocked
 		if ranged.state == UnitRanged.State.NOCKING:
 			var p := ranged.nock_progress()
-			var bag_mouth: Vector3 = body * BAG_MOUTH
-			var rest_hand: Vector3 = body * HAND_REST
+			var bag_mouth: Vector3 = _turned(body, BAG_MOUTH, _turn_profile.quiver_share)
+			var rest_hand: Vector3 = _turned(body, HAND_REST, _turn_profile.rest_hand_share)
 			var lift: Vector3 = nock + basis * NOCK_LIFT
 			have_arrow = p > 0.3
 			if p < 0.3:
@@ -248,8 +271,14 @@ func update(delta: float) -> void:
 		elif ranged.nocked:
 			wanted_right = string_hand
 			string_drawn = true
+		elif ranged.state == UnitRanged.State.LOOSING and ranged.ticks_since_loose < LOOSE_RECOIL_TICKS:
+			# The string is let go: the hand goes back along the line of the arrow and out to the right (it does not cut across the
+			# face and the chest on its way down to the hip).
+			var full_hand: Vector3 = origin + basis * Vector3(-ARROW_SIDE, 0.0, BRACE + draw_length + STRING_HAND_BEHIND_NOCK)
+			wanted_right = full_hand + basis * LOOSE_RECOIL
+			right_hint = Vector3(0.6, -0.2, 0.4)
 		else:
-			wanted_right = body * HAND_REST
+			wanted_right = _turned(body, HAND_REST, _turn_profile.rest_hand_share)
 			right_hint = Vector3(0.6, -0.5, 0.2)
 		# The hand follows the wanted place at a high rate (the changes of state are smooth, the nocking is exact).
 		if not _right_hand_known or _weight < 0.5:
@@ -452,7 +481,20 @@ func _place_quiver() -> void:
 		return
 	var body := _unit.global_transform
 	var tilt := Basis(Vector3.FORWARD, deg_to_rad(-8.0))
-	_quiver.global_transform = body * Transform3D(tilt, BAG_CENTRE)
+	_quiver.global_transform = Transform3D(body.basis, body * _turned_local(BAG_CENTRE, _turn_profile.quiver_share)) \
+			* Transform3D(Basis(Vector3.UP, -_turn_angle * _turn_profile.quiver_share) * tilt, Vector3.ZERO)
+
+
+## `point` (frame of the unit) turned with the body: about the vertical through the spine by `share` of the angle of the trunk,
+## in the frame of the unit.
+func _turned_local(point: Vector3, share: float) -> Vector3:
+	var pivot := Vector3(0.0, point.y, SPINE_Z)
+	return pivot + Basis(Vector3.UP, -_turn_angle * share) * (point - pivot)
+
+
+## `_turned_local` in the world.
+func _turned(body: Transform3D, point: Vector3, share: float) -> Vector3:
+	return body * _turned_local(point, share)
 
 
 ## Puts a box mesh of unit size between two points (it is `thickness` wide).

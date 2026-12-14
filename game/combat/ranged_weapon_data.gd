@@ -95,6 +95,12 @@ enum Kind { BOW, CROSSBOW }
 ## Presentation: how far the archer turns the body to stand side on to the target (left shoulder towards it) while the weapon
 ## is up; shared along the body by BodyTurnProfile. 0 = faces the target. The simulation never reads it.
 @export_range(0.0, 100.0) var stance_turn_degrees: float = 0.0
+## Presentation: the bow is carried and nocked LOW (chest height, this pitch whatever the aim, so the arms stay below the head) and
+## comes up to the aim over `raise_seconds` when the arrow is on the string and the draw starts. `nock_drop` is how far under the
+## eye (m) the string hand is then. 0 and the pitch of the aim = no low carry (the crossbow). The simulation never reads them.
+@export_range(-45.0, 45.0) var nock_pitch_degrees: float = -8.0
+@export_range(0.0, 0.6) var nock_drop: float = 0.0
+@export_range(0.05, 2.0) var raise_seconds: float = 0.35
 
 @export_group("Muzzle and view")
 ## Where the projectile leaves, from the eye point (the head height of the unit): x to the right, y up, z forward.

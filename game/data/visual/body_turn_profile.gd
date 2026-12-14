@@ -23,3 +23,14 @@ extends Resource
 @export_range(0.0, 1.0) var string_collar_share: float = 0.15
 @export_range(0.0, 35.0) var string_collar_max_degrees: float = 8.0
 @export_range(0.05, 2.0) var collar_blend_seconds: float = 0.25
+
+## The quiver on the hip and the hand at rest follow the turn of the body by this part of it (the quiver: the pelvis and the
+## spine; the arm hangs from the shoulder, which has turned all the way), so that the hand reaches the quiver and rests without
+## crossing the trunk.
+@export_range(0.0, 1.0) var quiver_share: float = 0.6
+@export_range(0.0, 1.0) var rest_hand_share: float = 0.9
+
+## The whole upper body is moved by this much (frame of the aim: x to the right, y up, z back; m) while the trunk is turned: the
+## archer sits back and away from the string, which is drawn along the line of the arrow and so passes by the side of the head
+## and the neck instead of through them (the eye of the simulation is the centre of the head; the face is 10 cm in front of it).
+@export var upper_body_shift: Vector3 = Vector3(-0.1, 0.0, 0.0)
