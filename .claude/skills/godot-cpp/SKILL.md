@@ -95,7 +95,7 @@ python3 -I tools/check_godot_cpp_api.py <dumped extension_api.json>           # 
 ```
 Windows is cross-compiled from Linux with llvm-mingw (`use_mingw=yes use_llvm=yes`); check the export with
 `~/.local/opt/llvm-mingw/bin/llvm-objdump -p <dll> | grep wargame_sim_init`. Loading it on Windows is tested on the Windows PC
-(`tools/windows_pc.sh`: `tests` returns the suite's exit code). Commit the rebuilt libraries together with the source that produced them.
+(`tools/windows_pc.sh`: `tests` and `suite <ref>` return the suite's exit code; `suite` runs in its own slot, in parallel with other agents, on any commit including unpushed ones; `tools/run_suite.sh` adds the local fallback when the PC does not answer). Commit the rebuilt libraries together with the source that produced them.
 
 ## Review checklist (for the reviewer)
 1. Every operation has the precision GDScript gives it; no float where GDScript has a double (or the other way); order of operations unchanged.
@@ -112,5 +112,5 @@ Windows is cross-compiled from Linux with llvm-mingw (`use_mingw=yes use_llvm=ye
 11. Tests added or kept: the GDScript suites still pass unchanged; new native behaviour has a GDScript test.
 12. A build from a **fresh clone** works at the first attempt (`git clone`, `git submodule update --init`, `tools/build_native.sh linux debug`): SCons must see the generated godot-cpp headers as dependencies (keep godot-cpp in `CPPPATH` next to `-isystem`).
 13. Float functions: `std::sin(float)` calls `sinf`, while GDScript always computes `sin` in double. Port `sqrt` on the type GDScript really uses (usually `double`), never the overload picked by the argument type; `Vector3::length()` and other Vector methods are the float ones. Transcendental functions come from `EngineMath` only (checklist 14).
-14. No libm / `godot::Math` / godot-cpp trigonometric call in `native/src`: `tools/lint_native.sh` clean **and** `tools/check_native_imports.sh` ok on the four libraries (their math imports are only the allow-list); every new `EngineMath` function has a bit-for-bit test that was run **on Windows too** (`WINDOWS_PC=n4 tools/windows_pc.sh tests`, which exits with the suite's code).
+14. No libm / `godot::Math` / godot-cpp trigonometric call in `native/src`: `tools/lint_native.sh` clean **and** `tools/check_native_imports.sh` ok on the four libraries (their math imports are only the allow-list); every new `EngineMath` function has a bit-for-bit test that was run **on Windows too** (`WINDOWS_PC=n4 tools/windows_pc.sh suite <ref>`, or `tests`, which exit with the suite's code).
 15. Windows DLLs are byte-reproducible (`-Wl,--no-insert-timestamp`): two builds of the same sources give the same SHA-256.
