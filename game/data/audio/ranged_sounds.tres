@@ -1,0 +1,261 @@
+[gd_resource type="Resource" script_class="RangedSoundSet" format=3]
+
+[ext_resource type="Script" path="res://game/audio/sound_role.gd" id="role_script"]
+[ext_resource type="Script" path="res://game/audio/ranged_sound_set.gd" id="set_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/bow_draw_01.wav" id="s000"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/bow_draw_02.wav" id="s001"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/bow_draw_03.wav" id="s002"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/bow_loose_01.wav" id="s003"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/bow_loose_02.wav" id="s004"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/bow_loose_03.wav" id="s005"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_whistle_01.wav" id="s006"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_whistle_02.wav" id="s007"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_whistle_03.wav" id="s008"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_ground_01.wav" id="s009"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_ground_02.wav" id="s010"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_ground_03.wav" id="s011"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_body_01.wav" id="s012"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_body_02.wav" id="s013"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_body_03.wav" id="s014"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_wood_01.wav" id="s015"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_wood_02.wav" id="s016"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_wood_03.wav" id="s017"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_metal_01.wav" id="s018"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_metal_02.wav" id="s019"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/arrow_metal_03.wav" id="s020"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_shot_01.wav" id="s021"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_shot_02.wav" id="s022"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_shot_03.wav" id="s023"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_reload_01.wav" id="s024"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_reload_02.wav" id="s025"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_ready_01.wav" id="s026"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_ready_02.wav" id="s027"]
+[ext_resource type="AudioStream" path="res://assets/audio/ranged/crossbow_ready_03.wav" id="s028"]
+
+[sub_resource type="AudioStreamRandomizer" id="rnd001"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s000")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s001")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s002")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role001"]
+script = ExtResource("role_script")
+stream = SubResource("rnd001")
+category = 3
+volume_db = -6.0
+max_distance = 26.0
+priority = 35.0
+unit_size = 5.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd002"]
+playback_mode = 1
+random_pitch = 1.06
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s003")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s004")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s005")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role002"]
+script = ExtResource("role_script")
+stream = SubResource("rnd002")
+category = 0
+volume_db = -3.0
+max_distance = 60.0
+priority = 62.0
+unit_size = 9.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd003"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.5
+streams_count = 3
+stream_0/stream = ExtResource("s006")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s007")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s008")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role003"]
+script = ExtResource("role_script")
+stream = SubResource("rnd003")
+category = 3
+volume_db = -10.0
+max_distance = 45.0
+priority = 25.0
+unit_size = 7.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd004"]
+playback_mode = 1
+random_pitch = 1.07
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s009")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s010")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s011")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role004"]
+script = ExtResource("role_script")
+stream = SubResource("rnd004")
+category = 0
+volume_db = -4.0
+max_distance = 45.0
+priority = 40.0
+unit_size = 7.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd005"]
+playback_mode = 1
+random_pitch = 1.07
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s012")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s013")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s014")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role005"]
+script = ExtResource("role_script")
+stream = SubResource("rnd005")
+category = 0
+volume_db = -4.0
+max_distance = 45.0
+priority = 45.0
+unit_size = 7.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd006"]
+playback_mode = 1
+random_pitch = 1.07
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s015")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s016")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s017")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role006"]
+script = ExtResource("role_script")
+stream = SubResource("rnd006")
+category = 0
+volume_db = -3.0
+max_distance = 50.0
+priority = 50.0
+unit_size = 8.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd007"]
+playback_mode = 1
+random_pitch = 1.06
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s018")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s019")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s020")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role007"]
+script = ExtResource("role_script")
+stream = SubResource("rnd007")
+category = 0
+volume_db = -5.0
+max_distance = 55.0
+priority = 55.0
+unit_size = 9.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd008"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s021")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s022")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s023")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role008"]
+script = ExtResource("role_script")
+stream = SubResource("rnd008")
+category = 0
+volume_db = -2.0
+max_distance = 65.0
+priority = 66.0
+unit_size = 10.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd009"]
+playback_mode = 1
+random_pitch = 1.03
+random_volume_offset_db = 1.5
+streams_count = 2
+stream_0/stream = ExtResource("s024")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s025")
+stream_1/weight = 1.0
+
+[sub_resource type="Resource" id="role009"]
+script = ExtResource("role_script")
+stream = SubResource("rnd009")
+category = 3
+volume_db = -9.0
+max_distance = 24.0
+priority = 30.0
+unit_size = 5.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd010"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.0
+streams_count = 3
+stream_0/stream = ExtResource("s026")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s027")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s028")
+stream_2/weight = 1.0
+
+[sub_resource type="Resource" id="role010"]
+script = ExtResource("role_script")
+stream = SubResource("rnd010")
+category = 3
+volume_db = -6.0
+max_distance = 26.0
+priority = 30.0
+unit_size = 5.0
+
+[resource]
+script = ExtResource("set_script")
+draw_creak = SubResource("role001")
+loose_snap = SubResource("role002")
+whistle = SubResource("role003")
+hit_ground = SubResource("role004")
+hit_body = SubResource("role005")
+hit_wood = SubResource("role006")
+hit_metal = SubResource("role007")
+crossbow_shot = SubResource("role008")
+crossbow_reload = SubResource("role009")
+crossbow_ready = SubResource("role010")
+whistle_delay_ticks = 4
+whistle_min_speed = 25.0
+creak_min_tension = 0.05
+loose_height_offset = 0.0
+world_hit_min_speed = 4.0
+local_loose_db = 3.0
+local_creak_db = 3.0

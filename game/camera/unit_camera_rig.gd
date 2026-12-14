@@ -29,6 +29,10 @@ var _shoulder: float = -1.0
 var _trauma: float = 0.0
 var _shake_clock: float = 0.0
 var _shaking_visual: Object
+## 0..1: how far the view has gone into the aim of a bow or a crossbow (zoom, camera pulled in over the shoulder).
+var _aim: float = 0.0
+## How much further than the arm the view is turned up or down (radians): the arm stops at `arm_pitch_limit_degrees`.
+var _view_extra_pitch: float = 0.0
 
 
 func _ready() -> void:
@@ -125,8 +129,26 @@ func _process(delta: float) -> void:
 	if target.visual != _shaking_visual:
 		_listen_for_flinches(target)
 	var look := _look_angles()
-	var pitch_offset := 0.0 if mode == Mode.FIRST_PERSON else deg_to_rad(settings.pitch_offset_degrees)
-	var basis := Basis.from_euler(Vector3(clampf(look.y + pitch_offset, -PI * 0.5, PI * 0.5), look.x, 0.0))
+	var raw_look := look
+	var ranged_data := target.equipment.active_ranged()
+	var aiming: bool = ranged_data != null and target.ranged.is_aiming and not target.is_dead
+	_aim = move_toward(_aim, 1.0 if aiming else 0.0, delta * settings.aim_blend_per_second)
+	if aiming:
+		# The view goes where the arrow goes: the sway of the aim shakes the picture too.
+		look += Vector2(target.ranged.aim_offset.x, target.ranged.aim_offset.y)
+	if target.visual != null and target.visual.has_method("set_aim_view"):
+		target.visual.call("set_aim_view", _aim > 0.5 and mode == Mode.THIRD_PERSON)
+	var base_fov: float = settings.first_person_fov if mode == Mode.FIRST_PERSON else settings.fov
+	var fov_scale: float = lerpf(1.0, ranged_data.aim_fov_multiplier if ranged_data != null else 1.0, _aim)
+	if _aim > 0.0 or camera.fov != base_fov:
+		camera.fov = base_fov * fov_scale
+	var pitch_offset := 0.0 if mode == Mode.FIRST_PERSON else deg_to_rad(settings.pitch_offset_degrees) * (1.0 - _aim)
+	var view_pitch := clampf(look.y + pitch_offset, -PI * 0.5, PI * 0.5)
+	var arm_limit := deg_to_rad(settings.arm_pitch_limit_degrees)
+	var arm_pitch := view_pitch if mode == Mode.FIRST_PERSON else clampf(view_pitch, -arm_limit, arm_limit)
+	_view_extra_pitch = view_pitch - arm_pitch
+	# The arm (where the camera sits) is turned by `basis`; the camera then turns by the rest of the pitch on its own.
+	var basis := Basis.from_euler(Vector3(arm_pitch, look.x, 0.0))
 	var origin: Vector3
 	if mode == Mode.FIRST_PERSON:
 		# Only the global position of the socket is used: its local transform depends on the rig
@@ -141,19 +163,32 @@ func _process(delta: float) -> void:
 		var height := settings.fallback_eye_height
 		if head != null:
 			height = target.to_local(head.global_position).y
-		origin = base + Vector3(0.0, height + settings.pivot_above_head, 0.0)
-		_arm.position = Vector3(float(settings.shoulder_side) * _shoulder_distance(origin, basis, delta), 0.0, 0.0)
-		_limit_arm(origin, basis)
+		origin = base + Vector3(0.0, height + lerpf(settings.pivot_above_head, settings.aim_pivot_above_head, _aim), 0.0)
+		var shoulder := _shoulder_distance(origin, basis, delta)
+		_arm.position = Vector3(float(settings.shoulder_side) * lerpf(shoulder, minf(shoulder, settings.aim_shoulder_offset), _aim), 0.0, 0.0)
+		_limit_arm(origin, basis, absf(_arm.position.x))
 	global_transform = Transform3D(basis, origin)
 	_shake(delta)
+	_publish_aim_ray(raw_look, pitch_offset)
+
+
+## Hands the controller of the local player the line the reticle looks along: from the camera, along the view without the
+## sway of the aim and the shake (the simulation adds its own sway to the direction the command carries).
+func _publish_aim_ray(raw_look: Vector2, pitch_offset: float) -> void:
+	var player := target.controller as PlayerController
+	if player == null:
+		return
+	var view := Basis.from_euler(Vector3(clampf(raw_look.y + pitch_offset, -PI * 0.5, PI * 0.5), raw_look.x, 0.0))
+	player.set_aim_ray(camera.global_position, view * Vector3.FORWARD, settings.aim_probe_mask, settings.aim_probe_distance)
 
 
 ## Rotates the camera a little by a smooth noise (sines of unrelated frequencies) of amplitude trauma squared.
 ## Only the camera node turns: the rig and the look angles (what the unit reads) stay as they are.
 func _shake(delta: float) -> void:
 	if _trauma <= 0.0:
-		if camera.rotation != Vector3.ZERO:
-			camera.rotation = Vector3.ZERO
+		var rest := Vector3(_view_extra_pitch, 0.0, 0.0)
+		if camera.rotation != rest:
+			camera.rotation = rest
 		return
 	_shake_clock += delta
 	_trauma = maxf(0.0, _trauma - settings.shake_decay_per_second * delta)
@@ -163,7 +198,7 @@ func _shake(delta: float) -> void:
 	if preferences != null:
 		amount *= preferences.camera_shake_intensity
 	var t: float = _shake_clock * settings.shake_frequency
-	camera.rotation = Vector3(sin(t * 1.0 + 0.7) * amount, sin(t * 1.31 + 2.1) * amount, sin(t * 0.83 + 4.2) * amount * 0.5)
+	camera.rotation = Vector3(_view_extra_pitch + sin(t * 1.0 + 0.7) * amount, sin(t * 1.31 + 2.1) * amount, sin(t * 0.83 + 4.2) * amount * 0.5)
 
 
 ## How far to the side the camera can sit: the same sphere as the arm is swept from the pivot to
@@ -210,15 +245,26 @@ func _touches_on_side(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQuery
 
 ## The arm is cut by a plain ray as well: when the pivot is already within a sphere radius of a
 ## wall the sphere sweep of the spring arm ignores that wall, and the camera would end up behind it.
-func _limit_arm(origin: Vector3, basis: Basis) -> void:
+func _limit_arm(origin: Vector3, basis: Basis, lateral: float) -> void:
 	var back := basis.z
-	var shoulder := origin + basis.x * float(settings.shoulder_side) * _shoulder
+	var shoulder := origin + basis.x * float(settings.shoulder_side) * lateral
 	var query := PhysicsRayQueryParameters3D.create(shoulder, shoulder + back * (settings.arm_length + settings.collision_radius), settings.collision_mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var length := settings.arm_length
 	if not hit.is_empty():
 		length = clampf(shoulder.distance_to(hit.get("position", shoulder) as Vector3) - settings.collision_radius - settings.collision_margin, 0.0, settings.arm_length)
-	_arm.spring_length = length
+	var aim_length: float = ranged_arm_length()
+	_arm.spring_length = lerpf(length, minf(length, aim_length), _aim) if _aim > 0.0 else length
+
+
+## The distance behind the line of the arrow the camera takes while aiming (UnitRanged.aim_camera_distance of the weapon).
+func ranged_arm_length() -> float:
+	var data := target.equipment.active_ranged() if target != null else null
+	return data.aim_camera_distance if data != null else settings.arm_length
+
+
+func aim_amount() -> float:
+	return _aim
 
 
 func _look_angles() -> Vector2:

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RangedAIDifficulty" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ai/ranged_ai_difficulty.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Hard"
+reaction_ticks = 7
+sight_range = 90.0
+velocity_window_ticks = 8
+retarget_ticks = 30
+target_switch_margin = 4.0
+dispersion_degrees = 0.6
+lead_factor = 1.0
+aim_turn_speed_degrees = 320.0
+aim_tolerance_degrees = 1.2
+aim_pitch_tolerance_scale = 1.5
+release_tension = 1.0
+extra_hold_max_ticks = 4
+aim_min_distance = 14.0
+aim_height = 1.25
+solution_interval_ticks = 6
+abort_pause_ticks = 20
+pause_min_ticks = 42
+pause_max_ticks = 84
+preferred_distance = 38.0
+min_distance = 20.0
+max_distance = 55.0
+pressed_distance = 6.0
+switch_back_distance = 18.0
+switch_cooldown_ticks = 180
+retreat_speed = 1.0
+retreat_run_above = 0.9
+melee_distance = 1.9
+melee_attack_interval_ticks = 55
+melee_guard_distance = 3.0

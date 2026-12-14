@@ -15,6 +15,7 @@ fov_first_person = 85.0
 camera_distance = 3.0
 shoulder_side = 1
 camera_shake_intensity = 1.0
+show_reticle = true
 sprint_mode_gamepad = 1
 sprint_mode_keyboard = 0
 crouch_mode_gamepad = 1

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="RangedWeaponData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/combat/ranged_weapon_data.gd" id="1"]
+[ext_resource type="Resource" path="res://game/data/ranged/arrow_war.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Longbow"
+ammo_name = "arrows"
+kind = 0
+projectile = ExtResource("2")
+full_speed = 53.0
+min_speed_fraction = 0.22
+min_loose_tension = 0.12
+tension_exponent = 1.0
+spread_degrees = 0.35
+zero_distance = 28.0
+draw_ticks = 96
+draw_stamina_cost = 6.0
+hold_free_ticks = 60
+hold_stamina_per_second = 13.0
+hold_tired_fade_ticks = 240
+loose_when_exhausted = true
+recovery_ticks = 28
+nock_ticks = 90
+loose_pose_ticks = 10
+tremble_base_degrees = 0.12
+tremble_growth_degrees_per_second = 0.9
+tremble_max_degrees = 3.2
+tremble_tired_degrees = 1.4
+tremble_per_move_speed = 0.22
+aim_steady_multiplier = 0.35
+tremble_frequency_hz = 1.35
+reload_ticks = 240
+reload_stamina_cost = 12.0
+trigger_ticks = 4
+starts_loaded = true
+keep_reload_progress = false
+ammo_capacity = 30
+ammo_start = 24
+move_mult_drawing = 0.55
+move_mult_aiming = 0.6
+move_mult_reloading = 0.7
+move_mult_ready = 0.9
+can_sprint = false
+aim_pitch_min_degrees = -60.0
+aim_pitch_max_degrees = 75.0
+aim_lean_per_pitch = 0.3
+aim_lean_max_degrees = 18.0
+muzzle_offset = Vector3(0.02, -0.11, 0.45)
+aim_fov_multiplier = 0.74
+aim_camera_distance = 1.9
+swap_ticks = 36

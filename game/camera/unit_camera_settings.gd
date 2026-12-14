@@ -16,6 +16,10 @@ extends Resource
 @export_range(-1, 1, 2) var shoulder_side: int = 1
 ## Extra pitch (degrees, negative = looking down) added to the unit's look pitch.
 @export var pitch_offset_degrees: float = -14.0
+## Third person: the arm that holds the camera behind the unit turns up and down with the look only this far (degrees); beyond it
+## the camera stays where it is and only its view goes on turning. Looking straight up would swing the camera behind the feet,
+## under the ground, and the ground would shorten the arm to nothing.
+@export_range(0.0, 89.0) var arm_pitch_limit_degrees: float = 35.0
 @export var fov: float = 72.0
 ## Layers the camera cannot go through: 1 `world` and 2 `vegetation`, not the units.
 @export_flags_3d_physics var collision_mask: int = 3
@@ -37,6 +41,22 @@ extends Resource
 ## sword held in front of the eyes are not cut; far covers the whole map.
 @export var near_plane: float = 0.05
 @export var far_plane: float = 4000.0
+
+@export_group("Aim")
+## How fast the view goes into the aim of a bow or a crossbow and comes out of it (blend per second).
+@export var aim_blend_per_second: float = 7.0
+## Third person while aiming: the camera stays over the right shoulder, this far to the side of the pivot (metres; the
+## shoulder offset above is for walking). The arrow does not leave from the camera: the controller turns the command
+## towards the point the reticle covers (see AimConvergence).
+@export var aim_shoulder_offset: float = 0.55
+## Third person while aiming: the pivot is this high above the head socket (metres), lower than walking so that the
+## camera looks along the arm that holds the bow.
+@export var aim_pivot_above_head: float = 0.08
+## Layers the reticle ray looks at: 1 `world`, 2 `vegetation` and 4 `units`.
+@export_flags_3d_physics var aim_probe_mask: int = 7
+## How far the reticle ray looks for something to aim at (metres); beyond, or on nothing, the arrow is pointed at the sighting
+## distance of the weapon.
+@export var aim_probe_distance: float = 400.0
 
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.

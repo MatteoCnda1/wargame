@@ -140,6 +140,14 @@ func test_every_sound_of_the_set_loads() -> bool:
 			check(stream != null and stream.get_length() > 0.05, "variant %d loads and is not empty" % i)
 			if stream != null:
 				used[stream.resource_path] = true
+	# The sounds of the bow and the crossbow are in a set of their own (test_phase2b_ranged_audio).
+	var ranged_set := load("res://game/data/audio/ranged_sounds.tres") as RangedSoundSet
+	for property: Dictionary in ranged_set.get_property_list():
+		var value: Variant = ranged_set.get(property["name"])
+		if value is SoundRole and (value as SoundRole).stream is AudioStreamRandomizer:
+			var ranged_randomizer := (value as SoundRole).stream as AudioStreamRandomizer
+			for i: int in ranged_randomizer.streams_count:
+				used[ranged_randomizer.get_stream(i).resource_path] = true
 	# Every wav of assets/audio is used by the set (nothing orphaned, nothing missing).
 	var on_disk := _wav_files(AUDIO_DIR)
 	check(on_disk.size() > 100, "assets/audio has the sounds (got %d)" % on_disk.size())

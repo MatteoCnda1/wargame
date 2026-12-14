@@ -19,6 +19,11 @@ var state_progress: float = 0.0
 ## Stamina as a ratio (breathing is visible), and whether the unit is exhausted.
 var stamina_ratio: float = 1.0
 var exhausted: bool = false
+## What is in the hands (Unit.WeaponSlot), the state of the bow or crossbow (UnitRanged.State) and its tension: a shooter
+## is seen drawing its bow.
+var weapon_slot: int = 0
+var ranged_state: int = 0
+var tension: float = 0.0
 
 
 ## Copies what `unit` shows now. `at_round` is the round this state belongs to.
@@ -34,3 +39,6 @@ func take(unit: Unit, at_round: int) -> void:
 	var stamina := unit.stamina
 	stamina_ratio = stamina.value / maxf(1.0, stamina.max_value)
 	exhausted = stamina.exhausted
+	weapon_slot = unit.equipment.slot
+	ranged_state = unit.ranged.state
+	tension = unit.ranged.tension

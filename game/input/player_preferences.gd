@@ -76,6 +76,14 @@ static var _current: PlayerPreferences
 		camera_shake_intensity = clampf(value, 0.0, 2.0)
 		emit_changed()
 
+@export_group("Aiming")
+## The cross at the centre of the screen with a bow or a crossbow in the hands. On for now; the options menu (phase 9)
+## lets the player switch it off.
+@export var show_reticle: bool = true:
+	set(value):
+		show_reticle = value
+		emit_changed()
+
 @export_group("Hold or toggle")
 ## Sprint and crouch: HOLD = while the button is down, TOGGLE = each press switches. Separate for
 ## the gamepad (usual habit for L3: toggle) and the keyboard (hold).

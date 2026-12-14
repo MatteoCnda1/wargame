@@ -3,7 +3,10 @@ extends SceneTree
 ## (positions, look, health, stamina, combat state of both fighters, with full float precision) plus a
 ## running SHA-256. Run it on two machines (Linux and Windows) and compare the files: the first line
 ## that differs is the first tick where the simulation diverged (ROADMAP phase 3, task 6).
-##   godot --headless --fixed-fps 60 --audio-driver Dummy --path . --script res://tools/determinism_trace.gd -- <out.txt> [ticks] [seed]
+##   godot --headless --fixed-fps 60 --audio-driver Dummy --path . --script res://tools/determinism_trace.gd -- <out.txt> [ticks] [seed] [scene]
+## Every unit alive in the scene is written, by unit_id, with its ranged state (state, tension, arrows left), and so is every
+## projectile in the air (number, position and velocity) and the number stuck: a scene with archers
+## (res://tests/duel/duel_ranged.tscn) traces the arrows as well.
 
 const SCENE: String = "res://tests/duel/duel_ai_vs_ai.tscn"
 
@@ -27,7 +30,7 @@ func _initialize() -> void:
 		return
 	if args.size() > 1:
 		_ticks = int(args[1])
-	_scene = (load(SCENE) as PackedScene).instantiate()
+	_scene = (load(args[3] if args.size() > 3 else SCENE) as PackedScene).instantiate()
 	_scene.set("orbit_speed", 0.0)
 	if args.size() > 2:
 		_scene.set("base_seed", int(args[2]))
@@ -37,12 +40,22 @@ func _initialize() -> void:
 
 func _on_physics_frame() -> void:
 	_tick += 1
-	var duel: Node = _scene.get_node("Duel")
 	var parts := PackedStringArray()
-	for unit: Unit in [duel.get("player") as Unit, duel.get("dummy") as Unit]:
+	var units: Array[Unit] = []
+	for unit: Unit in UnitContacts.units():
+		if is_instance_valid(unit):
+			units.append(unit)
+	units.sort_custom(func(a: Unit, b: Unit) -> bool: return a.unit_id < b.unit_id)
+	for unit: Unit in units:
 		var p := unit.global_position
-		parts.append("%d:%s,%s,%s|%s|%s|%s|%d,%d" % [unit.unit_id, _f(p.x), _f(p.y), _f(p.z), _f(unit.look_yaw),
-			_f(unit.health.value), _f(unit.stamina.value), unit.combat.state, unit.combat.state_ticks])
+		parts.append("%d:%s,%s,%s|%s|%s|%s|%d,%d|%d,%s,%d" % [unit.unit_id, _f(p.x), _f(p.y), _f(p.z), _f(unit.look_yaw),
+			_f(unit.health.value), _f(unit.stamina.value), unit.combat.state, unit.combat.state_ticks,
+			unit.ranged.state, _f(unit.ranged.tension), unit.ranged.ammo_left()])
+	var shots := PackedStringArray()
+	for shot: ProjectileSystem.Shot in ProjectileSystem.flying:
+		shots.append("%d:%s,%s,%s|%s,%s,%s" % [shot.uid, _f(shot.position.x), _f(shot.position.y), _f(shot.position.z),
+			_f(shot.velocity.x), _f(shot.velocity.y), _f(shot.velocity.z)])
+	parts.append("P%d,S%d[%s]" % [ProjectileSystem.flying.size(), ProjectileSystem.stuck.size(), ";".join(shots)])
 	var line := "%d %s" % [_tick, ";".join(parts)]
 	_running = (_running + line).sha256_text()
 	_file.store_line(line)

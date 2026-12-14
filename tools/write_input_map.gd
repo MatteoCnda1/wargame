@@ -36,6 +36,12 @@ func _table() -> Dictionary:
 		"walk_toggle": [[["key", KEY_CAPSLOCK]], [], 0.2],
 		"toggle_view": [[["key", KEY_V]], [["button", JOY_BUTTON_Y]], 0.2],
 		"interact": [[["key", KEY_E]], [["button", JOY_BUTTON_X]], 0.2],
+		# Weapon change: sword and shield, bow, crossbow, in that order. The keys 1 to 7 are the orders' (GDD 11), so the
+		# keyboard uses the mouse wheel (down = next, up = previous); the d-pad alone is the squads', so the gamepad
+		# uses RB + d-pad (the same modifier as the skills: the controller reads `weapon_*` from the d-pad only while
+		# `skill_modifier` is held).
+		"weapon_next": [[["mouse", MOUSE_BUTTON_WHEEL_DOWN]], [["button", JOY_BUTTON_DPAD_RIGHT]], 0.2],
+		"weapon_prev": [[["mouse", MOUSE_BUTTON_WHEEL_UP]], [["button", JOY_BUTTON_DPAD_LEFT]], 0.2],
 		"pause_menu": [[["key", KEY_ESCAPE]], [["button", JOY_BUTTON_START]], 0.2],
 		# --- Future features: declared, no game code yet -------------------------------------
 		# Skills: on the gamepad, hold the right bumper then X, Y or B (the controller will have to

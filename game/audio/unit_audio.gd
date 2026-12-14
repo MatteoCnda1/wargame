@@ -10,6 +10,8 @@ extends Node
 ##  - the swing and the effort grunt start when the blade leaves (state ACTIVE), not at the button press.
 
 @export var sound_set: UnitSoundSet
+## The sounds of the bow and the crossbow (what a shot, a draw and a reload sound like).
+@export var ranged_sounds: RangedSoundSet = preload("res://game/data/audio/ranged_sounds.tres")
 
 # Micro-profiling of all the handlers, enabled by benches only.
 static var profiling: bool = false
@@ -52,6 +54,11 @@ func _ready() -> void:
 	unit.stamina_changed.connect(_on_stamina_changed)
 	unit.exhausted.connect(_on_exhausted)
 	unit.died.connect(_on_died)
+	unit.ranged_state_changed.connect(_on_ranged_state_changed)
+	unit.projectile_loosed.connect(_on_projectile_loosed)
+	unit.reload_finished.connect(_on_reload_finished)
+	unit.reload_interrupted.connect(_on_ranged_stopped)
+	unit.draw_cancelled.connect(_on_ranged_stopped)
 	set_process(false)
 
 
@@ -150,6 +157,51 @@ func _on_landed(fall_speed: float) -> void:
 	_end(started)
 
 
+# --- Bow and crossbow ------------------------------------------------------------------------------------
+
+func _weapon_point() -> Vector3:
+	return unit.global_position + Vector3(0.0, sound_set.weapon_height, 0.0)
+
+
+func _on_ranged_state_changed(state: int) -> void:
+	var started := _begin()
+	if not unit.is_dead:
+		var local := is_local()
+		match state:
+			UnitRanged.State.DRAWING:
+				_play(ranged_sounds.draw_creak, _weapon_point(), ranged_sounds.local_creak_db if local else 0.0, 1.0, local)
+			UnitRanged.State.RELOADING:
+				_play(ranged_sounds.crossbow_reload, _weapon_point(), 0.0, 1.0, local)
+	_end(started)
+
+
+## The string was let go, or the crossbow fired: the shot, then (a few ticks later) the whistle of the flight.
+func _on_projectile_loosed(_index: int, tension: float, muzzle: Vector3, velocity: Vector3) -> void:
+	var started := _begin()
+	var local := is_local()
+	var data := unit.equipment.active_ranged()
+	hub.stop_owned(self, SoundRole.Category.FOLEY)
+	var shot := ranged_sounds.crossbow_shot if data != null and data.is_crossbow() else ranged_sounds.loose_snap
+	_play(shot, muzzle + Vector3(0.0, ranged_sounds.loose_height_offset, 0.0), ranged_sounds.local_loose_db if local else 0.0, lerpf(0.94, 1.04, clampf(tension, 0.0, 1.0)), local)
+	if velocity.length() >= ranged_sounds.whistle_min_speed and is_inside_tree():
+		var delay := float(ranged_sounds.whistle_delay_ticks) * Unit.TICK_DELTA
+		get_tree().create_timer(delay).timeout.connect(func() -> void:
+			if is_instance_valid(self) and is_instance_valid(unit):
+				_play(ranged_sounds.whistle, muzzle + velocity.normalized() * 3.0, 0.0, 1.0, false))
+	_end(started)
+
+
+func _on_reload_finished() -> void:
+	if not unit.is_dead:
+		hub.stop_owned(self, SoundRole.Category.FOLEY)
+		_play(ranged_sounds.crossbow_ready, _weapon_point(), 0.0, 1.0, is_local())
+
+
+## A draw let down or a reload broken off: the creak or the windlass stops.
+func _on_ranged_stopped() -> void:
+	hub.stop_owned(self, SoundRole.Category.FOLEY)
+
+
 # --- Combat: own actions ---------------------------------------------------------------------------
 
 func _on_state_changed(state: Unit.CombatState) -> void:
@@ -203,6 +255,15 @@ func _on_hit_landed(info: HitInfo) -> void:
 
 func _on_blocked(info: HitInfo) -> void:
 	var started := _begin()
+	if info.projectile:
+		# An arrow in the shield: a knock, not a blade ringing.
+		var shield_hit := unit.equipment.shield
+		var metal := shield_hit != null and shield_hit.material == ShieldData.ShieldMaterial.METAL
+		_play(ranged_sounds.hit_metal if metal else ranged_sounds.hit_wood, info.point, 0.0, 1.0, is_local())
+		if info.block_broken:
+			_play(sound_set.block_break, info.point, 0.0, 1.0, is_local())
+		_end(started)
+		return
 	# A lethal blocked hit is played by hit_received (armor impact + kill thud).
 	if not info.lethal:
 		var shield := unit.equipment.shield

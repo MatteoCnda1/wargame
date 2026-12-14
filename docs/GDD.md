@@ -79,8 +79,15 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 ### 4.2 Distance
 
-- **Arc** : tension progressive, trajectoire balistique avec chute, flèches qui restent plantées et peuvent être récupérées, munitions limitées.
-- **Arbalète** : rechargement long, gros dégâts, perce mieux les armures.
+Implémenté en phase 2b (formes simples, poses provisoires) ; l'architecture est dans [TECH §5.6](TECH.md#56-arc-et-arbalète-phase-2b), les valeurs dans `game/data/ranged/`.
+
+- **Arc long** : l'archer prend d'abord **une flèche dans le sac accroché à sa hanche** et l'**encoche** (1,5 s) ; puis on **tend** la corde en maintenant l'attaque (clic gauche, gâchette droite) pendant 1,6 s ; on la **lâche** en relâchant. Une flèche toutes les 3,6 s environ au mieux (**≈ 17 flèches par minute** en tir rapide, ≈ 12 en visant 1,5 s ; un archer de guerre historique en tirait 6 à 12). La vitesse de la flèche et ses dégâts dépendent de la tension (de 17 m/s environ à 53 m/s corde pleine, dégâts en proportion du carré de la vitesse). **Tenir la corde tendue fatigue** : après 1 s à pleine tension l'endurance baisse, la visée tremble de plus en plus (jusqu'à 3,2 degrés) et, l'endurance épuisée, la flèche part toute seule. Marcher, courir ou être fatigué agrandit le tremblement ; **viser** (clic droit, gâchette gauche) le divise par trois, zoome un peu et amène la caméra **par-dessus l'épaule droite** : la flèche part vers le point que couvre le réticule (de près, la ligne de la flèche passe jusqu'à 0,5 m de la mire à cause du décalage de l'épaule, puis elle la rejoint). On vise vers le haut jusqu'à 75° (arc) et vers le bas jusqu'à 60° ; le buste se penche avec l'arme. Munitions : un carquois de 30 flèches (24 au départ), pas de garde ni d'épée avec l'arc en main.
+- **Trajectoire balistique** : gravité et traînée de l'air (équation `dv/dt = g − k·|v|·v`), de sorte qu'une flèche perd environ 17 % de sa vitesse sur 100 m et que la portée maximale est d'environ 205 m. L'arc est **réglé** pour tirer à 28 m à l'endroit visé (32 m pour l'arbalète) : au-delà il faut viser plus haut, en deçà un peu plus bas.
+- **Arbalète** : un tir à la tension pleine (60 m/s, 58 de dégâts perforants, 0,45 de pénétration d'armure contre 0,10 pour la flèche, étourdit un instant), puis un **rechargement long** (4 s) qu'un saut, un sprint, une esquive, un chancellement ou un changement d'arme interrompent (il repart de zéro ; l'encochage de l'arc a les mêmes interruptions : un simple coup reçu qui ne fait pas chanceler ne l'arrête pas). Munitions : 24 carreaux au carquois (16 au départ). Pas de garde non plus.
+- **Les flèches se plantent** dans le corps (elles suivent l'os touché, y compris sur un cadavre), le bouclier (**un bouclier levé arrête la flèche**, qui s'y plante et le suit ; l'endurance n'est dépensée que si l'on est en garde), le sol et les murs ; **avec l'arc ou l'arbalète en main le bouclier est sur le dos** et arrête les flèches venues de derrière sans rien coûter. Une flèche trop lente (moins de 9 m/s) tombe aux pieds, une unité qui esquive n'est pas touchée et la flèche passe ; **E / X les ramasse** (rend la munition) quand elles sont dans le sol, un mur, un mort ou un bouclier ou un corps allié, mais pas dans un ennemi vivant. 300 flèches plantées au plus : les plus anciennes disparaissent.
+- **Changer d'arme** (épée et bouclier, arc, arbalète) : **molette de la souris** ou **RB + croix gauche/droite** à la manette (§11). Le changement prend 0,6 s environ (la garde n'est pas disponible).
+- **Un tir allié** blesse : il compte comme un coup allié (`HitInfo.friendly`).
+- **L'IA tire aussi** : l'archer garde sa distance, anticipe le déplacement de sa cible, recule ou sort l'épée si on le presse ; la précision dépend de la difficulté (écart type du tir de 3,4 / 1,5 / 0,6 degré). L'épéiste IA court vers un tireur et **lève le bouclier** quand une flèche arrive.
 
 ### 4.3 Armes et armures
 
@@ -249,11 +256,13 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Action | Clavier-souris (par défaut) |
 |---|---|
 | Se déplacer | ZQSD / WASD |
-| Attaque (maintenir = attaque lourde) | Clic gauche |
+| Attaque (maintenir = attaque lourde ; à l'arc : encocher puis tendre, relâcher pour tirer) | Clic gauche |
 | Bloquer | Clic droit |
 | Esquive | Alt + direction |
 | Courir / Sauter / S'accroupir | Maj / Espace / Ctrl |
-| Ramasser, interagir | E |
+| Ramasser, interagir (reprendre les flèches plantées) | E |
+| Changer d'arme (épée et bouclier, arc, arbalète) | Molette de la souris (bas = suivante, haut = précédente) |
+| Viser (arc, arbalète ; caméra par-dessus l'épaule en 3e personne) | Clic droit (la même touche que bloquer) |
 | Compétences | A, R, F |
 | Changer de vue (1re ↔ 3e personne) | V |
 | Vue tactique | Tab |
@@ -272,14 +281,16 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Sauter | A | `jump` | en place |
 | Courir (sprint) / S'accroupir | Clic du stick gauche / clic du stick droit | `sprint` / `crouch` | en place |
 | Changer de vue (1re ↔ 3e personne) | Y | `toggle_view` | en place |
-| Ramasser, interagir | X | `interact` | sans code |
+| Ramasser, interagir (reprendre les flèches plantées) | X | `interact` | en place (phase 2b) |
+| Changer d'arme | RB maintenu + croix droite (suivante) / gauche (précédente) | `skill_modifier` + `weapon_next` / `weapon_prev` | en place (phase 2b) |
+| Viser (arc, arbalète ; caméra par-dessus l'épaule en 3e personne) | Gâchette gauche (la même que bloquer) | `block` | en place (phase 2b) |
 | Compétences | Maintenir la gâchette haute droite (RB), puis X, Y ou B | `skill_modifier`, `skill_1` à `skill_3` | sans code |
 | Roue d'ordres | Maintenir la gâchette haute gauche (LB), puis le stick droit | `order_wheel` | sans code |
 | Choisir une escouade | Croix directionnelle (haut, droite, bas, gauche = escouades 1 à 4) | `squad_1` à `squad_4` | sans code |
 | Vue tactique | Bouton Affichage | `tactical_view` | sans code |
 | Menu / rendre la souris | Bouton Menu | `pause_menu` | en place |
 
-Le clavier garde les mêmes noms d'action : `skill_1` à `skill_3` sont A, R et F de la disposition AZERTY, c'est-à-dire les touches physiques Q, R et F (le A de QWERTY est déjà le déplacement à gauche) ; `squad_1` à `squad_4` sont F1 à F4 et `squad_5` F5 (la croix n'a que quatre directions : la cinquième escouade se choisit au clavier ; les touches 1 à 7 des ordres directs seront déclarées avec les ordres). Trois actions n'ont qu'un côté (quatre avec `squad_5`) : `look_*` n'a pas de liaison clavier-souris (la souris regarde par ses mouvements bruts, pas par une action) ; `walk_toggle` (Verr. Maj) n'a pas d'équivalent manette (l'allure suit l'inclinaison du stick) ; `skill_modifier` n'a pas de touche clavier (une touche par compétence). Les touches de débogage F6 à F10 (duel de test) et F12 (surcouche de performance) restent des touches brutes du clavier.
+Le clavier garde les mêmes noms d'action : `skill_1` à `skill_3` sont A, R et F de la disposition AZERTY, c'est-à-dire les touches physiques Q, R et F (le A de QWERTY est déjà le déplacement à gauche) ; `squad_1` à `squad_4` sont F1 à F4 et `squad_5` F5 (la croix n'a que quatre directions : la cinquième escouade se choisit au clavier ; les touches 1 à 7 des ordres directs seront déclarées avec les ordres). Trois actions n'ont qu'un côté (quatre avec `squad_5`) : `look_*` n'a pas de liaison clavier-souris (la souris regarde par ses mouvements bruts, pas par une action) ; `walk_toggle` (Verr. Maj) n'a pas d'équivalent manette (l'allure suit l'inclinaison du stick) ; `skill_modifier` n'a pas de touche clavier (une touche par compétence). **Pourquoi la molette et RB + croix pour changer d'arme.** Les touches 1 à 7 sont réservées aux ordres, F1 à F5 aux escouades et la croix aux escouades : aucune touche numérique ni F ne pouvait servir. La molette n'a aucun autre emploi au combat et se fait sans lâcher la visée de la souris ; à la manette, RB est déjà le « modificateur » des compétences (RB + X/Y/B) et on y ajoute la croix, qui seule reste aux escouades (les escouades devront ignorer la croix tant que RB est tenu). Les touches de débogage F6 à F10 (duel de test) et F12 (surcouche de performance) restent des touches brutes du clavier.
 
 Réglages techniques (zone morte, courbe, seuils des gâchettes) : `game/data/input/input_settings.tres`. **Préférences du joueur** (sensibilités, inversions, champ de vision, distance et épaule de la caméra, sprint et accroupi en maintien ou en bascule, secousse) : `game/data/input/player_preferences.tres`, modifiables en direct ; le menu d'options viendra en phase 9. Par défaut, le sprint et l'accroupi se **basculent** à la manette (clic de stick) et se **maintiennent** au clavier. Voir [TECH §5.5](TECH.md#55-entrées-clavier-souris-et-manette-phase-3).
 

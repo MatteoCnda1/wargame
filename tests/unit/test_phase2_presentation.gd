@@ -314,6 +314,31 @@ func _rig_for(unit: Unit, mode: UnitCameraRig.Mode) -> UnitCameraRig:
 	return rig
 
 
+func test_the_third_person_arm_stops_at_its_limit_and_the_view_goes_on_up() -> bool:
+	var settings := UnitCameraSettings.new()
+	var limit := deg_to_rad(settings.arm_pitch_limit_degrees)
+	var offset := deg_to_rad(settings.pitch_offset_degrees)
+	for look_pitch: float in [1.4, -1.4, 0.3]:
+		var unit := _unit(ScriptedController.new().look(0, 0.4, look_pitch))
+		var units: Array[Unit] = [unit]
+		fx.step(units, 3)
+		var rig := _rig_for(unit, UnitCameraRig.Mode.THIRD_PERSON)
+		await tree.process_frame
+		await tree.process_frame
+		var view := clampf(look_pitch + offset, -PI * 0.5, PI * 0.5)
+		var forward := -rig.camera.global_transform.basis.z
+		check(absf(asin(forward.y) - view) < 0.01, "the view follows the look to %.2f rad (got %.3f)" % [view, asin(forward.y)])
+		var arm_pitch := rig.global_transform.basis.get_euler().x
+		check(absf(arm_pitch - clampf(view, -limit, limit)) < 0.01, "the arm turns by %.2f rad at most (got %.3f)" % [limit, arm_pitch])
+		if absf(view) > limit:
+			var pivot := rig.global_position
+			var from_pivot := rig.camera.global_position - pivot
+			check(absf(from_pivot.y) <= from_pivot.length() * sin(limit) + 0.01, "the camera stays out of the vertical (%.2f of %.2f)" % [from_pivot.y, from_pivot.length()])
+		rig.free()
+		unit.queue_free()
+	return true
+
+
 func test_first_person_camera_sits_at_the_head_socket() -> bool:
 	var unit := _unit(ScriptedController.new().look(0, 0.7, 0.2))
 	var units: Array[Unit] = [unit]

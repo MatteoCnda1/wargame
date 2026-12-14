@@ -1,0 +1,401 @@
+class_name RangedView
+extends Node3D
+## What a bow or a crossbow looks like in the hands of a mannequin (greybox models and poses, provisional): the bow
+## with its string drawn by the tension, the arrow on the string, the crossbow with its bolt and its winding, the
+## quiver on the back, and the two arms put on them with ArmReach (the same two-bone solve as the first person view).
+##
+## Presentation only. The pose is composed from the state of UnitRanged (`tension`, `state`, `aim_offset`, the look
+## angles of the unit), whatever the camera, in first and in third person alike: the same unit looks the same from
+## every side. The simulation never reads anything of it: the point an arrow leaves from comes from the eye height of
+## UnitStats (UnitRanged.muzzle_point), the blade or string points never come from a bone or from these nodes
+## (docs/TECH.md 5.6). The models are made when a unit first takes a ranged weapon in the hands: a unit that never
+## does pays one empty node.
+##
+## Model frame (bow and crossbow): x right, y up, the arrow flies towards -Z, the archer is at +Z.
+
+const WOOD := Color(0.42, 0.27, 0.14)
+const DARK_WOOD := Color(0.26, 0.17, 0.09)
+const STRING := Color(0.86, 0.82, 0.7)
+const STEEL := Color(0.62, 0.64, 0.68)
+const LEATHER := Color(0.3, 0.2, 0.12)
+const FLETCHING := Color(0.8, 0.8, 0.75)
+
+## The bow, in the frame of the look direction (x right, y up, -z forward), relative to the eye. The string hand
+## draws to the ANCHOR, under the chin, on the line of the arrow; the riser is `ARROW_SIDE` to the right of that
+## line (a right handed archer shoots the arrow on the left side of the bow, as seen from behind), the bow hand grips the
+## handle `GRIP_BELOW_REST` under the rest on which the arrow lies. Where the arrow leaves is in the .tres
+## (`muzzle_offset`, the same line): the simulation never reads this.
+const ANCHOR := Vector3(0.02, -0.11, 0.05)
+const ARROW_SIDE := 0.03
+const GRIP_BELOW_REST := 0.055
+## The bow hand is a hammer grip: forearm pointing forward, thumb up along the handle, palm turned to the right, fingers
+## curled round the handle (the hand bone frame in the frame of the bow: x -> down, y (the fingers) -> forward, z (the
+## palm) -> right). The mannequin hand is modelled with the fingers up and a loose curl: the middle finger bones
+## (knuckle, middle, tip) and the wrist enclose the hollow of the fist at `FIST_CENTRE` in the frame of the hand bone,
+## and that point is what must sit on the handle, so the wrist ends up 9 cm behind the handle and 2 cm to its left.
+const FIST_BASIS := Basis(Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0))
+const FIST_CENTRE := Vector3(0.0, 0.088, 0.024)
+## The arm of the mannequin must reach the fist: it can be this share of its length (the collar helps with the rest).
+const ARM_REACH_SHARE := 0.97
+## The shortest draw the bow hand lets the string hand do (the archer aiming up or down cannot extend the arm as far).
+const MIN_DRAW_LENGTH := 0.3
+const STRING_HAND_BEHIND_NOCK := 0.07
+const LIMB_HALF_LENGTH := 0.68
+const BRACE := 0.17
+const DRAW_LENGTH := 0.45
+const ARROW_LENGTH := 0.8
+## The arrow bag on the right hip (frame of the body: x right, y up, -z forward): its mouth, and the hand at rest.
+const BAG_CENTRE := Vector3(0.24, 0.86, 0.05)
+const BAG_MOUTH := Vector3(0.24, 1.04, 0.05)
+const HAND_REST := Vector3(0.27, 0.9, -0.12)
+## Where the hand lifts the arrow to before laying it on the rest, relative to the nock point (bow frame).
+const NOCK_LIFT := Vector3(0.06, 0.14, 0.12)
+const CROSSBOW_ANCHOR := Vector3(0.08, -0.27, -0.32)
+const CROSSBOW_ANCHOR_AIMED := Vector3(0.05, -0.24, -0.3)
+
+var _visual: UnitVisual
+var _skeleton: Skeleton3D
+var _unit: Unit
+var _built: bool = false
+var _weight: float = 0.0
+var _draw_blend: float = 0.0
+var _reload_pose: float = 0.0
+var _bow: Node3D
+var _crossbow: Node3D
+var _quiver: Node3D
+var _right_hand: Vector3 = Vector3.ZERO
+var _right_hand_known: bool = false
+var _arm_length: float = 0.0
+## The draw length of the last pose of the bow (tests, renders): DRAW_LENGTH, or less when the arm cannot reach.
+var draw_length: float = DRAW_LENGTH
+## World shapes of the bow and arrow as last posed (tests: no hand through them): limb segments, arrow [tail, head].
+var shapes: Dictionary = {}
+var _limbs: Array[MeshInstance3D] = []
+var _string_parts: Array[MeshInstance3D] = []
+var _arrow: Node3D
+var _arrow_shaft: MeshInstance3D
+var _stock: MeshInstance3D
+var _prod: MeshInstance3D
+var _bolt: Node3D
+var _bolt_shaft: MeshInstance3D
+var _bolt_string: Array[MeshInstance3D] = []
+var _materials: Dictionary = {}
+var _melee_shown: bool = true
+
+
+func setup(visual: UnitVisual, skeleton: Skeleton3D) -> void:
+	_visual = visual
+	_skeleton = skeleton
+	top_level = true
+	name = "RangedView"
+
+
+func bind(unit: Unit) -> void:
+	_unit = unit
+	_weight = 0.0
+	_draw_blend = 0.0
+	_reload_pose = 0.0
+
+
+func unbind() -> void:
+	_unit = null
+
+
+func is_posing() -> bool:
+	return _weight > 0.001
+
+
+## Whether the arms are in the hands of the ranged pose (the first person sword and shield pose stands aside).
+func wants_arms() -> bool:
+	return _unit != null and (_unit.equipment.is_ranged_active() or _weight > 0.001) and not _unit.is_dead
+
+
+func on_died() -> void:
+	visible = false
+	_weight = 0.0
+
+
+## Poses the arms and places the models for this tick. Call after the animation has been evaluated.
+func update(delta: float) -> void:
+	if _unit == null or not is_instance_valid(_unit):
+		return
+	var data := _unit.equipment.active_ranged()
+	var alive := not _unit.is_dead
+	var want := 1.0 if (data != null and alive) else 0.0
+	_weight = move_toward(_weight, want, delta / 0.18)
+	var slot := _unit.equipment.slot
+	var melee := slot == Unit.WeaponSlot.SWORD
+	if melee != _melee_shown:
+		_melee_shown = melee
+		_visual.set_melee_gear_visible(melee)
+	if data == null and _weight <= 0.001:
+		if _built:
+			visible = false
+		return
+	if not _built:
+		_build()
+	visible = alive
+	var show_bow := slot == Unit.WeaponSlot.BOW
+	var show_crossbow := slot == Unit.WeaponSlot.CROSSBOW
+	_bow.visible = show_bow
+	_crossbow.visible = show_crossbow
+	_quiver.visible = (show_bow or show_crossbow) and alive
+	_place_quiver()
+	if _weight <= 0.001 or not alive:
+		return
+	var ranged := _unit.ranged
+	var yaw := _unit.look_yaw + ranged.aim_offset.x
+	var pitch := ranged.weapon_pitch(data) + ranged.aim_offset.y
+	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var eye := ranged.eye_point()
+	var lean := clampf(ranged.weapon_pitch(data) * data.aim_lean_per_pitch, -deg_to_rad(data.aim_lean_max_degrees), deg_to_rad(data.aim_lean_max_degrees))
+	_visual.lean_torso(Basis.from_euler(Vector3(0.0, yaw, 0.0)).x, lean * _weight)
+	var left_hand: Vector3
+	var right_hand: Vector3
+	var left_basis := basis
+	var right_basis := basis
+	var right_hint := Vector3(0.7, 0.1, 0.5)
+	var left_hint := Vector3(-0.5, -0.8, 0.2)
+	if data != null and data.is_crossbow():
+		var reloading := ranged.state == UnitRanged.State.RELOADING or ranged.state == UnitRanged.State.EMPTY
+		_reload_pose = move_toward(_reload_pose, 1.0 if reloading else 0.0, delta / 0.25)
+		var anchor_local := CROSSBOW_ANCHOR_AIMED if ranged.is_aiming else CROSSBOW_ANCHOR
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(-58.0) * _reload_pose)
+		var frame := basis * tilt
+		var anchor := eye + basis * (anchor_local + Vector3(0.0, -0.1, 0.12) * _reload_pose)
+		if ranged.state == UnitRanged.State.LOOSING:
+			anchor += basis * Vector3(0.0, 0.01, 0.04) * exp(-float(ranged.ticks_since_loose) / 5.0)
+		_crossbow.global_transform = Transform3D(frame, anchor)
+		left_hand = anchor + frame * Vector3(-0.02, -0.04, -0.34)
+		right_hand = anchor + frame * Vector3(0.0, -0.07, 0.14)
+		if ranged.state == UnitRanged.State.RELOADING:
+			right_hand += frame * Vector3(0.0, 0.05 * sin(ranged.reload_progress() * TAU * 9.0), 0.02 * cos(ranged.reload_progress() * TAU * 9.0))
+		left_basis = frame
+		right_basis = frame
+		_pose_crossbow(ranged)
+	else:
+		var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
+		var tension := ranged.tension if drawing else 0.0
+		var kick := exp(-float(ranged.ticks_since_loose) / 6.0)
+		# The bow: its centre (the rest) is placed so that the nock, at full draw, is at the anchor on the face.
+		# When the arm cannot reach the handle (aiming high or low, the torso leans only a little) it is the bow that
+		# comes back to the hand: the draw gets shorter, the nock still reaches the anchor at full tension.
+		left_basis = basis * FIST_BASIS
+		var fist_to_wrist: Vector3 = -(left_basis * FIST_CENTRE) + basis * Vector3(0.0, -GRIP_BELOW_REST, 0.0)
+		draw_length = _reachable_draw_length(eye, basis, fist_to_wrist)
+		var origin_local := ANCHOR + Vector3(ARROW_SIDE, 0.0, -(BRACE + draw_length))
+		var origin := eye + basis * (origin_local + Vector3(0.0, 0.0, 0.03 * kick))
+		_bow.global_transform = Transform3D(basis, origin)
+		var nock_distance := BRACE + draw_length * tension
+		var nock := origin + basis * Vector3(-ARROW_SIDE, 0.0, nock_distance)
+		# The bow hand closes on the handle under the arrow rest: its fist (not its wrist) is on the handle.
+		left_hand = origin + fist_to_wrist
+		var body := _unit.global_transform
+		var arrow_tail := nock
+		var arrow_dir := -basis.z
+		var string_hand := nock + basis * Vector3(0.0, 0.0, STRING_HAND_BEHIND_NOCK)
+		var wanted_right: Vector3
+		var have_arrow := ranged.nocked
+		if ranged.state == UnitRanged.State.NOCKING:
+			var p := ranged.nock_progress()
+			var bag_mouth: Vector3 = body * BAG_MOUTH
+			var rest_hand: Vector3 = body * HAND_REST
+			var lift: Vector3 = nock + basis * NOCK_LIFT
+			have_arrow = p > 0.3
+			if p < 0.3:
+				wanted_right = rest_hand.lerp(bag_mouth, smoothstep(0.0, 1.0, p / 0.3))
+				arrow_tail = wanted_right
+				arrow_dir = (body.basis * Vector3(0.0, 1.0, -0.15)).normalized()
+			elif p < 0.62:
+				var u := smoothstep(0.0, 1.0, (p - 0.3) / 0.32)
+				wanted_right = bag_mouth.lerp(lift, u)
+				arrow_tail = wanted_right
+				var carried: Vector3 = (body.basis * Vector3(0.0, 1.0, -0.15)).normalized()
+				arrow_dir = carried.slerp(-basis.z, u).normalized()
+			else:
+				var u := smoothstep(0.0, 1.0, (p - 0.62) / 0.38)
+				wanted_right = lift.lerp(string_hand, u)
+				arrow_tail = lift.lerp(nock, u)
+				arrow_dir = -basis.z
+			right_hint = Vector3(0.5, -0.3 + 0.3 * smoothstep(0.0, 1.0, p), 0.3)
+		elif ranged.nocked:
+			wanted_right = string_hand
+			right_hint = Vector3(0.6, 0.35 * tension - 0.4, 0.2 + 0.8 * tension)
+		else:
+			wanted_right = body * HAND_REST
+			right_hint = Vector3(0.6, -0.5, 0.2)
+		# The hand follows the wanted place at a high rate (the changes of state are smooth, the nocking is exact).
+		if not _right_hand_known or _weight < 0.5:
+			_right_hand = wanted_right
+			_right_hand_known = true
+		else:
+			_right_hand = _right_hand.lerp(wanted_right, 1.0 - exp(-delta * 30.0))
+		right_hand = _right_hand
+		_pose_bow(tension, nock_distance, have_arrow, arrow_tail, arrow_dir)
+	var to_model := _skeleton.global_transform.affine_inverse()
+	var weight := _weight
+	_visual.pose_arm("Left", left_hand, left_basis, -1.0, basis, weight, to_model, left_hint)
+	_visual.pose_arm("Right", right_hand, right_basis, 1.0, basis, weight, to_model, right_hint)
+
+
+## The longest draw (up to DRAW_LENGTH) for which the wrist, a fixed `wrist_from_origin` away from the bow centre, stays
+## within reach of the shoulder of the bow arm: the centre slides along the line of the arrow.
+func _reachable_draw_length(eye: Vector3, basis: Basis, wrist_from_origin: Vector3) -> float:
+	var upper: int = _skeleton.find_bone("LeftUpperArm")
+	var lower: int = _skeleton.find_bone("LeftLowerArm")
+	var hand: int = _skeleton.find_bone("LeftHand")
+	if upper < 0 or lower < 0 or hand < 0:
+		return DRAW_LENGTH
+	if _arm_length <= 0.0:
+		var rest_upper: Vector3 = _skeleton.get_bone_global_rest(upper).origin
+		_arm_length = rest_upper.distance_to(_skeleton.get_bone_global_rest(lower).origin) + _skeleton.get_bone_global_rest(lower).origin.distance_to(_skeleton.get_bone_global_rest(hand).origin)
+		_arm_length *= _skeleton.global_transform.basis.get_scale().x
+	var shoulder: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(upper).origin
+	# The wrist at a draw of 0, then moving towards the target by the draw.
+	var start: Vector3 = eye + basis * (ANCHOR + Vector3(ARROW_SIDE, 0.0, -BRACE)) + wrist_from_origin - shoulder
+	var along: Vector3 = -basis.z
+	var reach: float = _arm_length * ARM_REACH_SHARE
+	var b: float = along.dot(start)
+	var discriminant: float = b * b - start.length_squared() + reach * reach
+	var longest: float = -b + sqrt(maxf(discriminant, 0.0))
+	return clampf(longest, MIN_DRAW_LENGTH, DRAW_LENGTH)
+
+
+# --- Models ------------------------------------------------------------------------------------------------
+
+func _material(colour: Color) -> StandardMaterial3D:
+	var key := colour.to_html()
+	if not _materials.has(key):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = colour
+		material.roughness = 0.85
+		_materials[key] = material
+	return _materials[key]
+
+
+func _box(parent: Node3D, colour: Color, size: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = _material(colour)
+	mesh_instance.mesh = mesh
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh_instance)
+	return mesh_instance
+
+
+func _build() -> void:
+	_built = true
+	ProjectileView.of(get_tree()) # the arrows this unit looses are drawn by the shared view
+	_bow = Node3D.new()
+	_bow.name = "Bow"
+	_bow.top_level = true
+	add_child(_bow)
+	for i: int in 4:
+		_limbs.append(_box(_bow, WOOD))
+	_limbs[0].mesh.set("material", _material(DARK_WOOD))
+	for i: int in 2:
+		_string_parts.append(_box(_bow, STRING))
+	_arrow = Node3D.new()
+	_arrow.name = "Arrow"
+	_bow.add_child(_arrow)
+	_arrow.top_level = true
+	_arrow_shaft = _box(_arrow, WOOD)
+	var head := _box(_arrow, STEEL, Vector3(0.022, 0.022, 0.07))
+	head.position = Vector3(0.0, 0.0, -0.4)
+	var fletch := _box(_arrow, FLETCHING, Vector3(0.05, 0.005, 0.1))
+	fletch.position = Vector3(0.0, 0.0, 0.33)
+	_crossbow = Node3D.new()
+	_crossbow.name = "Crossbow"
+	_crossbow.top_level = true
+	add_child(_crossbow)
+	_stock = _box(_crossbow, DARK_WOOD, Vector3(0.06, 0.08, 0.78))
+	_stock.position = Vector3(0.0, -0.02, -0.05)
+	_prod = _box(_crossbow, STEEL, Vector3(0.62, 0.03, 0.045))
+	_prod.position = Vector3(0.0, 0.03, -0.4)
+	_bolt = Node3D.new()
+	_bolt.name = "Bolt"
+	_crossbow.add_child(_bolt)
+	_bolt_shaft = _box(_bolt, WOOD, Vector3(0.016, 0.016, 0.42))
+	var bolt_head := _box(_bolt, STEEL, Vector3(0.026, 0.026, 0.06))
+	bolt_head.position = Vector3(0.0, 0.0, -0.22)
+	_bolt.position = Vector3(0.0, 0.05, -0.2)
+	for i: int in 2:
+		_bolt_string.append(_box(_crossbow, STRING))
+	_quiver = Node3D.new()
+	_quiver.name = "Quiver"
+	_quiver.top_level = true
+	add_child(_quiver)
+	# An arrow bag on the hip (a leather bag with the arrows standing out of its mouth), not a quiver on the back.
+	var tube := _box(_quiver, LEATHER, Vector3(0.2, 0.3, 0.13))
+	tube.position = Vector3.ZERO
+	for i: int in 5:
+		var shaft := _box(_quiver, FLETCHING, Vector3(0.018, 0.2, 0.018))
+		shaft.position = Vector3(-0.06 + 0.03 * i, 0.22, 0.01 * float(i % 2))
+	_bow.visible = false
+	_crossbow.visible = false
+	_quiver.visible = false
+
+
+func _place_quiver() -> void:
+	if not _quiver.visible:
+		return
+	var body := _unit.global_transform
+	var tilt := Basis(Vector3.FORWARD, deg_to_rad(-8.0))
+	_quiver.global_transform = body * Transform3D(tilt, BAG_CENTRE)
+
+
+## Puts a box mesh of unit size between two points (it is `thickness` wide).
+func _segment(part: MeshInstance3D, from: Vector3, to: Vector3, thickness: float) -> void:
+	var length := from.distance_to(to)
+	if length < 0.0001:
+		part.visible = false
+		return
+	part.visible = true
+	var direction := (to - from) / length
+	var up := Vector3.UP if absf(direction.y) < 0.98 else Vector3.RIGHT
+	var basis := Basis.looking_at(direction, up) * Basis.from_scale(Vector3(thickness, thickness, length))
+	part.transform = Transform3D(basis, (from + to) * 0.5)
+
+
+func _pose_bow(tension: float, nock_distance: float, have_arrow: bool, arrow_tail: Vector3, arrow_dir: Vector3) -> void:
+	# The bow frame is the node's own: limbs along y, the archer at +z.
+	var tip_z := BRACE + 0.12 * tension
+	var mid_z := 0.03 + 0.05 * tension
+	var top := Vector3(0.0, LIMB_HALF_LENGTH, tip_z)
+	var bottom := Vector3(0.0, -LIMB_HALF_LENGTH, tip_z)
+	var top_mid := Vector3(0.0, LIMB_HALF_LENGTH * 0.5, mid_z)
+	var bottom_mid := Vector3(0.0, -LIMB_HALF_LENGTH * 0.5, mid_z)
+	var origin := Vector3.ZERO
+	_segment(_limbs[0], origin, top_mid, 0.045)
+	_segment(_limbs[1], top_mid, top, 0.03)
+	_segment(_limbs[2], origin, bottom_mid, 0.045)
+	_segment(_limbs[3], bottom_mid, bottom, 0.03)
+	var nock := Vector3(-ARROW_SIDE, 0.0, nock_distance)
+	_segment(_string_parts[0], top, nock, 0.008)
+	_segment(_string_parts[1], nock, bottom, 0.008)
+	var bow_transform := _bow.global_transform
+	_arrow.visible = have_arrow and _unit.ranged.ammo_left() > 0
+	shapes = {"limbs": [[bow_transform * origin, bow_transform * top_mid], [bow_transform * top_mid, bow_transform * top],
+			[bow_transform * origin, bow_transform * bottom_mid], [bow_transform * bottom_mid, bow_transform * bottom]],
+			"string": [[bow_transform * top, bow_transform * nock], [bow_transform * nock, bow_transform * bottom]], "arrow": []}
+	if _arrow.visible:
+		var head := arrow_tail + arrow_dir * ARROW_LENGTH
+		var up := Vector3.UP if absf(arrow_dir.y) < 0.98 else Vector3.RIGHT
+		_arrow.global_transform = Transform3D(Basis.looking_at(arrow_dir, up), arrow_tail + arrow_dir * (ARROW_LENGTH * 0.5))
+		_arrow_shaft.mesh.set("size", Vector3(0.012, 0.012, ARROW_LENGTH))
+		shapes["arrow"] = [arrow_tail, head]
+
+
+func _pose_crossbow(ranged: UnitRanged) -> void:
+	var loaded := ranged.loaded
+	var rest_z := -0.4
+	var cocked_z := 0.0 if loaded else rest_z
+	if ranged.state == UnitRanged.State.RELOADING:
+		cocked_z = lerpf(rest_z, 0.0, ranged.reload_progress())
+	var left := Vector3(-0.31, 0.03, rest_z)
+	var right := Vector3(0.31, 0.03, rest_z)
+	var nock := Vector3(0.0, 0.05, cocked_z)
+	_segment(_bolt_string[0], left, nock, 0.008)
+	_segment(_bolt_string[1], nock, right, 0.008)
+	_bolt.visible = loaded

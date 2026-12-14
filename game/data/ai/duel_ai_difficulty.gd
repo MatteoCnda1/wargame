@@ -184,3 +184,26 @@ extends Resource
 @export var decision_jitter_ticks: int = 3
 ## A calm intent shown after a committed one must last this long to be announced (debug label only).
 @export var intent_debounce_ticks: int = 8
+
+@export_group("Against shooters")
+## Seen from the end of the previous round, an enemy projectile is a threat when, within this many ticks, it passes within
+## `arrow_threat_radius` metres of the AI's chest (gravity included).
+@export var arrow_horizon_ticks: int = 45
+@export var arrow_threat_radius: float = 1.1
+## It only counts when it comes from within this angle (degrees) of the AI's facing: a shield does not stop what comes from behind.
+@export var arrow_front_arc_degrees: float = 100.0
+## Ticks between the first sight of a volley and the shield going up.
+@export var arrow_reaction_ticks: int = 10
+## Chance to cover itself for a volley (drawn once per volley, seeded).
+@export_range(0.0, 1.0) var arrow_guard_chance: float = 0.85
+## The shield stays up this long after the last arrow went by.
+@export var arrow_guard_hold_ticks: int = 20
+## A gap of more than this many ticks without an arrow in the air makes the next one a new volley (a new draw of the chance).
+@export var arrow_volley_gap_ticks: int = 6
+## Against a shooter farther than this it closes in (running), below it the normal duel takes over.
+@export var close_in_distance: float = 3.2
+## It runs while the shooter is farther than this (and has the stamina), else it walks with the shield up.
+@export var close_in_sprint_distance: float = 15.0
+## Stamina ratio under which it stops sprinting towards a shooter.
+@export_range(0.0, 1.0) var close_in_sprint_stamina_ratio: float = 0.35
+

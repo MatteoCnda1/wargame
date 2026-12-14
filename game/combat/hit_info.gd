@@ -31,9 +31,16 @@ var lethal: bool = false
 ## Attacker and target belong to the same army (`army_id`): friendly fire. The Favor penalty of the
 ## GDD (§6) hangs on it; nothing in the simulation treats such a blow differently.
 var friendly: bool = false
+## The blow is an arrow or a bolt (ProjectileSystem): `attacker` is the shooter if it still exists (it may be dead or
+## gone: `friendly` and the ids below do not depend on it).
+var projectile: bool = false
+## Speed of the projectile at the impact (m/s) and its number (ProjectileSystem.Shot.uid); 0 for a blow.
+var impact_speed: float = 0.0
+var shot_uid: int = 0
 
 
 ## Flat representation for logs and determinism checks.
 func to_array() -> Array:
 	return [tick, attacker.unit_id if attacker != null else -1, target.unit_id if target != null else -1,
-		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal, friendly]
+		zone, damage_type, damage, blocked, block_broken, attack_kind, combo_index, lethal, friendly,
+		projectile, snappedf(impact_speed, 0.0001), shot_uid]

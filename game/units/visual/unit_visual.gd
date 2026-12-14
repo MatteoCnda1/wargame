@@ -68,6 +68,7 @@ var _library: AnimationLibrary
 var _playback: AnimationNodeStateMachinePlayback
 var _simulator: PhysicalBoneSimulator3D
 var _zones: HumanoidHitZones
+var _ranged_view: RangedView
 
 var _sockets: Dictionary = {}
 var _socket_bones: Dictionary = {} # socket name -> [bone index, local transform]
@@ -76,6 +77,8 @@ var _weapon_socket: Node3D
 var _shield_socket: Node3D
 var _sword: Node3D
 var _shield_node: Node3D
+var _shield_slung: bool = false
+var _shield_arm_entry: Array = []
 ## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
 var _hand_velocity: Vector3 = Vector3.ZERO
 var _dropped: Array[DroppedGear] = []
@@ -119,6 +122,7 @@ var _land_until: int = 0
 var _twist_value: float = 0.0
 var _lean: Vector2 = Vector2.ZERO
 var _first_person: bool = false
+var _aim_view: bool = false
 ## Shield and sword materials of the player drawn over the world: [material shown, draw order] -> its overdrawn copy.
 var _overdraw_cache: Dictionary = {}
 var _head_stale: bool = true
@@ -263,6 +267,7 @@ func _build_sockets() -> void:
 	_shield_node.visible = show_shield
 	_shield_node.scale = Vector3(_shield_size.x, _shield_size.y, 1.0)
 	_shield_socket.add_child(_shield_node)
+	_shield_arm_entry = _socket_bones[&"shield_l"]
 	# Eyes: first person camera anchor, on the Neck bone (the Head bone is scaled down in first
 	# person). The offset is given in model space from the Head bone at rest.
 	var neck: int = _skeleton.find_bone("Neck")
@@ -427,6 +432,15 @@ func set_first_person(enabled: bool) -> void:
 	_apply_proximity_fade()
 
 
+## Third person, aiming a bow or a crossbow: the camera sits on the line of the arrow, right behind the head, which is
+## scaled away like in first person so that it does not hide the target.
+func set_aim_view(enabled: bool) -> void:
+	if enabled == _aim_view:
+		return
+	_aim_view = enabled
+	_apply_head_scale()
+
+
 ## The camera must never end up inside a body: the body and the gear dissolve below a distance from the
 ## camera (ProximityFade). The unit the camera looks through has its own, larger distances for the body
 ## (its shoulders and upper arms are right behind the lens during a blow) and smaller for the gear.
@@ -505,7 +519,7 @@ func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshad
 
 func _apply_head_scale() -> void:
 	var head: int = _skeleton.find_bone("Head")
-	var factor: float = tuning.first_person_head_scale if _first_person else 1.0
+	var factor: float = tuning.first_person_head_scale if (_first_person or _aim_view) else 1.0
 	_skeleton.set_bone_pose_scale(head, Vector3.ONE * factor)
 
 
@@ -593,6 +607,11 @@ func bind_unit(unit: Unit) -> void:
 	create_hitboxes()
 	for node: Hitbox in _zones.nodes:
 		node.unit = unit
+	if _ranged_view == null:
+		_ranged_view = RangedView.new()
+		add_child(_ranged_view)
+		_ranged_view.setup(self, _skeleton)
+	_ranged_view.bind(unit)
 	apply_army_colors(unit.army_id)
 	_dirty = true
 	_prime_pose()
@@ -639,6 +658,8 @@ func unbind() -> void:
 			var unit_signal := pair[0] as Signal
 			if unit_signal.is_connected(pair[1] as Callable):
 				unit_signal.disconnect(pair[1] as Callable)
+	if _ranged_view != null:
+		_ranged_view.unbind()
 	_unit = null
 
 
@@ -781,6 +802,8 @@ func _react(role: int, info: HitInfo, away: Vector3, blade: Vector3, scale: floa
 
 func _on_died(info: HitInfo) -> void:
 	_died = true
+	if _ranged_view != null:
+		_ranged_view.on_died()
 	if not _dead:
 		_dead = true
 		_enter_dead()
@@ -1062,6 +1085,8 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	_update_zones()
 	_apply_flinch(combat)
 	var view_active: bool = _drive_first_person(combat, delta)
+	if _ranged_view != null:
+		_ranged_view.update(delta)
 	_update_sockets(delta)
 	if view_active:
 		_place_first_person_shield()
@@ -1296,7 +1321,7 @@ func _markers(clip_name: String, clip: Animation) -> Vector2:
 ## back to the view's. Returns true when the view holds the shield this tick.
 func _drive_first_person(combat: Unit.CombatState, delta: float) -> bool:
 	var view: FirstPersonView = first_person_view
-	var active: bool = _first_person and not _dead and view != null and _lod == 0
+	var active: bool = _first_person and not _dead and view != null and _lod == 0 and not (_ranged_view != null and _ranged_view.wants_arms())
 	var holding: bool = combat == Unit.CombatState.BLOCKING or combat == Unit.CombatState.BLOCK_IMPACT
 	var right_target: float = 1.0 if active and (combat == Unit.CombatState.IDLE or holding) else 0.0
 	var left_target: float = 1.0 if active and combat != Unit.CombatState.DODGING and combat != Unit.CombatState.STAGGERED else 0.0
@@ -1335,18 +1360,58 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 
 
 ## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
-func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D) -> void:
+func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, hint_override: Vector3 = Vector3.ZERO) -> void:
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
 	var animated: Array[Quaternion] = []
 	for bone: int in bones:
 		animated.append(_skeleton.get_bone_pose_rotation(bone))
 	var view: FirstPersonView = first_person_view
 	var hint: Vector3 = view_basis * Vector3(view.elbow_hint.x * mirror, view.elbow_hint.y, view.elbow_hint.z)
+	if hint_override != Vector3.ZERO:
+		hint = view_basis * hint_override
 	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint, view.collar_share, view.collar_max_degrees)
 	if weight < 0.999:
 		for i: int in bones.size():
 			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
 		_skeleton.force_update_all_bone_transforms()
+
+
+## Puts one arm on a world target for the ranged poses (RangedView): the same solve as the first person view, with
+## the hint for the elbow given in the frame of `view_basis` (x right, y up, -z forward).
+func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, elbow_hint: Vector3) -> void:
+	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint)
+
+
+## The sword is shown only while the sword slot is in the hands (the bow and the crossbow have their own models). The
+## shield stays on the unit: on the forearm with the sword, slung on the back with a bow or a crossbow.
+func set_melee_gear_visible(on: bool) -> void:
+	if _sword != null:
+		_sword.visible = on and show_weapon
+	_set_shield_slung(not on)
+
+
+## Moves the shield between the forearm and the back (the `shield_l` socket changes bone: everything that hangs on it, the
+## arrows stuck in the shield, follows). The pose of the back is the one of ShieldStance in the frame of the unit, put on the
+## upper chest bone at rest.
+func _set_shield_slung(on: bool) -> void:
+	if _shield_node == null:
+		return
+	_shield_node.visible = show_shield
+	if on == _shield_slung:
+		return
+	_shield_slung = on
+	if not on:
+		_socket_bones[&"shield_l"] = _shield_arm_entry
+		return
+	var bone: int = _skeleton.find_bone("UpperChest")
+	if bone < 0:
+		return
+	var stance: ShieldStance = _unit.solid.stance if _unit != null else (load("res://game/data/combat/shield_stance.tres") as ShieldStance)
+	# The model of the shield shows its front (the boss) towards +Z: turned by the yaw of the stance, plus half a turn.
+	var unit_pose := Transform3D(Basis(Vector3.UP, deg_to_rad(stance.slung_yaw_degrees) + PI),
+			Vector3(stance.slung_position.x, stance.slung_position.y, -stance.slung_position.z))
+	var to_skeleton: Transform3D = _skeleton.global_transform.affine_inverse() * global_transform
+	_socket_bones[&"shield_l"] = [bone, _skeleton.get_bone_global_rest(bone).affine_inverse() * to_skeleton * unit_pose]
 
 
 ## The shield socket follows the view pose (mixed with the forearm's while the arm is handed over).
@@ -1397,6 +1462,19 @@ func _apply_flinch(combat: Unit.CombatState) -> void:
 		_push_bones(FLINCH_TWIST, Vector3.UP, deg_to_rad(_flinch.twist_degrees) * _flinch_twist_sign * weight)
 	if _flinch.arm_degrees > 0.0:
 		_push_bones(FLINCH_ARM, axis, deg_to_rad(_flinch.arm_degrees) * weight)
+	_skeleton.force_update_all_bone_transforms()
+
+
+const AIM_LEAN: Array = [["Spine", 0.4], ["Chest", 0.35], ["UpperChest", 0.25]]
+
+
+## The torso bends about the world `axis` by `angle` radians, shared over the spine (an archer aiming up leans back, aiming
+## down leans forward). Called by the ranged view before it poses the arms; not in first person (the camera is at the head
+## socket and the body is hidden) nor on a far level of detail.
+func lean_torso(axis: Vector3, angle: float) -> void:
+	if _skeleton == null or _first_person or _lod != 0 or absf(angle) < 1.0e-4:
+		return
+	_push_bones(AIM_LEAN, axis, angle)
 	_skeleton.force_update_all_bone_transforms()
 
 

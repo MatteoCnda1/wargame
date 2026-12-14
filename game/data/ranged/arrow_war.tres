@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ProjectileData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/projectile_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "War arrow (bodkin)"
+ammo_id = &"arrow"
+mass = 0.065
+drag_area = 0.0002
+reference_speed = 53.0
+damage_exponent = 2.0
+min_energy_scale = 0.15
+max_energy_scale = 1.25
+min_damage_speed = 9.0
+slash_damage = 0.0
+blunt_damage = 0.0
+pierce_damage = 34.0
+armor_piercing = 0.1
+attack_kind = 0
+stagger_ticks = 0
+shove_speed = 0.35
+shield_stamina_cost = 4.0
+length = 0.82
+embed_body = 0.16
+embed_shield = 0.07
+embed_ground = 0.18

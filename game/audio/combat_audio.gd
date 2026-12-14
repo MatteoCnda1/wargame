@@ -23,6 +23,8 @@ const NODE_NAME: StringName = &"CombatAudioHub"
 const BUDGET_SETTING: StringName = &"wargame/audio/budget"
 
 @export var budget: AudioBudget
+## What a projectile sounds like where it lands (the ground, a wall, the body of someone): shared by every unit.
+@export var ranged_sounds: RangedSoundSet = preload("res://game/data/audio/ranged_sounds.tres")
 ## Emitted for every sound actually started (tests and debug overlays listen to it).
 signal played(role: SoundRole, position: Vector3, volume_db: float, pitch: float, local: bool)
 
@@ -95,13 +97,30 @@ func _ready() -> void:
 				break
 	# Whatever is playing belongs to the scene that is leaving.
 	get_tree().scene_changed.connect(stop_all)
+	ProjectileSystem.events.impact.connect(_on_projectile_impact)
 	set_process(false)
 
 
 func _exit_tree() -> void:
+	if ProjectileSystem.events.impact.is_connected(_on_projectile_impact):
+		ProjectileSystem.events.impact.disconnect(_on_projectile_impact)
 	var tree := get_tree()
 	if tree != null and tree.root.has_meta(&"combat_audio_hub") and tree.root.get_meta(&"combat_audio_hub") == self:
 		tree.root.remove_meta(&"combat_audio_hub")
+
+
+## A projectile reached something: the ground or a wall, or the shaft in a body. (The shield and the wound have their own
+## sounds, played by the unit that receives them: UnitAudio.)
+func _on_projectile_impact(contact: ProjectileSystem.Contact, _info: HitInfo) -> void:
+	if ranged_sounds == null or contact.speed < ranged_sounds.world_hit_min_speed:
+		return
+	match contact.fate:
+		ProjectileSystem.Fate.WORLD:
+			request(ranged_sounds.hit_ground, contact.point, 0.0, 1.0, false, 0.0, null)
+		ProjectileSystem.Fate.BODY:
+			var plate := contact.unit != null and contact.unit.equipment.armor != null \
+					and contact.unit.equipment.armor.resistance(Unit.DamageType.PIERCE, contact.zone) >= 0.4
+			request(ranged_sounds.hit_metal if plate else ranged_sounds.hit_body, contact.point, 0.0, 1.0, false, 0.0, null)
 
 
 func listener_position() -> Vector3:
