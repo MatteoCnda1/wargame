@@ -400,7 +400,9 @@ func _physics_process(delta: float) -> void:
 		"volley":
 			_follow_volley()
 			if tick() < 560:
-				_trace_flying() # no dots in the close view of the block: the arrows stuck in it are what counts
+				_trace_flying()
+			elif _tracers != null:
+				_tracers.visible = false # no dots in the close view of the block: the arrows stuck in it are what counts
 		"trajectories":
 			_trace_flying()
 		"pose":
@@ -461,11 +463,11 @@ func _follow_volley() -> void:
 	if t < 150:
 		look_camera(Vector3(9.0, 3.2, 8.0), Vector3(0.0, 1.8, -8.0)) # the line of archers drawing
 	elif t < 330:
-		look_camera(Vector3(24.0, 6.0, -26.0), Vector3(0.0, 4.0, -27.0)) # from the side, wide: the arcs of the first volley
+		look_camera(Vector3(34.0, 14.0, -29.0), Vector3(0.0, 2.0, -29.0)) # from the side, wide: the arcs of the first volley
 	elif t < 420:
 		look_camera(Vector3(9.0, 3.2, 8.0), Vector3(0.0, 1.8, -8.0)) # the archers: the hand goes to the bag, nocks, draws
 	elif t < 560:
-		look_camera(Vector3(24.0, 6.0, -26.0), Vector3(0.0, 4.0, -27.0)) # the arcs of the second volley
+		look_camera(Vector3(34.0, 14.0, -29.0), Vector3(0.0, 2.0, -29.0)) # the arcs of the second volley
 	else:
 		look_camera(Vector3(7.0, 2.4, -44.0), Vector3(0.0, 1.2, -55.0)) # the block that took the volley, with the arrows in it
 
