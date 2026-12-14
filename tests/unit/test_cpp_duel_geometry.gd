@@ -3,7 +3,8 @@ extends TestSuite
 ## determinism rules require, and its first ported function, DuelGeometry, returns the very same
 ## bits as the GDScript original (DuelGeometryReference) on random and boundary inputs.
 
-const RANDOM_CASES: int = 60000
+## Directions fed to the direct atan2 check below.
+const ATAN2_CASES: int = 100000
 
 
 func test_extension_is_loaded_with_deterministic_flags() -> bool:
@@ -18,28 +19,9 @@ func test_extension_is_loaded_with_deterministic_flags() -> bool:
 
 
 func test_geometry_matches_gdscript_bit_for_bit() -> bool:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261214
-	var cases: Array[Array] = []
-	# Boundary cases first: coincident, just under / over the 1 mm threshold, axis-aligned, behind,
-	# yaws exactly on +-PI and on multiples of it, a huge yaw.
-	var self_positions: Array[Vector3] = [Vector3.ZERO, Vector3(10.5, 3.0, -7.25), Vector3(-123.456, 0.0, 987.654)]
-	var offsets: Array[Vector3] = [
-		Vector3.ZERO, Vector3(0.0009, 0.0, 0.0), Vector3(0.001, 0.0, 0.0), Vector3(0.0011, 0.0, 0.0),
-		Vector3(0.0, 0.0, 0.0011), Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0),
-		Vector3(0.0, 0.0, -1.0), Vector3(3.0, 0.0, 4.0), Vector3(-3.0, 5.0, -4.0), Vector3(1e-7, 0.0, 0.0),
-		Vector3(0.0, 0.0, -0.0), Vector3(250.0, 0.0, 250.0), Vector3(-0.0, 0.0, 1.0)]
-	var yaws: Array[float] = [0.0, -0.0, PI, -PI, 2.0 * PI, -2.0 * PI, PI / 2.0, -PI / 2.0, 3.0 * PI, 1.0e6, -1.0e6, 0.5, -2.5]
-	for self_position in self_positions:
-		for offset in offsets:
-			for self_yaw in yaws:
-				for other_yaw in yaws:
-					cases.append([self_position, self_yaw, self_position + offset, other_yaw])
-	for i in RANDOM_CASES:
-		var a := Vector3(rng.randf_range(-300.0, 300.0), rng.randf_range(0.0, 20.0), rng.randf_range(-300.0, 300.0))
-		var spread := 10.0 if i % 3 != 0 else 0.01
-		var b := a + Vector3(rng.randf_range(-spread, spread), 0.0, rng.randf_range(-spread, spread))
-		cases.append([a, rng.randf_range(-12.0, 12.0), b, rng.randf_range(-12.0, 12.0)])
+	# No tolerance: the C++ gets atan2 from the engine (EngineMath), the function GDScript runs, so the
+	# bits are the same on Linux and on Windows. Cases: DuelGeometryCases (boundary, then seeded random).
+	var cases := DuelGeometryCases.build()
 	var native := DuelGeometry.new()
 	var reference := DuelGeometryReference.new()
 	var mismatches := 0
@@ -54,6 +36,35 @@ func test_geometry_matches_gdscript_bit_for_bit() -> bool:
 				first_bad = "%s: native (%s, %s, %s) vs gdscript (%s, %s, %s)" % [c, native.get_distance(), native.get_bearing(),
 						native.get_facing_error(), reference.distance, reference.bearing, reference.facing_error]
 	check_eq(mismatches, 0, "%d cases identical to the bit (first difference: %s)" % [cases.size(), first_bad])
+	return true
+
+
+func test_bearing_is_the_engines_atan2() -> bool:
+	# With the self yaw at 0 the bearing is atan2(-x, -z) itself (wrapf leaves it alone): the native result
+	# against GDScript's atan2 checks that single call on many directions and distances. The libm of a
+	# Windows DLL (UCRT) and the engine's (MinGW-w64) differ by one ulp on about 1 call in 1000 (lot
+	# cpp-win-parity); the cases above only catch a few of them after the cancellation of the subtraction
+	# and the 1 mm threshold, this check catches them all.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var native := DuelGeometry.new()
+	var mismatches := 0
+	var first_bad := ""
+	var checked := 0
+	for i in ATAN2_CASES:
+		var scale := pow(10.0, rng.randf_range(-2.0, 3.0))
+		var off := Vector3(rng.randf_range(-1.0, 1.0) * scale, 0.0, rng.randf_range(-1.0, 1.0) * scale)
+		if absf(off.x) < 0.001 and absf(off.z) < 0.001:
+			continue
+		checked += 1
+		native.update(Vector3.ZERO, 0.0, off, 0.0)
+		var expected := wrapf(atan2(-off.x, -off.z) - 0.0, -PI, PI)
+		if not _same_bits(native.get_bearing(), expected):
+			mismatches += 1
+			if first_bad.is_empty():
+				first_bad = "offset %s: native %s vs engine %s" % [off, native.get_bearing(), expected]
+	check(checked > ATAN2_CASES * 9 / 10, "most of the %d directions are checked (%d)" % [ATAN2_CASES, checked])
+	check_eq(mismatches, 0, "%d directions: native atan2 identical to the engine's (first difference: %s)" % [checked, first_bad])
 	return true
 
 
