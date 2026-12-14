@@ -86,7 +86,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `ranged` | Arc et arbalète en formes simples, joueur et IA (fusionné le 14/12/2026 dans `3633c9f`) | 2b | — | sim, visuel, ia | L | fait |
 | `fp-guard` | Garde 1re personne « bord sous les yeux » par défaut | 2b | — | visuel | S | fait |
 | `shield-choice` | Écu ou rondache : les deux restent au choix (décidé le 13/12/2026) | 2b | — | toi | S | fait |
-| `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes | 2b | `ranged` | visuel | S | en cours |
+| `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes | 2b | `ranged` | visuel | S | relecture |
 | `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade` | visuel | M | à faire |
 | `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |

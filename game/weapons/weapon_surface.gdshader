@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "weapon_wear.gdshaderinc"
+#include "weapon_fade.gdshaderinc"
 // PBR surface of the modelled weapons (phase 2b): albedo, OpenGL normal map and an ORM map (G roughness, B metalness; the
 // occlusion comes from the vertices), plus the wear baked per vertex (weapon_wear.gdshaderinc). One shared material
 // (.tres in assets/models/weapons/materials/) per kind of material, tuned by the parameters below.
@@ -26,4 +27,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.45;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_strength;
+	// Proximity fade and the opacity of this weapon (weapon_fade.gdshaderinc): hashed alpha, opaque pass.
+	ALPHA = fade_alpha(length(VERTEX));
+	ALPHA_HASH_SCALE = 1.0;
 }

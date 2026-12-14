@@ -77,9 +77,21 @@ func _apply_preferences() -> void:
 
 func set_target(new_target: Unit) -> void:
 	_set_first_person(false)
+	# The unit the camera leaves must not stay in the aim view (head scaled away, slung shield see-through).
+	if target != null and is_instance_valid(target) and target.visual != null and target.visual.has_method("set_aim_view"):
+		target.visual.call("set_aim_view", false)
 	_listen_for_flinches(null)
 	target = new_target
+	_aim = 0.0 # the aim blend belongs to the unit that was followed: the new one starts from the plain view
 	_set_first_person(mode == Mode.FIRST_PERSON)
+
+
+## A camera that goes away (a free camera takes over, the scene ends) leaves its unit in the plain view: head and slung shield back.
+func _exit_tree() -> void:
+	if target != null and is_instance_valid(target) and target.visual != null and is_instance_valid(target.visual):
+		if target.visual.has_method("set_aim_view"):
+			target.visual.call("set_aim_view", false)
+		_set_first_person(false)
 
 
 ## Adds trauma (0..1) to the camera shake.
