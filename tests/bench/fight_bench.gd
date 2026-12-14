@@ -15,8 +15,10 @@ extends Node3D
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/bench/battle_01_fight_film.tscn <dir> 600 30
 ## One BENCH line per viewpoint: frame time (wall clock between two drawn frames, so the real frame rate
 ## with nothing capped), GPU and render CPU time, the simulation per 60 Hz tick (Unit.simulate_tick of every
-## unit plus the end-of-tick resolver) and the engine's physics-process monitor, draw calls, and how many
-## duels were still fighting.
+## unit plus the end-of-tick resolver), draw calls, and how many duels were still fighting. Each viewpoint is
+## measured over a fixed number of simulation ticks, not frames, so a fast machine (or the map alone) is
+## measured over the same stretch of the fight as a slow one. The engine's physics-process monitor is not
+## used: it reports the longest step of the previous second, not a time per tick.
 
 @export var map_scene: PackedScene
 ## Centre of the melee on the map's ground plane (x, z); the height comes from the terrain.
@@ -28,8 +30,9 @@ extends Node3D
 @export var gap: float = 1.7
 ## Viewpoints relative to the field centre on the ground: pairs of points, camera position then target.
 @export var viewpoints := PackedVector3Array()
-@export var settle_frames: int = 120
-@export var measure_frames: int = 300
+## Ticks of simulation (60 per second) to let a viewpoint settle, then to measure it.
+@export var settle_ticks: int = 120
+@export var measure_ticks: int = 300
 @export var reset_pause_ticks: int = 150
 @export var rng_seed: int = 31
 ## Film mode: no measurement, the camera circles the melee and the view fills the window.
@@ -45,7 +48,6 @@ var _terrain: Terrain3D
 var _centre := Vector3.ZERO
 var _pairs: Array[Dictionary] = [] # {units: [Unit, Unit], controllers: [DuelAIController, DuelAIController], at: [Vector3, Vector3], dead_ticks, round}
 var _ticks: int = 0
-var _physics_monitor_sum: float = 0.0
 var _film_angle: float = 0.6
 var _lods: bool = false
 var _lod_frames: int = 0
@@ -92,7 +94,8 @@ func _ready() -> void:
 			continue
 		_camera.look_at_from_position(_centre + viewpoints[k * 2], _centre + viewpoints[k * 2 + 1])
 		_apply_lods()
-		for f: int in settle_frames:
+		var settle_until := _ticks + settle_ticks
+		while _ticks < settle_until:
 			await get_tree().process_frame
 		var frame := PackedFloat32Array()
 		var gpu := PackedFloat32Array()
@@ -100,11 +103,10 @@ func _ready() -> void:
 		var draws: int = 0
 		var fighting_sum: int = 0
 		var ticks_before := _ticks
-		var monitor_before := _physics_monitor_sum
 		var sim_before := Unit.profile_usec + CombatResolver.profile_usec
 		await RenderingServer.frame_post_draw
 		var last_usec := Time.get_ticks_usec()
-		for f: int in measure_frames:
+		while _ticks - ticks_before < measure_ticks:
 			await RenderingServer.frame_post_draw
 			var now := Time.get_ticks_usec()
 			frame.append(float(now - last_usec) / 1000.0)
@@ -115,12 +117,11 @@ func _ready() -> void:
 			fighting_sum += _fighting_pairs()
 		var ticks := maxi(_ticks - ticks_before, 1)
 		var sim_ms := float(Unit.profile_usec + CombatResolver.profile_usec - sim_before) / 1000.0 / ticks
-		var monitor_ms := (_physics_monitor_sum - monitor_before) * 1000.0 / ticks
 		var fr := _stats(frame)
 		var g := _stats(gpu)
 		var c := _stats(cpu)
-		print("BENCH view %02d: frame avg %.2f ms p95 %.2f (%.0f fps) | gpu avg %.2f p95 %.2f | render cpu avg %.2f | sim %.2f ms/tick, physics monitor %.2f ms/tick (%d ticks) | draw calls %d | fighting %.1f/%d" % [
-			k, fr.x, fr.y, 1000.0 / fr.x, g.x, g.y, c.x, sim_ms, monitor_ms, ticks, draws, float(fighting_sum) / measure_frames, _pairs.size()])
+		print("BENCH view %02d: frame avg %.2f ms p95 %.2f (%.0f fps) | gpu avg %.2f p95 %.2f | render cpu avg %.2f | sim %.2f ms/tick (%d ticks, %d frames) | draw calls %d | fighting %.1f/%d" % [
+			k, fr.x, fr.y, 1000.0 / fr.x, g.x, g.y, c.x, sim_ms, ticks, frame.size(), draws, float(fighting_sum) / maxi(frame.size(), 1), _pairs.size()])
 		sums += Vector4(fr.x, g.x, sim_ms, 0.0)
 		sums.w = maxf(sums.w, fr.y)
 		count += 1
@@ -132,7 +133,6 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	_ticks += 1
-	_physics_monitor_sum += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 	for i: int in _pairs.size():
 		var pair: Dictionary = _pairs[i]
 		var units: Array = pair["units"]
@@ -146,7 +146,7 @@ func _physics_process(_delta: float) -> void:
 		for side: int in 2:
 			var at: Vector3 = pair["at"][side]
 			(units[side] as Unit).respawn(Transform3D(Basis(Vector3.UP, 0.0 if side == 0 else PI), at))
-			(pair["controllers"][side] as DuelAIController).reseed(rng_seed * 1000 + i * 2 + side + int(pair["round"]) * 17)
+			(pair["controllers"][side] as DuelAIController).reseed(rng_seed * 1000 + i * 2 + side + int(pair["round"]) * 100003)
 
 
 func _process(delta: float) -> void:
@@ -201,6 +201,7 @@ func _spawn_duels(count: int) -> void:
 func _ground(at: Vector3) -> Vector3:
 	var height: float = _terrain.data.get_height(Vector3(at.x, 0.0, at.z)) if _terrain != null else 0.0
 	if is_nan(height):
+		push_warning("fight bench: no terrain under %s (hole or outside the regions), unit placed at y = 0" % at)
 		height = 0.0
 	return Vector3(at.x, height + 0.05, at.z)
 
