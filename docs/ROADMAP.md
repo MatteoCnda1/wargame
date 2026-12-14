@@ -275,7 +275,7 @@ Ajoutée le 13/12/2026 à la demande du développeur : des IA qui mènent de vra
 
 ## Phase 7 — Modes de jeu et Faveur du public
 
-- **Faveur du public et sponsors** : barème, paliers, coffres avantageux ou piégés ([GDD §6](GDD.md#6-faveur-du-public-et-sponsors)).
+- **Faveur du public et sponsors** : barème, paliers, coffres avantageux ou piégés ([GDD §6](GDD.md#6-faveur-du-public-et-sponsors)). **En partie fait (lot `favor`, 14/12/2026)** : le calcul et les paliers, dans la simulation, pour les joueurs et les IA : `UnitFavor`, barème dans `favor_rules.tres`, 12 règles (mort et équipement, tir à la tête, riposte, série, infériorité, peu de PV, long combat ; fuite, loin des combats, ennemi à terre, coup à un allié), compteur de déshonneur, signal `favor_tier_reached`, contre-abus, sérialisation, coût mesuré, affichage de débogage ([TECH §5.7](TECH.md#57-la-faveur-du-public--barème-et-paliers-phase-7-lot-favor)). **Reste** : les coffres eux-mêmes (livraison, contenu, pièges, chances selon Faveur et déshonneur, avec le loot), l'état « à terre » et les commandants (crochets prêts), la direction des coups (`morale-hooks`), la Faveur du joueur qui suit son soldat, la vraie interface (phase 9).
 - **Arène 1v1** (carte de l'arène).
 - **Hunger Games** : carte de 2 × 2 km, zone qui se resserre, loot dispersé, sponsors.
 - **Tournoi** : tableau éliminatoire.

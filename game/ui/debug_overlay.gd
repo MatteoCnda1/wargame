@@ -7,6 +7,8 @@ extends CanvasLayer
 @export var toggle_key: Key = KEY_F12
 @export var refresh_interval: float = 0.25
 @export var show_controls_hint: bool = true
+## Size of the text (0 = the theme's default).
+@export var font_size: int = 0
 ## How many of the latest Favor gains and losses the overlay lists (the journal of the fighter keeps more).
 @export var favor_journal_lines: int = 6
 
@@ -22,6 +24,8 @@ func _ready() -> void:
 	_label.add_theme_color_override("font_color", Color.WHITE)
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override("outline_size", 4)
+	if font_size > 0:
+		_label.add_theme_font_size_override("font_size", font_size)
 	add_child(_label)
 	_label.text = _build_text()
 

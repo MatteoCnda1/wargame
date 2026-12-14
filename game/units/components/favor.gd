@@ -239,7 +239,7 @@ func _flee_forget() -> void:
 ## This unit's blow landed (or was parried): an exchange, and possibly a kill.
 func _on_hit_landed(info: HitInfo) -> void:
 	var target := info.target
-	if target == null or not _counts(info.tick) or info.projectile:
+	if target == null or target == unit or not _counts(info.tick) or info.projectile:
 		return
 	if target.is_dead and not info.lethal:
 		return # a corpse: nothing to earn, nothing to lose
@@ -276,8 +276,8 @@ func _on_blocked(info: HitInfo) -> void:
 ## An arrow or bolt loosed by this unit reached a body.
 func _on_projectile_landed(info: HitInfo) -> void:
 	var target := info.target
-	if target == null or not _counts(info.tick):
-		return
+	if target == null or target == unit or not _counts(info.tick):
+		return # (an arrow falling back on its own shooter earns and costs nothing)
 	if target.is_dead and not info.lethal:
 		return
 	_last_combat_tick = info.tick
