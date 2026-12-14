@@ -45,7 +45,7 @@ func _begin() -> Vector3:
 	_lane += 1
 	_unlisten()
 	ProjectileSystem.reset()
-	return Vector3(-1000.0 + 50.0 * _lane, 0.0, 0.0)
+	return Vector3(-1000.0 + 50.0 * float(_lane % 60), 0.0, 0.0) # always on the floor of the fixture
 
 
 func _unit(origin: Vector3, yaw: float, unit_id: int, controller: UnitController, army: int, slot: int = Unit.WeaponSlot.BOW) -> Unit:
@@ -539,7 +539,9 @@ func test_segment_against_capsule_matches_a_sampled_reference_for_every_segment_
 
 ## An arrow of the bow, 53 m/s (0.88 m per tick) at `height` and `side` of the front of a standing man, from 12 start phases
 ## (the arrow is at a different place of its stride when it reaches the man): the zone of each hit, or -1.
-func _zones_of_a_volley(height: float, side: float, start_distance: float = 4.0) -> Array:
+## `head_offset` (when given) replaces `height`: the shot goes that far above the middle of the head volume of the man as he
+## stands when it is loosed (read from his simulation state, not from a number of the test).
+func _zones_of_a_volley(height: float, side: float, start_distance: float = 4.0, head_offset: float = INF) -> Array:
 	var zones: Array = []
 	for phase: int in 12:
 		# A new man for each arrow: a hit shoves and staggers him.
@@ -549,8 +551,14 @@ func _zones_of_a_volley(height: float, side: float, start_distance: float = 4.0)
 		var current: Array = [-1]
 		target.hit_received.connect(func(info: HitInfo) -> void: current[0] = info.zone)
 		var units: Array[Unit] = [shooter, target]
+		# Let him settle on the floor first: a man still falling (or off the floor) is lower than the heights below say.
+		fx.step(units, 3)
+		check(absf(target.global_position.y) < 0.001 and absf(target.velocity.y) < 0.001, "the man stands on the floor before the shot (y %.4f)" % target.global_position.y)
 		# In front of the man (he faces -z), flying towards +z; the 3 cm make up for the fall of the arrow on the way.
 		# Heights are counted from where the man really stands (the floor of the fixture may have moved him a little).
+		if head_offset != INF:
+			var head: Vector3 = (HitVolumes.volumes_of(target)[0] as Array)[1]
+			height = head.y + head_offset # the 3 cm added below make up for the fall: the arrow reaches him at this height
 		var start := target.global_position + Vector3(side, height + 0.03, -(start_distance + 0.88 * float(phase) / 12.0))
 		ProjectileSystem.launch(shooter, _arrow(), start, Vector3(0.0, 0.0, 53.0), 0, 1.0)
 		fx.step(units, 12)
@@ -577,12 +585,12 @@ func test_a_shot_from_less_than_a_metre_reaches_the_man() -> bool:
 
 
 func test_the_head_is_hit_from_the_chin_to_the_top_of_the_skull_and_the_chest_below() -> bool:
-	var stats := UnitStats.new()
-	var head_centre: float = stats.eye_height_stand - HitVolumes.profile_or_load().head_below_eye
-	var radius: float = HitVolumes.profile_or_load().head_radius
-	for offset: float in [-radius * 0.5, -radius * 0.2, 0.0, radius * 0.5, radius * 0.9]:
-		var zones := _zones_of_a_volley(head_centre + offset - 0.03, 0.0)
+	# Absolute sizes on purpose (a head about 26 cm across): offsets taken from the profile would follow it wherever it goes.
+	for offset: float in [-0.065, -0.03, 0.0, 0.065, 0.11]:
+		var zones := _zones_of_a_volley(0.0, 0.0, 4.0, offset)
 		check_eq(zones.count(Unit.Zone.HEAD), 12, "a shot %.2f m from the middle of the head is a head shot %s" % [offset, zones])
+	var over := _zones_of_a_volley(0.0, 0.0, 4.0, 0.16)
+	check_eq(over.count(Unit.Zone.HEAD), 0, "while one 16 cm above the middle of the head is not a head shot %s" % [over])
 	var chest := _zones_of_a_volley(1.15, 0.0)
 	check_eq(chest.count(Unit.Zone.TORSO), 12, "and one at the chest is a body shot %s" % [chest])
 	return true
