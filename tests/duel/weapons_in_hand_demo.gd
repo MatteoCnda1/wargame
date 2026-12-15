@@ -1,0 +1,91 @@
+extends DemoStage
+## Weapons in hand (phase 2b): the modelled sword and shields on the mannequins, seen from outside.
+##   WIH_CASE=duel  an AI duel, rondache against ecu (the pointed shield), filmed from the side and from the corner;
+##   WIH_CASE=crowd 150 soldiers (both shields), the three levels of detail by distance, the camera flying over them;
+##   WIH_CASE=hands two soldiers standing, one with each shield, the camera close on the fists (guard and rest).
+##   WIH_CASE=back the two kinds of shield slung on the back (a bow in the hands).
+##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/weapons_in_hand_demo.tscn <frames> <dir> <name> 30 4
+
+const ROUND_STATS := "res://game/data/units/infantry_stats.tres"
+const HEATER_STATS := "res://game/data/units/infantry_scutcheon_stats.tres"
+
+var _case: String = "duel"
+var _round: Unit
+var _heater: Unit
+var _crowd: Array[Unit] = []
+
+
+## Raises the shield, holds, lowers it: shows the hand on the handle from rest to guard.
+class Poser extends UnitController:
+	func produce(unit: Unit, tick: int) -> UnitCommand:
+		var cmd := UnitCommand.new()
+		cmd.tick = tick
+		cmd.look_yaw = unit.look_yaw
+		cmd.block = (tick / 90) % 2 == 1
+		return cmd
+
+
+func _ready() -> void:
+	super()
+	_case = OS.get_environment("WIH_CASE") if OS.get_environment("WIH_CASE") != "" else "duel"
+	match _case:
+		"duel":
+			_round = _spawn_duelist(Vector3(-1.1, 0.0, 0.0), -PI * 0.5, 1, 0, ROUND_STATS, 7)
+			_heater = _spawn_duelist(Vector3(1.1, 0.0, 0.0), PI * 0.5, 2, 1, HEATER_STATS, 8)
+			(_round.controller as DuelAIController).set_target(_heater)
+			(_heater.controller as DuelAIController).set_target(_round)
+		"hands":
+			_round = spawn(Vector3(-0.8, 0.0, 0.0), 0.0, 1, 0, Poser.new(), 1.0e6, load(ROUND_STATS) as UnitStats)
+			_heater = spawn(Vector3(0.8, 0.0, 0.0), 0.0, 2, 1, Poser.new(), 1.0e6, load(HEATER_STATS) as UnitStats)
+		"crowd":
+			_build_crowd()
+
+
+func _spawn_duelist(at: Vector3, yaw: float, id: int, army: int, stats_path: String, seed_value: int) -> Unit:
+	var ai := DuelAIController.new()
+	ai.difficulty = load("res://game/data/ai/duel_ai_hard.tres") as DuelAIDifficulty
+	ai.rng_seed = seed_value
+	return spawn(at, yaw, id, army, ai, 1.0e6, load(stats_path) as UnitStats)
+
+
+func _build_crowd() -> void:
+	var difficulty := load("res://game/data/ai/duel_ai_normal.tres") as DuelAIDifficulty
+	for i: int in 75:
+		var column: int = i % 15
+		var row: int = i / 15
+		var origin := Vector3(float(column) * 3.2 - 22.0, 0.0, -float(row) * 9.0 + 6.0)
+		for side: int in 2:
+			var ai := DuelAIController.new()
+			ai.difficulty = difficulty
+			ai.rng_seed = 100 + i * 2 + side
+			var path: String = ROUND_STATS if (i + side) % 2 == 0 else HEATER_STATS
+			var unit := spawn(origin + Vector3(0.0, 0.0, 2.0 if side == 0 else -2.0), 0.0 if side == 0 else PI, 1000 + i * 2 + side, side, ai, 1.0e6, load(path) as UnitStats)
+			_crowd.append(unit)
+	for i: int in 75:
+		(_crowd[i * 2].controller as DuelAIController).set_target(_crowd[i * 2 + 1])
+		(_crowd[i * 2 + 1].controller as DuelAIController).set_target(_crowd[i * 2])
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	match _case:
+		"duel":
+			var mid: Vector3 = (_round.global_position + _heater.global_position) * 0.5 + Vector3(0.0, 1.0, 0.0)
+			var phase: int = (tick() / 240) % 2
+			if phase == 0:
+				look_camera(mid + Vector3(0.0, 0.5, 4.2), mid)
+			else:
+				look_camera(mid + Vector3(-2.6, 0.7, 2.8), mid)
+			caption("rondache (left)  against  ecu (right)")
+		"hands":
+			var close: bool = (tick() / 180) % 2 == 0
+			if close:
+				look_camera(Vector3(0.0, 1.35, -1.9), Vector3(0.0, 1.15, 0.0))
+				caption("seen from the front: the rondache (left) and the ecu (right)")
+			else:
+				look_camera(Vector3(-1.9, 1.3, 1.2), Vector3(-0.3, 1.1, 0.0))
+				caption("seen from behind the shield arm: the fist on the handle")
+		"crowd":
+			var t: float = float(tick()) / 600.0
+			look_camera(Vector3(-24.0 + 48.0 * t, 2.2 + 24.0 * t * t, 18.0 - 6.0 * t), Vector3(0.0, 0.8, -18.0))
+			caption("150 soldiers: LOD 0, 1 and 2 by distance")
