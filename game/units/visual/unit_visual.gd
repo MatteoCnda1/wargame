@@ -397,6 +397,11 @@ func _upright_shield(combat: int = Unit.CombatState.IDLE) -> void:
 	if _shield_model == null or _dead or _shield_slung:
 		return
 	var socket: Transform3D = _shield_socket.global_transform
+	if _fp_left > 0.001:
+		# First person: the view put the socket where the centre of the face is (`_first_person_shield_transform`), upright already: only the
+		# hold offset of this shield (the face is lower than the grip of the round one) goes, as the view lets go of the shield.
+		_shield_node.global_transform = Transform3D(socket.basis, socket.origin + socket.basis * (_shield_hold_offset * (1.0 - _fp_left)))
+		return
 	var normal: Vector3 = (socket.basis * Vector3(0.0, 0.0, 1.0)).normalized()
 	# In guard the shield looks where the guard of the simulation has it (ShieldStance.raised_*): the arm that lifts it turns the clip's shield
 	# by up to 30 degrees, which the simulation does not do (its solid stays straight, TECH 5.10); the drawn shield follows the solid, by the guard.
@@ -1620,6 +1625,8 @@ func _drive_first_person(combat: Unit.CombatState, delta: float) -> bool:
 		var hand_target: Vector3 = (_fp_shield * _shield_grip_local) if _shield_model != null else (_fp_shield.origin + view_basis * view.shield_hand_offset)
 		var left_hand: int = _skeleton.find_bone("LeftHand")
 		var hand_basis: Basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(left_hand).basis
+		if _shield_model != null:
+			hand_target -= hand_basis * _grip_profile_fist # the wrist goes where the middle of the fist is on the handle
 		_pose_arm("Left", hand_target, hand_basis, -1.0, view_basis, _fp_left, to_model)
 	return _fp_left > 0.001
 

@@ -87,5 +87,8 @@ func _physics_process(delta: float) -> void:
 				caption("seen from behind the shield arm: the fist on the handle")
 		"crowd":
 			var t: float = float(tick()) / 600.0
-			look_camera(Vector3(-24.0 + 48.0 * t, 2.2 + 24.0 * t * t, 18.0 - 6.0 * t), Vector3(0.0, 0.8, -18.0))
-			caption("150 soldiers: LOD 0, 1 and 2 by distance")
+			# The camera crosses the crowd low, then climbs: the weapons of the near soldiers are LOD 0, the far ones LOD 1 and 2 (visibility ranges).
+			var along: float = minf(t * 1.25, 1.0)
+			var from := Vector3(-18.0 + 36.0 * along, 1.8 + 3.0 * along + 22.0 * maxf(t - 0.8, 0.0) * 5.0, 20.0 - 48.0 * along)
+			look_camera(from, Vector3(from.x * 0.4, 1.0, from.z - 14.0))
+			caption("150 soldiers, rondaches and ecus: the weapons change level of detail with the distance")

@@ -613,3 +613,26 @@ func test_a_dead_soldier_drops_the_modelled_sword_and_the_shield_stays_on_him() 
 	victim.free()
 	attacker.free()
 	return true
+
+
+func test_in_first_person_the_rim_of_each_shield_stays_under_the_eyes_and_the_fist_is_on_its_handle() -> bool:
+	var rims: Array[float] = []
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var unit := fx.spawn(_origin(), 0.0, 4950 + _lane, ScriptedController.new().block(0, true), 0, _stats(path))
+		var visual := unit.visual as UnitVisual
+		visual.set_first_person(true)
+		fx.step([unit] as Array[Unit], 60)
+		var label := path.get_file()
+		var node := visual._shield_node
+		check(node.global_position.distance_to(visual._fp_shield.origin) < 0.002, "%s: the shield drawn is where the view put it (%.1f mm), the hold offset of the third person is not added" % [label, node.global_position.distance_to(visual._fp_shield.origin) * 1000.0])
+		var eyes: float = visual.get_socket(&"head").global_position.y
+		var rim: float = node.global_position.y + node.global_basis.y.y * visual._shield_size.y * 0.5 - eyes
+		rims.append(rim)
+		check(rim < 0.0 and rim > -0.12, "%s: the upper edge of the shield is just under the eyes (%.1f cm)" % [label, rim * 100.0])
+		var skeleton := visual.get_skeleton()
+		var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
+		var grip: Vector3 = node.global_transform * visual._shield_grip_local
+		check((hand * visual._grip_profile_fist).distance_to(grip) < 0.04, "%s: the fist is on the handle in first person (%.1f cm)" % [label, (hand * visual._grip_profile_fist).distance_to(grip) * 100.0])
+		unit.free()
+	check(absf(rims[0] - rims[1]) < 0.04, "the two shields have their upper edge at the same height in the view (%.1f and %.1f cm)" % [rims[0] * 100.0, rims[1] * 100.0])
+	return true
