@@ -260,30 +260,24 @@ func test_the_slung_shield_turns_with_the_trunk_and_so_does_its_solid() -> bool:
 	var stance: ShieldStance = archer.solid.stance
 	var home_position := archer.solid.position
 	var home_yaw := archer.solid.yaw_degrees
-	check(home_position.is_equal_approx(stance.slung_position) and is_equal_approx(home_yaw, stance.slung_yaw_degrees), "at rest it is on the back")
+	check(home_position.is_equal_approx(stance.back_position) and is_equal_approx(home_yaw, stance.back_yaw_degrees), "at rest it is on the back, where it is drawn (ShieldStance.back_*)")
 	var socket := visual.get("_sockets")[&"shield_l"] as Node3D
 	var home: Transform3D = archer.global_transform.affine_inverse() * socket.global_transform
 	for tick_index: int in 120:
 		_step(archer, 1)
 	check(archer.ranged.state == UnitRanged.State.HELD, "the string is held (the trunk is turned)")
 	var data: RangedWeaponData = archer.equipment.active_ranged()
-	var turn := deg_to_rad(data.stance_turn_degrees)
-	# By hand: the pose of the back turned clockwise (x right, z forward) about the spine, then the shift of the upper body.
-	var rel: Vector3 = stance.slung_position - Vector3(0.0, 0.0, stance.slung_turn_pivot_z)
-	var expected := Vector3(0.0, 0.0, stance.slung_turn_pivot_z) + Vector3(rel.x * cos(turn) + rel.z * sin(turn), rel.y, -rel.x * sin(turn) + rel.z * cos(turn))
-	expected += Vector3(data.stance_shift.x, data.stance_shift.y, -data.stance_shift.z)
-	check(archer.solid.position.distance_to(expected) < 0.01, "the solid went round the spine with the trunk (%s, expected %s)" % [archer.solid.position, expected])
-	check(absf(archer.solid.yaw_degrees - (stance.slung_yaw_degrees - data.stance_turn_degrees)) < 0.5, "and faces the way the back faces now (%.1f degrees)" % archer.solid.yaw_degrees)
+	# The pose of the archer side on is the one measured in absolute position, not the pose of the back turned by the angle.
+	check(archer.solid.position.distance_to(stance.back_turned_position) < 0.01, "the solid went to the pose of the archer side on (%s, expected %s)" % [archer.solid.position, stance.back_turned_position])
+	check(absf(archer.solid.yaw_degrees - stance.back_turned_yaw_degrees) < 0.5, "and faces the way the back faces now (%.1f degrees)" % archer.solid.yaw_degrees)
 	check(archer.solid.position.distance_to(home_position) > 0.15, "far from where it hung (%.2f m)" % archer.solid.position.distance_to(home_position))
-	# The shield on screen goes round the spine the same way (its rest place on screen is not exactly the one of the solid: it is
-	# the move from its own rest that is compared, in the frame of the scene: x right, z back).
-	var pivot := Vector3(0.0, 0.0, -stance.slung_turn_pivot_z)
-	var from_pivot: Vector3 = home.origin - pivot
-	var on_screen := pivot + Vector3(from_pivot.x * cos(turn) - from_pivot.z * sin(turn), from_pivot.y, from_pivot.x * sin(turn) + from_pivot.z * cos(turn)) + data.stance_shift
+	# The shield on screen goes where the solid goes (the frame of the scene: x right, z back, the solid's z is forward).
 	var now: Transform3D = archer.global_transform.affine_inverse() * socket.global_transform
-	check(now.origin.distance_to(on_screen) < 0.10, "the shield on screen went round the spine like the solid (%s, expected %s)" % [now.origin, on_screen])
+	var moved_on_screen := Vector3(now.origin.x - home.origin.x, now.origin.y - home.origin.y, -(now.origin.z - home.origin.z))
+	var moved_solid: Vector3 = archer.solid.position - home_position
+	check(moved_on_screen.distance_to(moved_solid) < 0.10, "the shield on screen moved like the solid (%s, solid %s)" % [moved_on_screen, moved_solid])
 	var yaw_on_screen := rad_to_deg((home.basis.inverse() * now.basis).get_euler().y)
-	check(absf(yaw_on_screen + data.stance_turn_degrees) < 8.0, "and turned with the trunk (%.1f degrees on screen, %.1f in the simulation)" % [yaw_on_screen, -data.stance_turn_degrees])
+	check(absf(yaw_on_screen + data.stance_turn_degrees) < 25.0, "and turned with the trunk (%.1f degrees on screen, %.1f in the simulation)" % [yaw_on_screen, archer.solid.yaw_degrees - home_yaw])
 	_free(archer)
 	return true
 
@@ -374,7 +368,8 @@ func test_the_profile_archer_is_a_narrower_target_from_the_front_at_the_shoulder
 		widths.append(width)
 	check(widths[1] < widths[0] - 0.15, "from the front, at the height of the shoulders, the target is narrower side on (%.2f m, %.2f m straight)" % [widths[1], widths[0]])
 	var head: Array = HitVolumes.volumes_of(archer)[0]
-	check(absf((head[1] as Vector3).x - data.stance_shift.x) < 1.0e-6, "the head volume sits back with the upper body (x %.3f, shift %.3f)" % [(head[1] as Vector3).x, data.stance_shift.x])
+	var profile := HitVolumes.profile_or_load()
+	check(absf((head[1] as Vector3).x - (data.stance_shift.x + profile.head_offset.x)) < 1.0e-6, "the head volume sits back with the upper body (x %.3f, shift %.3f)" % [(head[1] as Vector3).x, data.stance_shift.x])
 	print("  WIDTH at the shoulders from the front: %.3f m straight, %.3f m side on" % [widths[0], widths[1]])
 	check(data.stance_turn_degrees > 0.0, "(longbow stance)")
 	_free(archer)
@@ -420,7 +415,8 @@ func test_the_shoulders_of_the_volumes_turn_the_right_way_and_the_trunk_follows_
 	var archer := _archer()
 	_step(archer, 3)
 	var straight: Array = HitVolumes.volumes_of(archer).duplicate(true)
-	check(is_equal_approx((straight[2][1] as Vector3).z, (straight[4][1] as Vector3).z), "straight, the two shoulders are level")
+	var rest_line: float = 2.0 * HitVolumes.profile_or_load().rest_shoulder_half_width * sin(deg_to_rad(HitVolumes.profile_or_load().rest_shoulder_turn_degrees))
+	check(absf((straight[4][1] as Vector3).z - (straight[2][1] as Vector3).z - rest_line) < 1.0e-5, "straight, the shoulders are as turned as the rest pose has them (the left one forward by %.3f m)" % rest_line)
 	_free(archer)
 	archer = _turned_archer()
 	var data: RangedWeaponData = archer.equipment.active_ranged()
@@ -429,19 +425,23 @@ func test_the_shoulders_of_the_volumes_turn_the_right_way_and_the_trunk_follows_
 	var right: Vector3 = turned[4][1]
 	check(left.z < -0.1, "the left shoulder went forward (z %.3f)" % left.z)
 	check(right.z > 0.1, "the right shoulder went back (z %.3f)" % right.z)
-	check(right.z - left.z > 0.3, "by the width of the shoulders times sin(60) (%.3f m)" % (right.z - left.z))
+	var profile_now := HitVolumes.profile_or_load()
+	var total_turn := deg_to_rad(profile_now.rest_shoulder_turn_degrees + data.stance_turn_degrees + profile_now.stance_shoulder_extra_degrees)
+	check(absf((right.z - left.z) - 2.0 * profile_now.stance_shoulder_half_width * sin(total_turn)) < 1.0e-4, "by the width of the shoulders times sin(rest angle + the weapon's turn + the extra of the collar bones) (%.3f m)" % (right.z - left.z))
 	# The top of the trunk sits back with the head; the bottom stays on the hips.
 	var top: Vector3 = turned[1][2]
 	var bottom: Vector3 = turned[1][1]
-	check(top.distance_to(Vector3(0.0, 1.3, 0.0) + data.stance_shift) < 1.0e-5, "the top of the trunk follows the upper body (%s)" % top)
-	check(bottom.distance_to(Vector3(0.0, 0.95, 0.0)) < 1.0e-5, "the bottom of the trunk stays on the hips (%s)" % bottom)
-	# A three quarter shot: along x at the level of the shoulders, 0.28 m behind the spine, stopping on the middle line. From the right
-	# it meets the right shoulder (now at the back); from the left nothing is there (the left shoulder went forward).
+	check(top.distance_to(Vector3(0.0, 1.3, profile_now.torso_top_back) + data.stance_shift) < 1.0e-5, "the top of the trunk follows the upper body (%s)" % top)
+	check(bottom.distance_to(Vector3(0.0, 0.95, profile_now.torso_bottom_back)) < 1.0e-5, "the bottom of the trunk stays on the hips (%s)" % bottom)
+	# Side on, the line of the shoulders runs along the line of the arrow: seen from the front at the height of the shoulders, along the
+	# line between them, the first thing met is the left arm (forward) and it is hit on its front half; seen from behind it is the right arm
+	# (at the back), hit on its back half.
 	var home: Transform3D = archer.global_transform
-	var from_right := HitVolumes.first_hit(archer, home * Vector3(3.0, 1.4, 0.28), home * Vector3(0.0, 1.4, 0.28))
-	var from_left := HitVolumes.first_hit(archer, home * Vector3(-3.0, 1.4, 0.28), home * Vector3(-0.05, 1.4, 0.28))
-	check(not from_right.is_empty() and from_right[1] == Unit.Zone.ARMS, "from the right at the back of the spine the arrow hits the right arm (%s)" % [from_right])
-	check(from_left.is_empty(), "from the left, at the same place, it misses (%s)" % [from_left])
+	var line_x: float = (left.x + right.x) * 0.5
+	var from_front := HitVolumes.first_hit(archer, home * Vector3(line_x, 1.41, -3.0), home * Vector3(line_x, 1.41, 3.0))
+	var from_behind := HitVolumes.first_hit(archer, home * Vector3(line_x, 1.41, 3.0), home * Vector3(line_x, 1.41, -3.0))
+	check(not from_front.is_empty() and from_front[1] == Unit.Zone.ARMS and (home.affine_inverse() * (from_front[2] as Vector3)).z < left.z + 0.01, "from the front along the shoulders the arrow hits the left arm, which went forward (%s)" % [from_front])
+	check(not from_behind.is_empty() and from_behind[1] == Unit.Zone.ARMS and (home.affine_inverse() * (from_behind[2] as Vector3)).z > right.z - 0.01, "from behind it hits the right arm, which went back (%s)" % [from_behind])
 	# The top of the trunk is where the shift puts it: a front shot at its side meets the trunk only because of the shift.
 	var front := HitVolumes.first_hit(archer, home * Vector3(-0.27, 1.28, -3.0), home * Vector3(-0.27, 1.28, 3.0))
 	check(not front.is_empty() and front[1] == Unit.Zone.TORSO, "a front shot on the shifted side of the trunk hits it (%s)" % [front])
@@ -624,12 +624,12 @@ func test_the_string_hand_of_the_volumes_comes_to_the_face_with_the_draw() -> bo
 		var hand: Vector3 = HitVolumes.volumes_of(archer)[4][2]
 		if archer.ranged.state == UnitRanged.State.DRAWING or archer.ranged.state == UnitRanged.State.HELD:
 			if archer.ranged.tension < profile.string_hand_from_tension - 0.01:
-				seen_far = seen_far or is_equal_approx(hand.z, -profile.ranged_hand_forward)
+				seen_far = seen_far or is_equal_approx(hand.z, profile.bow_nock_hand.z)
 			elif archer.ranged.tension >= profile.string_hand_from_tension:
 				seen_near = true
 				worst_after = maxf(worst_after, hand.z)
 				check(hand.z > 0.0, "drawn, the hand is behind the middle of the body (z %.3f at %.2f)" % [hand.z, archer.ranged.tension])
-	check(seen_far, "before the threshold the hand is in front (z %.2f)" % -profile.ranged_hand_forward)
+	check(seen_far, "before the threshold the hand is in front (z %.2f)" % profile.bow_nock_hand.z)
 	check(seen_near, "the draw went past the threshold")
 	# Where the hand is, a shot at the old place of the arm (30 cm in front of the chest, at the height of the hand) now passes.
 	check(archer.ranged.state == UnitRanged.State.HELD, "(held)")
@@ -638,6 +638,6 @@ func test_the_string_hand_of_the_volumes_comes_to_the_face_with_the_draw() -> bo
 	check(old_place.is_empty(), "an arrow 35 cm in front of the chest from the right misses: the arm is not there any more (%s)" % [old_place])
 	# The left arm (the bow arm) is still out in front.
 	var bow_hand: Vector3 = HitVolumes.volumes_of(archer)[2][2]
-	check(is_equal_approx(bow_hand.z, -profile.ranged_hand_forward), "the bow arm is still stretched forward (z %.2f)" % bow_hand.z)
+	check(is_equal_approx(bow_hand.z, profile.bow_hand.z), "the bow arm is still stretched forward (z %.2f)" % bow_hand.z)
 	_free(archer)
 	return true

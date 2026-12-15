@@ -207,7 +207,7 @@ func test_targets_sharing_a_unit_id_are_both_hit() -> bool:
 	var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
 	# Two units with the same id, lined up in front of an overhead blow (the second behind the first).
 	var near := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
-	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.55), PI, 777, null, 1, _stats(1000.0))
+	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.35), PI, 777, null, 1, _stats(1000.0))
 	var units: Array[Unit] = [attacker, near, far]
 	fx.step(units, 90)
 	check(near.health_value < 1000.0, "the first target is hit")

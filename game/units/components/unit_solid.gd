@@ -40,9 +40,9 @@ func setup(owner_unit: Unit) -> void:
 func reset() -> void:
 	_refresh()
 	if slung:
-		position = stance.slung_position
-		yaw_degrees = stance.slung_yaw_degrees
-		pitch_degrees = stance.slung_pitch_degrees
+		position = stance.back_position
+		yaw_degrees = stance.back_yaw_degrees
+		pitch_degrees = stance.back_pitch_degrees
 	else:
 		position = stance.carry_position
 		yaw_degrees = stance.carry_yaw_degrees
@@ -69,13 +69,16 @@ func update() -> void:
 		return
 	var state := unit.combat.state
 	var crouching := unit.locomotion.is_crouching
-	if state == _aimed_state and crouching == _aimed_crouching and unit.ranged.stance_turn == _aimed_turn and state != Unit.CombatState.BLOCK_IMPACT \
+	var striking := state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE or state == Unit.CombatState.RECOVERY
+	if not striking and state == _aimed_state and crouching == _aimed_crouching and unit.ranged.stance_turn == _aimed_turn and state != Unit.CombatState.BLOCK_IMPACT \
 			and position == _aim_position and yaw_degrees == _aim_yaw and pitch_degrees == _aim_pitch:
 		return # already there, and nothing that decides the pose has changed: most units, most ticks
 	_aimed_state = state
 	_aimed_crouching = crouching
 	_aimed_turn = unit.ranged.stance_turn
 	_aim()
+	if striking:
+		_baked_aim(state) # in a blow the shield heads for where the animation draws it (baked tick by tick), at the same limited speed
 	position = position.move_toward(_aim_position, stance.move_per_tick)
 	yaw_degrees = move_toward(yaw_degrees, _aim_yaw, stance.turn_per_tick_degrees)
 	pitch_degrees = move_toward(pitch_degrees, _aim_pitch, stance.turn_per_tick_degrees)
@@ -88,19 +91,12 @@ func _aim() -> void:
 	var yaw: float = stance.carry_yaw_degrees
 	var pitch: float = stance.carry_pitch_degrees
 	if slung:
-		_aim_position = stance.slung_position
-		_aim_yaw = stance.slung_yaw_degrees
-		_aim_pitch = stance.slung_pitch_degrees
-		var turn := unit.ranged.stance_angle()
-		if turn != 0.0:
-			# The trunk turns about the spine, the left shoulder forward: the shield on the back goes round with it, clockwise seen
-			# from above (x right, z forward here), and the upper body sits back by `stance_offset` (z back in the scene).
-			var pivot := Vector3(0.0, 0.0, stance.slung_turn_pivot_z)
-			var rel := _aim_position - pivot
-			_aim_position = pivot + Vector3(rel.x * cos(turn) + rel.z * sin(turn), rel.y, -rel.x * sin(turn) + rel.z * cos(turn))
-			_aim_yaw -= rad_to_deg(turn)
-			var shift := unit.ranged.stance_offset()
-			_aim_position += Vector3(shift.x, shift.y, -shift.z)
+		# The pose on the back as drawn, going to the one of the archer side on with the eased stance (UnitRanged): both measured in
+		# absolute position (ShieldStance.back_*), so the solid is where the shield is drawn, not "the visual's pose, turned".
+		var turned: float = unit.ranged.stance_fraction()
+		_aim_position = stance.back_position.lerp(stance.back_turned_position, turned)
+		_aim_yaw = lerpf(stance.back_yaw_degrees, stance.back_turned_yaw_degrees, turned)
+		_aim_pitch = lerpf(stance.back_pitch_degrees, stance.back_turned_pitch_degrees, turned)
 		return
 	match unit.combat.state:
 		Unit.CombatState.BLOCKING:
@@ -121,9 +117,29 @@ func _aim() -> void:
 	var guarding: bool = unit.combat.state == Unit.CombatState.BLOCKING or unit.combat.state == Unit.CombatState.BLOCK_IMPACT
 	if unit.locomotion.is_crouching and not guarding:
 		where.y -= stance.crouch_drop
+		if unit.combat.state == Unit.CombatState.IDLE or unit.combat.state == Unit.CombatState.DODGING or unit.combat.state == Unit.CombatState.STAGGERED:
+			where += stance.crouch_carry_shift
+			yaw = stance.crouch_carry_yaw_degrees
+			pitch = stance.crouch_carry_pitch_degrees
 	_aim_position = where
 	_aim_yaw = yaw
 	_aim_pitch = pitch
+
+
+## Aims the shield at where the baked blow has it at this tick (the shield gets there at `move_per_tick`, the contacts rely on it). False when the blow has no baked pose
+## (the strike pose of the stance is used then).
+func _baked_aim(state: int) -> bool:
+	if slung or unit.locomotion.is_crouching:
+		return false
+	var blow := BakedBlow.of_unit(unit)
+	if blow == null:
+		return false
+	var tick := unit.combat.state_ticks
+	var angles := blow.landmark(state, tick, BakedBlow.Pose.SHIELD_ANGLES)
+	_aim_position = blow.landmark(state, tick, BakedBlow.Pose.SHIELD_POSITION)
+	_aim_yaw = angles.x
+	_aim_pitch = angles.y
+	return true
 
 
 ## The horizontal footprint of the shield in the frame of the unit: the centre (a to the right, f forward), the

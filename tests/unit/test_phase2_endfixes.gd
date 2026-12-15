@@ -492,15 +492,15 @@ func test_a_unit_without_a_visual_ticks_dies_and_respawns() -> bool:
 	var attacker := made[0]
 	var victim := made[1]
 	check(attacker.visual == null, "(the unit has no visual)")
-	check_eq(attacker.setup_errors.size(), 1, "the missing Visual is the one setup error")
+	check_eq(attacker.setup_errors.size(), 0, "a unit with no Visual is valid: the simulation never reads one (TECH 5.10)")
 	attacker.set_controller(ScriptedController.new().attack(2).attack(28).move(60, Vector2(0.0, 1.0)).attack(90))
 	fx.step(made, 150) # swings, walks, with nothing to draw and no blade to trace
 	check(attacker.sim_tick == 150 and attacker.combo_index >= 0, "150 ticks ran without a visual")
 	check_eq(attacker.get_socket(&"head"), null, "no socket")
 	check(attacker.weapon_trace_points().is_empty(), "no blade to trace")
 	check_eq(attacker.seen().round_index, CombatResolver.tick - 1, "other units can still read it (snapshot)")
-	var info := victim.combat.receive_hit(attacker, TORSO, victim.global_position + Vector3.UP, Vector3.BACK, HEAVY, 0, attacker.equipment.weapon)
-	check(info != null and info.lethal, "a blow received kills it")
+	# Nothing to draw and no skeleton, and the blade still hits: the baked blow sweeps the hit volumes (the 10 health point victim dies of it).
+	check(victim.is_dead, "a blow of a unit with no visual kills a unit with no visual")
 	fx.step(made, 120) # the corpse falls and settles
 	check(victim.is_dead and victim.is_settled, "dead and settled without a visual")
 	victim.respawn(Transform3D(Basis(Vector3.UP, 0.3), origin + Vector3(2.0, 0.0, 0.0)))
@@ -606,19 +606,19 @@ func test_ground_that_grazes_the_impact_point_is_not_a_wall() -> bool:
 	check(not landed.is_empty(), "(the first blow lands)")
 	var point: Vector3 = landed[0].point
 	var space := fighter.get_world_3d().direct_space_state
-	check(not fighter.combat._scenery_between(space, point), "(nothing in the way)")
+	check(not MeleeSweep._scenery_between(fighter, point), "(nothing in the way)")
 	# A target on a slope: the ground rises to its legs and its surface passes 1.5 cm over the impact point.
 	var ramp := _slab(point, deg_to_rad(15.0), Vector3(2.0, 0.04, 2.0), 1)
 	ramp.position = point + ramp.basis.y * (0.015 - 0.02)
 	await tree.physics_frame
 	await tree.physics_frame
 	space = fighter.get_world_3d().direct_space_state
-	check(not fighter.combat._scenery_between(space, point), "ground 1.5 cm above the impact point does not stop a blow to the legs")
+	check(not MeleeSweep._scenery_between(fighter, point), "ground 1.5 cm above the impact point does not stop a blow to the legs")
 	ramp.position = point + ramp.basis.y * (0.12 - 0.02)
 	await tree.physics_frame
 	await tree.physics_frame
 	space = fighter.get_world_3d().direct_space_state
-	check(fighter.combat._scenery_between(space, point), "but ground 12 cm above it does")
+	check(MeleeSweep._scenery_between(fighter, point), "but ground 12 cm above it does")
 	ramp.free()
 	fighter.free()
 	target.free()

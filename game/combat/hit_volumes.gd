@@ -22,7 +22,8 @@ static func profile_or_load() -> HitVolumeProfile:
 	return profile
 
 
-## The volumes of `unit`, in its own frame. Reused array: copy what must be kept.
+## The volumes of `unit`, in its own frame. Reused array: copy what must be kept. Each is [zone, a, b, radius].
+## The order is fixed: head, trunk, then for the left side (x < 0) the arm and the leg, then the same for the right side.
 static func volumes_of(unit: Unit) -> Array:
 	ensure()
 	var p := profile
@@ -34,32 +35,86 @@ static func volumes_of(unit: Unit) -> Array:
 	# An archer standing side on: the trunk is turned about the spine (left shoulder forward) and the upper body sits back, away from
 	# the string (UnitRanged, never the pose on screen): the shoulders, the head and the top of the trunk follow.
 	var turn: float = unit.ranged.stance_angle()
+	var stance: float = unit.ranged.stance_fraction()
 	var shift: Vector3 = unit.ranged.stance_offset()
-	var head := Vector3(0.0, eye - p.head_below_eye, 0.0) + shift
-	_out.append([Unit.Zone.HEAD, head, head, p.head_radius])
-	_out.append([Unit.Zone.TORSO, Vector3(0.0, p.torso_bottom * scale, 0.0), Vector3(0.0, p.torso_top * scale, 0.0) + shift, p.torso_radius])
-	var shoulder_y: float = p.shoulder_height * scale
 	var state := unit.combat.state
+	# The guard is reached as the shield goes up (the animation raises it with `state_progress`), and held by the impact.
+	var guard: float = 0.0
+	if state == Unit.CombatState.BLOCK_IMPACT:
+		guard = 1.0
+	elif state == Unit.CombatState.BLOCKING:
+		guard = clampf(unit.combat.state_progress, 0.0, 1.0)
 	var ranged_active: bool = unit.equipment.is_ranged_active()
-	var string_drawn: bool = ranged_active and not unit.equipment.active_ranged().is_crossbow() and unit.ranged.tension >= p.string_hand_from_tension
-	for side: float in [-1.0, 1.0]:
-		var shoulder := Vector3(side * p.shoulder_half_width, shoulder_y, 0.0)
-		if turn != 0.0:
-			# About the vertical through the spine, the left (-x) shoulder going forward (-z): x' = x cos - z sin, z' = x sin + z cos.
-			var from_spine := Vector3(shoulder.x, 0.0, -p.stance_pivot_back)
-			shoulder = Vector3(from_spine.x * cos(turn) - from_spine.z * sin(turn), shoulder_y, p.stance_pivot_back + from_spine.x * sin(turn) + from_spine.z * cos(turn)) + shift
-		var hand := Vector3(side * (p.shoulder_half_width + p.hand_hang_out), shoulder_y - p.hand_hang_drop * scale, 0.0)
+	if not crouching and not ranged_active:
+		# During a blow the body is where the animation draws it, baked tick by tick (BakedBlow): the arm that swings, the shoulders that turn.
+		var blow := BakedBlow.of_unit(unit)
+		if blow != null:
+			return _from_blow(p, blow, state, unit.combat.state_ticks)
+	if crouching and guard == 0.0 and not ranged_active:
+		return _crouched(p)
+	var head := Vector3(p.head_offset.x, eye + p.head_offset.y, p.head_offset.z) + shift
+	_out.append([Unit.Zone.HEAD, head, head, p.head_radius])
+	_out.append([Unit.Zone.TORSO, Vector3(0.0, p.torso_bottom * scale, p.torso_bottom_back), Vector3(0.0, p.torso_top * scale, p.torso_top_back) + shift, p.torso_radius])
+	var shoulder_y: float = p.shoulder_height * scale
+	# The line between the shoulders: its angle (the left shoulder forward), half its length and its middle, from the rest pose to the
+	# guard, then to the stance of the archer (the weapon's turn on top, and the extra turn of the collar bones).
+	var angle: float = deg_to_rad(lerpf(p.rest_shoulder_turn_degrees, p.guard_shoulder_turn_degrees, guard)) + turn + deg_to_rad(p.stance_shoulder_extra_degrees) * stance
+	var half: float = lerpf(lerpf(p.rest_shoulder_half_width, p.guard_shoulder_half_width, guard), p.stance_shoulder_half_width, stance)
+	var middle: Vector2 = p.rest_shoulder_centre.lerp(p.guard_shoulder_centre, guard).lerp(p.stance_shoulder_centre, stance)
+	var crossbow: bool = ranged_active and unit.equipment.active_ranged().is_crossbow()
+	if crossbow:
+		angle = deg_to_rad(p.crossbow_shoulder_turn_degrees)
+		half = p.crossbow_shoulder_half_width
+		middle = p.crossbow_shoulder_centre
+		shoulder_y = p.crossbow_shoulder_height * scale
+	var along := Vector3(cos(angle) * half, 0.0, sin(angle) * half)
+	var shoulders: Array[Vector3] = [Vector3(middle.x, shoulder_y, middle.y) - along + shift, Vector3(middle.x, shoulder_y, middle.y) + along + shift]
+	var string_drawn: bool = ranged_active and not crossbow and unit.ranged.tension >= p.string_hand_from_tension
+	for index: int in 2:
+		var side: float = -1.0 if index == 0 else 1.0
+		var hand: Vector3 = (p.rest_hand_left if index == 0 else p.rest_hand_right).lerp(p.guard_hand_left if index == 0 else p.guard_hand_right, guard)
+		hand.y *= scale
 		if ranged_active:
-			hand = Vector3(side * p.ranged_hand_side, p.ranged_hand_height * scale, -p.ranged_hand_forward)
-			if side > 0.0 and string_drawn:
+			if crossbow:
+				hand = p.crossbow_hand_left if index == 0 else p.crossbow_hand_right
+				hand.y *= scale
+			elif side < 0.0:
+				hand = p.bow_hand
+				hand.y = eye + (p.bow_hand.y - stats.eye_height_stand) if crouching else p.bow_hand.y
+			elif string_drawn:
 				# The string hand of the bow, drawn: at the anchor by the face (with the head), the arm folded behind the arrow.
 				hand = Vector3(p.string_hand_side, (eye - p.string_hand_below_eye * scale), p.string_hand_back) + shift
-		elif side < 0.0 and (state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT):
-			hand = Vector3(side * p.guard_hand_side, p.guard_hand_height * scale, -p.guard_hand_forward)
-		elif side > 0.0 and (state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE):
-			hand = Vector3(side * p.swing_hand_side, p.swing_hand_height * scale, -p.swing_hand_forward)
-		_out.append([Unit.Zone.ARMS, shoulder, hand, p.arm_radius])
-		_out.append([Unit.Zone.LEGS, Vector3(side * p.leg_half_gap, p.hip_height * scale, 0.0), Vector3(side * p.leg_half_gap, p.foot_height, 0.0), p.leg_radius])
+			else:
+				hand = p.bow_nock_hand
+				hand.y = eye + (p.bow_nock_hand.y - stats.eye_height_stand) if crouching else p.bow_nock_hand.y
+		_out.append([Unit.Zone.ARMS, shoulders[index], hand, p.arm_radius])
+		var hip: Vector3 = p.hip_left if index == 0 else p.hip_right
+		var foot: Vector3 = p.foot_left if index == 0 else p.foot_right
+		hip.y *= scale
+		_out.append([Unit.Zone.LEGS, hip, foot, p.leg_radius])
+	return _out
+
+
+## The volumes of a body in a blow, from the landmarks baked at that tick of that phase.
+static func _from_blow(p: HitVolumeProfile, blow: BakedBlow, state: int, tick: int) -> Array:
+	var head := blow.landmark(state, tick, BakedBlow.Pose.HEAD)
+	_out.append([Unit.Zone.HEAD, head, head, p.head_radius])
+	_out.append([Unit.Zone.TORSO, blow.landmark(state, tick, BakedBlow.Pose.TRUNK_BOTTOM), blow.landmark(state, tick, BakedBlow.Pose.TRUNK_TOP), p.torso_radius])
+	_out.append([Unit.Zone.ARMS, blow.landmark(state, tick, BakedBlow.Pose.SHOULDER_L), blow.landmark(state, tick, BakedBlow.Pose.HAND_L), p.arm_radius])
+	_out.append([Unit.Zone.LEGS, blow.landmark(state, tick, BakedBlow.Pose.HIP_L), blow.landmark(state, tick, BakedBlow.Pose.FOOT_L), p.leg_radius])
+	_out.append([Unit.Zone.ARMS, blow.landmark(state, tick, BakedBlow.Pose.SHOULDER_R), blow.landmark(state, tick, BakedBlow.Pose.HAND_R), p.arm_radius])
+	_out.append([Unit.Zone.LEGS, blow.landmark(state, tick, BakedBlow.Pose.HIP_R), blow.landmark(state, tick, BakedBlow.Pose.FOOT_R), p.leg_radius])
+	return _out
+
+
+## The crouched pose, as measured (HitVolumeProfile.crouch_*).
+static func _crouched(p: HitVolumeProfile) -> Array:
+	_out.append([Unit.Zone.HEAD, p.crouch_head, p.crouch_head, p.head_radius])
+	_out.append([Unit.Zone.TORSO, p.crouch_trunk_bottom, p.crouch_trunk_top, p.torso_radius])
+	_out.append([Unit.Zone.ARMS, p.crouch_shoulder_left, p.crouch_hand_left, p.arm_radius])
+	_out.append([Unit.Zone.LEGS, p.crouch_hip_left, p.crouch_foot_left, p.leg_radius])
+	_out.append([Unit.Zone.ARMS, p.crouch_shoulder_right, p.crouch_hand_right, p.arm_radius])
+	_out.append([Unit.Zone.LEGS, p.crouch_hip_right, p.crouch_foot_right, p.leg_radius])
 	return _out
 
 

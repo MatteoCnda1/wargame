@@ -603,26 +603,31 @@ func test_the_sides_of_the_hands_come_from_the_profile() -> bool:
 	var unit := _unit(origin, 0.0, 880, ScriptedController.new(), 0, Unit.WeaponSlot.BOW)
 	var saved := HitVolumes.profile_or_load()
 	var changed := saved.duplicate() as HitVolumeProfile
-	changed.ranged_hand_side = 0.31
-	changed.guard_hand_side = 0.27
-	changed.swing_hand_side = 0.23
+	changed.bow_hand = Vector3(0.31, 1.45, -0.54)
+	changed.bow_nock_hand = Vector3(0.29, 1.47, -0.32)
+	changed.guard_hand_left = Vector3(0.27, 1.22, -0.33)
 	HitVolumes.profile = changed
 	var bow_hands: Array[float] = []
 	for volume: Array in HitVolumes.volumes_of(unit):
 		if volume[0] == Unit.Zone.ARMS:
-			bow_hands.append(absf((volume[2] as Vector3).x))
-	check(bow_hands.size() == 2 and is_equal_approx(bow_hands[0], 0.31) and is_equal_approx(bow_hands[1], 0.31), "with the bow in hand both hands are ranged_hand_side from the axis (%s)" % [bow_hands])
+			bow_hands.append((volume[2] as Vector3).x)
+	check(bow_hands.size() == 2 and is_equal_approx(bow_hands[0], 0.31) and is_equal_approx(bow_hands[1], 0.29), "with the bow in hand the hands are bow_hand and bow_nock_hand from the axis (%s)" % [bow_hands])
 	unit.equipment.slot = Unit.WeaponSlot.SWORD
 	var seen: Dictionary = {}
 	for state: int in [Unit.CombatState.BLOCKING, Unit.CombatState.WINDUP]:
 		unit.combat.state = state
-		for volume: Array in HitVolumes.volumes_of(unit):
-			if volume[0] == Unit.Zone.ARMS:
-				seen["%d%s" % [state, "L" if (volume[2] as Vector3).x < 0.0 else "R"]] = absf((volume[2] as Vector3).x)
+		unit.combat.state_ticks = 0
+		unit.combat.attack_kind = Unit.AttackKind.LIGHT
+		unit.combat.combo_index = 0
+		unit.combat.state_progress = 1.0
+		var volumes: Array = HitVolumes.volumes_of(unit)
+		seen["%dL" % state] = absf(((volumes[2] as Array)[2] as Vector3).x)
+		seen["%dR" % state] = absf(((volumes[4] as Array)[2] as Vector3).x)
 	unit.combat.state = Unit.CombatState.IDLE
 	HitVolumes.profile = saved
-	check(is_equal_approx(float(seen.get("%dL" % Unit.CombatState.BLOCKING, -1.0)), 0.27), "the guard hand is guard_hand_side from the axis (%s)" % seen)
-	check(is_equal_approx(float(seen.get("%dR" % Unit.CombatState.WINDUP, -1.0)), 0.23), "the swinging hand is swing_hand_side from the axis (%s)" % seen)
+	check(is_equal_approx(float(seen.get("%dL" % Unit.CombatState.BLOCKING, -1.0)), 0.27), "the guard hand is guard_hand_left from the axis (%s)" % seen)
+	var baked_hand := absf(unit.equipment.weapon.baked_blows.blow(Unit.AttackKind.LIGHT, 0).windup_landmark(0, BakedBlow.Pose.HAND_R).x)
+	check(is_equal_approx(float(seen.get("%dR" % Unit.CombatState.WINDUP, -1.0)), baked_hand), "the swinging hand is the baked hand of the blow (%s, baked %.3f)" % [seen, baked_hand])
 	_free([unit] as Array[Unit])
 	return true
 
@@ -636,7 +641,9 @@ func test_a_crouching_man_is_lower_for_arrows() -> bool:
 	check_eq(HitVolumes.first_hit(man, high_from, high_to).size(), 3, "standing, the arrow at the height of the head hits")
 	man.locomotion.is_crouching = true
 	check(HitVolumes.first_hit(man, high_from, high_to).is_empty(), "crouching, the same arrow passes over (the eyes are at %.2f m)" % stats.eye_height_crouch)
-	var low_from := origin + Vector3(0.0, stats.eye_height_crouch - 0.04, -1.0)
+	# The crouched head is where the crouched pose has it (measured): lower than the standing one, and forward of the feet.
+	var crouched_head: Vector3 = HitVolumes.profile_or_load().crouch_head
+	var low_from := origin + Vector3(crouched_head.x, crouched_head.y, -1.0)
 	var found := HitVolumes.first_hit(man, low_from, low_from + Vector3(0.0, 0.0, 2.0))
 	check(not found.is_empty() and found[1] == Unit.Zone.HEAD, "and an arrow at the height of the crouching head hits the head")
 	man.locomotion.is_crouching = false

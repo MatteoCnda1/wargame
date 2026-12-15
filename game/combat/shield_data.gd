@@ -17,6 +17,10 @@ enum ShieldMaterial { WOOD, METAL }
 @export var stamina_cost_per_impact: float = 14.0
 ## Total angle (degrees) in front of the unit in which attackers can be blocked.
 @export_range(0.0, 360.0) var block_arc_degrees: float = 140.0
+## A shield that is not raised (carried at the side, slung on the back) is still solid: with this on, a blade that meets it stops there
+## like an arrow does (damage_reduction, no guard reaction, no stamina). Off: only a shield in guard (BLOCKING, BLOCK_IMPACT) stops
+## a blade, as before the baked blades; a carried shield is then a body part that does not matter to a sword (balance decision, TECH 5.10).
+@export var stops_blade_when_carried: bool = false
 ## The shield only protects once it has been raised this long.
 @export var raise_ticks: int = 6
 ## Duration of the BLOCK_IMPACT reaction.

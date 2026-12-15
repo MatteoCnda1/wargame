@@ -13,15 +13,8 @@ extends Resource
 @export var block_break_stagger_ticks: int = 60
 
 
-@export_group("Weapon trace")
-## A tick is split into this many sub-steps: the blade is tested at each of them, so a fast swing
-## cannot jump over a small hitbox (a head is 34 cm wide, the blade turns up to 42 degrees a tick).
-@export_range(1, 16) var trace_substeps: int = 4
-## Points tested along the blade (guard to tip, both included).
-@export_range(2, 16) var trace_points_per_blade: int = 5
-## A single ray can report several units lined up behind each other: at most this many.
-@export_range(1, 16) var trace_max_targets_per_ray: int = 4
-## A blow that reached a hitbox still does not land when scenery stands between the attacker and the
+@export_group("Scenery")
+## A blow that reached a volume still does not land when scenery stands between the attacker and the
 ## impact point: a ray goes from `scenery_ray_height` above the attacker's feet (about its shoulders) to
 ## the impact point, against these physics layers (1 world, 2 vegetation).
 @export_flags_3d_physics var scenery_mask: int = 3

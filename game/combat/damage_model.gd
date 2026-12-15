@@ -11,7 +11,7 @@ const TYPE_COUNT: int = 3
 
 
 static func compute(weapon: WeaponData, rules: DamageRules, armor: ArmorData, shield: ShieldData,
-		attack_kind: int, combo_index: int, zone: int, blocked: bool) -> DamageResult:
+		attack_kind: int, combo_index: int, zone: int, blocked: bool, thrust: bool = false, flat: bool = false) -> DamageResult:
 	var result := DamageResult.new()
 	var attack_mult := _safe(weapon.attack_multiplier(attack_kind, combo_index))
 	var zone_mult := _safe(rules.zone_multiplier(zone))
@@ -22,6 +22,9 @@ static func compute(weapon: WeaponData, rules: DamageRules, armor: ArmorData, sh
 	var strongest := -1.0
 	for damage_type: int in TYPE_COUNT:
 		var base := _safe(weapon.damage_for_type(damage_type))
+		if thrust and weapon.thrust_pierce_damage > 0.0:
+			# A thrust does what the point does, not what the edge does (WeaponData.thrust_pierce_damage).
+			base = _safe(weapon.thrust_pierce_damage) if damage_type == 2 else 0.0
 		if base <= 0.0:
 			continue
 		var resistance := 0.0
@@ -31,6 +34,8 @@ static func compute(weapon: WeaponData, rules: DamageRules, armor: ArmorData, sh
 		if base > strongest:
 			strongest = base
 			result.damage_type = damage_type
+	if flat and not thrust:
+		total *= clampf(_safe(weapon.flat_damage_mult), 0.0, 1.0)
 	if blocked and shield != null:
 		result.blocked = true
 		total *= 1.0 - clampf(_safe(shield.damage_reduction), 0.0, 1.0)

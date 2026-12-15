@@ -263,6 +263,13 @@ func stance_angle() -> float:
 	return deg_to_rad(_stance_data.stance_turn_degrees) * smoothstep(0.0, 1.0, stance_turn)
 
 
+## How far the stance is reached (0..1, eased like the angle): 0 facing the target, 1 side on.
+func stance_fraction() -> float:
+	if _stance_data == null or stance_turn <= 0.0:
+		return 0.0
+	return smoothstep(0.0, 1.0, stance_turn)
+
+
 ## How far the upper body has moved with the turn, in the frame of the unit (x right, y up, z back, as in the scene): the archer
 ## sits back, away from the string.
 func stance_offset() -> Vector3:

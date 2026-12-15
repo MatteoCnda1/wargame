@@ -48,6 +48,25 @@ const KIND_HEAVY: int = 1  ## Same value as Unit.AttackKind.HEAVY (checked by a 
 ## Distance from the guard to the tip (TraceTip). Reach is balance data: the visual follows it.
 @export var blade_length: float = 0.9
 
+@export_group("Blade (baked blows, docs/TECH.md 5.10)")
+## The blows of this weapon baked from the animation (tools/bake_blades.gd): where the weapon is at every sub-step of every tick of
+## the active phase. The reach is NOT in it: the simulation puts the guard at `grip_length` and the tip at `grip_length + blade_length`
+## along the baked axis, so the numbers above and below decide how far a blow goes.
+@export var baked_blows: BladeBake
+## Width of the blade between its two edges, and the thickness the blade has for a contact (metres, a margin round the blade line).
+@export var blade_width: float = 0.05
+@export var blade_contact_radius: float = 0.02
+## A blow is a thrust when the blade moves along its own axis at least this much (the share of its speed) and touches with the last
+## `thrust_tip_fraction` of the blade: the point, not the edge.
+@export_range(0.0, 1.0) var thrust_axis_ratio: float = 0.65
+@export_range(0.0, 1.0) var thrust_tip_fraction: float = 0.25
+## What a thrust does, instead of the damage per type above (0 = a thrust cuts like a cut): armour that stops a cut may not stop a point.
+@export var thrust_pierce_damage: float = 0.0
+## A blow is flat when the blade moves across its thickness at least this much (the share of its speed): the flat leads, not an edge.
+@export_range(0.0, 1.0) var flat_motion_ratio: float = 0.8
+## A cut that lands with the flat of the blade (the blade moves across its width, not along its edge) does this share of its damage.
+@export_range(0.0, 1.0) var flat_damage_mult: float = 1.0
+
 @export_group("Fallbacks for incomplete data")
 ## Used when a per-combo array is empty, so a half-filled .tres still behaves sensibly.
 @export var fallback_windup_ticks: int = 10

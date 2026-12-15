@@ -338,7 +338,7 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 ## the face (an ellipse of the width and the height of the shield, `margin` larger).
 static func shield_hit_fraction(unit: Unit, from: Vector3, to: Vector3, margin: float = 0.0) -> float:
 	var solid := unit.solid
-	_shield_frame(solid, _frame)
+	shield_frame(solid, _frame)
 	var centre: Vector3 = _frame[0]
 	var tangent: Vector3 = _frame[1]
 	var up: Vector3 = _frame[2]
@@ -373,7 +373,7 @@ static func shield_hit_fraction(unit: Unit, from: Vector3, to: Vector3, margin: 
 ## The frame of the solid shield in the frame of the unit (Godot's: forward is -Z): [centre, along the face (right),
 ## up the face, out of the face]. The pose is the one UnitSolid gives (`yaw` turns the face to the left, `pitch`
 ## tilts it upwards), which uses z forward: the z of every vector is flipped here.
-static func _shield_frame(solid: UnitSolid, out: Array[Vector3]) -> void:
+static func shield_frame(solid: UnitSolid, out: Array[Vector3]) -> void:
 	var yaw := deg_to_rad(solid.yaw_degrees)
 	var pitch := deg_to_rad(solid.pitch_degrees)
 	var tangent := Vector3(cos(yaw), 0.0, sin(yaw))
@@ -534,7 +534,7 @@ static func _stick(contact: Contact, host_kind: int) -> void:
 			item.direction = inverse.basis * contact.direction
 		HostKind.SHIELD:
 			var solid := contact.unit.solid
-			_shield_frame(solid, _frame)
+			shield_frame(solid, _frame)
 			var inverse := contact.unit.global_transform.affine_inverse()
 			var local: Vector3 = inverse * tip - _frame[0]
 			var direction: Vector3 = inverse.basis * contact.direction
@@ -559,7 +559,7 @@ static func stuck_pose(item: Stuck) -> Array[Vector3]:
 				return [transform * item.position, transform.basis * item.direction]
 		HostKind.SHIELD:
 			if item.host_unit != null and is_instance_valid(item.host_unit):
-				_shield_frame(item.host_unit.solid, _frame)
+				shield_frame(item.host_unit.solid, _frame)
 				var local: Vector3 = _frame[0] + _frame[1] * item.position.x + _frame[2] * item.position.y + _frame[3] * item.position.z
 				var direction: Vector3 = _frame[1] * item.direction.x + _frame[2] * item.direction.y + _frame[3] * item.direction.z
 				var transform := item.host_unit.global_transform
