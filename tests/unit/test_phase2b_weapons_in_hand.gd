@@ -636,3 +636,23 @@ func test_in_first_person_the_rim_of_each_shield_stays_under_the_eyes_and_the_fi
 		unit.free()
 	check(absf(rims[0] - rims[1]) < 0.04, "the two shields have their upper edge at the same height in the view (%.1f and %.1f cm)" % [rims[0] * 100.0, rims[1] * 100.0])
 	return true
+
+
+func test_during_a_blow_the_solid_of_each_shield_is_where_the_shield_is_drawn() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var unit := fx.spawn(_origin(), 0.0, 5000 + _lane, ScriptedController.new().look(0, 0.0).attack(10), 0, _stats(path))
+		var visual := unit.visual as UnitVisual
+		var worst: float = 0.0
+		var seen: int = 0
+		var units: Array[Unit] = [unit]
+		for tick: int in 70:
+			fx.step(units, 1)
+			if unit.combat_state == Unit.CombatState.ACTIVE or unit.combat_state == Unit.CombatState.WINDUP:
+				var local: Vector3 = unit.global_transform.affine_inverse() * visual._shield_node.global_position
+				var shown := Vector3(local.x, local.y, -local.z)
+				worst = maxf(worst, unit.solid.position.distance_to(shown))
+				seen += 1
+		check(seen >= 8, "%s: the blow lasts (%d ticks seen)" % [path.get_file(), seen])
+		check(worst < 0.06, "%s: during the blow the solid shield is within 6 cm of the drawn one (%.1f cm)" % [path.get_file(), worst * 100.0])
+		unit.free()
+	return true
