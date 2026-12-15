@@ -391,3 +391,48 @@ func test_the_crossbow_does_not_turn_the_trunk() -> bool:
 	check(worst <= 6.0, "the shoulders keep their direction while aiming and shooting (%.1f degrees)" % worst)
 	_free(archer)
 	return true
+
+
+## The turned archer, the trunk at the full angle (120 ticks of draw).
+func _turned_archer() -> Unit:
+	var archer := _archer()
+	for tick_index: int in 120:
+		_step(archer, 1)
+	check(archer.ranged.stance_turn == 1.0, "(the trunk is turned)")
+	return archer
+
+
+## In the frame of the unit (x right, y up, z back; the archer looks at -z): the left shoulder goes FORWARD (z smaller) and the right one
+## BACK (z larger) when the trunk turns, and the top of the trunk moves with the upper body. Volume order: head, trunk, left arm, left leg,
+## right arm, right leg.
+func test_the_shoulders_of_the_volumes_turn_the_right_way_and_the_trunk_follows_the_upper_body() -> bool:
+	var archer := _archer()
+	_step(archer, 3)
+	var straight: Array = HitVolumes.volumes_of(archer).duplicate(true)
+	check(is_equal_approx((straight[2][1] as Vector3).z, (straight[4][1] as Vector3).z), "straight, the two shoulders are level")
+	_free(archer)
+	archer = _turned_archer()
+	var data: RangedWeaponData = archer.equipment.active_ranged()
+	var turned: Array = HitVolumes.volumes_of(archer)
+	var left: Vector3 = turned[2][1]
+	var right: Vector3 = turned[4][1]
+	check(left.z < -0.1, "the left shoulder went forward (z %.3f)" % left.z)
+	check(right.z > 0.1, "the right shoulder went back (z %.3f)" % right.z)
+	check(right.z - left.z > 0.3, "by the width of the shoulders times sin(60) (%.3f m)" % (right.z - left.z))
+	# The top of the trunk sits back with the head; the bottom stays on the hips.
+	var top: Vector3 = turned[1][2]
+	var bottom: Vector3 = turned[1][1]
+	check(top.distance_to(Vector3(0.0, 1.3, 0.0) + data.stance_shift) < 1.0e-5, "the top of the trunk follows the upper body (%s)" % top)
+	check(bottom.distance_to(Vector3(0.0, 0.95, 0.0)) < 1.0e-5, "the bottom of the trunk stays on the hips (%s)" % bottom)
+	# A three quarter shot: along x at the level of the shoulders, 0.28 m behind the spine, stopping on the middle line. From the right
+	# it meets the right shoulder (now at the back); from the left nothing is there (the left shoulder went forward).
+	var home: Transform3D = archer.global_transform
+	var from_right := HitVolumes.first_hit(archer, home * Vector3(3.0, 1.4, 0.28), home * Vector3(0.0, 1.4, 0.28))
+	var from_left := HitVolumes.first_hit(archer, home * Vector3(-3.0, 1.4, 0.28), home * Vector3(-0.05, 1.4, 0.28))
+	check(not from_right.is_empty() and from_right[1] == Unit.Zone.ARMS, "from the right at the back of the spine the arrow hits the right arm (%s)" % [from_right])
+	check(from_left.is_empty(), "from the left, at the same place, it misses (%s)" % [from_left])
+	# The top of the trunk is where the shift puts it: a front shot at its side meets the trunk only because of the shift.
+	var front := HitVolumes.first_hit(archer, home * Vector3(-0.27, 1.28, -3.0), home * Vector3(-0.27, 1.28, 3.0))
+	check(not front.is_empty() and front[1] == Unit.Zone.TORSO, "a front shot on the shifted side of the trunk hits it (%s)" % [front])
+	_free(archer)
+	return true
