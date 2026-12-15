@@ -27,6 +27,14 @@ extends Resource
 ## How far (m) from the axis of a handle the tips of the fingers of a closed fist are (the radius of the grip plus half a pad).
 @export_range(0.0, 0.05) var grip_tip_radius: float = 0.017
 
+## How far (degrees) the forearm may be from square to the bar of the shield handle: the wrist gives that much so that the elbow can stay where the
+## animation has it (behind and outside the body) instead of turning to wherever it is square.
+@export_range(0.0, 60.0) var grip_skew_degrees: float = 25.0
+
+## Where the elbow of the shield arm goes, as a direction from the line shoulder-wrist, in the frame of the soldier (x right, y up, z back): behind, outside
+## and a little down. The arm keeps the elbow as near to it as the grip allows.
+@export var shield_elbow_pole: Vector3 = Vector3(-0.55, -0.25, 0.8)
+
 ## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
 @export_range(0.0, 1.0) var hook_along: float = 0.8
 @export_range(0.0, 0.03) var hook_inside: float = 0.007

@@ -308,13 +308,19 @@ func _hold_shield_grip() -> void:
 	var normal: Vector3 = placed.basis.z
 	var bar: Vector3 = placed.basis.x
 	var fist: Vector3 = _grip_profile_fist
-	var hint: Vector3 = (elbow - shoulder).normalized()
+	# Where the elbow of a shield arm goes: behind, outside and a little down, in the frame of the soldier (x right, y up, z back). The animation has it
+	# behind and inside, at the back of the trunk (the shield was strapped on the forearm), which hid the upper arm behind the shoulder.
+	var clip_pole: Vector3 = (global_basis * _grip_profile.shield_elbow_pole).normalized()
+	var hint: Vector3 = clip_pole
 	var forearm: Vector3 = (grip_world - shoulder).normalized()
 	var across: Vector3 = Vector3.RIGHT
 	var hand_basis: Basis = Basis.IDENTITY
+	var skew: float = sin(deg_to_rad(_grip_profile.grip_skew_degrees))
 	# The bar behind the shield is along the x axis of the face; the hand closes on it with its x axis (the palm, z, turned towards the face, the
-	# fingers, y, along the forearm). The fist can only close round the bar when the forearm is square to it, so the elbow is put where it makes it so: of the two-bone arm
-	# reaching the wrist, the elbow lies on a circle round the line shoulder-wrist; its place is the one where elbow-wrist is square to the bar.
+	# fingers, y, along the forearm). The fist closes round the bar when the forearm is square to it (the wrist gives `grip_skew_degrees` at most):
+	# of the two-bone arm reaching the wrist, the elbow lies on a circle round the line shoulder-wrist, and it is put on the point of that circle
+	# nearest to the elbow of the soldier (`shield_elbow_pole`) where the forearm is square enough (`ArmReach.elbow_turn`): never on the other side of the body, never
+	# folded into the shoulder, whatever the height and the turn of the shield.
 	for round_number: int in 3:
 		across = bar if bar.cross(forearm).dot(normal) >= 0.0 else -bar
 		hand_basis = ArmReach.straight_hand(forearm, across, to_world.basis * _skeleton.get_bone_global_pose(left_hand).basis)
@@ -324,14 +330,13 @@ func _hold_shield_grip() -> void:
 		axis = axis.normalized()
 		var along: float = (reach_length * reach_length + upper_length * upper_length - lower_length * lower_length) / (2.0 * reach_length)
 		var height: float = sqrt(maxf(upper_length * upper_length - along * along, 0.000001))
-		var square: Vector3 = across - axis * across.dot(axis)
-		var other: Vector3 = axis.cross(square)
-		if square.length_squared() > 0.000001 and other.length_squared() > 0.000001:
-			var cos_turn: float = clampf((reach_length - along) * axis.dot(across) / (height * square.length()), -1.0, 1.0)
-			var side: Vector3 = other.normalized()
-			if side.dot(hint) < 0.0:
-				side = -side
-			hint = square.normalized() * cos_turn + side * sqrt(1.0 - cos_turn * cos_turn)
+		var toward: Vector3 = clip_pole - axis * clip_pole.dot(axis)
+		if toward.length_squared() < 0.000001:
+			toward = Vector3.DOWN - axis * Vector3.DOWN.dot(axis)
+		toward = toward.normalized()
+		var sideways: Vector3 = axis.cross(toward)
+		var turn: float = ArmReach.elbow_turn(wrist - shoulder - axis * along, toward, sideways, height, bar, lower_length, skew)
+		hint = toward * cos(turn) + sideways * sin(turn)
 		var elbow_point: Vector3 = shoulder + axis * along + hint * height
 		forearm = (wrist - elbow_point).normalized()
 	# One pass: the hand basis and the elbow are worked out above (the fist is then where the wrist is put plus the hand's own offset), the solve
