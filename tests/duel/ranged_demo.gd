@@ -13,8 +13,8 @@ extends DemoStage
 ##   elbow         (views `hand_side`, `hand_front`, `hand_front_left`: close-ups of the string hand along the whole gesture, from the right, from
 ##                 the front and from the front left) the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
 ##                 the shoulder with the aim button held, from the front or three quarters from behind (`elbow_view`); caption: state, tension, elevation.
-##   blocked       the player's archer aims over the shoulder at a man 24 m away: the reticle is white; a pillar stands up beside the bow (the camera
-##                 sees past its edge, the arrow cannot pass): the reticle turns red, a cross; the pillar goes down again (caption: what the reticle says).
+##   blocked       the player's archer aims over the shoulder at a man 24 m away: the reticle is a see-through white plus; a pillar stands up beside the bow (the camera
+##                 sees past its edge, the arrow cannot pass): the reticle becomes a white cross with a dark outline; the pillar goes down again; then the same on the grass 11 m ahead (caption: what the reticle says).
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
 ##   trajectories  twelve archers side by side loose once each (bow at 50, 75 and 100 % tension, crossbow; three elevations),
@@ -734,13 +734,17 @@ func _follow_blocked() -> void:
 	var t := tick()
 	if t == 5:
 		Input.action_press("block")
-	if t == 120 and _pillar == null:
+	# Two passes: the reticle on a red enemy 24 m away (0 to 290), then on the grass 11 m ahead (the look goes down at 290).
+	if t == 290:
+		_controller._pitch = deg_to_rad(-10.0)
+	var pillar_up := (t >= 120 and t < 240) or (t >= 410 and t < 530)
+	if pillar_up and _pillar == null:
 		_pillar = _make_pillar(Vector3(-0.125, 1.5, -2.0), Vector3(0.75, 3.0, 1.0))
-	if t == 240 and _pillar != null:
+	if not pillar_up and _pillar != null:
 		_pillar.queue_free()
 		_pillar = null
-	var says := "red cross: the arrow is blocked" if _hud != null and _hud.reticle_blocked() else "white plus: the arrow can go there"
-	caption("%s   pillar %s" % [says, "up" if _pillar != null else "down"])
+	var says := "white cross, dark outline: the arrow is blocked" if _hud != null and _hud.reticle_blocked() else "white plus: the arrow can go there"
+	caption("%s   %s   pillar %s" % [says, "red enemy" if t < 290 else "grass", "up" if _pillar != null else "down"])
 
 
 ## A pillar placed BEFORE it enters the tree: a box that starts at the origin pushes the archer standing there out of its way.
