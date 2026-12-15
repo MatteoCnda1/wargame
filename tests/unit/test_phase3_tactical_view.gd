@@ -323,6 +323,44 @@ func test_the_soldier_holds_his_guard_while_the_view_is_up() -> bool:
 	return true
 
 
+func test_a_click_or_a_notch_in_the_view_is_not_the_soldiers() -> bool:
+	await _build()
+	view.enter()
+	await _until_active()
+	check(controller.tactical_hold, "(control) the soldier is held")
+	# A left click and a notch of the wheel, as the player gives them in the view.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Input.parse_input_event(click)
+	click.pressed = false
+	Input.parse_input_event(click)
+	var notch := InputEventMouseButton.new()
+	notch.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	notch.pressed = true
+	Input.parse_input_event(notch)
+	Input.flush_buffered_events()
+	await tree.process_frame
+	check_eq(controller._weapon_steps, 0, "the wheel notch did not count as a weapon change")
+	check(not controller._tap_press and not controller._tap_release, "the click was not remembered as an attack")
+	# Events that were waiting when the hold falls are dropped too.
+	controller._weapon_steps = 2
+	controller._tap_press = true
+	controller._tap_release = true
+	view.leave()
+	await _until_off()
+	check_eq(controller._weapon_steps, 0, "nothing carries over to the soldier when the view is left (weapon)")
+	check(not controller._tap_press and not controller._tap_release, "nor an attack")
+	fx.step(_units, 2)
+	var command := controller.produce(player, 1)
+	check(not command.attack_pressed and command.select_weapon < 0, "the first command after the view is plain (%s)" % command)
+	notch.pressed = false
+	Input.parse_input_event(notch)
+	Input.flush_buffered_events()
+	await _drop()
+	return true
+
+
 func test_the_battle_goes_on_while_the_view_is_up() -> bool:
 	await _build()
 	# Two soldiers fight next to the player's: the world keeps going, the tick counter keeps counting.

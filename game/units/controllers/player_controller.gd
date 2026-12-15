@@ -20,7 +20,14 @@ extends UnitController
 var menu_open: bool = false
 ## The tactical view sets it (docs/TECH.md 5.7): the unit stands still with its guard up (shield raised, if it has one in
 ## hand), reads no input, and the mouse stays free. A limit until the soldier AI can take the unit over (`soldier-ai`).
-var tactical_hold: bool = false
+var tactical_hold: bool = false:
+	set(value):
+		if value != tactical_hold:
+			# What was clicked or turned while the view was up (or just before it) is not the soldier's: nothing carries over.
+			_tap_press = false
+			_tap_release = false
+			_weapon_steps = 0
+		tactical_hold = value
 ## Tests: the device sprint and crouch modes are looked up for (-1 = the last used device).
 var forced_device: int = -1
 
@@ -126,6 +133,8 @@ func live_look() -> Vector2:
 
 
 func _input(event: InputEvent) -> void:
+	if tactical_hold:
+		return # a click or a notch of the wheel in the tactical view is the view's (designate, zoom), not an attack or a weapon change
 	_count_weapon_change(event)
 	# A click shorter than a tick is polled as nothing: remember the digital events of `attack`.
 	if event is InputEventJoypadMotion or not event.is_action("attack"):
