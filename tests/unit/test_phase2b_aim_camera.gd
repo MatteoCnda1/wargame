@@ -587,7 +587,8 @@ func test_the_reticle_turns_red_when_something_the_camera_sees_past_stops_the_ar
 		for frame: int in 30:
 			await tree.physics_frame
 			shooter.rig._process(1.0 / 60.0)
-		check(shooter.player.aim_blocked and hud.reticle_color() == RangedHud.BLOCKED_COLOR, "%s: and it is red while the aim is held" % label)
+		check(shooter.player.aim_blocked and hud.reticle_color() == hud.style.blocked_color, "%s: and it is the colour of the style (white, outlined in dark) while the aim is held" % label)
+		check(hud.style.blocked_outline_color.a > 0.5 and hud.style.blocked_outline_color.v < 0.2 and hud.style.blocked_outline_width >= 2.0, "%s: the cross has a thick dark outline (it is read by its shape on any enemy or ground)" % label)
 		Input.action_release("block")
 		for frame: int in 4:
 			await tree.physics_frame

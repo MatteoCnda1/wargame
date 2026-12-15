@@ -11,9 +11,10 @@ const TIRED_COLOR := Color(1.0, 0.62, 0.2, 0.95)
 const FULL_COLOR := Color(0.55, 0.95, 0.5, 0.95)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.6)
 ## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera
-## sees past): the reticle turns red and the plus becomes a cross.
-const BLOCKED_COLOR := Color(1.0, 0.28, 0.2, 0.95)
+## sees past): the plus becomes a cross with a thick dark outline (the look is in this resource).
+const STYLE_PATH := "res://game/data/ui/ranged_hud_style.tres"
 
+var style: RangedHudStyle = load(STYLE_PATH) as RangedHudStyle
 var unit: Unit
 ## Replaces the preference (tests, screenshots): null follows PlayerPreferences.
 var force_reticle: Variant = null
@@ -89,9 +90,9 @@ func reticle_blocked() -> bool:
 	return player != null and player.aim_blocked
 
 
-## The colour of the reticle: white, red when the arrow cannot go where it is.
+## The colour of the reticle: the colour of the rest, the one of the style when the arrow cannot go where it is (a cross, with an outline).
 func reticle_color() -> Color:
-	return BLOCKED_COLOR if reticle_blocked() else REST_COLOR
+	return style.blocked_color if reticle_blocked() else REST_COLOR
 
 
 ## The text of the weapon line (also what the tests read).
@@ -146,14 +147,23 @@ func _draw_reticle() -> void:
 		var arm := 10.0
 		var blocked := reticle_blocked()
 		var colour := reticle_color()
-		# A plus; a cross (the same arms turned by 45 degrees) when the arrow cannot go to the point.
+		# A plus; a cross (the same arms turned by 45 degrees, with a thick dark outline) when the arrow cannot go to the point.
 		var directions: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
 		if blocked:
 			directions = [Vector2(-1, -1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, 1).normalized()]
-		for direction: Vector2 in directions:
-			_canvas.draw_line(centre + direction * gap + Vector2(1, 1), centre + direction * (gap + arm) + Vector2(1, 1), SHADOW, 3.0)
-			_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, 2.0)
-		_canvas.draw_circle(centre, 1.8, colour)
+			# the outline first (wider, dark), then the arms and the dot on it
+			var outline := style.blocked_arm_width + 2.0 * style.blocked_outline_width
+			for direction: Vector2 in directions:
+				_canvas.draw_line(centre + direction * (gap - style.blocked_outline_width), centre + direction * (gap + arm + style.blocked_outline_width), style.blocked_outline_color, outline)
+			_canvas.draw_circle(centre, 1.8 + style.blocked_outline_width, style.blocked_outline_color)
+			for direction: Vector2 in directions:
+				_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, style.blocked_arm_width)
+			_canvas.draw_circle(centre, 1.8, colour)
+		else:
+			for direction: Vector2 in directions:
+				_canvas.draw_line(centre + direction * gap + Vector2(1, 1), centre + direction * (gap + arm) + Vector2(1, 1), SHADOW, 3.0)
+				_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, 2.0)
+			_canvas.draw_circle(centre, 1.8, colour)
 	var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
 	if drawing:
 		var colour := FULL_COLOR if ranged.tension >= 1.0 else REST_COLOR
