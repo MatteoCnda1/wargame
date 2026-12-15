@@ -18,6 +18,37 @@ const SAMPLES_PER_TICK: int = 6
 var _root: Node3D
 
 
+## Presses attack once, then again in the combo window of each recovery until the blow `target` has started, and never again: the
+## blow that is recorded has its whole recovery (a press for the next one would cut it short).
+class BakeDriver extends UnitController:
+	var target: int
+	var window: int
+	var _pressed: bool = false
+
+	func _init(target_combo: int, combo_window: int) -> void:
+		target = target_combo
+		window = combo_window
+
+	func produce(unit: Unit, tick: int) -> UnitCommand:
+		var cmd := UnitCommand.new()
+		cmd.tick = tick
+		cmd.look_yaw = 0.0
+		cmd.look_pitch = 0.0
+		var combat := unit.combat
+		if _pressed:
+			cmd.attack_released = true # a tap: released the tick after, or it would turn into a heavy blow
+			_pressed = false
+		if tick == 5:
+			cmd.attack_pressed = true
+			_pressed = true
+		elif combat.state == Unit.CombatState.RECOVERY and combat.combo_index < target:
+			var duration := unit.equipment.weapon.recovery_ticks(Unit.AttackKind.LIGHT, combat.combo_index)
+			if combat.state_ticks >= duration - window:
+				cmd.attack_pressed = true
+				_pressed = true
+		return cmd
+
+
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var check := args.has("--check")
@@ -105,16 +136,11 @@ static func _max_tip_step(blow: BakedBlow) -> float:
 
 
 func _record(weapon: WeaponData, kind: int, combo: int) -> BakedBlow:
-	var script := ScriptedController.new().look(0, 0.0, 0.0)
-	var presses := 0
+	var script: UnitController
 	if kind == Unit.AttackKind.HEAVY:
-		script.attack(5, weapon.heavy_hold_threshold_ticks + weapon.heavy_windup_ticks + 2)
+		script = ScriptedController.new().look(0, 0.0, 0.0).attack(5, weapon.heavy_hold_threshold_ticks + weapon.heavy_windup_ticks + 2)
 	else:
-		# A press on every fourth tick: the first starts the blow, the buffered ones chain the next combos in the window.
-		for t: int in range(5, 5 + 4 * 60, 4):
-			if presses <= combo * 6 + 6:
-				script.attack(t, 1)
-				presses += 1
+		script = BakeDriver.new(combo, weapon.combo_window_ticks)
 	var stats := UnitStats.new()
 	stats.max_health = 1.0e9
 	var unit := UnitSpawner.spawn(_root, Vector3.ZERO, 0.0, 1, 0, script, 0, false, stats)

@@ -606,7 +606,6 @@ func test_the_sides_of_the_hands_come_from_the_profile() -> bool:
 	changed.bow_hand = Vector3(0.31, 1.45, -0.54)
 	changed.bow_nock_hand = Vector3(0.29, 1.47, -0.32)
 	changed.guard_hand_left = Vector3(0.27, 1.22, -0.33)
-	changed.swing_hand_side = 0.23
 	HitVolumes.profile = changed
 	var bow_hands: Array[float] = []
 	for volume: Array in HitVolumes.volumes_of(unit):
@@ -617,6 +616,9 @@ func test_the_sides_of_the_hands_come_from_the_profile() -> bool:
 	var seen: Dictionary = {}
 	for state: int in [Unit.CombatState.BLOCKING, Unit.CombatState.WINDUP]:
 		unit.combat.state = state
+		unit.combat.state_ticks = 0
+		unit.combat.attack_kind = Unit.AttackKind.LIGHT
+		unit.combat.combo_index = 0
 		unit.combat.state_progress = 1.0
 		var volumes: Array = HitVolumes.volumes_of(unit)
 		seen["%dL" % state] = absf(((volumes[2] as Array)[2] as Vector3).x)
@@ -624,7 +626,8 @@ func test_the_sides_of_the_hands_come_from_the_profile() -> bool:
 	unit.combat.state = Unit.CombatState.IDLE
 	HitVolumes.profile = saved
 	check(is_equal_approx(float(seen.get("%dL" % Unit.CombatState.BLOCKING, -1.0)), 0.27), "the guard hand is guard_hand_left from the axis (%s)" % seen)
-	check(is_equal_approx(float(seen.get("%dR" % Unit.CombatState.WINDUP, -1.0)), 0.23), "the swinging hand is swing_hand_side from the axis (%s)" % seen)
+	var baked_hand := absf(unit.equipment.weapon.baked_blows.blow(Unit.AttackKind.LIGHT, 0).windup_landmark(0, BakedBlow.Pose.HAND_R).x)
+	check(is_equal_approx(float(seen.get("%dR" % Unit.CombatState.WINDUP, -1.0)), baked_hand), "the swinging hand is the baked hand of the blow (%s, baked %.3f)" % [seen, baked_hand])
 	_free([unit] as Array[Unit])
 	return true
 

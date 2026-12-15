@@ -68,10 +68,7 @@ extends Resource
 @export var crouch_foot_right: Vector3 = Vector3(0.16, 0.19, 0.32)
 
 @export_group("Arms in action")
-## The sword arm during a swing.
-@export var swing_hand_forward: float = 0.55
-@export var swing_hand_height: float = 1.35
-@export var swing_hand_side: float = 0.1
+## (The sword arm of a blow is not here: it is baked tick by tick, BakedBlow, docs/TECH.md 5.10.)
 ## The hands of a bow (measured at the full stance of the longbow: its shift is in them): the bow hand held out, the string hand on the nock
 ## before the string is drawn.
 @export var bow_hand: Vector3 = Vector3(0.03, 1.45, -0.54)

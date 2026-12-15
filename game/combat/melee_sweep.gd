@@ -32,6 +32,8 @@ const _TARGET_MARGIN: float = 1.2
 ## Hits found by the last `detect()` (tests read it), and the attackers swept.
 static var hits_found: int = 0
 static var attackers_swept: int = 0
+## Targets whose volumes were tested since the start (tests: a blow looks at the units around it, not at every unit).
+static var targets_tested: int = 0
 ## Blows that could not be swept for lack of baked data (one error per weapon).
 static var missing_bake: int = 0
 ## Microseconds spent in `detect()` while `Unit.profiling` is on (benches).
@@ -149,6 +151,7 @@ static func _sweep_attacker(attacker: Unit) -> void:
 
 
 static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: WeaponData, step: int, first: int, count: int, low: Vector3, high: Vector3) -> void:
+	targets_tested += 1
 	var inverse := target.global_transform.affine_inverse()
 	var volumes := HitVolumes.volumes_of(target)
 	var radius_extra := weapon.blade_contact_radius

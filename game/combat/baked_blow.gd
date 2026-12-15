@@ -81,6 +81,12 @@ func problems() -> PackedStringArray:
 		out.append("active_pose has %d vectors, %d expected" % [active_pose.size(), active_ticks * POSE_POINTS])
 	if recovery_pose.size() != recovery_ticks * POSE_POINTS:
 		out.append("recovery_pose has %d vectors, %d expected" % [recovery_pose.size(), recovery_ticks * POSE_POINTS])
+	for entry: Array in [["windup_pose", windup_pose], ["active_pose", active_pose], ["recovery_pose", recovery_pose]]:
+		var poses: PackedVector3Array = entry[1]
+		for tick: int in poses.size() / POSE_POINTS:
+			if poses[tick * POSE_POINTS + Pose.HEAD] == Vector3.ZERO or poses[tick * POSE_POINTS + Pose.SHIELD_POSITION] == Vector3.ZERO:
+				out.append("%s tick %d was never recorded" % [entry[0], tick])
+				break
 	return out
 
 

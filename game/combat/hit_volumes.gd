@@ -87,8 +87,6 @@ static func volumes_of(unit: Unit) -> Array:
 			else:
 				hand = p.bow_nock_hand
 				hand.y = eye + (p.bow_nock_hand.y - stats.eye_height_stand) if crouching else p.bow_nock_hand.y
-		elif side > 0.0 and (state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE):
-			hand = Vector3(side * p.swing_hand_side, p.swing_hand_height * scale, -p.swing_hand_forward)
 		_out.append([Unit.Zone.ARMS, shoulders[index], hand, p.arm_radius])
 		var hip: Vector3 = p.hip_left if index == 0 else p.hip_right
 		var foot: Vector3 = p.foot_left if index == 0 else p.foot_right

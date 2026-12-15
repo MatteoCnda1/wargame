@@ -77,8 +77,8 @@ func update() -> void:
 	_aimed_crouching = crouching
 	_aimed_turn = unit.ranged.stance_turn
 	_aim()
-	if striking and _baked_aim(state):
-		return # in a blow the shield is where the animation draws it (baked tick by tick): no lag, no limited speed
+	if striking:
+		_baked_aim(state) # in a blow the shield heads for where the animation draws it (baked tick by tick), at the same limited speed
 	position = position.move_toward(_aim_position, stance.move_per_tick)
 	yaw_degrees = move_toward(yaw_degrees, _aim_yaw, stance.turn_per_tick_degrees)
 	pitch_degrees = move_toward(pitch_degrees, _aim_pitch, stance.turn_per_tick_degrees)
@@ -126,7 +126,7 @@ func _aim() -> void:
 	_aim_pitch = pitch
 
 
-## Puts the shield where the baked blow has it at this tick, in the aim and in the pose. False when the blow has no baked pose
+## Aims the shield at where the baked blow has it at this tick (the shield gets there at `move_per_tick`, the contacts rely on it). False when the blow has no baked pose
 ## (the strike pose of the stance is used then).
 func _baked_aim(state: int) -> bool:
 	if slung or unit.locomotion.is_crouching:
@@ -136,12 +136,9 @@ func _baked_aim(state: int) -> bool:
 		return false
 	var tick := unit.combat.state_ticks
 	var angles := blow.landmark(state, tick, BakedBlow.Pose.SHIELD_ANGLES)
-	position = blow.landmark(state, tick, BakedBlow.Pose.SHIELD_POSITION)
-	yaw_degrees = angles.x
-	pitch_degrees = angles.y
-	_aim_position = position
-	_aim_yaw = yaw_degrees
-	_aim_pitch = pitch_degrees
+	_aim_position = blow.landmark(state, tick, BakedBlow.Pose.SHIELD_POSITION)
+	_aim_yaw = angles.x
+	_aim_pitch = angles.y
 	return true
 
 

@@ -285,3 +285,86 @@ func test_a_swing_hits_each_target_once_and_a_dead_target_is_not_hit() -> bool:
 func test_the_sweep_is_deterministic() -> bool:
 	check_eq(_signature(_swing("greybox", 0, 1.0)), _signature(_swing("greybox", 0, 1.0)), "the same swing twice gives the same hits")
 	return true
+
+
+func test_the_volumes_and_the_shield_follow_the_body_drawn_during_a_blow() -> bool:
+	var origin := _origin()
+	var unit := fx.spawn(origin, 0.0, 950 + _lane, ScriptedController.new().attack(2), 0)
+	var units: Array[Unit] = [unit]
+	var skeleton := (unit.visual as UnitVisual).get_skeleton()
+	var worst_hand := 0.0
+	var worst_head := 0.0
+	var worst_shield := 0.0
+	var compared := 0
+	var shield_node := unit.visual.get("_shield_node") as Node3D
+	for i: int in 50:
+		fx.step(units, 1)
+		var state := unit.combat_state
+		if state != Unit.CombatState.WINDUP and state != Unit.CombatState.ACTIVE and state != Unit.CombatState.RECOVERY:
+			continue
+		var to_unit := unit.global_transform.affine_inverse()
+		var volumes := HitVolumes.volumes_of(unit)
+		var hand: Vector3 = to_unit * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin)
+		var head: Vector3 = to_unit * (skeleton.global_transform * (skeleton.get_bone_global_pose(skeleton.find_bone("Head")) * Vector3(0.0, 0.12, 0.0)))
+		worst_hand = maxf(worst_hand, ((volumes[4] as Array)[2] as Vector3).distance_to(hand))
+		worst_head = maxf(worst_head, ((volumes[0] as Array)[1] as Vector3).distance_to(head))
+		var local: Transform3D = to_unit * shield_node.global_transform
+		worst_shield = maxf(worst_shield, unit.solid.position.distance_to(Vector3(local.origin.x, local.origin.y, -local.origin.z)))
+		compared += 1
+	check(compared >= 30, "the whole blow was compared (%d ticks)" % compared)
+	check(worst_hand < 0.01 and worst_head < 0.01, "the hand of the sword arm and the head are where they are drawn (%.1f and %.1f cm at most)" % [worst_hand * 100.0, worst_head * 100.0])
+	check(worst_shield < 0.12, "the solid shield is within %.1f cm of the drawn one all along the blow (it moves at the speed the contacts rely on)" % (worst_shield * 100.0))
+	print("in a blow: sword hand %.2f cm, head %.2f cm, shield %.1f cm at most from what is drawn" % [worst_hand * 100.0, worst_head * 100.0, worst_shield * 100.0])
+	unit.free()
+	return true
+
+
+func test_scenery_between_the_attacker_and_the_target_stops_the_blow() -> bool:
+	var open := _swing("greybox", 0, 1.0)
+	check(not open.is_empty(), "with nothing in the way the blow lands")
+	var origin := _origin()
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 3.0, 0.1)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = origin + Vector3(0.0, 1.5, -0.55)
+	fx.root.add_child(wall)
+	await tree.physics_frame
+	await tree.physics_frame
+	var attacker := UnitSpawner.spawn(fx.root, origin, 0.0, 970 + _lane, 0, ScriptedController.new().attack(2), 0, false, null, UnitSpawner.GREYBOX_SCENE)
+	var stats := UnitStats.new()
+	stats.max_health = 100000.0
+	var target := UnitSpawner.spawn(fx.root, origin + Vector3(0.0, 0.0, -1.0), PI, 971 + _lane, 1, null, 0, false, stats, UnitSpawner.GREYBOX_SCENE)
+	target.equipment.shield = null
+	var received: Array[HitInfo] = []
+	target.hit_received.connect(func(info: HitInfo) -> void: received.append(info))
+	var units: Array[Unit] = [attacker, target]
+	fx.step(units, 80)
+	check(received.is_empty(), "a wall between the two stops the blow: the blade never reaches the body behind it")
+	attacker.free()
+	target.free()
+	wall.free()
+	return true
+
+
+func test_a_blow_looks_at_the_units_around_it_not_at_every_unit() -> bool:
+	var origin := _origin()
+	var crowd: Array[Unit] = []
+	for i: int in 40:
+		crowd.append(fx.spawn(origin + Vector3(8.0 + float(i % 8) * 6.0, 0.0, 8.0 + float(i / 8) * 6.0), 0.0, 980 + i, null, 1))
+	var attacker := fx.spawn(origin, 0.0, 1100 + _lane, ScriptedController.new().attack(2).attack(80), 0)
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.0), PI, 1101 + _lane, null, 1)
+	var units: Array[Unit] = [attacker, target]
+	units.append_array(crowd)
+	var before := MeleeSweep.targets_tested
+	fx.step(units, 120)
+	var tested := MeleeSweep.targets_tested - before
+	check(tested > 0, "the target of the blow was tested")
+	# 12 ticks of active phase (two blows), one target each; the 40 units of the crowd, 8 m and more away, are never looked at.
+	check(tested <= 2 * 12 * 2, "only the units near the blade were tested (%d tests for 40 bystanders)" % tested)
+	for unit: Unit in units:
+		unit.free()
+	return true
