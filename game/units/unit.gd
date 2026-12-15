@@ -46,6 +46,9 @@ signal controller_changed(controller: UnitController)
 ## This unit's shield met the shield of `other` at speed (see UnitContacts). `point` is where, `strength` how hard
 ## (1.0 is a clash at ContactRules.clash_reference_speed). Emitted on both units, at the end of the round.
 signal shield_clashed(other: Unit, point: Vector3, strength: float)
+## This unit's blade met the blade of `other` (a parry, or two blows that cross: docs/TECH.md 5.11). `point` is where, `strength` how hard (1.0 is
+## a contact at 20 m/s), `u_self` and `u_other` where on each blade (0 the guard, 1 the tip). Emitted on both units at the end of the round.
+signal blades_met(other: Unit, point: Vector3, strength: float, u_self: float, u_other: float)
 ## A bow or a crossbow was brought out (or the sword): `slot` is the new Unit.WeaponSlot, emitted half way through the change.
 signal weapon_slot_changed(slot: int)
 ## The state of the bow or the crossbow changed (UnitRanged.State).

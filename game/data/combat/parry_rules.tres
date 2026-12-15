@@ -6,3 +6,14 @@
 script = ExtResource("1")
 glance_sin = 0.2
 min_relative_speed = 0.4
+stamina_floor = 0.45
+overpower_ratio = 1.6
+parry_stamina_cost = 10.0
+parry_shove = 0.5
+parry_shove_heavy = 2.0
+rebound_shove_heavy = 1.0
+overpower_stamina = 18.0
+overpower_damage_mult = 0.6
+overpower_shove = 2.2
+beaten_ticks = 22
+strength_reference_speed = 20.0

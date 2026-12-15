@@ -35,6 +35,10 @@ class PendingHit extends RefCounted:
 	var shield_stop: int = 0
 	var thrust: bool = false
 	var flat: bool = false
+	## The share of its damage this blow keeps (a parry carried away took some of it).
+	var force_mult: float = 1.0
+	## Not a blow on a body: two blades met (docs/TECH.md 5.11). `attacker` is the one whose sweep found it, `target` the one it met.
+	var clash: BladeContact
 
 
 ## Global simulation tick: the number of rounds closed so far. `HitInfo.tick` carries it.
@@ -91,7 +95,10 @@ static func end_tick() -> void:
 		_queue = []
 		hits.sort_custom(_before)
 		for hit: PendingHit in hits:
-			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon, hit.shield_stop, hit.thrust, hit.flat)
+			if hit.clash != null:
+				hit.target.combat.receive_blade_clash(hit.clash)
+				continue
+			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon, hit.shield_stop, hit.thrust, hit.flat, hit.force_mult)
 			if info != null:
 				hit.attacker.hit_landed.emit(info)
 	ProjectileSystem.end_round()

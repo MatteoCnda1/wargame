@@ -12,6 +12,8 @@ var unit: Unit
 var rules: DamageRules
 ## What a blow, a parry and a rebound push (game/data/combat/hit_reaction_rules.tres).
 var reactions: HitReactionRules
+## The numbers of the parry with a weapon and of the bind (game/data/combat/parry_rules.tres).
+var parry: ParryRules
 
 var state: Unit.CombatState = Unit.CombatState.IDLE
 var state_ticks: int = 0
@@ -34,8 +36,13 @@ var _stagger_duration: int = 1
 ## State imposed by a hit (BLOCK_IMPACT or STAGGERED), applied at the start of the victim's next
 ## own tick so that its duration does not depend on the order in which units are processed.
 var _reaction: int = -1
-## Instance ids of the units already hit by the current swing (one hit per target and swing).
+## Instance ids of the units already hit by the current swing (one hit per target and swing); a negative id: a blade already met.
 var _hit_set: Dictionary = {}
+## The blow of this unit met something (a body, a shield, a blade that held it) and is over: it goes through nothing (docs/TECH.md 5.11).
+## Cleared when the next blow becomes active.
+var blow_spent: bool = false
+## The share of its force the blow still has (a parry that carried it away took some, docs/TECH.md 5.11). Cleared when the next blow becomes active.
+var blow_mult: float = 1.0
 
 func setup(owner_unit: Unit) -> void:
 	unit = owner_unit
@@ -43,6 +50,8 @@ func setup(owner_unit: Unit) -> void:
 		rules = load("res://game/data/combat/damage_rules.tres") as DamageRules
 	if reactions == null:
 		reactions = load("res://game/data/combat/hit_reaction_rules.tres") as HitReactionRules
+	if parry == null:
+		parry = load("res://game/data/combat/parry_rules.tres") as ParryRules
 
 
 func reset() -> void:
@@ -61,6 +70,8 @@ func reset() -> void:
 	_pending_dodge_age = -1
 	_reaction = -1
 	_hit_set.clear()
+	blow_spent = false
+	blow_mult = 1.0
 	unit.combat_state_changed.emit(state)
 
 
@@ -285,6 +296,8 @@ func _upgrade_to_heavy(weapon: WeaponData) -> void:
 func _enter_active() -> void:
 	_set_state(Unit.CombatState.ACTIVE)
 	_hit_set.clear()
+	blow_spent = false
+	blow_mult = 1.0
 
 
 func _try_pending_dodge() -> bool:
@@ -364,6 +377,15 @@ func mark_hit(target_id: int) -> void:
 	_hit_set[target_id] = true
 
 
+## Whether the current swing already met the blade of the unit with this instance id.
+func has_clashed(target_id: int) -> bool:
+	return _hit_set.has(-target_id)
+
+
+func mark_clash(target_id: int) -> void:
+	_hit_set[-target_id] = true
+
+
 # --- Receiving hits ----------------------------------------------------------------------------
 
 ## Applies a hit on this unit now. Returns the resolved HitInfo, or null when nothing landed (dead
@@ -373,7 +395,7 @@ func mark_hit(target_id: int) -> void:
 ## reached the body, -1 when the caller does not know (a script, a test): the guard state and its arc decide then.
 ## `thrust` and `flat` are the class of the contact (WeaponData).
 func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
-		kind: int, combo: int, weapon: WeaponData, shield_stop: int = -1, thrust: bool = false, flat: bool = false) -> HitInfo:
+		kind: int, combo: int, weapon: WeaponData, shield_stop: int = -1, thrust: bool = false, flat: bool = false, force_mult: float = 1.0) -> HitInfo:
 	if state == Unit.CombatState.DEAD or weapon == null:
 		return null
 	if is_invulnerable():
@@ -388,6 +410,7 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 		blocking = shield_stop == 1 and shield != null
 		guard_up = is_blocking() and not (state == Unit.CombatState.BLOCKING and shield != null and state_ticks < shield.raise_ticks)
 	var result := DamageModel.compute(weapon, rules, unit.equipment.armor, shield, kind, combo, zone, blocking, thrust, flat)
+	result.damage *= clampf(force_mult, 0.0, 1.0)
 	var info := HitInfo.new()
 	info.tick = CombatResolver.tick
 	info.attacker = attacker
@@ -432,6 +455,71 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 		_push_after_hit(info)
 	unit.hit_received.emit(info)
 	return info
+
+
+## Two blades met (docs/TECH.md 5.11), found by the sweep of `contact.attacker` against the blade of this unit (in guard, or striking too).
+## Called in the resolution of the round, in a stable order, so nothing here depends on who ticked first.
+func receive_blade_clash(contact: BladeContact) -> void:
+	var attacker := contact.attacker
+	if state == Unit.CombatState.DEAD or attacker == null or not is_instance_valid(attacker):
+		return
+	var strength := clampf(contact.relative_speed / maxf(parry.strength_reference_speed, 0.001), 0.0, 3.0)
+	match contact.outcome:
+		ParryJudge.Outcome.OVERPOWER:
+			# The one who parries is carried away: it pays, is shoved, and with no stamina left is staggered. If it was striking too, that blow is over.
+			_beaten(contact, ParryJudge.force_of(attacker, true), parry.overpower_shove, attacker)
+			if contact.crossing:
+				blow_spent = true
+		ParryJudge.Outcome.BEATEN:
+			# The attacker is the weaker of two blows that cross: its blow is over, it pays and is staggered.
+			attacker.combat.blow_spent = true
+			attacker.combat._beaten(contact, ParryJudge.force_of(unit, true), parry.overpower_shove, unit)
+		_:
+			_parry_holds(contact)
+	unit.blades_met.emit(attacker, contact.point, strength, contact.u_target, contact.u_attacker)
+	attacker.blades_met.emit(unit, contact.point, strength, contact.u_attacker, contact.u_target)
+
+
+## The parry holds: the blow is stopped (and, until the bind of step 4, that is all). A guard pays by the lever (a blow on its weak costs more).
+func _parry_holds(contact: BladeContact) -> void:
+	var attacker := contact.attacker
+	var force := ParryJudge.force_of(attacker, true)
+	var heavy := attacker.combat.attack_kind == Unit.AttackKind.HEAVY
+	attacker.combat.blow_spent = true
+	if contact.crossing:
+		blow_spent = true # two blows that cross stop each other
+	var cost := parry.parry_stamina_cost * force * (2.0 - contact.lever_target)
+	unit.stamina.consume(cost * unit.equipment.stamina_cost_mult())
+	if unit.stamina.value <= 0.0:
+		_stagger(rules.block_break_stagger_ticks)
+	elif _reaction != Unit.CombatState.STAGGERED and (state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT):
+		_reaction = Unit.CombatState.BLOCK_IMPACT
+	_shove_line(unit, attacker, parry.parry_shove_heavy if heavy else parry.parry_shove)
+	if heavy:
+		_shove_line(attacker, unit, parry.rebound_shove_heavy)
+
+
+## This unit lost the contact: it pays for the force of the other blade, is shoved away from `by`, and with no stamina left is staggered
+## for the beaten time; else a guard that was up feels the shock.
+func _beaten(_contact: BladeContact, force: float, shove: float, by: Unit) -> void:
+	unit.stamina.consume(parry.overpower_stamina * force * unit.equipment.stamina_cost_mult())
+	if unit.stamina.value <= 0.0 or state == Unit.CombatState.ACTIVE or state == Unit.CombatState.WINDUP or state == Unit.CombatState.RECOVERY:
+		_stagger(parry.beaten_ticks)
+	elif _reaction != Unit.CombatState.STAGGERED:
+		_reaction = Unit.CombatState.BLOCK_IMPACT
+	_shove_line(unit, by, shove)
+
+
+## Shoves `who` away from `from` along the line between them, at `speed` m/s.
+func _shove_line(who: Unit, from: Unit, speed: float) -> void:
+	if speed <= 0.0 or not is_instance_valid(from):
+		return
+	var away := who.global_position - from.global_position
+	away.y = 0.0
+	if away.length_squared() < 0.0001:
+		return
+	away = away.normalized() * speed
+	who.locomotion.add_shove(Vector2(away.x, away.z))
 
 
 ## An arrow or a bolt of `shot` reached the hit zone `zone` of this unit at `point`, flying along `direction` at `speed`

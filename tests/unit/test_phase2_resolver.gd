@@ -202,16 +202,19 @@ func test_hit_info_carries_the_global_tick_and_the_health_really_lost() -> bool:
 	return true
 
 
-func test_targets_sharing_a_unit_id_are_both_hit() -> bool:
+func test_targets_sharing_a_unit_id_are_each_hit_by_their_own_blow() -> bool:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
-	# Two units with the same id, lined up in front of an overhead blow (the second behind the first).
+	# Two units with the same id, lined up in front of an overhead blow (the second behind the first): a blow stops at the first body it
+	# meets (docs/TECH.md 5.11), so the second is not touched by it; a second attacker, with another id, strikes it.
 	var near := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
-	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.35), PI, 777, null, 1, _stats(1000.0))
-	var units: Array[Unit] = [attacker, near, far]
+	var far_origin := origin + Vector3(40.0, 0.0, 0.0)
+	var other := fx.spawn(far_origin, 0.0, 41, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
+	var far := fx.spawn(far_origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
+	var units: Array[Unit] = [attacker, other, near, far]
 	fx.step(units, 90)
 	check(near.health_value < 1000.0, "the first target is hit")
-	check(far.health_value < 1000.0, "and the second one, which has the same unit_id")
+	check(far.health_value < 1000.0, "and the other one, which has the same unit_id, by its own attacker")
 	for unit: Unit in units:
 		unit.free()
 	return true

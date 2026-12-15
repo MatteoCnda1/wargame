@@ -109,35 +109,6 @@ func test_the_sword_parries_with_the_whole_blade_and_the_format_holds_other_weap
 	return true
 
 
-func test_the_guard_bake_is_the_sword_the_animation_draws_in_block() -> bool:
-	var sword := _sword()
-	var bake := sword.baked_blows
-	check(bake.has_guard(), "the bake holds a guard")
-	check(bake.guard_grip.size() >= 8, "it goes up to the end of the raise of the guard (%d ticks)" % bake.guard_grip.size())
-	for i: int in bake.guard_axis.size():
-		check(absf(bake.guard_axis[i].length() - 1.0) < 0.001 and absf(bake.guard_edge[i].length() - 1.0) < 0.001, "unit axis and edge at tick %d" % i)
-	check_eq(bake.guard_index(1000), bake.guard_grip.size() - 1, "the last entry is held")
-	check_eq(bake.guard_index(-3), 0, "and never before the first")
-	# Against the live animation: a mannequin holds the block, and the sword is where the bake says (a centimetre).
-	var origin := _origin()
-	var unit := fx.spawn(origin, 0.0, 700 + _lane, ScriptedController.new().block(0, true), 0)
-	var visual := unit.visual as UnitVisual
-	var units: Array[Unit] = [unit]
-	var worst := 0.0
-	for i: int in 20:
-		fx.step(units, 1)
-		if unit.combat_state != Unit.CombatState.BLOCKING:
-			continue
-		var frame := unit.global_transform.affine_inverse() * (visual.get("_sword") as Node3D).global_transform
-		var trace: Array[Node3D] = visual.weapon_trace_points()
-		var tip := frame * trace[1].position
-		var index := bake.guard_index(unit.combat.state_ticks)
-		var baked_tip := bake.guard_grip[index] + bake.guard_axis[index] * (sword.grip_length + sword.blade_length)
-		worst = maxf(worst, tip.distance_to(baked_tip))
-	check(worst < 0.01, "the baked guard follows the animation to %.4f m" % worst)
-	return true
-
-
 func test_a_blow_meets_the_blade_held_in_guard_and_says_where_how_and_how_fast() -> bool:
 	var seen := _clash(1.8, true)
 	check(not seen.is_empty(), "the heavy blow meets the sword held across the body")

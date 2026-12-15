@@ -14,8 +14,6 @@ extends SceneTree
 const WEAPON_PATH := "res://game/data/combat/arming_sword.tres"
 const OUT_PATH := "res://game/data/combat/arming_sword_blades.tres"
 const SAMPLES_PER_TICK: int = 6
-## Ticks of the guard that are baked (the raise of the guard, then a tenue: the last entry is held, docs/TECH.md 5.11).
-const GUARD_TICKS: int = 24
 
 var _root: Node3D
 
@@ -83,7 +81,6 @@ func _initialize() -> void:
 		blows.append(await _record(weapon, Unit.AttackKind.LIGHT, combo))
 	blows.append(await _record(weapon, Unit.AttackKind.HEAVY, 0))
 	bake.blows = blows
-	await _record_guard(weapon, bake)
 	var worst := 0.0
 	for blow: BakedBlow in blows:
 		var problems := blow.problems()
@@ -95,7 +92,6 @@ func _initialize() -> void:
 			blow.clip, blow.kind, blow.combo, blow.windup_ticks, blow.active_ticks, blow.recovery_ticks, blow.sample_count(), blow.despiked, _max_tip_step(blow)])
 		worst = maxf(worst, _max_tip_step(blow))
 	print("largest step of the tip between two samples: %.3f m" % worst)
-	print("guard: %d ticks, grip at the end %s, axis %s" % [bake.guard_grip.size(), bake.guard_grip[-1], bake.guard_axis[-1]])
 	if check:
 		var stored := load(out_path) as BladeBake
 		var differences := compare(stored, bake)
@@ -115,14 +111,6 @@ static func compare(a: BladeBake, b: BladeBake) -> String:
 		return "%d blows against %d" % [a.blows.size(), b.blows.size()]
 	if absf(a.grip_length - b.grip_length) > 0.00001 or absf(a.blade_length - b.blade_length) > 0.00001:
 		return "weapon geometry"
-	for field: String in ["guard_grip", "guard_axis", "guard_edge"]:
-		var left: PackedVector3Array = a.get(field)
-		var right: PackedVector3Array = b.get(field)
-		if left.size() != right.size():
-			return "%s size" % field
-		for k: int in left.size():
-			if left[k].distance_to(right[k]) > 0.0001:
-				return "%s[%d]" % [field, k]
 	for i: int in a.blows.size():
 		var x := a.blows[i]
 		var y := b.blows[i]
@@ -228,42 +216,6 @@ func _record(weapon: WeaponData, kind: int, combo: int) -> BakedBlow:
 	CombatResolver.reset()
 	await physics_frame
 	return blow
-
-
-## The weapon in guard: a real mannequin holds the block (sword and shield, nobody to hit) and the tool reads the sword at the end of every
-## tick, as it does for a blow. The pose is the one the animation `Block` draws; the simulation puts the blade where it says.
-func _record_guard(weapon: WeaponData, bake: BladeBake) -> void:
-	var stats := UnitStats.new()
-	stats.max_health = 1.0e9
-	var unit := UnitSpawner.spawn(_root, Vector3.ZERO, 0.0, 1, 0, ScriptedController.new().look(0, 0.0, 0.0).block(0, true), 0, false, stats)
-	var visual := unit.visual as UnitVisual
-	var trace: Array[Node3D] = visual.weapon_trace_points()
-	var guard_local := trace[0].position
-	var tip_local := trace[1].position
-	var grips := PackedVector3Array()
-	var axes := PackedVector3Array()
-	var edges := PackedVector3Array()
-	for step: int in GUARD_TICKS + 6:
-		unit.simulate_tick()
-		CombatResolver.end_tick()
-		if unit.combat_state != Unit.CombatState.BLOCKING:
-			continue
-		var frame := _sword_frame(visual)
-		var guard := frame * guard_local
-		var tip := frame * tip_local
-		var axis := (tip - guard).normalized()
-		var across := frame.basis.x.normalized()
-		across = (across - axis * across.dot(axis)).normalized()
-		if grips.size() < GUARD_TICKS:
-			grips.append(guard - axis * weapon.grip_length)
-			axes.append(axis)
-			edges.append(across)
-	unit.free()
-	CombatResolver.reset()
-	await physics_frame
-	bake.guard_grip = grips
-	bake.guard_axis = axes
-	bake.guard_edge = edges
 
 
 ## A sub-step (never the end of a tick, which is the pose drawn) the animation tree evaluates badly (the clip Attack1 jumps by 10 to 25 cm at one instant, at one sub-step of one tick

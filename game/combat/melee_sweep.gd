@@ -25,6 +25,20 @@ extends RefCounted
 ## reaches out of its position and so does its weapon arm when it strikes.
 const _TARGET_MARGIN: float = 1.2
 
+## What a blade met in the sweep of one blow: shield (0), blade (1) or body (2), at sub-step `n`, at `u` along the blade. The blow stops at the
+## first of them (docs/TECH.md 5.11).
+class Candidate extends RefCounted:
+	var n: int = 0
+	var kind: int = 0
+	var u: float = 0.0
+	var target: Unit
+	var hit: CombatResolver.PendingHit
+	var contact: BladeContact
+
+const KIND_SHIELD: int = 0
+const KIND_BLADE: int = 1
+const KIND_BODY: int = 2
+
 ## Hits found by the last `detect()` (tests read it), and the attackers swept.
 static var hits_found: int = 0
 static var attackers_swept: int = 0
@@ -54,6 +68,7 @@ static var _contact_shield: bool = false
 static var blade_contacts: Array[BladeContact] = []
 static var _target_guards: PackedVector3Array = PackedVector3Array()
 static var _target_tips: PackedVector3Array = PackedVector3Array()
+static var _candidates: Array[Candidate] = []
 static var _parry_rules: ParryRules
 static var _scenery_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
@@ -84,6 +99,8 @@ static func _sweep_attacker(attacker: Unit) -> void:
 	if weapon == null:
 		return
 	var combat := attacker.combat
+	if combat.blow_spent:
+		return # the blow met something and is over: it goes through nothing (docs/TECH.md 5.11)
 	var bake := weapon.baked_blows
 	var blow: BakedBlow = bake.blow(combat.attack_kind, combat.combo_index) if bake != null else null
 	var step := combat.state_ticks
@@ -132,6 +149,7 @@ static func _sweep_attacker(attacker: Unit) -> void:
 	# movement old, which the margin covers), then the exact place of each against that box.
 	var found: Array[Unit] = []
 	UnitContacts.nearby(Vector2(low.x - _TARGET_MARGIN, low.z - _TARGET_MARGIN), Vector2(high.x + _TARGET_MARGIN, high.z + _TARGET_MARGIN), found)
+	_candidates.clear()
 	var near_low := Vector2(low.x - _TARGET_MARGIN, low.z - _TARGET_MARGIN)
 	var near_high := Vector2(high.x + _TARGET_MARGIN, high.z + _TARGET_MARGIN)
 	for target: Unit in found:
@@ -144,6 +162,8 @@ static func _sweep_attacker(attacker: Unit) -> void:
 			continue
 		_test_blades(attacker, target, weapon, blow, step, first, count)
 		_test_target(attacker, target, blow, weapon, step, first, count, low, high)
+	if not _candidates.is_empty():
+		_resolve_candidates(attacker)
 
 
 static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: WeaponData, step: int, first: int, count: int, low: Vector3, high: Vector3) -> void:
@@ -233,10 +253,61 @@ static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: 
 	hit.shield_stop = 1 if _contact_shield else 0
 	hit.thrust = thrust
 	hit.flat = flat
-	combat.mark_hit(target.get_instance_id())
-	if target.combat.state != Unit.CombatState.DEAD:
-		hits_found += 1
-		CombatResolver.queue_hit(hit)
+	var candidate := Candidate.new()
+	candidate.n = _contact_step
+	candidate.kind = KIND_SHIELD if _contact_shield else KIND_BODY
+	candidate.u = _contact_u
+	candidate.target = target
+	candidate.hit = hit
+	_candidates.append(candidate)
+
+
+## The blow stops at the first thing its blade meets: the candidates are put in the order of the blade (sub-step, then shield before blade before
+## body, then the point nearest the tip, then the unit id) and only the first counts. A parry that is carried away lets the blow go on, weaker.
+static func _resolve_candidates(attacker: Unit) -> void:
+	_candidates.sort_custom(_candidate_before)
+	var combat := attacker.combat
+	for candidate: Candidate in _candidates:
+		var target := candidate.target
+		if candidate.kind == KIND_BLADE:
+			var contact := candidate.contact
+			combat.mark_clash(target.get_instance_id())
+			target.combat.mark_clash(attacker.get_instance_id())
+			var hit := CombatResolver.PendingHit.new()
+			hit.attacker = attacker
+			hit.target = target
+			hit.clash = contact
+			hit.point = contact.point
+			CombatResolver.queue_hit(hit)
+			blade_contacts.append(contact)
+			if contact.outcome == ParryJudge.Outcome.OVERPOWER:
+				combat.blow_mult *= _rules().overpower_damage_mult # the blow goes on with what the parry left it, in this tick and the next ones
+				continue
+			combat.blow_spent = true
+			return
+		candidate.hit.force_mult = combat.blow_mult
+		combat.mark_hit(target.get_instance_id())
+		combat.blow_spent = true
+		if target.combat.state != Unit.CombatState.DEAD:
+			hits_found += 1
+			CombatResolver.queue_hit(candidate.hit)
+		return
+
+
+static func _candidate_before(a: Candidate, b: Candidate) -> bool:
+	if a.n != b.n:
+		return a.n < b.n
+	if a.kind != b.kind:
+		return a.kind < b.kind
+	if absf(a.u - b.u) > 0.000001:
+		return a.u > b.u
+	return a.target.unit_id < b.target.unit_id
+
+
+static func _rules() -> ParryRules:
+	if _parry_rules == null:
+		_parry_rules = load("res://game/data/combat/parry_rules.tres") as ParryRules
+	return _parry_rules
 
 
 static func _guard_is_up(target: Unit) -> bool:
@@ -404,17 +475,12 @@ static func _target_blade_origin(target: Unit, attacker: Unit, j: int, out: Arra
 		Unit.CombatState.BLOCKING, Unit.CombatState.BLOCK_IMPACT:
 			if combat.state == Unit.CombatState.BLOCKING and combat.state_ticks < weapon.parry_raise_ticks:
 				return false
-			if target.equipment.shield == null:
-				# A guard made with the weapon alone: the pose of the .tres (no clip draws it).
-				grip = weapon.parry_grip
-				axis = weapon.parry_axis.normalized()
-			else:
-				var bake := weapon.baked_blows
-				if not bake.has_guard():
-					return false
-				var gi := bake.guard_index(combat.state_ticks)
-				grip = bake.guard_grip[gi]
-				axis = bake.guard_axis[gi]
+			# Only a guard made with the weapon alone puts a blade in the way (the pose of the .tres: no clip draws it). With a shield up the shield is
+			# the guard, and the sword hangs where the animation holds it: it parries nothing.
+			if target.equipment.shield != null:
+				return false
+			grip = weapon.parry_grip
+			axis = weapon.parry_axis.normalized()
 		_:
 			return false
 	out.append(grip)
@@ -429,8 +495,9 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 	var state := target.combat.state
 	if state != Unit.CombatState.ACTIVE and state != Unit.CombatState.BLOCKING and state != Unit.CombatState.BLOCK_IMPACT:
 		return
-	if _parry_rules == null:
-		_parry_rules = load("res://game/data/combat/parry_rules.tres") as ParryRules
+	_rules()
+	if attacker.combat.has_clashed(target.get_instance_id()):
+		return # already met in this swing: a parry that was carried away is not met again
 	var samples := blow.samples_per_tick
 	var start := Transform3D(target.tick_start_transform.basis, target.tick_start_transform.origin - _anchor)
 	var now := Transform3D(target.global_transform.basis, target.global_position - _anchor)
@@ -445,8 +512,10 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 			var reach := weapon.blade_contact_radius + segment.radius
 			if _segment_distance_squared(_guards[n], _tips[n], ends[0], ends[1]) > reach * reach:
 				continue
-			var u_a := _seg_s
-			var u_t := _seg_t
+			# The places on the blades are rounded to a centimetre of a metre of blade: what a contact does (a lever, a stamina cost) must not depend on
+			# the millionth of a metre by which the same fight, started elsewhere in the world, would differ.
+			var u_a := snappedf(_seg_s, 0.01)
+			var u_t := snappedf(_seg_t, 0.01)
 			var a_dir := (_tips[n] - _guards[n]).normalized()
 			var t_dir := (ends[1] - ends[0]).normalized()
 			var sine := a_dir.cross(t_dir).length()
@@ -462,7 +531,7 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 				if _segment_ends(target, attacker, first + other, segment, start, now, samples, ends_other):
 					var a_other := _guards[other].lerp(_tips[other], u_a)
 					var t_other := ends_other[0].lerp(ends_other[1], u_t)
-					speed = ((point_a - a_other) - (point_t - t_other)).length() * float(samples) / Unit.TICK_DELTA
+					speed = snappedf(((point_a - a_other) - (point_t - t_other)).length() * float(samples) / Unit.TICK_DELTA, 0.1)
 			if speed < _parry_rules.min_relative_speed:
 				continue
 			var contact := BladeContact.new()
@@ -480,7 +549,15 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 			contact.point = _anchor + point_a.lerp(point_t, 0.5)
 			contact.segment = k
 			contact.crossing = state == Unit.CombatState.ACTIVE
-			blade_contacts.append(contact)
+			ParryJudge.fill(contact, _parry_rules)
+			contact.outcome = ParryJudge.outcome(contact, _parry_rules)
+			var candidate := Candidate.new()
+			candidate.n = n
+			candidate.kind = KIND_BLADE
+			candidate.u = u_a
+			candidate.target = target
+			candidate.contact = contact
+			_candidates.append(candidate)
 			return
 
 

@@ -24,3 +24,9 @@ var point: Vector3 = Vector3.ZERO
 var segment: int = 0
 ## The target was itself in the active phase of a blow (two blows crossing) and not in a guard.
 var crossing: bool = false
+## Power of each blade (force x lever x breath) and the first over the second: ParryJudge.
+var power_attacker: float = 1.0
+var power_target: float = 1.0
+var ratio: float = 1.0
+## ParryJudge.Outcome.
+var outcome: int = 0
