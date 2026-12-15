@@ -49,6 +49,7 @@ func _ready() -> void:
 	unit.hit_received.connect(_on_hit_received)
 	unit.blocked.connect(_on_blocked)
 	unit.shield_clashed.connect(_on_shield_clashed)
+	unit.blades_met.connect(_on_blades_met)
 	unit.jumped.connect(_on_jumped)
 	unit.landed.connect(_on_landed)
 	unit.stamina_changed.connect(_on_stamina_changed)
@@ -287,6 +288,18 @@ func _on_shield_clashed(other: Unit, point: Vector3, strength: float) -> void:
 	var volume: float = lerpf(sound_set.clash_min_db, sound_set.clash_max_db, clampf(strength, 0.0, 1.0))
 	var local := is_local() or (other.controller != null and other.controller.is_local_player())
 	_play(sound_set.block_role(shield), point, volume, sound_set.clash_pitch, local)
+	_end(started)
+
+
+## Two blades meet (TECH 5.11): iron on iron, one sound per clash (the unit with the lower id plays it), louder and a little higher
+## with the strength of the clash. The metal layer of the shield parries is reused until the project has its own recordings of blades.
+func _on_blades_met(other: Unit, point: Vector3, strength: float, _u_self: float, _u_other: float) -> void:
+	if other == null or unit.unit_id > other.unit_id or sound_set.block_metal == null:
+		return
+	var started := _begin()
+	var volume: float = lerpf(sound_set.clash_min_db, sound_set.clash_max_db, clampf(strength, 0.0, 1.0)) + 3.0
+	var local := is_local() or (other.controller != null and other.controller.is_local_player())
+	_play(sound_set.block_metal, point, volume, 1.0 + 0.12 * clampf(strength, 0.0, 1.0), local)
 	_end(started)
 
 

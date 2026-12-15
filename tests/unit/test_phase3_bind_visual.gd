@@ -1,0 +1,234 @@
+extends TestSuite
+## Phase 3, the look of the parry and the bind (docs/TECH.md 5.11, step 5): the sword hand holds the authored ward of a guard made with the weapon alone, the
+## blade is held through the point of contact in a bind, a shield guard keeps the animation's sword, a burst of sparks per clash (not one per unit), the ring
+## and the keys of the bind on the HUD, and the sound of iron once per clash.
+
+const HAND_TOLERANCE := 0.14
+
+var fx: Phase2Fixture
+var _lane: int = 0
+
+
+func before_all() -> void:
+	fx = Phase2Fixture.new()
+	await fx.setup(tree)
+	Unit.report_setup_errors = false
+	rules = load("res://game/data/combat/parry_rules.tres") as ParryRules
+	# A heavy blow on a light guard would carry the parry away: for the look of the bind the blades must hold (restored after).
+	_saved_overpower = rules.overpower_ratio
+	rules.overpower_ratio = 1000.0
+
+
+var rules: ParryRules
+var _saved_overpower: float = 0.0
+
+
+func after_all() -> void:
+	rules.overpower_ratio = _saved_overpower
+	Unit.report_setup_errors = true
+	await fx.teardown()
+
+
+func _origin() -> Vector3:
+	_lane += 1
+	return Vector3(-1000.0 + float(_lane) * 20.0, 0.0, 0.0)
+
+
+## `a` swings a heavy blow at `b`, who holds a guard (sword alone unless `shield`); returns [a, b].
+func _pair(shield: bool = false) -> Array[Unit]:
+	var origin := _origin()
+	var ca := BindTestController.new()
+	ca.attack_at = 2
+	ca.hold = 40
+	var cb := BindTestController.new()
+	cb.guard = true
+	cb.look_yaw = PI
+	var a := fx.spawn(origin, 0.0, 10 + _lane * 2, ca, 0)
+	var b := fx.spawn(origin + Vector3(0.0, 0.0, -1.6), PI, 11 + _lane * 2, cb, 1)
+	if not shield:
+		b.equipment.shield = null
+	var units: Array[Unit] = [a, b]
+	return units
+
+
+func _free(units: Array[Unit]) -> void:
+	for unit: Unit in units:
+		unit.free()
+
+
+func _distance_to_segment(point: Vector3, from: Vector3, to: Vector3) -> float:
+	var along := to - from
+	var t := clampf((point - from).dot(along) / maxf(along.length_squared(), 0.0001), 0.0, 1.0)
+	return point.distance_to(from + along * t)
+
+
+func test_a_sword_alone_guard_puts_the_blade_on_the_authored_ward() -> bool:
+	var pair := _pair()
+	var b := pair[1]
+	var weapon := b.equipment.weapon
+	var visual := b.visual as UnitVisual
+	var trace: Array[Node3D] = visual.weapon_trace_points()
+	for i: int in 30:
+		fx.step([b], 1)
+	check_eq(b.combat_state, Unit.CombatState.BLOCKING, "the unit guards")
+	var local := b.global_transform.affine_inverse()
+	var guard: Vector3 = local * trace[0].global_position
+	var tip: Vector3 = local * trace[1].global_position
+	var want_guard: Vector3 = weapon.parry_grip + weapon.parry_axis.normalized() * weapon.grip_length
+	var want_tip: Vector3 = weapon.parry_grip + weapon.parry_axis.normalized() * (weapon.grip_length + weapon.blade_length)
+	check(guard.distance_to(want_guard) < HAND_TOLERANCE, "the guard of the sword is on the ward (%.2f m off)" % guard.distance_to(want_guard))
+	check(tip.distance_to(want_tip) < HAND_TOLERANCE * 1.5, "the tip of the sword is on the ward (%.2f m off)" % tip.distance_to(want_tip))
+	_free(pair)
+	return true
+
+
+func test_a_shield_guard_keeps_the_animations_sword() -> bool:
+	var pair := _pair(true)
+	var b := pair[1]
+	for i: int in 30:
+		fx.step([b], 1)
+	check_eq(b.combat_state, Unit.CombatState.BLOCKING, "the unit guards with its shield")
+	check_eq(float((b.visual as UnitVisual).get("_ward_weight")), 0.0, "the right arm is the animation's")
+	_free(pair)
+	return true
+
+
+func test_the_blade_is_held_through_the_contact_in_a_bind_and_the_state_draws_the_block() -> bool:
+	var pair := _pair()
+	var a := pair[0]
+	var b := pair[1]
+	var contact: Array[Vector3] = []
+	a.bind_started.connect(func(_other: Unit, point: Vector3) -> void: contact.append(point))
+	var trace_a: Array[Node3D] = (a.visual as UnitVisual).weapon_trace_points()
+	var trace_b: Array[Node3D] = (b.visual as UnitVisual).weapon_trace_points()
+	var held := 0
+	var best_a := 9.0
+	var best_b := 9.0
+	for i: int in 120:
+		fx.step(pair, 1)
+		if a.combat_state == Unit.CombatState.BOUND and b.combat_state == Unit.CombatState.BOUND and not contact.is_empty():
+			held += 1
+			if held >= 8:
+				best_a = minf(best_a, _distance_to_segment(contact[0], trace_a[0].global_position, trace_a[1].global_position))
+				best_b = minf(best_b, _distance_to_segment(contact[0], trace_b[0].global_position, trace_b[1].global_position))
+				check_eq((a.visual as UnitVisual).get("_state"), &"Block", "a bound unit draws the block")
+				break
+	check(held >= 8, "the pair stays bound long enough to look at (%d ticks)" % held)
+	check(best_a < 0.2, "the blade of the attacker passes near the contact (%.2f m)" % best_a)
+	check(best_b < 0.2, "the blade of the defender passes near the contact (%.2f m)" % best_b)
+	check(float((a.visual as UnitVisual).get("_ward_weight")) > 0.5, "the sword arm is mixed into the bind pose")
+	_free(pair)
+	return true
+
+
+func test_one_burst_of_sparks_per_clash_not_one_per_unit() -> bool:
+	var pair := _pair()
+	var a := pair[0]
+	var clashes := [0]
+	a.blades_met.connect(func(_o: Unit, _p: Vector3, _s: float, _us: float, _uo: float) -> void: clashes[0] += 1)
+	var before := BladeClashView.drawn
+	for i: int in 60:
+		fx.step(pair, 1)
+	check_eq(clashes[0], 1, "one clash")
+	check_eq(BladeClashView.drawn - before, 1, "one burst for it (both units announce it, the lower id draws)")
+	_free(pair)
+	await tree.create_timer(0.7).timeout
+	check_eq(BladeClashView.alive, 0, "the burst is gone after its lifetime")
+	return true
+
+
+func test_a_burst_has_more_points_when_the_clash_is_stronger() -> bool:
+	var view := BladeClashView.new()
+	fx.root.add_child(view)
+	var weak := view.burst(Vector3(0.0, 1.0, 0.0), 0.0, Vector3.BACK)
+	var strong := view.burst(Vector3(0.0, 1.0, 0.0), 1.0, Vector3.BACK)
+	check(strong.amount > weak.amount, "more sparks")
+	check(strong.initial_velocity_max > weak.initial_velocity_max, "thrown farther")
+	check(weak.one_shot and strong.one_shot, "bursts, not streams")
+	view.free()
+	BladeClashView.alive = 0
+	return true
+
+
+func test_the_bursts_alive_at_once_are_limited() -> bool:
+	var view := BladeClashView.new()
+	fx.root.add_child(view)
+	var a := fx.spawn(_origin(), 0.0, 4001, null, 0)
+	var b := fx.spawn(_origin(), 0.0, 4002, null, 1)
+	view.bind(a)
+	BladeClashView.alive = BladeClashView.MAX_BURSTS
+	var before := BladeClashView.drawn
+	a.blades_met.emit(b, Vector3.UP, 1.0, 0.5, 0.5)
+	check_eq(BladeClashView.drawn, before, "no burst past the limit")
+	BladeClashView.alive = 0
+	a.blades_met.emit(b, Vector3.UP, 1.0, 0.5, 0.5)
+	check(BladeClashView.drawn > before, "a burst again once there is room") # (the unit's own view draws as well as this one)
+	BladeClashView.alive = 0
+	view.free()
+	a.free()
+	b.free()
+	return true
+
+
+func test_the_hud_shows_the_ring_and_the_keys_for_the_bind_and_goes_with_it() -> bool:
+	var pair := _pair()
+	var a := pair[0]
+	var hud := BindHud.new()
+	fx.root.add_child(hud)
+	hud.bind(a)
+	check(not hud.visible, "hidden before a bind")
+	var text := hud.actions_text()
+	for word: String in ["Forcer", "Se dégager", "Rompre"]:
+		check(text.contains(word), "the text names '%s'" % word)
+	check(not text.contains("?"), "each action has a key in the InputMap (%s)" % text)
+	var shown := false
+	var hidden_after := false
+	for i: int in 160:
+		fx.step(pair, 1)
+		if a.combat_state == Unit.CombatState.BOUND:
+			shown = shown or hud.visible
+		elif shown and not hud.visible:
+			hidden_after = true
+			break
+	check(shown, "shown during the bind")
+	check(hidden_after, "hidden when the bind ends")
+	hud.free()
+	_free(pair)
+	return true
+
+
+var _plays: Array[Dictionary] = []
+
+
+func _on_played(role: SoundRole, _position: Vector3, volume_db: float, pitch: float, _local: bool) -> void:
+	_plays.append({"role": role, "volume_db": volume_db, "pitch": pitch})
+
+
+func test_iron_sounds_once_per_clash_louder_and_higher_when_stronger() -> bool:
+	var pair := _pair()
+	var low := pair[0]
+	var high := pair[1]
+	if low.unit_id > high.unit_id:
+		low = pair[1]
+		high = pair[0]
+	var audio := low.get_node("Audio") as UnitAudio
+	check(audio.sound_set != null and audio.sound_set.block_metal != null, "the sound set has its iron")
+	var hub := audio.hub
+	hub.stop_all()
+	hub.listener_override = low.global_position
+	_plays.clear()
+	hub.played.connect(_on_played)
+	# The signal is told to both units of the clash; one sound is played, by the unit with the lower id.
+	low.blades_met.emit(high, low.global_position + Vector3.UP, 1.0, 0.5, 0.5)
+	high.blades_met.emit(low, low.global_position + Vector3.UP, 1.0, 0.5, 0.5)
+	check_eq(_plays.size(), 1, "one sound for one clash")
+	check(_plays[0]["role"] == audio.sound_set.block_metal, "iron on iron")
+	var strong_db: float = _plays[0]["volume_db"]
+	var strong_pitch: float = _plays[0]["pitch"]
+	_plays.clear()
+	low.blades_met.emit(high, low.global_position + Vector3.UP, 0.2, 0.5, 0.5)
+	check(_plays[0]["volume_db"] < strong_db - 1.0, "a weak clash is quieter")
+	check(_plays[0]["pitch"] < strong_pitch, "and a little lower")
+	hub.played.disconnect(_on_played)
+	_free(pair)
+	return true
