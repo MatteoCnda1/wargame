@@ -43,7 +43,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (2) : `tactical-view` (ui, visuel), `favor` (jeu)
+**En cours ou en relecture** (3) : `aim-camera-head` (visuel), `tactical-view` (ui, visuel), `favor` (jeu)
 
 **Prêts à démarrer, zone libre** (18), du plus prioritaire (chemin critique) au moins prioritaire :
 
@@ -105,6 +105,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `flaky-ragdoll-test` | Test fragile des pantins (3.9) : cause trouvée (temps de pose selon le tick global du coup), test corrigé ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | — | outils | S | fait |
 | `ragdoll-settle` | Chute des pantins réaliste : certains corps restent 2 à 3 s en équilibre sur un genou avant de basculer (vu à la relecture du 14/12/2026) ; mesurer la distribution des temps de pose et des poses finales, régler articulations, amortissements et poussée de mort | 5 | — | visuel | S | à faire |
 | `war-bow-anchor` | Ancrage du grand arc de guerre à l'oreille : allonge d'environ 0,75 m au lieu de 0,43 m, inclinaison de la tête vers la corde, `muzzle_offset` et volume de tête recalés (limite la plus visible relevée à la relecture d'`archer-stance` du 15/12/2026) | 2b | `archer-stance` | sim, visuel | M | à faire |
+| `aim-camera-head` | Visée à l'arc et à l'arbalète en 3ᵉ personne : caméra décalée par-dessus l'épaule droite, à côté de la tête, comme les jeux AAA à la 3ᵉ personne ; la tête n'est plus réduite ni rendue transparente (refusé par le développeur le 15/12/2026) et ne recouvre jamais le réticule ; la flèche part de l'arc vers le point sous le réticule (parallaxe corrigée côté commande) ; défaut vu par le développeur le 15/12/2026 (« la tête est rentrée dans le corps ») | 2b | `archer-stance` | visuel | S | en cours |
 | `hit-volumes-rest-pose` | Les volumes de touche suivent la pose affichée : angle de repos des épaules (environ 37° dans l'animation de repos) dans `HitVolumeProfile` en plus de la torsion, mesure absolue du solide du bouclier contre le bouclier affiché ; écart actuel d'environ 10 à 12 cm à l'épaule (relecture d'`archer-stance` du 15/12/2026) ; change l'équilibre de la mêlée, donc mesures avant/après | 3 | `archer-stance` | sim | S | à faire |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
