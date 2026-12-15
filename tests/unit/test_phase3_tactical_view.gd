@@ -340,18 +340,18 @@ func test_a_click_or_a_notch_in_the_view_is_not_the_soldiers() -> bool:
 	notch.pressed = true
 	Input.parse_input_event(notch)
 	Input.flush_buffered_events()
-	await tree.process_frame
 	check_eq(controller._weapon_steps, 0, "the wheel notch did not count as a weapon change")
 	check(not controller._tap_press and not controller._tap_release, "the click was not remembered as an attack")
 	# Events that were waiting when the hold falls are dropped too.
 	controller._weapon_steps = 2
 	controller._tap_press = true
 	controller._tap_release = true
+	controller.tactical_hold = false # the moment the view lets go (no tick in between)
+	check_eq(controller._weapon_steps, 0, "nothing carries over to the soldier when the hold falls (weapon)")
+	check(not controller._tap_press and not controller._tap_release, "nor an attack")
+	controller.tactical_hold = true
 	view.leave()
 	await _until_off()
-	check_eq(controller._weapon_steps, 0, "nothing carries over to the soldier when the view is left (weapon)")
-	check(not controller._tap_press and not controller._tap_release, "nor an attack")
-	fx.step(_units, 2)
 	var command := controller.produce(player, 1)
 	check(not command.attack_pressed and command.select_weapon < 0, "the first command after the view is plain (%s)" % command)
 	notch.pressed = false
