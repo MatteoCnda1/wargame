@@ -50,8 +50,11 @@ extends Resource
 ## A kill with more enemies than allies around (the victim counts as an enemy, the killer as an ally).
 @export var outnumbered_per_extra_enemy: float = 5.0
 @export var outnumbered_cap: float = 15.0
-## Enemies minus allies must reach this to count (1: two against one is enough).
-@export var outnumbered_min_difference: int = 1
+## Enemies minus allies must reach this to count, and the enemies must be at least `outnumbered_min_ratio` times
+## the allies: a real disadvantage, not the density of a melee (at equal numbers a kill is surrounded by
+## three or four enemies and as many allies, one more of either is chance).
+@export var outnumbered_min_difference: int = 2
+@export var outnumbered_min_ratio: float = 1.5
 ## Who is "around" (m), living units only.
 @export var context_radius: float = 10.0
 ## A kill with the health of the killer at or under this fraction of its maximum.
@@ -64,6 +67,9 @@ extends Resource
 @export var long_fight_interval_ticks: int = 600
 ## At most this many awards per engagement.
 @export var long_fight_max_awards: int = 3
+## After a long-fight award, the next one against the same opponent waits this long (the pair parrying for
+## ever must not climb the tiers): 18000 ticks = 5 minutes.
+@export var long_fight_opponent_ticks: int = 18000
 ## Both fighters must have dealt or taken at least this many blows (a parried blow counts).
 @export var long_fight_min_blows: int = 3
 ## The smaller of the damage dealt and taken must be at least this fraction of the larger one (or the
@@ -103,6 +109,9 @@ extends Resource
 @export_range(0.0, 1.0) var flee_min_alignment: float = 0.5
 ## After a flight is charged, the next one is charged no sooner than this.
 @export var flee_cooldown_ticks: int = 600
+## A flight is watched only if the opponent is within this distance (m) when the watch starts: one that
+## backs off or was thrown back is not chased by a fighter who then walks away.
+@export var flee_start_max_distance: float = 5.0
 
 @export_group("Away from the fights")
 ## A fighter that has been in a fight is "away" after this long without a blow, an arrow loosed or received,
@@ -110,6 +119,9 @@ extends Resource
 @export var away_after_ticks: int = 2700
 @export var away_period_ticks: int = 1200
 @export var away_radius: float = 30.0
+## Nobody is charged while the whole battle is quiet: no blow anywhere for this long (the fight is over, or the
+## armies are marching towards each other), or no living enemy left (CombatResolver.last_blow_tick).
+@export var battle_idle_ticks: int = 900
 ## How often an idle fighter looks at itself.
 @export var away_sample_ticks: int = 120
 

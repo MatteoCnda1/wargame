@@ -38,6 +38,9 @@ class PendingHit extends RefCounted:
 static var tick: int = 0
 ## Incremented by new_game(): a unit whose last tick belongs to an older game counts as not yet ticked.
 static var game_epoch: int = 0
+## Tick of the last blow or arrow that reached an enemy, anywhere in the battle (-1: none yet). Written by the
+## Favor of whoever struck or was struck; reset by new_game(). Deterministic, and carried by UnitFavor.to_dict().
+static var last_blow_tick: int = -1
 ## Microseconds spent in end_tick() while Unit.profiling is on (benches).
 static var profile_usec: int = 0
 
@@ -103,6 +106,7 @@ static func new_game() -> void:
 	UnitContacts.reset()
 	ProjectileSystem.reset()
 	tick = 0
+	last_blow_tick = -1
 	game_epoch += 1 # units that already ticked in the previous game count as not yet ticked
 
 

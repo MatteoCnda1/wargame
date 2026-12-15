@@ -42,7 +42,8 @@ func after_all() -> void:
 ## A fresh stretch of floor far from the others (the "away" and "around" rules look at distances).
 func _origin() -> Vector3:
 	_spot += 1
-	return Vector3(-2900.0 + float(_spot) * 100.0, 0.0, 0.0)
+	# 58 places along x, then the next row along z (the floor is 6000 m wide: past +-3000 units fall).
+	return Vector3(-2900.0 + float(_spot % 58) * 100.0, 0.0, -1500.0 + float(_spot / 58) * 100.0)
 
 
 func _stats(health: float = 1.0e6) -> UnitStats:
@@ -69,6 +70,21 @@ func _pair(left_army: int, right_army: int, left_script: ScriptedController, rig
 	var left := _spawn(origin, 0.0, left_army, left_health, left_script)
 	var right := _spawn(origin + Vector3(0.0, 0.0, -1.3), PI, right_army, right_health, right_script)
 	return [left, right] as Array[Unit]
+
+
+## The tick after a round: what waits for its end (the low-health bonus of a kill) is settled.
+func _settle(unit: Unit) -> void:
+	CombatResolver.tick += 1
+	unit.favor.tick()
+
+
+## `ticks` of simulation while two far-away fighters keep exchanging blows: the battle goes on elsewhere.
+func _step_noisy(units: Array[Unit], noise_a: Unit, noise_b: Unit, ticks: int) -> void:
+	var done := 0
+	while done < ticks:
+		fx.step(units, 300)
+		done += 300
+		_blow(noise_a, noise_b, CombatResolver.tick, 1.0)
 
 
 func _reasons(unit: Unit) -> Array:
@@ -416,12 +432,33 @@ func test_outnumbered_and_low_health_kills_pay_extra() -> bool:
 	hurt.health.value = 25.0
 	var v5 := _spawn(origin5 + Vector3(0.0, 0.0, -50.0), PI, 1)
 	_blow(hurt, v5, 100, 5.0, true)
+	check_eq(_reasons(hurt), [KILL], "the low-health bonus waits for the end of the round")
+	_settle(hurt)
 	check_eq(_reasons(hurt), [KILL, LOW_HEALTH], "a kill at a quarter of the health")
 	var fine := _spawn(origin5 + Vector3(0.0, 0.0, 200.0), 0.0, 0, 100.0)
 	fine.health.value = 26.0
 	var v6 := _spawn(origin5 + Vector3(0.0, 0.0, 150.0), PI, 1)
 	_blow(fine, v6, 100, 5.0, true)
+	_settle(fine)
 	check_eq(_reasons(fine), [KILL], "26 % is not little")
+	return true
+
+
+func test_a_real_disadvantage_is_needed_for_the_outnumbered_bonus() -> bool:
+	_new_game()
+	var cases := [[1, 1, false], [3, 1, true], [2, 1, false], [4, 3, false], [5, 3, true], [4, 2, true], [7, 5, false], [6, 4, true]]
+	for entry: Array in cases:
+		var enemies: int = entry[0] # the victim included
+		var allies: int = entry[1] # the killer included
+		var origin := _origin()
+		var killer := _spawn(origin, 0.0, 0)
+		var victim := _spawn(origin + Vector3(0.0, 0.0, -2.0), PI, 1)
+		for i: int in enemies - 1:
+			_spawn(origin + Vector3(1.0 + 0.5 * i, 0.0, -3.0), PI, 1)
+		for i: int in allies - 1:
+			_spawn(origin + Vector3(-1.0 - 0.5 * i, 0.0, 1.0), 0.0, 0)
+		_blow(killer, victim, 100, 5.0, true)
+		check_eq(_reasons(killer).has(OUTNUMBERED), entry[2], "%d enemies against %d allies" % [enemies, allies])
 	return true
 
 
@@ -438,6 +475,30 @@ func test_a_long_balanced_fight_pays_both_fighters_up_to_the_limit() -> bool:
 	check_eq(_reasons(b), [LONG_FIGHT, LONG_FIGHT, LONG_FIGHT], "the other fighter earns the same")
 	check_eq(a.favor.journal[0][0], 600, "the first award after 600 ticks of engagement")
 	_close(a.favor.value, 3.0 * rules.long_fight, "its value")
+	return true
+
+
+func test_the_same_two_men_do_not_earn_the_long_fight_again_before_the_delay() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var b := _spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 1)
+	for t: int in range(0, 1830, 30): # three awards (600, 1200, 1800)
+		_blow(a, b, t, 10.0)
+		_blow(b, a, t + 15, 10.0)
+	check_eq(_reasons(a).count(LONG_FIGHT), 3, "the first fight pays three times")
+	# A pause longer than the engagement gap, then the same two parry for ever: nothing more before the delay.
+	var resume := 1800 + rules.engagement_gap_ticks + 100
+	var until := 1800 + rules.long_fight_opponent_ticks
+	for t: int in range(resume, until - 100, 30):
+		_blow(a, b, t, 10.0, false, true)
+		_blow(b, a, t + 15, 10.0, false, true)
+	check_eq(_reasons(a).count(LONG_FIGHT), 3, "parrying for ever for %d ticks: no more" % (until - resume))
+	check_eq(_reasons(b).count(LONG_FIGHT), 3, "for either of them")
+	for t: int in range(until - 100, until + 300, 30):
+		_blow(a, b, t, 10.0, false, true)
+		_blow(b, a, t + 15, 10.0, false, true)
+	check_eq(_reasons(a).count(LONG_FIGHT), 4, "after the delay it pays again")
 	return true
 
 
@@ -508,6 +569,19 @@ func test_a_friendly_blow_costs_and_a_friendly_kill_costs_more_and_dishonours() 
 	_close(duel[0].favor.value, 30.0 + rules.friendly_hit, "costs the scale's price")
 	for unit: Unit in duel:
 		unit.free()
+	return true
+
+
+func test_an_arrow_that_kills_an_ally_is_a_loss_and_dishonours() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var friend := _spawn(origin + Vector3(0.0, 0.0, -30.0), 0.0, 0)
+	a.favor.value = 60.0
+	_blow(a, friend, 100, 5.0, true, false, Unit.Zone.TORSO, true)
+	check_eq(_reasons(a), [FRIENDLY_KILL], "an ally killed by an arrow")
+	_close(a.favor.value, 60.0 + rules.friendly_kill, "costs the same")
+	_close(a.favor.dishonor, rules.friendly_kill_dishonor, "and dishonours")
 	return true
 
 
@@ -615,6 +689,37 @@ func test_running_away_from_an_engaged_fight_costs_favor_once() -> bool:
 	return true
 
 
+func test_an_opponent_that_is_far_when_the_watch_starts_is_not_run_from() -> bool:
+	_new_game()
+	var flight := ScriptedController.new().look(30, 0.0).move(30, Vector2(0.0, 1.0)).sprint(30, true)
+	var units := _runner(flight)
+	fx.step(units, 5) # the first blow
+	var gap: Vector3 = units[0].global_position - units[1].global_position
+	units[0].global_position = units[1].global_position + gap.normalized() * (rules.flee_start_max_distance + 8.0)
+	fx.step(units, 400)
+	check(units[1].favor.journal.is_empty(), "he backed off or was thrown back far: walking away afterwards is not a flight")
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+func test_a_bow_taken_out_after_the_exchange_does_not_cancel_the_flight() -> bool:
+	_new_game()
+	var flight := ScriptedController.new().look(30, 0.0).move(30, Vector2(0.0, 1.0)).sprint(30, true)
+	var units := _runner(flight)
+	for i: int in 80: # until the exchange (the sword is in hand)
+		fx.step(units, 1)
+		if units[1].favor._exchange_tick >= 0:
+			break
+	check(units[1].favor._exchange_tick >= 0, "the exchange happened with the sword in hand")
+	units[1].equipment.slot = Unit.WeaponSlot.BOW
+	fx.step(units, 400)
+	check_eq(_reasons(units[1]), [FLEE], "taking the bow out and running is still a flight")
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
 func test_what_is_not_a_flight() -> bool:
 	_new_game()
 	# Holding the guard and standing: not a flight.
@@ -657,8 +762,11 @@ func test_staying_away_from_every_fight_for_long_costs_favor_but_never_before_th
 	# A fighter that kills at tick ~15 and then stands about with nobody left.
 	var duel := _pair(0, 1, ScriptedController.new().attack(2), 1.0)
 	duel[0].favor.value = 50.0
-	var units: Array[Unit] = [idle, duel[0], duel[1]]
-	fx.step(units, 3000)
+	# The battle goes on elsewhere (two far fighters trading blows): there is a living enemy and a fight.
+	var far_a := _spawn(origin + Vector3(0.0, 0.0, 700.0), 0.0, 0)
+	var far_b := _spawn(origin + Vector3(0.0, 0.0, 698.0), PI, 1)
+	var units: Array[Unit] = [idle, duel[0], duel[1], far_a, far_b]
+	_step_noisy(units, far_a, far_b, 3000)
 	check(duel[1].is_dead, "the enemy is dead")
 	check_eq(_reasons(idle), [], "never in a fight: no loss")
 	var kills := _reasons(duel[0]).count(KILL)
@@ -670,7 +778,7 @@ func test_staying_away_from_every_fight_for_long_costs_favor_but_never_before_th
 				"at the first sample after 45 s (%d)" % away[0][0])
 		_close(duel[0].favor.value, 50.0 + rules.kill + rules.away, "its cost")
 	# And again one period later while it lasts.
-	fx.step(units, rules.away_period_ticks)
+	_step_noisy(units, far_a, far_b, rules.away_period_ticks)
 	check_eq(_reasons(duel[0]).count(AWAY), 2, "charged again after `away_period_ticks`")
 	for unit: Unit in units:
 		unit.free()
@@ -682,17 +790,44 @@ func test_an_enemy_in_sight_counts_as_being_in_the_fight() -> bool:
 	var duel := _pair(0, 1, ScriptedController.new().attack(2), 1.0)
 	duel[0].favor.value = 50.0
 	var watcher := _spawn(duel[0].global_position + Vector3(20.0, 0.0, 0.0), PI, 1) # alive, 20 m away, a bystander
-	var units: Array[Unit] = [duel[0], duel[1], watcher]
-	fx.step(units, 4000)
+	var far_a := _spawn(duel[0].global_position + Vector3(0.0, 0.0, 700.0), 0.0, 0)
+	var far_b := _spawn(duel[0].global_position + Vector3(0.0, 0.0, 698.0), PI, 1)
+	var units: Array[Unit] = [duel[0], duel[1], watcher, far_a, far_b]
+	_step_noisy(units, far_a, far_b, 4000)
 	check_eq(_reasons(duel[0]).count(AWAY), 0, "an enemy within %.0f m: not away (4000 ticks)" % rules.away_radius)
 	watcher.combat.kill()
 	var killed_at := CombatResolver.tick
-	fx.step(units, 3500)
+	_step_noisy(units, far_a, far_b, 3500)
 	var away: Array = duel[0].favor.journal.filter(func(entry: Array) -> bool: return entry[1] == AWAY)
-	check(not away.is_empty(), "once the last enemy is gone it is away after a while")
+	check(not away.is_empty(), "once the enemy near is gone (a far one lives, the battle goes on) it is away after a while")
 	if not away.is_empty():
 		check(away[0][0] > killed_at, "and never before it was gone (%d after %d)" % [away[0][0], killed_at])
 	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+func test_nobody_is_charged_for_staying_away_when_the_battle_is_over_or_quiet() -> bool:
+	_new_game()
+	# The only enemy dies: no living enemy, no fight to be away from, however long it lasts.
+	var duel := _pair(0, 1, ScriptedController.new().attack(2), 1.0)
+	duel[0].favor.value = 50.0
+	var units: Array[Unit] = [duel[0], duel[1]]
+	fx.step(units, 6000)
+	check(duel[1].is_dead, "the enemy is dead")
+	check_eq(_reasons(duel[0]).count(AWAY), 0, "the winner is not charged for the walk after the fight")
+	# An enemy alive far away, but not one blow anywhere for longer than `battle_idle_ticks`: quiet, not away.
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var b := _spawn(origin + Vector3(0.0, 0.0, -2.0), PI, 1)
+	var far := _spawn(origin + Vector3(0.0, 0.0, 500.0), PI, 1)
+	a.favor.value = 50.0
+	_blow(a, b, CombatResolver.tick, 5.0)
+	var pair: Array[Unit] = [a, b, far]
+	fx.step(pair, 5000)
+	check_eq(_reasons(a).count(AWAY), 0, "no blow anywhere for %d ticks: the march of two armies is not an absence" % rules.battle_idle_ticks)
+	check_eq(CombatResolver.last_blow_tick >= 0, true, "the battle's last blow is known")
+	for unit: Unit in units + pair:
 		unit.free()
 	return true
 
@@ -792,6 +927,7 @@ func test_a_dead_fighter_earns_and_loses_nothing_but_a_simultaneous_blow_counts(
 	# In the same round a also lands a lethal blow on c (its swing was already in the resolver queue).
 	_blow(a, c, 100, 5.0, true)
 	check_eq(_reasons(a).count(KILL), 1, "a blow of the same round still pays a dead fighter")
+	_settle(a)
 	check(not _reasons(a).has(LOW_HEALTH), "but a dead man had no health left to be proud of (it would depend on the order of the blows)")
 	var entries := a.favor.journal.size()
 	var d := _spawn(origin + Vector3(0.0, 0.0, -60.0), 0.0, 1)
@@ -883,7 +1019,7 @@ func test_a_restored_state_goes_on_exactly_like_the_original() -> bool:
 	_blow(copy, prey_copy, 1300, 5.0, true)
 	check_eq(copy.favor.value, a.favor.value, "the same Favor after the same events")
 	var fresh := copy.favor.journal.size()
-	check(fresh >= 2, "the continuation earned something (%d entries)" % fresh)
+	check(fresh >= 1, "the continuation earned something (%d entries)" % fresh)
 	var tail := func(unit: Unit) -> Array:
 		return unit.favor.journal.slice(unit.favor.journal.size() - fresh).map(func(e: Array) -> Array: return [e[0], e[1], e[2], e[3]])
 	check_eq(tail.call(copy), tail.call(a), "and the same entries, tick for tick")

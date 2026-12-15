@@ -37,9 +37,11 @@ const REASON_NAMES: PackedStringArray = [
 enum Group { ALL, HEAD, LONG, FRIENDLY }
 
 const RULES_PATH: String = "res://game/data/combat/favor_rules.tres"
-const SERIAL_VERSION: int = 1
+const SERIAL_VERSION: int = 2
 ## Most records kept per table before the old ones are swept.
 const _TABLE_LIMIT: int = 32
+## Kind of a `_cooldowns` entry: 0 head shot, 1 long fight (see _cooldown_key).
+const _LONG_KIND: int = 1
 # Fields of an engagement record.
 const _E_START: int = 0
 const _E_LAST: int = 1
@@ -77,6 +79,10 @@ var _flee_prev_valid: bool = false
 var _flee_samples: int = 0
 var _flee_travel: float = 0.0
 var _flee_cooldown_until: int = 0
+## Whether a shooting weapon was in hand at the last melee exchange (then backing off is tactics, not flight).
+var _exchange_ranged: bool = false
+## A kill whose low-health bonus waits for the end of its round (-1: none): see _settle_low_health.
+var _low_tick: int = -1
 ## Opponent unit_id -> tick of the last blow of his that this unit parried.
 var _parries: Dictionary = {}
 ## Victim unit_id -> tick of the kill that paid.
@@ -126,6 +132,8 @@ func tick() -> void:
 	var now := CombatResolver.tick
 	if _clock_epoch != CombatResolver.game_epoch:
 		_restart_clock(now)
+	if _low_tick >= 0 and now > _low_tick:
+		_settle_low_health()
 	if now < _next_sample:
 		return
 	_sample(now)
@@ -146,10 +154,15 @@ func _sample(now: int) -> void:
 ## staggered or pushed (no movement of its own), an opponent that is dead.
 func _sample_flee(now: int) -> void:
 	var opponent := _opponent_unit()
-	if opponent == null or opponent.is_dead or unit.equipment.slot != Unit.WeaponSlot.SWORD:
+	if opponent == null or opponent.is_dead or _exchange_ranged:
 		_flee_forget()
 		return
 	var here := unit.global_position
+	if not _flee_prev_valid:
+		var gap := here - opponent.seen().position
+		if gap.length_squared() > rules.flee_start_max_distance * rules.flee_start_max_distance:
+			return # too far from him to be running from him: not watched
+
 	if _flee_prev_valid:
 		var step := here - _flee_prev
 		step.y = 0.0
@@ -186,7 +199,13 @@ func _moving_on_purpose() -> bool:
 func _sample_away(now: int) -> void:
 	if _last_combat_tick < 0 or now - _last_combat_tick < rules.away_after_ticks or now < _next_away_penalty:
 		return
-	if _enemy_within(rules.away_radius):
+	var last_blow := CombatResolver.last_blow_tick
+	if last_blow < 0 or now - last_blow > rules.battle_idle_ticks:
+		return # the whole battle is quiet: nobody is "away" from a fight that is not there
+	var enemies := _enemies_near(rules.away_radius)
+	if enemies == 0:
+		return # no living enemy left
+	if enemies == 2:
 		_last_combat_tick = now # the fight is in sight: it counts as being in it
 		return
 	_apply(Reason.AWAY, rules.away, now)
@@ -203,6 +222,7 @@ func _restart_clock(now: int) -> void:
 	_next_sample = now + rules.away_sample_ticks
 	_next_away_penalty = 0
 	_flee_cooldown_until = 0
+	_low_tick = -1
 	_flee_forget()
 	_parries.clear()
 	_kill_ticks.clear()
@@ -221,6 +241,7 @@ func on_respawn() -> void:
 	_opponent_id = -1
 	_opponent = null
 	_next_away_penalty = 0
+	_low_tick = -1
 	_flee_forget()
 	_parries.clear()
 	_streak_ids = PackedInt32Array()
@@ -246,7 +267,7 @@ func _on_hit_landed(info: HitInfo) -> void:
 	if info.friendly:
 		_friendly(info)
 		return
-	_last_combat_tick = info.tick
+	_fight(info.tick)
 	if info.blocked or info.damage_applied > 0.0:
 		_exchange(target, info.tick, true, info.damage_applied)
 	if info.lethal:
@@ -258,7 +279,7 @@ func _on_hit_received(info: HitInfo) -> void:
 	if not _counts(info.tick):
 		return
 	if not info.friendly:
-		_last_combat_tick = info.tick
+		_fight(info.tick)
 	if info.lethal or info.projectile or info.friendly or info.attacker == null or not is_instance_valid(info.attacker):
 		return
 	_exchange(info.attacker, info.tick, false, info.damage_applied)
@@ -269,7 +290,7 @@ func _on_blocked(info: HitInfo) -> void:
 	if not _counts(info.tick):
 		return
 	if not info.friendly:
-		_last_combat_tick = info.tick
+		_fight(info.tick)
 	if info.projectile or info.friendly or info.block_broken or info.attacker == null or not is_instance_valid(info.attacker):
 		return
 	_parries[info.attacker.unit_id] = info.tick
@@ -285,7 +306,7 @@ func _on_projectile_landed(info: HitInfo) -> void:
 	if info.friendly:
 		_friendly(info)
 		return
-	_last_combat_tick = info.tick
+	_fight(info.tick)
 	if info.zone == Unit.Zone.HEAD and info.damage_applied > 0.0 and _cooldown_ready(target.unit_id, 0, info.tick, rules.head_shot_target_cooldown_ticks):
 		if _apply(Reason.HEAD_SHOT, rules.head_shot, info.tick, Group.HEAD) != 0.0:
 			_cooldowns[_cooldown_key(target.unit_id, 0)] = info.tick
@@ -302,6 +323,13 @@ func _on_died(_info: HitInfo) -> void:
 	_flee_forget()
 
 
+## This unit is in a fight with an enemy at `tick`: its own away counter, and the battle's last blow.
+func _fight(tick: int) -> void:
+	_last_combat_tick = tick
+	if tick > CombatResolver.last_blow_tick:
+		CombatResolver.last_blow_tick = tick
+
+
 ## A dead fighter earns and loses nothing, except in the round it died (two blows in the same round both land).
 func _counts(tick: int) -> bool:
 	return _died_tick < 0 or tick <= _died_tick
@@ -314,6 +342,7 @@ func _exchange(other: Unit, tick: int, dealt: bool, health: float) -> void:
 	_exchange_tick = tick
 	_opponent_id = id
 	_opponent = other
+	_exchange_ranged = unit.equipment.slot != Unit.WeaponSlot.SWORD
 	_next_sample = mini(_next_sample, tick + rules.flee_sample_ticks)
 	var record: PackedFloat64Array = _engagements.get(id, PackedFloat64Array())
 	if record.is_empty() or float(tick) - record[_E_LAST] > float(rules.engagement_gap_ticks):
@@ -321,6 +350,9 @@ func _exchange(other: Unit, tick: int, dealt: bool, health: float) -> void:
 		record.resize(_E_SIZE)
 		record[_E_START] = tick
 		record[_E_NEXT_AWARD] = tick + rules.long_fight_interval_ticks
+		var last_award: int = _cooldowns.get(_cooldown_key(id, _LONG_KIND), -1)
+		if last_award >= 0: # the same two men again: no award before the delay since the last one
+			record[_E_NEXT_AWARD] = maxf(record[_E_NEXT_AWARD], float(last_award + rules.long_fight_opponent_ticks))
 	record[_E_LAST] = tick
 	if dealt:
 		record[_E_DEALT_BLOWS] += 1.0
@@ -332,6 +364,7 @@ func _exchange(other: Unit, tick: int, dealt: bool, health: float) -> void:
 		record[_E_AWARDS] += 1.0
 		record[_E_NEXT_AWARD] = tick + rules.long_fight_interval_ticks
 		_apply(Reason.LONG_FIGHT, rules.long_fight, tick, Group.LONG)
+		_cooldowns[_cooldown_key(id, _LONG_KIND)] = tick
 	_engagements[id] = record
 	if _engagements.size() > _TABLE_LIMIT:
 		_sweep(tick)
@@ -394,11 +427,18 @@ func _context_bonuses(victim: Unit, tick: int) -> void:
 		else:
 			enemies += 1
 	var difference := enemies - allies
-	if difference >= rules.outnumbered_min_difference and difference > 0:
+	if difference >= rules.outnumbered_min_difference and difference > 0 and float(enemies) >= rules.outnumbered_min_ratio * float(allies):
 		_apply(Reason.OUTNUMBERED, minf(rules.outnumbered_cap, rules.outnumbered_per_extra_enemy * float(difference)), tick)
+	_low_tick = tick # the health is judged at the end of the round, see _settle_low_health
+
+
+## A kill with little health left, judged once the round is over (the first tick after it): at that point the
+## killer is alive or it is not, whatever the order its blows and the ones it took were resolved in. A killer
+## that died in the same round never gets here (a dead unit does not tick) and earns nothing from it.
+func _settle_low_health() -> void:
+	var tick := _low_tick
+	_low_tick = -1
 	var maximum := unit.health.max_value
-	# (A killer that died in the same round has no health left to be proud of, and whether it counts would
-	# depend on the order of the two blows.)
 	if not unit.is_dead and maximum > 0.0 and unit.health.value <= rules.low_health_fraction * maximum:
 		_apply(Reason.LOW_HEALTH, rules.low_health, tick)
 
@@ -516,9 +556,10 @@ func _cooldown_ready(target_id: int, kind: int, tick: int, ticks: int) -> bool:
 ## Forgets the old records of the tables that grew (only runs when one has more than _TABLE_LIMIT).
 func _sweep(tick: int) -> void:
 	for table: Dictionary in [_parries, _kill_ticks, _cooldowns]:
+		var memory := maxi(rules.memory_ticks, rules.long_fight_opponent_ticks) if table == _cooldowns else rules.memory_ticks
 		var stale: Array = []
 		for key: Variant in table:
-			if tick - int(table[key]) > rules.memory_ticks:
+			if tick - int(table[key]) > memory:
 				stale.append(key)
 		for key: Variant in stale:
 			table.erase(key)
@@ -548,15 +589,18 @@ func _opponent_unit() -> Unit:
 	return _opponent
 
 
-func _enemy_within(radius: float) -> bool:
+## 0: no living enemy at all, 1: some, none within `radius`, 2: one within `radius`.
+func _enemies_near(radius: float) -> int:
 	var position := unit.global_position
 	var radius_squared := radius * radius
+	var found := 0
 	for other: Unit in UnitContacts.units():
 		if other == unit or not is_instance_valid(other) or other.is_dead or other.army_id == unit.army_id:
 			continue
+		found = 1
 		if position.distance_squared_to(other.seen().position) <= radius_squared:
-			return true
-	return false
+			return 2
+	return found
 
 
 # --- Serialisation ---------------------------------------------------------------------------------------
@@ -577,6 +621,7 @@ func to_dict() -> Dictionary:
 		"next_sample": _next_sample, "next_away_penalty": _next_away_penalty,
 		"exchange_tick": _exchange_tick, "opponent_id": _opponent_id,
 		"flee_prev": [_flee_prev.x, _flee_prev.y, _flee_prev.z], "flee_prev_valid": _flee_prev_valid,
+		"exchange_ranged": _exchange_ranged, "low_tick": _low_tick, "last_blow_tick": CombatResolver.last_blow_tick,
 		"flee_samples": _flee_samples, "flee_travel": _flee_travel, "flee_cooldown_until": _flee_cooldown_until,
 		"parries": _parries.duplicate(), "kill_ticks": _kill_ticks.duplicate(), "cooldowns": _cooldowns.duplicate(),
 		"streak_ids": Array(_streak_ids), "streak_ticks": Array(_streak_ticks),
@@ -633,6 +678,9 @@ func from_dict(data: Dictionary) -> bool:
 	_opponent = null
 	_flee_prev = Vector3(float(flee_prev[0]), float(flee_prev[1]), float(flee_prev[2]))
 	_flee_prev_valid = bool(data.get("flee_prev_valid", false))
+	_exchange_ranged = bool(data.get("exchange_ranged", false))
+	_low_tick = int(data.get("low_tick", -1))
+	CombatResolver.last_blow_tick = maxi(CombatResolver.last_blow_tick, int(data.get("last_blow_tick", -1)))
 	_flee_samples = int(data.get("flee_samples", 0))
 	_flee_travel = float(data.get("flee_travel", 0.0))
 	_flee_cooldown_until = int(data.get("flee_cooldown_until", 0))
