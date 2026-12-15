@@ -62,8 +62,8 @@ func setup(view_settings: TacticalViewSettings, view_terrain: Terrain3D) -> void
 		add_child(node)
 	_pin_mesh.instance_count = 1
 	_pin_mesh.visible_instance_count = 0
-	_set_ring(_hover_ring, _flat_ring(settings.hover_ring_radius, 0.16), settings.hover_color)
-	_set_ring(_designated_ring, _flat_ring(settings.hover_ring_radius * 1.15, 0.2), settings.designated_unit_color)
+	_set_ring(_hover_ring, _flat_ring(settings.hover_ring_radius, 0.16, settings.hover_color))
+	_set_ring(_designated_ring, _flat_ring(settings.hover_ring_radius * 1.15, 0.2, settings.designated_unit_color))
 	_hover_ring.visible = false
 	_designated_ring.visible = false
 	_point_ring.visible = false
@@ -88,7 +88,8 @@ func update_units(units: Array[Unit], player: Unit, hovered: Unit, designated: U
 		var color := ARMY_PALETTE.color_for(unit.army_id)
 		if unit.is_dead:
 			color = color.darkened(0.6)
-		var kind := 1.0 if unit == player else 0.0
+		var kind := float(settings.marker_shape_for(unit.army_id))
+		var is_player := 1.0 if unit == player else 0.0
 		var scale := settings.player_marker_scale if unit == player else 1.0
 		var flag := 0.0
 		if unit == designated:
@@ -97,10 +98,10 @@ func update_units(units: Array[Unit], player: Unit, hovered: Unit, designated: U
 		if unit == hovered:
 			flag = 1.0
 			scale = maxf(scale, settings.hover_marker_scale)
-		_write(index, origin, color, Vector4(kind, scale, flag, 0.0))
+		_write(index, origin, color, Vector4(kind, scale, flag, is_player))
 		if record:
 			colors[unit.unit_id] = color
-			custom[unit.unit_id] = Vector4(kind, scale, flag, 0.0)
+			custom[unit.unit_id] = Vector4(kind, scale, flag, is_player)
 		index += 1
 	shown = index
 	_units_mesh.visible_instance_count = index
@@ -113,8 +114,8 @@ func update_units(units: Array[Unit], player: Unit, hovered: Unit, designated: U
 func show_point(point: Vector3) -> void:
 	point_visible = true
 	point_position = point
-	_point_ring.mesh = _terrain_ring(point, settings.point_ring_radius, 0.2)
-	_point_ring.material_override = _ring_material(settings.point_color)
+	_point_ring.mesh = _terrain_ring(point, settings.point_ring_radius, 0.2, settings.point_color)
+	_point_ring.material_override = _ring_material()
 	_point_ring.visible = true
 	_point_ring.global_position = point
 	var pin_buffer := PackedFloat32Array()
@@ -198,18 +199,19 @@ func _move_ring(ring: MeshInstance3D, unit: Unit) -> void:
 	ring.visible = true
 
 
-func _set_ring(node: MeshInstance3D, mesh: Mesh, color: Color) -> void:
+func _set_ring(node: MeshInstance3D, mesh: Mesh) -> void:
 	node.mesh = mesh
-	node.material_override = _ring_material(color)
+	node.material_override = _ring_material()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.top_level = true
 
 
-func _ring_material(color: Color) -> StandardMaterial3D:
+## The colours of a ring are in its vertices (the ring itself, between two dark bands).
+func _ring_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(color.r, color.g, color.b, 0.92)
+	material.vertex_color_use_as_albedo = true
 	material.no_depth_test = true # a ring on a slope must not sink into the ground
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.disable_fog = true
@@ -217,46 +219,49 @@ func _ring_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-## A flat ring in the XZ plane, centred on the origin.
-static func _flat_ring(radius: float, width: float, segments: int = 40) -> ArrayMesh:
-	var vertices := PackedVector3Array()
-	var indices := PackedInt32Array()
-	for i: int in segments:
-		var angle := float(i) * TAU / float(segments)
-		var direction := Vector3(cos(angle), 0.0, sin(angle))
-		vertices.append(direction * (radius - width))
-		vertices.append(direction * radius)
-	for i: int in segments:
-		var a := i * 2
-		var b := ((i + 1) % segments) * 2
-		indices.append_array([a, a + 1, b + 1, a, b + 1, b])
-	return _mesh_from(vertices, indices)
+## A flat ring in the XZ plane, centred on the origin: the coloured band between two dark bands (`ring_outline_width`).
+func _flat_ring(radius: float, width: float, color: Color, segments: int = 40) -> ArrayMesh:
+	return _banded_ring(radius, width, color, segments, func(_direction: Vector3, _r: float) -> float: return 0.0)
 
 
 ## A ring laid on the terrain around `centre` (the heights are read for every vertex), relative to `centre`.
-func _terrain_ring(centre: Vector3, radius: float, width: float, segments: int = 56) -> ArrayMesh:
+func _terrain_ring(centre: Vector3, radius: float, width: float, color: Color, segments: int = 56) -> ArrayMesh:
+	var lift := func(direction: Vector3, r: float) -> float:
+		var p := centre + direction * r
+		var h := TerrainSurface.height_at(terrain, p.x, p.z) if terrain != null else centre.y
+		return (centre.y if is_nan(h) else h) - centre.y + 0.07
+	return _banded_ring(radius, width, color, segments, lift)
+
+
+func _banded_ring(radius: float, width: float, color: Color, segments: int, height_at_radius: Callable) -> ArrayMesh:
+	var outline := settings.ring_outline_width
+	var dark := Color(settings.ring_outline_color.r, settings.ring_outline_color.g, settings.ring_outline_color.b, 0.92)
+	var main := Color(color.r, color.g, color.b, 0.95)
+	# Three bands, outermost last: dark, colour, dark. Each has its own vertices (its own colour).
+	var bands := [[radius - width - outline, radius - width, dark], [radius - width, radius, main], [radius, radius + outline, dark]]
 	var vertices := PackedVector3Array()
+	var colors_out := PackedColorArray()
 	var indices := PackedInt32Array()
-	for i: int in segments:
-		var angle := float(i) * TAU / float(segments)
-		var direction := Vector3(cos(angle), 0.0, sin(angle))
-		for r: float in [radius - width, radius]:
-			var p := centre + direction * r
-			var h := TerrainSurface.height_at(terrain, p.x, p.z) if terrain != null else centre.y
-			if is_nan(h):
-				h = centre.y
-			vertices.append(Vector3(direction.x * r, h - centre.y + 0.07, direction.z * r))
-	for i: int in segments:
-		var a := i * 2
-		var b := ((i + 1) % segments) * 2
-		indices.append_array([a, a + 1, b + 1, a, b + 1, b])
-	return _mesh_from(vertices, indices)
+	for band: Array in bands:
+		var base := vertices.size()
+		for i: int in segments:
+			var angle := float(i) * TAU / float(segments)
+			var direction := Vector3(cos(angle), 0.0, sin(angle))
+			for r: float in [band[0], band[1]]:
+				vertices.append(Vector3(direction.x * r, height_at_radius.call(direction, r), direction.z * r))
+				colors_out.append(band[2])
+		for i: int in segments:
+			var a := base + i * 2
+			var b := base + ((i + 1) % segments) * 2
+			indices.append_array([a, a + 1, b + 1, a, b + 1, b])
+	return _mesh_from(vertices, indices, colors_out)
 
 
-static func _mesh_from(vertices: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
+static func _mesh_from(vertices: PackedVector3Array, indices: PackedInt32Array, colors_in: PackedColorArray) -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors_in
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

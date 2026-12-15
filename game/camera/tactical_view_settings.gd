@@ -104,6 +104,12 @@ static var _default: TacticalViewSettings
 @export var player_marker_scale: float = 1.35
 @export var hover_marker_scale: float = 1.5
 @export var dead_marker_enabled: bool = false
+## The shape of the marker of each army (by army id, wrapping round), so that the armies are told apart without the colour (colour
+## blindness): 0 triangle pointing down, 1 diamond, 2 circle, 3 square, 4 cross. Five armies at most have five shapes.
+@export var army_marker_shapes: PackedInt32Array = PackedInt32Array([0, 2, 3, 1, 4])
+## The rings on the ground have a dark outline of this width (metres), to read on any ground (yellow grass, bare earth, snow).
+@export var ring_outline_width: float = 0.07
+@export var ring_outline_color: Color = Color(0.03, 0.03, 0.04)
 ## Designated point: ring radius on the ground (metres), height of the pin above it, the colour.
 @export var point_ring_radius: float = 1.4
 @export var point_pin_height: float = 3.2
@@ -116,6 +122,13 @@ static var _default: TacticalViewSettings
 @export_group("Slow motion")
 ## Slow motion is only for a game with a single human player (GDD 14): the multi-player game never slows down.
 @export var slow_motion_solo_only: bool = true
+
+
+## The marker shape of an army.
+func marker_shape_for(army_id: int) -> int:
+	if army_marker_shapes.is_empty():
+		return 0
+	return army_marker_shapes[posmod(army_id, army_marker_shapes.size())]
 
 
 ## The shared default resource (loaded once).

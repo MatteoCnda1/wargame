@@ -274,6 +274,19 @@ func test_actions_of_the_view() -> bool:
 	return true
 
 
+func test_every_army_has_its_own_marker_shape() -> bool:
+	var seen := {}
+	for army: int in 5:
+		var shape := _settings.marker_shape_for(army)
+		check(not seen.has(shape), "army %d has a shape no other of the five has (%d)" % [army, shape])
+		check(shape >= 0 and shape <= 4, "and one the shader draws")
+		seen[shape] = true
+	check_eq(_settings.marker_shape_for(7), _settings.marker_shape_for(2), "a sixth army and beyond wrap round")
+	check_eq(_settings.marker_shape_for(-1), _settings.marker_shape_for(4), "and so does a negative id")
+	check(_settings.ring_outline_width > 0.0, "the rings have a dark outline")
+	return true
+
+
 func test_settings_resource_is_complete() -> bool:
 	var shipped := load(TacticalViewSettings.DEFAULT_PATH) as TacticalViewSettings
 	check(shipped != null, "game/data/camera/tactical_view.tres loads")

@@ -612,8 +612,11 @@ func test_every_living_unit_has_a_marker_in_the_colour_of_its_army() -> bool:
 		var colour: Color = view.markers.colors[unit.unit_id]
 		check(colour.is_equal_approx(palette.color_for(unit.army_id)), "unit %d: the colour of army %d" % [unit.unit_id, unit.army_id])
 	check(view.markers.colors[friend.unit_id] != view.markers.colors[foe.unit_id], "the two armies are told apart")
-	check(view.markers.custom[player.unit_id].x == 1.0, "the player's marker is the diamond")
-	check(view.markers.custom[friend.unit_id].x == 0.0, "the others the arrow")
+	check(view.markers.custom[player.unit_id].w == 1.0, "the player's marker has the player's dot")
+	check(view.markers.custom[friend.unit_id].w == 0.0, "the others do not")
+	check_eq(view.markers.custom[player.unit_id].x, view.markers.custom[friend.unit_id].x, "a friend has the shape of the player's army")
+	check(view.markers.custom[friend.unit_id].x != view.markers.custom[foe.unit_id].x, "and a foe another shape: the armies are told apart without the colour")
+	check_eq(view.markers.custom[foe.unit_id].x, float(view.settings.marker_shape_for(1)), "the shape of army 1 is the one of the settings")
 	foe_far.combat.state = Unit.CombatState.DEAD
 	await _frames(1)
 	check_eq(view.markers.shown, 3, "a dead soldier loses its marker")
