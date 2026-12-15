@@ -599,3 +599,12 @@ func test_without_the_hold_a_nocked_bow_at_rest_is_carried_straight() -> bool:
 	check(archer.ranged.stance_turn == 0.0, "the hold is off: the trunk is straight (%.2f)" % archer.ranged.stance_turn)
 	_free(archer)
 	return true
+
+
+## What the others see of the archer carries the stance (a state to replicate): the snapshot of the end of the round.
+func test_the_snapshot_of_the_archer_carries_the_stance() -> bool:
+	var archer := _turned_archer()
+	var seen := archer.seen()
+	check(seen.stance_turn == archer.ranged.stance_turn and seen.stance_turn == 1.0, "the snapshot has the stance turn (%.2f)" % seen.stance_turn)
+	_free(archer)
+	return true
