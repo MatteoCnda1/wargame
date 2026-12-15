@@ -26,5 +26,6 @@ aim_shoulder_offset = 0.55
 aim_pivot_above_head = 0.08
 aim_probe_mask = 7
 aim_probe_distance = 400.0
+aim_head_clearance = 0.85
 aim_blocked_margin = 0.4
 aim_blocked_every_ticks = 3

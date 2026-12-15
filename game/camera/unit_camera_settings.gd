@@ -57,6 +57,10 @@ extends Resource
 ## How far the reticle ray looks for something to aim at (metres); beyond, or on nothing, the arrow is pointed at the sighting
 ## distance of the weapon.
 @export var aim_probe_distance: float = 400.0
+## While aiming the camera keeps at least this far (metres) from the middle of the head, whatever lies behind the archer: a wall that
+## shortens the arm would otherwise bring the camera into the zone where the body dissolves (ProximityFade `fade_max_distance` + the
+## radius of the head + a hand). The head is never see-through in the aim.
+@export var aim_head_clearance: float = 0.85
 ## The reticle changes its look (RangedHud) when something stops the arrow between the bow and the point the reticle covers
 ## although the camera sees past it. A thing the camera ray met is itself on the line of the arrow a little before the point
 ## when the line comes in at a slant: the line has to be blocked by more than this many metres before the point to count.

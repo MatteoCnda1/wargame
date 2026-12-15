@@ -133,7 +133,7 @@ func head_distance(archer: Unit, cam: Transform3D) -> float:
 ## the game. The units tick themselves in real physics frames, because the camera arm (SpringArm3D) is placed by the physics server:
 ## `watch` is called after every physics frame with (index into `pitches`, archer, rig, tick); `rig.aim_amount()` is 1 once the blend
 ## into the aim is over. `controllers` (one per archer, same order) replace the scripted controllers when given.
-func _play(slot: int, pitches: Array[float], watch: Callable, ticks: int = 460, shoulder_side: int = 1, controllers: Array = []) -> void:
+func _play(slot: int, pitches: Array[float], watch: Callable, ticks: int = 460, shoulder_side: int = 1, controllers: Array = [], on_spawn: Callable = Callable()) -> void:
 	_lane += 1
 	ProjectileSystem.reset()
 	var archers: Array[Unit] = []
@@ -160,6 +160,8 @@ func _play(slot: int, pitches: Array[float], watch: Callable, ticks: int = 460, 
 		rig.settings.shoulder_side = shoulder_side
 		archers.append(archer)
 		rigs.append(rig)
+		if on_spawn.is_valid():
+			on_spawn.call(i, archer)
 	for tick_index: int in ticks:
 		await tree.physics_frame
 		for i: int in archers.size():
@@ -213,6 +215,50 @@ func test_the_head_keeps_its_size_in_the_aim_of_the_third_person_and_is_shrunk_i
 			biggest[0] = maxf(biggest[0], _head_scale(archer).x)
 		await _play_first_person(slot, first_person)
 		check(biggest[0] <= shrunk + 1.0e-6, "%s, first person, aiming: the Head bone stays at %.3f (the biggest seen: %.4f)" % [name, shrunk, biggest[0]])
+	return true
+
+
+## A wall behind the archer shortens the arm of the camera: the head must stay out of the proximity fade (it is never see-through in the
+## aim). The camera then goes farther to the side, or, in a dead end with walls on both sides, the pivot goes forward.
+func test_the_head_stays_beyond_the_proximity_fade_with_a_wall_behind_the_archer() -> bool:
+	var fade_max := (load("res://game/data/visual/unit_visual_tuning.tres") as UnitVisualTuning).fade_max_distance
+	# [wall behind (m from the axis of the archer), walls to both sides (m from the axis, 0 = none)]
+	var cases: Array[Vector2] = [Vector2(0.5, 0.0), Vector2(0.7, 0.0), Vector2(1.0, 0.0), Vector2(1.4, 0.0), Vector2(2.2, 0.0), Vector2(0.5, 0.75), Vector2(0.8, 0.75)]
+	var pitches: Array[float] = []
+	for entry: Vector2 in cases:
+		pitches.append(0.0)
+	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
+		var walls: Array[StaticBody3D] = []
+		var on_spawn := func(index: int, archer: Unit) -> void:
+			var behind := cases[index].x
+			var side := cases[index].y
+			var origin := archer.global_position
+			walls.append(_box(origin + Vector3(0.0, 2.0, behind + 0.2), Vector3(8.0, 4.0, 0.4)))
+			if side > 0.0:
+				walls.append(_box(origin + Vector3(side + 0.2, 2.0, 0.0), Vector3(0.4, 4.0, 6.0)))
+				walls.append(_box(origin + Vector3(-side - 0.2, 2.0, 0.0), Vector3(0.4, 4.0, 6.0)))
+		var nearest: Array[float] = []
+		var seen: Array[int] = []
+		var camera_to_wall: Array[float] = []
+		for entry: Vector2 in cases:
+			nearest.append(INF)
+			seen.append(0)
+			camera_to_wall.append(INF)
+		var watch := func(index: int, archer: Unit, rig: UnitCameraRig, _tick: int) -> void:
+			if rig.aim_amount() < 0.999:
+				return
+			seen[index] += 1
+			nearest[index] = minf(nearest[index], head_distance(archer, rig.camera.global_transform))
+			camera_to_wall[index] = minf(camera_to_wall[index], archer.global_position.z + cases[index].x - rig.camera.global_position.z)
+		await _play(slot, pitches, watch, 460, 1, [], on_spawn)
+		for index: int in cases.size():
+			var label := "%s, wall %.1f m behind%s" % [_label(slot), cases[index].x, (", walls %.2f m to each side" % cases[index].y) if cases[index].y > 0.0 else ""]
+			print("WALL %s: the nearest head surface is %.2f m from the camera" % [label, nearest[index]])
+			check(seen[index] > 200, "%s: the aim lasts (%d frames)" % [label, seen[index]])
+			check(nearest[index] > fade_max, "%s: the head stays beyond the fade of %.2f m on every frame (nearest %.2f m)" % [label, fade_max, nearest[index]])
+			check(camera_to_wall[index] > 0.0, "%s: the camera stays in front of the wall behind (%.2f m)" % [label, camera_to_wall[index]])
+		for wall: StaticBody3D in walls:
+			wall.free()
 	return true
 
 
