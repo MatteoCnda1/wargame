@@ -49,6 +49,7 @@ static var _warned: Dictionary = {}
 static var _guards: PackedVector3Array = PackedVector3Array()
 static var _tips: PackedVector3Array = PackedVector3Array()
 static var _frame: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+static var _anchor: Vector3 = Vector3.ZERO
 static var _seg_s: float = 0.0
 static var _seg_t: float = 0.0
 ## Result of the contact test of one target: [sub-step index, zone, point (target frame), blade parameter, shield (bool)].
@@ -102,8 +103,12 @@ static func _sweep_attacker(attacker: Unit) -> void:
 	var count := samples + 1 - first
 	_guards.resize(count)
 	_tips.resize(count)
-	var start := attacker.tick_start_transform
+	# Everything is worked out relative to where the attacker stands: far from the origin of the world a float has a precision of a
+	# tenth of a millimetre, and a graze that is decided at that scale would depend on where in the world the duel happens.
 	var now := attacker.global_transform
+	_anchor = now.origin
+	var start := Transform3D(attacker.tick_start_transform.basis, attacker.tick_start_transform.origin - _anchor)
+	now = Transform3D(now.basis, Vector3.ZERO)
 	var reach_guard := weapon.grip_length
 	var reach_tip := weapon.grip_length + weapon.blade_length
 	var low := Vector3(INF, INF, INF)
@@ -125,6 +130,8 @@ static func _sweep_attacker(attacker: Unit) -> void:
 	high += Vector3(margin, margin, margin)
 	if not _grid_built:
 		_build_grid()
+	low += _anchor
+	high += _anchor
 	var cell_low_x := floori((low.x - _TARGET_MARGIN) / CELL)
 	var cell_high_x := floori((high.x + _TARGET_MARGIN) / CELL)
 	var cell_low_z := floori((low.z - _TARGET_MARGIN) / CELL)
@@ -152,7 +159,8 @@ static func _sweep_attacker(attacker: Unit) -> void:
 
 static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: WeaponData, step: int, first: int, count: int, low: Vector3, high: Vector3) -> void:
 	targets_tested += 1
-	var inverse := target.global_transform.affine_inverse()
+	var frame := Transform3D(target.global_transform.basis, target.global_position - _anchor)
+	var inverse := frame.affine_inverse()
 	var volumes := HitVolumes.volumes_of(target)
 	var radius_extra := weapon.blade_contact_radius
 	# The box of the volumes of the target (its own frame): a blade that never comes near it is dismissed without a test per volume.
@@ -218,7 +226,7 @@ static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: 
 			thrust = true
 		elif absf(heading.dot(thickness)) >= weapon.flat_motion_ratio:
 			flat = true
-	var world_point: Vector3 = target.global_transform * _contact_point
+	var world_point: Vector3 = _anchor + frame * _contact_point
 	if _scenery_between(attacker, world_point):
 		return # the blade went through a wall or a trunk to get there: no blow; the target stays hittable
 	var direction := (attacker.global_transform.basis * motion_tick).normalized()
