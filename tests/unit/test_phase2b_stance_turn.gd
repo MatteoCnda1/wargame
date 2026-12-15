@@ -608,3 +608,36 @@ func test_the_snapshot_of_the_archer_carries_the_stance() -> bool:
 	check(seen.stance_turn == archer.ranged.stance_turn and seen.stance_turn == 1.0, "the snapshot has the stance turn (%.2f)" % seen.stance_turn)
 	_free(archer)
 	return true
+
+
+## The string hand of the volumes: out in front of the chest while the string is not drawn, by the face once it is (from the tension of the
+## profile on): the arm that was a bar across the trunk is folded behind the arrow.
+func test_the_string_hand_of_the_volumes_comes_to_the_face_with_the_draw() -> bool:
+	var profile := HitVolumes.profile_or_load()
+	var archer := _archer()
+	var seen_far := false
+	var seen_near := false
+	var worst_before := 0.0
+	var worst_after := 0.0
+	for tick_index: int in 200:
+		_step(archer, 1)
+		var hand: Vector3 = HitVolumes.volumes_of(archer)[4][2]
+		if archer.ranged.state == UnitRanged.State.DRAWING or archer.ranged.state == UnitRanged.State.HELD:
+			if archer.ranged.tension < profile.string_hand_from_tension - 0.01:
+				seen_far = seen_far or is_equal_approx(hand.z, -profile.ranged_hand_forward)
+			elif archer.ranged.tension >= profile.string_hand_from_tension:
+				seen_near = true
+				worst_after = maxf(worst_after, hand.z)
+				check(hand.z > 0.0, "drawn, the hand is behind the middle of the body (z %.3f at %.2f)" % [hand.z, archer.ranged.tension])
+	check(seen_far, "before the threshold the hand is in front (z %.2f)" % -profile.ranged_hand_forward)
+	check(seen_near, "the draw went past the threshold")
+	# Where the hand is, a shot at the old place of the arm (30 cm in front of the chest, at the height of the hand) now passes.
+	check(archer.ranged.state == UnitRanged.State.HELD, "(held)")
+	var home: Transform3D = archer.global_transform
+	var old_place := HitVolumes.first_hit(archer, home * Vector3(3.0, 1.3, -0.35), home * Vector3(0.05, 1.3, -0.35))
+	check(old_place.is_empty(), "an arrow 35 cm in front of the chest from the right misses: the arm is not there any more (%s)" % [old_place])
+	# The left arm (the bow arm) is still out in front.
+	var bow_hand: Vector3 = HitVolumes.volumes_of(archer)[2][2]
+	check(is_equal_approx(bow_hand.z, -profile.ranged_hand_forward), "the bow arm is still stretched forward (z %.2f)" % bow_hand.z)
+	_free(archer)
+	return true

@@ -41,6 +41,7 @@ static func volumes_of(unit: Unit) -> Array:
 	var shoulder_y: float = p.shoulder_height * scale
 	var state := unit.combat.state
 	var ranged_active: bool = unit.equipment.is_ranged_active()
+	var string_drawn: bool = ranged_active and not unit.equipment.active_ranged().is_crossbow() and unit.ranged.tension >= p.string_hand_from_tension
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector3(side * p.shoulder_half_width, shoulder_y, 0.0)
 		if turn != 0.0:
@@ -50,6 +51,9 @@ static func volumes_of(unit: Unit) -> Array:
 		var hand := Vector3(side * (p.shoulder_half_width + p.hand_hang_out), shoulder_y - p.hand_hang_drop * scale, 0.0)
 		if ranged_active:
 			hand = Vector3(side * p.ranged_hand_side, p.ranged_hand_height * scale, -p.ranged_hand_forward)
+			if side > 0.0 and string_drawn:
+				# The string hand of the bow, drawn: at the anchor by the face (with the head), the arm folded behind the arrow.
+				hand = Vector3(p.string_hand_side, (eye - p.string_hand_below_eye * scale), p.string_hand_back) + shift
 		elif side < 0.0 and (state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT):
 			hand = Vector3(side * p.guard_hand_side, p.guard_hand_height * scale, -p.guard_hand_forward)
 		elif side > 0.0 and (state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE):
