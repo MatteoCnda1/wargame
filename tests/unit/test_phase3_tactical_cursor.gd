@@ -244,7 +244,7 @@ func test_actions_of_the_view() -> bool:
 	# Every action has a binding on the keyboard-mouse side, and on the gamepad side except the ones documented in write_input_map.gd.
 	var without_gamepad: Array[String] = ["tactical_wheel_in", "tactical_wheel_out", "tactical_rotate_left", "tactical_rotate_right", "tactical_tilt_up", "tactical_tilt_down"]
 	for action: String in ["tactical_view", "tactical_click", "tactical_zoom_in", "tactical_zoom_out", "tactical_wheel_in", "tactical_wheel_out",
-			"tactical_rotate_left", "tactical_rotate_right", "tactical_tilt_up", "tactical_tilt_down", "tactical_orbit"]:
+			"tactical_rotate_left", "tactical_rotate_right", "tactical_tilt_up", "tactical_tilt_down", "tactical_orbit", "tactical_boost"]:
 		check(InputMap.has_action(action), "action %s exists" % action)
 		var keyboard := 0
 		var pad := 0
@@ -264,7 +264,7 @@ func test_actions_of_the_view() -> bool:
 			if event is InputEventJoypadMotion and (event as InputEventJoypadMotion).axis == axes[action]:
 				found = true
 		check(found, "%s is on its trigger" % action)
-	var buttons := {"tactical_click": JOY_BUTTON_A, "tactical_orbit": JOY_BUTTON_RIGHT_SHOULDER, "tactical_view": JOY_BUTTON_BACK}
+	var buttons := {"tactical_click": JOY_BUTTON_A, "tactical_orbit": JOY_BUTTON_RIGHT_SHOULDER, "tactical_boost": JOY_BUTTON_B, "tactical_view": JOY_BUTTON_BACK}
 	for action: String in buttons:
 		var found := false
 		for event: InputEvent in InputMap.action_get_events(action):

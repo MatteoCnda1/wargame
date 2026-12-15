@@ -271,7 +271,9 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Choisir une escouade | F1 à F5 |
 | Ordres | 1 à 7, ou une roue d'ordres sur la touche C |
 
-**Manette** : disposition **en place** depuis la phase 3 (noms Xbox). Le duel se joue en entier avec elle ; les lignes marquées « sans code » sont déclarées dans l'InputMap et reçoivent leur fonction avec les compétences, les ordres et la vue tactique.
+**Manette** : disposition **en place** depuis la phase 3 (noms Xbox). Le duel se joue en entier avec elle ; les lignes marquées « sans code » sont déclarées dans l'InputMap et reçoivent leur fonction avec les compétences et les ordres.
+
+**À régler avec le lot `orders`** : la roue d'ordres (LB maintenu + stick droit) et le curseur de la vue tactique (stick droit) se partagent le stick droit. Dans la vue, la roue ne peut donc pas s'ouvrir « sur le stick droit » comme au sol sans prendre le curseur : à trancher à ce moment (par exemple, la roue prend le stick droit tant que LB est tenu, et le curseur reste où il était ; il faut alors que RB, qui tourne la vue avec le même stick, et LB ne se confondent pas). Le déplacement rapide de la vue ne passe plus par le clic du stick gauche (impossible à tenir en inclinant le stick) mais par B maintenu ; B sert aussi à l'esquive au sol, sans conflit dans la vue.
 
 | Action | Manette (par défaut) | Action InputMap | État |
 |---|---|---|---|
@@ -289,7 +291,9 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Compétences | Maintenir la gâchette haute droite (RB), puis X, Y ou B | `skill_modifier`, `skill_1` à `skill_3` | sans code |
 | Roue d'ordres | Maintenir la gâchette haute gauche (LB), puis le stick droit | `order_wheel` | sans code |
 | Choisir une escouade | Croix directionnelle (haut, droite, bas, gauche = escouades 1 à 4) | `squad_1` à `squad_4` | sans code |
-| Vue tactique | Bouton Affichage | `tactical_view` | sans code |
+| Vue tactique (monter, descendre) | Bouton Affichage | `tactical_view` | en place (phase 3, [TECH §5.7](TECH.md#57-vue-tactique-phase-3)) |
+| Vue tactique : se déplacer / curseur / désigner | Stick gauche / stick droit (curseur virtuel, aimant léger) / A | `move_*` / `look_*` / `tactical_click` | en place (phase 3) |
+| Vue tactique : zoom / tourner et incliner / déplacement rapide | Gâchettes droite (avance) et gauche (recule) / RB maintenu + stick droit / B maintenu | `tactical_zoom_in`, `tactical_zoom_out` / `tactical_orbit` / `tactical_boost` | en place (phase 3) |
 | Menu / rendre la souris | Bouton Menu | `pause_menu` | en place |
 
 Le clavier garde les mêmes noms d'action : `skill_1` à `skill_3` sont A, R et F de la disposition AZERTY, c'est-à-dire les touches physiques Q, R et F (le A de QWERTY est déjà le déplacement à gauche) ; `squad_1` à `squad_4` sont F1 à F4 et `squad_5` F5 (la croix n'a que quatre directions : la cinquième escouade se choisit au clavier ; les touches 1 à 7 des ordres directs seront déclarées avec les ordres). Trois actions n'ont qu'un côté (quatre avec `squad_5`) : `look_*` n'a pas de liaison clavier-souris (la souris regarde par ses mouvements bruts, pas par une action) ; `walk_toggle` (Verr. Maj) n'a pas d'équivalent manette (l'allure suit l'inclinaison du stick) ; `skill_modifier` n'a pas de touche clavier (une touche par compétence). **Pourquoi la molette et RB + croix pour changer d'arme.** Les touches 1 à 7 sont réservées aux ordres, F1 à F5 aux escouades et la croix aux escouades : aucune touche numérique ni F ne pouvait servir. La molette n'a aucun autre emploi au combat et se fait sans lâcher la visée de la souris ; à la manette, RB est déjà le « modificateur » des compétences (RB + X/Y/B) et on y ajoute la croix, qui seule reste aux escouades (les escouades devront ignorer la croix tant que RB est tenu). Les touches de débogage F6 à F10 (duel de test) et F12 (surcouche de performance) restent des touches brutes du clavier.

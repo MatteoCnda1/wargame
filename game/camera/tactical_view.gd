@@ -514,7 +514,7 @@ func _read_input(delta: float) -> TacticalViewInput:
 	var prefs := _prefs()
 	# Left stick and keys: pan. The same dead zone and curve as the unit's movement.
 	input.pan = settings_input.get_move_stick().shape(Input.get_vector("move_left", "move_right", "move_back", "move_forward", 0.0))
-	input.boost = Input.is_action_pressed("sprint")
+	input.boost = Input.is_action_pressed("tactical_boost")
 	input.rotate = Input.get_axis("tactical_rotate_right", "tactical_rotate_left")
 	input.tilt = Input.get_axis("tactical_tilt_up", "tactical_tilt_down")
 	input.zoom_axis = _trigger("tactical_zoom_in") - _trigger("tactical_zoom_out")

@@ -8,7 +8,7 @@ extends RefCounted
 var pan: Vector2 = Vector2.ZERO
 ## The same from the edges of the window (or of the screen for the virtual cursor).
 var edge_pan: Vector2 = Vector2.ZERO
-## A faster pan (the sprint button).
+## A faster pan (the `tactical_boost` button, held).
 var boost: bool = false
 ## Turn the view: -1 to 1, a share of the key speed (positive = to the left, like a unit's yaw).
 var rotate: float = 0.0

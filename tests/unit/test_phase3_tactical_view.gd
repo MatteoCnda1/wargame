@@ -411,6 +411,20 @@ func test_the_player_takes_another_soldier_in_the_view() -> bool:
 	return true
 
 
+func test_the_fast_pan_is_a_held_button_and_not_the_stick_click() -> bool:
+	await _build()
+	view.live_input = true
+	Input.action_press("tactical_boost")
+	check(view._read_input(DT).boost, "the held boost button is the fast pan")
+	Input.action_release("tactical_boost")
+	check(not view._read_input(DT).boost, "and released it is not")
+	Input.action_press("sprint")
+	check(not view._read_input(DT).boost, "the sprint (the click of the left stick) is not")
+	Input.action_release("sprint")
+	await _drop()
+	return true
+
+
 func test_the_battle_goes_on_while_the_view_is_up() -> bool:
 	await _build()
 	# Two soldiers fight next to the player's: the world keeps going, the tick counter keeps counting.
