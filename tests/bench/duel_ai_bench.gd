@@ -1,7 +1,8 @@
 extends SceneTree
 ## Micro-bench of the duel AI: 150 DuelAIController in 75 duels (not the phase 3 soldier, an order
 ## of magnitude). Headless: no rendering. The kind of unit is an argument, and it is written in the output.
-##   godot --headless --path . --script res://tests/bench/duel_ai_bench.gd -- greybox|mannequin [lods]
+##   godot --headless --path . --script res://tests/bench/duel_ai_bench.gd -- greybox|mannequin [lods] [swords]
+## `swords` takes the shield away from every fighter: the swords parry and bind each other (docs/TECH.md 5.11).
 ## `lods` spreads the animation levels of detail over the units as a battle seen from a distance does:
 ## 30 at LOD 0, 70 at LOD 1, 50 at LOD 2 (mannequin only). `mannequin lods` is the reference configuration
 ## of the phase 3 "150 soldiers" bench: real unit scene, duel AI, mixed LODs, fighting.
@@ -15,6 +16,7 @@ const MEASURED_TICKS: int = 600
 var _root: Node3D
 var _scene: PackedScene
 var _mixed_lods: bool = false
+var _swords: bool = false
 
 
 func _initialize() -> void:
@@ -24,6 +26,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	_mixed_lods = OS.get_cmdline_user_args().has("lods")
+	_swords = OS.get_cmdline_user_args().has("swords")
 	print("Duel AI bench: %d %s units in %d duels (%d AI controllers)%s, %d measured ticks per scenario" % [
 		PAIRS * 2, BenchUnitKind.name_of(_scene), PAIRS, PAIRS * 2, ", animation LODs 30/70/50" if _mixed_lods else "", MEASURED_TICKS])
 	for preset: String in ["easy", "normal", "hard"]:
@@ -57,6 +60,8 @@ func _run(preset: String) -> void:
 			if _mixed_lods and unit.visual is UnitVisual:
 				# Pairs 0-14 near (LOD 0, 30 units), 15-49 mid (LOD 1, 70), 50-74 far (LOD 2, 50).
 				(unit.visual as UnitVisual).set_animation_lod(0 if i < 15 else (1 if i < 50 else 2))
+			if _swords:
+				unit.equipment.shield = null
 			units.append(unit)
 	for i: int in WARMUP_TICKS:
 		await physics_frame
