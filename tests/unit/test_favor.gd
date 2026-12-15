@@ -693,7 +693,11 @@ func test_an_opponent_that_is_far_when_the_watch_starts_is_not_run_from() -> boo
 	_new_game()
 	var flight := ScriptedController.new().look(30, 0.0).move(30, Vector2(0.0, 1.0)).sprint(30, true)
 	var units := _runner(flight)
-	fx.step(units, 5) # the first blow
+	for i: int in 80: # until the first blow has landed
+		fx.step(units, 1)
+		if units[1].favor._exchange_tick >= 0:
+			break
+	check(units[1].favor._exchange_tick >= 0, "engaged")
 	var gap: Vector3 = units[0].global_position - units[1].global_position
 	units[0].global_position = units[1].global_position + gap.normalized() * (rules.flee_start_max_distance + 8.0)
 	fx.step(units, 400)
@@ -802,6 +806,25 @@ func test_an_enemy_in_sight_counts_as_being_in_the_fight() -> bool:
 	check(not away.is_empty(), "once the enemy near is gone (a far one lives, the battle goes on) it is away after a while")
 	if not away.is_empty():
 		check(away[0][0] > killed_at, "and never before it was gone (%d after %d)" % [away[0][0], killed_at])
+	for unit: Unit in units:
+		unit.free()
+	return true
+
+
+func test_nobody_is_charged_when_the_last_enemy_dies_in_a_battle_that_is_still_on() -> bool:
+	_new_game()
+	var origin := _origin()
+	var a := _spawn(origin, 0.0, 0)
+	var friend := _spawn(origin + Vector3(0.0, 0.0, 60.0), 0.0, 0)
+	var enemy := _spawn(origin + Vector3(0.0, 0.0, 62.0), PI, 1)
+	a.favor.value = 50.0
+	_blow(a, enemy, CombatResolver.tick, 5.0) # a has fought
+	var units: Array[Unit] = [a, friend, enemy]
+	fx.step(units, 3000)
+	_blow(friend, enemy, CombatResolver.tick, 5.0, true) # the last enemy falls: the battle is hot, and over
+	fx.step(units, 600)
+	check(enemy.is_dead, "the enemy is dead")
+	check_eq(_reasons(a).count(AWAY), 0, "a battle with no living enemy left: nobody is away from it")
 	for unit: Unit in units:
 		unit.free()
 	return true
