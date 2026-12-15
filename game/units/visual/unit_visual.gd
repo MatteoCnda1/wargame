@@ -259,17 +259,18 @@ func _build_tree(walk: float, run: float, crouch: float) -> void:
 func _apply_grip() -> void:
 	if not _library.has_animation(HANDS_CLIP):
 		return
-	var clip: Animation = _library.get_animation(HANDS_CLIP)
-	for i: int in clip.get_track_count():
-		var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
-		if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
-			_skeleton.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(i, 0.0))
-	if _lod != 0:
-		return
-	if _sword_id != &"" and not _grip_profile.sword_grip.is_empty():
-		_fist("Right").apply(_grip_profile.sword_grip, 1.0)
-	if _shield_model != null and not _grip_profile.shield_grip.is_empty():
-		_fist("Left").apply(_grip_profile.shield_grip, 1.0)
+	var sword_fist: bool = _lod == 0 and _sword_id != &"" and not _grip_profile.sword_grip.is_empty()
+	var shield_fist: bool = _lod == 0 and _shield_model != null and not _grip_profile.shield_grip.is_empty()
+	if not (sword_fist and shield_fist):
+		var clip: Animation = _library.get_animation(HANDS_CLIP)
+		for i: int in clip.get_track_count():
+			var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
+			if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+				_skeleton.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(i, 0.0))
+	if sword_fist:
+		_fist("Right").apply_fixed(&"sword_grip", _grip_profile.sword_grip)
+	if shield_fist:
+		_fist("Left").apply_fixed(&"shield_grip", _grip_profile.shield_grip)
 
 
 ## The fingers of the hand of `side`, set up on first use.
@@ -332,7 +333,9 @@ func _hold_shield_grip() -> void:
 			hint = square.normalized() * cos_turn + side * sqrt(1.0 - cos_turn * cos_turn)
 		var elbow_point: Vector3 = shoulder + axis * along + hint * height
 		forearm = (wrist - elbow_point).normalized()
-	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, true, [fist, grip_world, across])
+	# One pass: the hand basis and the elbow are worked out above (the fist is then where the wrist is put plus the hand's own offset), the solve
+	# only turns the elbow out of the trunk and the head if it has to (`clear_of_body`).
+	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, true)
 	_skeleton.force_update_all_bone_transforms()
 	_shield_node.global_transform = placed
 
