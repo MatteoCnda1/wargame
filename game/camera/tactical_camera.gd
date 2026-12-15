@@ -224,21 +224,27 @@ func show_pose(shown: Transform3D, fov_degrees: float) -> void:
 		camera.fov = fov_degrees
 
 
+var _probe: SphereShape3D
+var _query: PhysicsShapeQueryParameters3D
+
+
 ## The share of `arm` (from `start`) a sphere can sweep before it meets the scenery.
 func _free_arm_fraction(start: Vector3, arm: Vector3, s: TacticalViewSettings) -> float:
 	if not is_inside_tree() or arm.length_squared() < 1e-6:
 		return 1.0
 	var space := get_world_3d().direct_space_state
-	var probe := SphereShape3D.new()
-	probe.radius = s.scenery_radius
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = probe
+	# The sphere and the query are kept between frames (they are the same every time but for these few values).
+	if _probe == null:
+		_probe = SphereShape3D.new()
+		_query = PhysicsShapeQueryParameters3D.new()
+		_query.shape = _probe
+		_query.margin = 0.02
+	_probe.radius = s.scenery_radius
+	var query := _query
 	query.transform = Transform3D(Basis.IDENTITY, start)
 	query.motion = arm
 	query.collision_mask = s.scenery_mask
-	query.margin = 0.02
-	if terrain != null and terrain.get_collision() != null:
-		query.exclude = [terrain.get_collision().get_rid()]
+	query.exclude = [terrain.get_collision().get_rid()] if terrain != null and terrain.get_collision() != null else []
 	if not space.collide_shape(query, 1).is_empty():
 		return 1.0 # the look point is already inside something (a rock): there is nothing to shorten the arm against
 	var fractions := space.cast_motion(query)
