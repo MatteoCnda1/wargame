@@ -57,6 +57,17 @@ extends Resource
 ## How far the reticle ray looks for something to aim at (metres); beyond, or on nothing, the arrow is pointed at the sighting
 ## distance of the weapon.
 @export var aim_probe_distance: float = 400.0
+## While aiming the camera keeps at least this far (metres) from the middle of the head, whatever lies behind the archer: a wall that
+## shortens the arm would otherwise bring the camera into the zone where the body dissolves (ProximityFade `fade_max_distance` + the
+## radius of the head + a hand). The head is never see-through in the aim.
+@export var aim_head_clearance: float = 0.85
+## The reticle changes its look (RangedHud) when something stops the arrow between the bow and the point the reticle covers
+## although the camera sees past it. A thing the camera ray met is itself on the line of the arrow a little before the point
+## when the line comes in at a slant: the line has to be blocked by more than this many metres before the point to count.
+@export var aim_blocked_margin: float = 0.4
+## The test of the arrow's way (the arc against the world, the volumes and the shields of the units near it) costs about 0.15 to 0.6 ms
+## at 150 units; the reticle only shows the state, so it is worked out once every this many ticks (the last answer is kept in between).
+@export var aim_blocked_every_ticks: int = 3
 
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.

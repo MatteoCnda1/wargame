@@ -204,6 +204,8 @@ func _process(delta: float) -> void:
 		var shoulder := _shoulder_distance(origin, basis, delta)
 		_arm.position = Vector3(float(settings.shoulder_side) * lerpf(shoulder, minf(shoulder, settings.aim_shoulder_offset), _aim), 0.0, 0.0)
 		_limit_arm(origin, basis, absf(_arm.position.x))
+		if _aim > 0.0:
+			origin += _keep_head_clear(basis, shoulder)
 	global_transform = Transform3D(basis, origin)
 	_shake(delta)
 	_publish_aim_ray(raw_look, pitch_offset)
@@ -216,7 +218,7 @@ func _publish_aim_ray(raw_look: Vector2, pitch_offset: float) -> void:
 	if player == null:
 		return
 	var view := Basis.from_euler(Vector3(clampf(raw_look.y + pitch_offset, -PI * 0.5, PI * 0.5), raw_look.x, 0.0))
-	player.set_aim_ray(camera.global_position, view * Vector3.FORWARD, settings.aim_probe_mask, settings.aim_probe_distance)
+	player.set_aim_ray(camera.global_position, view * Vector3.FORWARD, settings.aim_probe_mask, settings.aim_probe_distance, settings.aim_blocked_margin, settings.aim_blocked_every_ticks)
 
 
 ## Rotates the camera a little by a smooth noise (sines of unrelated frequencies) of amplitude trauma squared.
@@ -292,6 +294,32 @@ func _limit_arm(origin: Vector3, basis: Basis, lateral: float) -> void:
 		length = clampf(shoulder.distance_to(hit.get("position", shoulder) as Vector3) - settings.collision_radius - settings.collision_margin, 0.0, settings.arm_length)
 	var aim_length: float = ranged_arm_length()
 	_arm.spring_length = lerpf(length, minf(length, aim_length), _aim) if _aim > 0.0 else length
+
+
+## A wall behind the archer shortens the arm and brings the camera against the head: the head would dissolve under the proximity fade
+## (ProximityFade), which the aim never allows (the head stays whole, docs/TECH.md 5.6). While aiming the camera keeps at least
+## `aim_head_clearance` from the middle of the head: first by going farther to the side (up to `side_room`, what the sphere sweep to
+## the side allows), then, when that is not enough either (walls on both sides and behind), by the pivot going forward. The effect
+## comes in with the blend into the aim. Returns the shift of the pivot (zero unless the sides are closed too); the side is set here.
+func _keep_head_clear(basis: Basis, side_room: float) -> Vector3:
+	var wanted := settings.aim_head_clearance * _aim
+	var above := lerpf(settings.pivot_above_head, settings.aim_pivot_above_head, _aim) # the head centre is this far under the pivot
+	var lateral := absf(_arm.position.x)
+	var behind := _arm.spring_length
+	var reach := (basis.z * behind + Vector3.UP * above).length()
+	if reach >= wanted:
+		return Vector3.ZERO
+	# The distance from the head to the camera is sqrt(lateral^2 + reach^2): farther to the side.
+	var needed := sqrt(wanted * wanted - reach * reach)
+	lateral = maxf(lateral, minf(needed, maxf(side_room, lateral)))
+	_arm.position.x = float(settings.shoulder_side) * lateral
+	if lateral >= needed - 0.0001:
+		return Vector3.ZERO
+	# The sides are closed: the pivot goes forward until the camera is `wanted` from the head, `t` metres behind it (negative: before).
+	var rest := sqrt(maxf(wanted * wanted - lateral * lateral, 0.0))
+	var zy := basis.z.y
+	var t := -above * zy - sqrt(maxf(above * above * zy * zy - above * above + rest * rest, 0.0))
+	return -basis.z * maxf(behind - t, 0.0)
 
 
 ## The distance behind the line of the arrow the camera takes while aiming (UnitRanged.aim_camera_distance of the weapon).

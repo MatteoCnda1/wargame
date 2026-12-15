@@ -625,7 +625,7 @@ func test_a_camera_that_goes_away_during_the_aim_gives_the_unit_its_normal_view_
 	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), tuned)), "see-through while aiming")
 	check(visual.get("_aim_view") as bool, "in the aim view")
 	rig.free()
-	check(not (visual.get("_aim_view") as bool), "the camera is gone: the unit is out of the aim view (head back)")
+	check(not (visual.get("_aim_view") as bool), "the camera is gone: the unit is out of the aim view")
 	check(await _frames_until(units, true, func() -> bool: return is_equal_approx(_shield_opacity(archer), 1.0)), "and its shield is opaque again")
 	_free([archer])
 	return true

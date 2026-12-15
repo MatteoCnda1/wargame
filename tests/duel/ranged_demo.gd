@@ -13,6 +13,8 @@ extends DemoStage
 ##   elbow         (views `hand_side`, `hand_front`, `hand_front_left`: close-ups of the string hand along the whole gesture, from the right, from
 ##                 the front and from the front left) the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
 ##                 the shoulder with the aim button held, from the front or three quarters from behind (`elbow_view`); caption: state, tension, elevation.
+##   blocked       the player's archer aims over the shoulder at a man 24 m away: the reticle is a see-through white plus; a pillar stands up beside the bow (the camera
+##                 sees past its edge, the arrow cannot pass): the reticle becomes a white cross with a dark outline; the pillar goes down again; then the same on the grass 11 m ahead (caption: what the reticle says).
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
 ##   trajectories  twelve archers side by side loose once each (bow at 50, 75 and 100 % tension, crossbow; three elevations),
@@ -20,7 +22,7 @@ extends DemoStage
 ## Film with:
 ##   flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tests/duel/<scene>.tscn <dir> <frames> 30
 
-@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories", "fist", "elbow") var scenario: String = "range"
+@export_enum("range", "crossbow", "shield", "duel_player", "duel_ai", "volley", "pose", "aim_all", "trajectories", "fist", "elbow", "blocked") var scenario: String = "range"
 ## The shot of the scenario `elbow`: the camera at the side of the archer (his right), above him, behind him, or over his shoulder
 ## (aim button held); `gesture` and `gesture_first`: the whole gesture (the arrow taken from the bag, nocked, drawn, held, loosed) seen
 ## three quarters from the front in the third person, or through his eyes.
@@ -77,6 +79,8 @@ func _ready() -> void:
 			_setup_fist()
 		"elbow":
 			_setup_elbow()
+		"blocked":
+			_setup_blocked()
 
 
 # --- Building blocks ---------------------------------------------------------------------------------------
@@ -422,6 +426,8 @@ func _physics_process(delta: float) -> void:
 			_follow_fist()
 		"elbow":
 			_follow_elbow()
+		"blocked":
+			_follow_blocked()
 		"pose":
 			_follow_pose()
 		"aim_all":
@@ -626,6 +632,8 @@ func _setup_elbow() -> void:
 		script.look(t, 0.0, ELBOW_PITCHES[i])
 		if elbow_view.begins_with("gesture") or elbow_view.begins_with("hand"):
 			script.attack(t + 20, 215) # the nocking (90 ticks), the draw (96 ticks), the hold, the shot
+		elif archer_crossbow and elbow_view == "shoulder":
+			script.attack(t + 200, 2) # the crossbow stays armed and aimed (the sheets), then the shot at the end of the segment
 		else:
 			script.attack(t + 20, 110) # 96 ticks of draw, then the hold
 	if elbow_view == "shoulder":
@@ -706,3 +714,66 @@ func _setup_aim_all() -> void:
 
 func _follow_aim_all() -> void:
 	caption("%s   pitch %d deg   yaw %d deg" % ["AIMING" if _player.ranged.is_aiming else "not aiming", roundi(rad_to_deg(_player.look_pitch)), roundi(rad_to_deg(_player.look_yaw))])
+
+
+var _pillar: StaticBody3D
+
+
+## `blocked`: a player controller with its camera, the aim button held by the script (a pressed action, as a player's finger would).
+func _setup_blocked() -> void:
+	_controller = PlayerController.new()
+	_controller.capture_mouse = false
+	_player = _archer(SPAWN, 0.0, 1, 0, _controller, Unit.WeaponSlot.BOW, 2000.0)
+	_dummy(Vector3(0.6, 0.0, -24.0), 100, 1, false, 2000.0)
+	_make_rig(_player, false)
+	_rig.settings.shake_enabled = false
+	_hud.force_reticle = true
+	# A green ground over the pale grid, to see the reticle on grass (a picture only: no collision).
+	var grass := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(300.0, 300.0)
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.30, 0.50, 0.17)
+	plane.material = green
+	grass.mesh = plane
+	grass.position = Vector3(0.0, 0.02, -60.0)
+	add_child(grass)
+
+
+func _follow_blocked() -> void:
+	var t := tick()
+	if t == 5:
+		Input.action_press("block")
+	# Two passes: the reticle on a red enemy 24 m away (0 to 290), then on the grass 11 m ahead (the look goes down at 290).
+	if t == 290:
+		_controller._pitch = deg_to_rad(-10.0)
+	var pillar_up := (t >= 120 and t < 240) or (t >= 410 and t < 530)
+	if pillar_up and _pillar == null:
+		_pillar = _make_pillar(Vector3(-0.125, 1.5, -2.0), Vector3(0.75, 3.0, 1.0))
+	if not pillar_up and _pillar != null:
+		_pillar.queue_free()
+		_pillar = null
+	var says := "white cross, dark outline: the arrow is blocked" if _hud != null and _hud.reticle_blocked() else "white plus: the arrow can go there"
+	caption("%s   %s   pillar %s" % [says, "red enemy" if t < 290 else "grass", "up" if _pillar != null else "down"])
+
+
+## A pillar placed BEFORE it enters the tree: a box that starts at the origin pushes the archer standing there out of its way.
+func _make_pillar(centre: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.55, 0.5, 0.42)
+	box_mesh.material = material
+	mesh.mesh = box_mesh
+	body.add_child(mesh)
+	body.position = centre
+	add_child(body)
+	return body
