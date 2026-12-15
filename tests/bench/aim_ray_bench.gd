@@ -68,13 +68,13 @@ func _initialize() -> void:
 func _case(label: String, archer: Unit, player: PlayerController, pitch: float, side: float) -> void:
 	var view := Basis.from_euler(Vector3(pitch, 0.0, 0.0))
 	var eye := archer.ranged.eye_point()
-	player.set_aim_ray(eye + view * Vector3(side, 0.1, 1.9), view * Vector3.FORWARD, 7, 400.0, 0.4)
+	player.set_aim_ray(eye + view * Vector3(side, 0.1, 1.9), view * Vector3.FORWARD, 7, 400.0, 0.4, 1)
 	player._yaw = 0.0
 	player._pitch = pitch
 	var blocked_seen := 0
 	var started := Time.get_ticks_usec()
 	for i: int in CALLS:
-		player.set_aim_ray(eye + view * Vector3(side, 0.1, 1.9), view * Vector3.FORWARD, 7, 400.0, 0.4)
+		player.set_aim_ray(eye + view * Vector3(side, 0.1, 1.9), view * Vector3.FORWARD, 7, 400.0, 0.4, 1)
 		player.aimed_look(archer)
 		if player.aim_blocked:
 			blocked_seen += 1

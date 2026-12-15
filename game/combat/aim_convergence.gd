@@ -14,6 +14,9 @@ const ITERATIONS := 3
 const ARC_DT := 1.0 / 15.0
 ## At most this many chords (a safety: 4 s of flight). A longer path is not tested further.
 const MAX_ARC_STEPS := 60
+## How many times the launch angle is corrected (secant) and how near the height at the range must come (metres).
+const ARC_ITERATIONS := 4
+const ARC_TOLERANCE := 0.05
 ## An arc whose launch angle differs from the straight line by more than this (radians) is out of range: the straight line is tested.
 const MAX_ARC_BEND := 0.35
 
@@ -106,43 +109,77 @@ static func is_blocked(space: PhysicsDirectSpaceState3D, shooter: Unit, eye: Vec
 	if flat_length < 0.000001:
 		return false
 	var heading := flat / flat_length
-	var speed := data.speed_at(1.0)
-	var drag_k := data.projectile.drag_k(rules.air_density)
-	var rise := point.y - muzzle.y
-	var straight := atan2(rise, flat_length)
-	var pitch := straight
-	if speed > 0.0:
-		pitch = Ballistics.pitch_for(speed, flat_length, rise, drag_k, rules.gravity, ARC_DT)
-		if absf(pitch - straight) > MAX_ARC_BEND:
-			pitch = straight # out of range: the arrow cannot get there, which is for the shooter to judge
+	var arc := _arc_to(muzzle, heading, flat_length, point.y - muzzle.y, data.speed_at(1.0), data.projectile.drag_k(rules.air_density), rules.gravity)
 	var aimed_unit := target.collider as Unit
 	var candidates := _units_near_line(muzzle, point, shooter, aimed_unit, rules.near_unit_radius)
-	var velocity := Vector3(heading.x * cos(pitch), sin(pitch), heading.y * cos(pitch)) * speed
-	var position := muzzle
-	var out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var query := PhysicsRayQueryParameters3D.new()
 	query.collision_mask = rules.world_mask
 	query.exclude = exclude
-	for i: int in MAX_ARC_STEPS:
-		var to: Vector3
-		if speed > 0.0:
-			Ballistics.step(position, velocity, drag_k, rules.gravity, ARC_DT, out)
-			to = out[0]
-		else:
-			to = point
-		var progress := Vector2(to.x - muzzle.x, to.z - muzzle.z).dot(heading)
-		var last := progress >= flat_length
-		if last:
-			# The last chord ends at the point (not beyond).
-			var before := Vector2(position.x - muzzle.x, position.z - muzzle.z).dot(heading)
-			to = position.lerp(to, clampf((flat_length - before) / maxf(progress - before, 0.000001), 0.0, 1.0)) if speed > 0.0 else point
-		if _chord_blocked(space, query, position, to, muzzle, heading, flat_length, margin, target.collider, shooter, candidates):
+	for i: int in arc.size() - 1:
+		if _chord_blocked(space, query, arc[i], arc[i + 1], muzzle, heading, flat_length, margin, target.collider, shooter, candidates):
 			return true
-		if last:
+	return false
+
+
+## The points of the arc that goes from `muzzle` to the point `flat_length` metres away along `heading` and `rise` above it: the
+## launch angle is found on the integrator of the arrows (Ballistics.step, chords of ARC_DT), starting from the flight without
+## drag, and the last point is the point itself. A point out of range (or a weapon without speed) gives the straight line.
+static func _arc_to(muzzle: Vector3, heading: Vector2, flat_length: float, rise: float, speed: float, drag_k: float, gravity: float) -> PackedVector3Array:
+	var straight := atan2(rise, flat_length)
+	var pitch := straight
+	var arc := PackedVector3Array([muzzle, muzzle + Vector3(heading.x * flat_length, rise, heading.y * flat_length)])
+	if speed <= 0.0:
+		return arc
+	# Without drag: tan(pitch) = (v^2 - sqrt(v^4 - g (g x^2 + 2 y v^2))) / (g x)
+	var v2 := speed * speed
+	var discriminant := v2 * v2 - gravity * (gravity * flat_length * flat_length + 2.0 * rise * v2)
+	if discriminant < 0.0:
+		return arc
+	pitch = atan((v2 - sqrt(discriminant)) / (gravity * flat_length))
+	var out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var last_pitch := pitch
+	var last_error := INF
+	var slope := flat_length # d(height at the range) / d(pitch), about
+	var points := PackedVector3Array()
+	var used := pitch
+	for attempt: int in ARC_ITERATIONS:
+		used = pitch
+		points = _fly(muzzle, heading, flat_length, speed, pitch, drag_k, gravity, out)
+		var error := points[points.size() - 1].y - muzzle.y - rise
+		if absf(error) < ARC_TOLERANCE:
 			break
+		if attempt > 0 and absf(pitch - last_pitch) > 0.000001:
+			slope = (error - last_error) / (pitch - last_pitch)
+		last_pitch = pitch
+		last_error = error
+		if absf(slope) < 0.01:
+			break
+		pitch -= error / slope
+	if absf(used - straight) > MAX_ARC_BEND or points.size() < 2:
+		return arc # out of range: the arrow cannot get there, which is for the shooter to judge
+	return points
+
+
+## The arrow shot from `muzzle` at `pitch` along `heading`, in chords of ARC_DT, until it has gone `flat_length` metres (horizontally):
+## the last point is cut at that distance.
+static func _fly(muzzle: Vector3, heading: Vector2, flat_length: float, speed: float, pitch: float, drag_k: float, gravity: float,
+		out: Array[Vector3]) -> PackedVector3Array:
+	var points := PackedVector3Array([muzzle])
+	var velocity := Vector3(heading.x * cos(pitch), sin(pitch), heading.y * cos(pitch)) * speed
+	var position := muzzle
+	var before := 0.0
+	for i: int in MAX_ARC_STEPS:
+		Ballistics.step(position, velocity, drag_k, gravity, ARC_DT, out)
+		var to := out[0]
+		var progress := Vector2(to.x - muzzle.x, to.z - muzzle.z).dot(heading)
+		if progress >= flat_length:
+			points.append(position.lerp(to, clampf((flat_length - before) / maxf(progress - before, 0.000001), 0.0, 1.0)))
+			return points
+		points.append(to)
 		position = to
 		velocity = out[1]
-	return false
+		before = progress
+	return points
 
 
 ## The living units (neither the shooter nor the aimed unit) that the vertical plane of the path passes within `radius` of.

@@ -191,7 +191,7 @@ func _publish_aim_ray(raw_look: Vector2, pitch_offset: float) -> void:
 	if player == null:
 		return
 	var view := Basis.from_euler(Vector3(clampf(raw_look.y + pitch_offset, -PI * 0.5, PI * 0.5), raw_look.x, 0.0))
-	player.set_aim_ray(camera.global_position, view * Vector3.FORWARD, settings.aim_probe_mask, settings.aim_probe_distance, settings.aim_blocked_margin)
+	player.set_aim_ray(camera.global_position, view * Vector3.FORWARD, settings.aim_probe_mask, settings.aim_probe_distance, settings.aim_blocked_margin, settings.aim_blocked_every_ticks)
 
 
 ## Rotates the camera a little by a smooth noise (sines of unrelated frequencies) of amplitude trauma squared.

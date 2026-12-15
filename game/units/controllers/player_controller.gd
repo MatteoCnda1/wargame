@@ -49,6 +49,10 @@ var _aim_mask: int = 7
 var _aim_distance: float = 400.0
 ## How far before the point a thing the camera ray met may be hit by the arrow without blocking it (UnitCameraSettings.aim_blocked_margin).
 var _aim_margin: float = 0.0
+## The arrow's way is tested once every this many ticks (UnitCameraSettings.aim_blocked_every_ticks); the answer is kept in between.
+var _aim_blocked_every: int = 1
+var _aim_blocked_wait: int = 0
+var _aim_blocked_kept: bool = false
 ## Presentation only (the reticle of RangedHud reads it, the simulation never does): the arrow cannot reach what the reticle
 ## covers, something it cannot pass lies between the bow and that point though the camera sees past it. Worked out with the
 ## command at every tick while aiming, false otherwise.
@@ -96,8 +100,9 @@ func is_local_player() -> bool:
 
 
 ## The camera rig tells the line of the reticle every frame (presentation); `produce` reads it when the weapon is aimed.
-func set_aim_ray(origin: Vector3, direction: Vector3, mask: int, distance: float, blocked_margin: float) -> void:
+func set_aim_ray(origin: Vector3, direction: Vector3, mask: int, distance: float, blocked_margin: float, blocked_every_ticks: int = 1) -> void:
 	_aim_margin = blocked_margin
+	_aim_blocked_every = maxi(1, blocked_every_ticks)
 	aim_ray_valid = direction.length_squared() > 0.0
 	_aim_ray_frame = Engine.get_process_frames()
 	_aim_origin = origin
@@ -130,7 +135,11 @@ func aimed_look(unit: Unit) -> Vector2:
 		aim_blocked = not target.collider is Unit
 		return solution.angles
 	var muzzle: Vector3 = muzzle_for.call(solution.angles.x, solution.angles.y)
-	aim_blocked = AimConvergence.is_blocked(space, unit, eye, muzzle, target, data, _aim_margin)
+	if _aim_blocked_wait <= 0:
+		_aim_blocked_kept = AimConvergence.is_blocked(space, unit, eye, muzzle, target, data, _aim_margin)
+		_aim_blocked_wait = _aim_blocked_every
+	_aim_blocked_wait -= 1
+	aim_blocked = _aim_blocked_kept
 	return solution.angles
 
 
@@ -263,6 +272,8 @@ func _process(delta: float) -> void:
 
 func produce(unit: Unit, tick: int) -> UnitCommand:
 	aim_blocked = false # worked out again below while aiming; a menu or a window without the focus leaves it off
+	if not unit.ranged.is_aiming:
+		_aim_blocked_wait = 0 # the next aim starts with a fresh answer
 	if not _initialized:
 		_yaw = unit.look_yaw
 		_pitch = unit.look_pitch
