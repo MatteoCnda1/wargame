@@ -1227,3 +1227,61 @@ func test_the_wheel_and_the_dpad_with_rb_change_the_weapon() -> bool:
 	var pad_interact := await _command_after(func() -> void: _button(JOY_BUTTON_X, true))
 	check(pad_interact.interact, "X is interact")
 	return true
+
+
+# --- The choices of a bind (docs/TECH.md 5.11) ------------------------------------------------------------------------------------
+
+## The command of a fighter in a bind after `press` has injected its events.
+func _bound_command(press: Callable, bound: bool = true) -> UnitCommand:
+	_release_all()
+	await tree.process_frame
+	await tree.process_frame
+	var controller := _player()
+	var unit := _unit(controller)
+	if bound:
+		unit.combat.state = Unit.CombatState.BOUND
+	press.call()
+	var cmd := controller.produce(unit, 5)
+	_release_all()
+	unit.combat.state = Unit.CombatState.IDLE
+	unit.free()
+	return cmd
+
+
+func test_the_three_choices_of_a_bind_are_on_the_keyboard_and_the_mouse() -> bool:
+	for action: String in ["bind_force", "bind_disengage", "bind_break"]:
+		check(InputMap.has_action(action), "%s is an action of the InputMap (remappable like the others)" % action)
+	var force := await _bound_command(func() -> void: _mouse(MOUSE_BUTTON_LEFT, true))
+	check_eq(force.bind_choice, Bind.Choice.FORCE, "the left button forces (the button of the blow: one presses on)")
+	var disengage := await _bound_command(func() -> void: _key(KEY_SPACE, true))
+	check_eq(disengage.bind_choice, Bind.Choice.DISENGAGE, "space disengages (the button of the jump)")
+	var break_off := await _bound_command(func() -> void: _key(KEY_ALT, true))
+	check_eq(break_off.bind_choice, Bind.Choice.BREAK, "alt breaks (the button of the dodge)")
+	var nothing := await _bound_command(func() -> void: pass)
+	check_eq(nothing.bind_choice, 0, "no press, no choice")
+	return true
+
+
+func test_the_three_choices_of_a_bind_are_on_the_gamepad() -> bool:
+	var settings := InputSettings.default()
+	var force := await _bound_command(func() -> void: _axis(JOY_AXIS_TRIGGER_RIGHT, settings.trigger_press_threshold + 0.1))
+	check_eq(force.bind_choice, Bind.Choice.FORCE, "the right trigger forces")
+	var disengage := await _bound_command(func() -> void: _button(JOY_BUTTON_A, true))
+	check_eq(disengage.bind_choice, Bind.Choice.DISENGAGE, "A disengages")
+	var break_off := await _bound_command(func() -> void: _button(JOY_BUTTON_B, true))
+	check_eq(break_off.bind_choice, Bind.Choice.BREAK, "B breaks")
+	return true
+
+
+func test_in_a_bind_the_buttons_of_the_blow_the_dodge_and_the_jump_make_no_blow_dodge_or_jump() -> bool:
+	var pressed := await _bound_command(func() -> void:
+		_mouse(MOUSE_BUTTON_LEFT, true)
+		_key(KEY_SPACE, true)
+		_key(KEY_ALT, true))
+	check(not pressed.attack_pressed and not pressed.jump and not pressed.dodge, "the same buttons choose, they do not strike, jump or dodge")
+	check_eq(pressed.bind_choice, Bind.Choice.FORCE, "force comes first when several are pressed together (deterministic)")
+	var free_jump := await _bound_command(func() -> void: _key(KEY_SPACE, true), false)
+	check(free_jump.jump and free_jump.bind_choice == 0, "out of a bind the same button jumps and chooses nothing")
+	var free_attack := await _bound_command(func() -> void: _mouse(MOUSE_BUTTON_LEFT, true), false)
+	check(free_attack.attack_pressed and free_attack.bind_choice == 0, "and the left button strikes")
+	return true

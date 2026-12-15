@@ -263,6 +263,7 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Attaque (maintenir = attaque lourde ; à l'arc : encocher puis tendre, relâcher pour tirer) | Clic gauche |
 | Bloquer | Clic droit |
 | Esquive | Alt + direction |
+| **Au lié** (deux lames liées, [§4](#4-le-combat), TECH §5.11) : forcer / se dégager / rompre | Clic gauche (la touche de l'attaque : on appuie) / Espace (la touche du saut : le pas qui change de ligne) / Alt (la touche de l'esquive : on recule). Trois actions à part, reconfigurables : `bind_force`, `bind_disengage`, `bind_break` |
 | Courir / Sauter / S'accroupir | Maj / Espace / Ctrl |
 | Ramasser, interagir (reprendre les flèches plantées) | E |
 | Changer d'arme (épée et bouclier, arc, arbalète) | Molette de la souris (bas = suivante, haut = précédente) |
@@ -284,6 +285,7 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Attaque (maintenir = attaque lourde) | Gâchette droite | `attack` | en place |
 | Bloquer | Gâchette gauche | `block` | en place |
 | Esquive | B + direction du stick gauche | `dodge` | en place |
+| Au lié : forcer / se dégager / rompre | Gâchette droite / A / B (les touches de l'attaque, du saut et de l'esquive, qui ne servent à rien au lié) | `bind_force` / `bind_disengage` / `bind_break` | en place (lot `blade-clash`) |
 | Sauter | A | `jump` | en place |
 | Courir (sprint) / S'accroupir | Clic du stick gauche / clic du stick droit | `sprint` / `crouch` | en place |
 | Changer de vue (1re ↔ 3e personne) | Y | `toggle_view` | en place |

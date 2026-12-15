@@ -359,6 +359,18 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		var aimed := aimed_look(unit)
 		cmd.look_yaw = aimed.x
 		cmd.look_pitch = aimed.y
+	if unit.combat.state == Unit.CombatState.BOUND:
+		# In a bind the buttons of the blow, the dodge and the jump mean nothing: the same physical buttons choose (docs/TECH.md 5.11). The press
+		# that is read here is the one of this tick; a button held since before the bind chooses nothing until it is pressed again.
+		cmd.attack_pressed = false
+		cmd.jump = false
+		if Input.is_action_just_pressed("bind_force"):
+			cmd.bind_choice = Bind.Choice.FORCE
+		elif Input.is_action_just_pressed("bind_disengage"):
+			cmd.bind_choice = Bind.Choice.DISENGAGE
+		elif Input.is_action_just_pressed("bind_break"):
+			cmd.bind_choice = Bind.Choice.BREAK
+		return cmd
 	if Input.is_action_just_pressed("dodge"):
 		cmd.dodge = true
 		# Whatever the tilt, a direction is a direction: a small push of the stick still dodges that

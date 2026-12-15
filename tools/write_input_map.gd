@@ -28,6 +28,12 @@ func _table() -> Dictionary:
 		"attack": [[["mouse", MOUSE_BUTTON_LEFT]], [["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]], 0.4],
 		"block": [[["mouse", MOUSE_BUTTON_RIGHT]], [["axis", JOY_AXIS_TRIGGER_LEFT, 1.0]], 0.4],
 		"dodge": [[["key", KEY_ALT]], [["button", JOY_BUTTON_B]], 0.2],
+		# In a bind (docs/TECH.md 5.11): the three choices. They share the physical buttons of the attack (force: you press on), the dodge (break: you
+		# step back) and the jump (disengage: the step that changes the line) because those mean nothing while the blades are bound; each is its own
+		# action, so each is remapped alone.
+		"bind_force": [[["mouse", MOUSE_BUTTON_LEFT]], [["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]], 0.4],
+		"bind_disengage": [[["key", KEY_SPACE]], [["button", JOY_BUTTON_A]], 0.2],
+		"bind_break": [[["key", KEY_ALT]], [["button", JOY_BUTTON_B]], 0.2],
 		# --- Body --------------------------------------------------------------------------
 		"jump": [[["key", KEY_SPACE]], [["button", JOY_BUTTON_A]], 0.2],
 		"sprint": [[["key", KEY_SHIFT]], [["button", JOY_BUTTON_LEFT_STICK]], 0.2],

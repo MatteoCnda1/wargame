@@ -1,0 +1,184 @@
+extends TestSuite
+## Phase 3, the duel AI in a bind (docs/TECH.md 5.11, step 4): it feels the iron for a time that depends on its difficulty, estimates who has the lever,
+## then forces, disengages or breaks; the better the fighter the better it reads; the same seed gives the same choices; what its stamina cannot pay
+## it does not choose; and the controller sends the choice as a command, like a player.
+
+var fx: Phase2Fixture
+var rules: ParryRules
+var _lane: int = 0
+
+
+func before_all() -> void:
+	fx = Phase2Fixture.new()
+	await fx.setup(tree)
+	Unit.report_setup_errors = false
+	rules = load("res://game/data/combat/parry_rules.tres") as ParryRules
+
+
+func after_all() -> void:
+	Unit.report_setup_errors = true
+	await fx.teardown()
+
+
+func _difficulty(name: String) -> DuelAIDifficulty:
+	return load("res://game/data/ai/duel_ai_%s.tres" % name) as DuelAIDifficulty
+
+
+## Two units in a bind made by hand: `me` has `lever_me` against `lever_other` (force 1.0 each), both rested.
+func _bound(lever_me: float, lever_other: float) -> Array:
+	_lane += 1
+	var origin := Vector3(-600.0 + float(_lane) * 20.0, 0.0, 0.0)
+	var me := fx.spawn(origin, 0.0, 900 + _lane * 2, null, 0)
+	var other := fx.spawn(origin + Vector3(0.0, 0.0, -1.5), PI, 901 + _lane * 2, null, 1)
+	var bind := Bind.new()
+	bind.a = me
+	bind.b = other
+	bind.force_a = 1.0
+	bind.force_b = 1.0
+	bind.lever_a = lever_me
+	bind.lever_b = lever_other
+	bind.ticks_left = rules.bind_window_ticks
+	me.combat.bind = bind
+	other.combat.bind = bind
+	me.combat.state = Unit.CombatState.BOUND
+	other.combat.state = Unit.CombatState.BOUND
+	return [me, other, bind]
+
+
+## What the AI of `level` chooses over `count` bound fighters (a seed each): [force, disengage, break, none].
+func _tally(level: String, lever_me: float, lever_other: float, count: int = 300) -> Array:
+	var made := [0, 0, 0, 0]
+	var setup := _bound(lever_me, lever_other)
+	var me: Unit = setup[0]
+	var cfg := _difficulty(level)
+	me.combat.state_ticks = 99
+	for seed_value: int in count:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value + 1
+		var ai := DuelBind.new()
+		var choice := ai.choose(me, rng, cfg)
+		made[3 if choice == 0 else choice - 1] += 1
+	(setup[0] as Unit).free()
+	(setup[1] as Unit).free()
+	return made
+
+
+func test_the_ai_forces_with_the_lever_and_breaks_without_it() -> bool:
+	for level: String in ["easy", "normal", "hard"]:
+		var strong := _tally(level, 1.0, 0.35)
+		var weak := _tally(level, 0.35, 1.0)
+		check(strong[0] > strong[2] and strong[0] > strong[1], "%s: fort sur faible, it mostly forces (%s)" % [level, strong])
+		check(weak[2] > weak[0] and weak[2] > weak[1], "%s: faible sur fort, it mostly breaks (%s)" % [level, weak])
+	return true
+
+
+func test_the_ai_that_is_the_better_fighter_reads_the_lever_better() -> bool:
+	var right := {}
+	for level: String in ["easy", "normal", "hard"]:
+		var strong := _tally(level, 1.0, 0.35, 600)
+		var weak := _tally(level, 0.35, 1.0, 600)
+		right[level] = (strong[0] + weak[2]) / 1200.0
+	check(right["hard"] > right["normal"] and right["normal"] > right["easy"], "right choices easy %.2f < normal %.2f < hard %.2f" % [right["easy"], right["normal"], right["hard"]])
+	check(right["hard"] > 0.85, "the hard one is right nearly always (%.2f)" % right["hard"])
+	check(right["easy"] < 0.8, "the easy one often is not (%.2f)" % right["easy"])
+	return true
+
+
+func test_a_balanced_bind_gives_the_disengagement_to_the_fighter_who_likes_it() -> bool:
+	var share := {}
+	for level: String in ["easy", "normal", "hard"]:
+		var tally := _tally(level, 1.0, 1.0, 600)
+		share[level] = float(tally[1]) / 600.0
+	check(share["hard"] > share["normal"] and share["normal"] > share["easy"], "disengagements easy %.2f < normal %.2f < hard %.2f" % [share["easy"], share["normal"], share["hard"]])
+	return true
+
+
+func test_the_ai_feels_the_iron_before_it_chooses_and_the_better_fighter_is_quicker() -> bool:
+	var first := {}
+	for level: String in ["easy", "normal", "hard"]:
+		var setup := _bound(1.0, 0.35)
+		var me: Unit = setup[0]
+		var cfg := _difficulty(level)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var ai := DuelBind.new()
+		first[level] = -1
+		for ticks: int in 30:
+			me.combat.state_ticks = ticks
+			if ai.choose(me, rng, cfg) != 0:
+				first[level] = ticks
+				break
+		check_eq(first[level], cfg.bind_read_ticks, "%s chooses after bind_read_ticks (%d)" % [level, cfg.bind_read_ticks])
+		(setup[0] as Unit).free()
+		(setup[1] as Unit).free()
+	check(first["hard"] < first["normal"] and first["normal"] < first["easy"], "hard is quicker than normal, which is quicker than easy")
+	check(first["easy"] < rules.bind_window_ticks, "and all of them decide before the window ends")
+	return true
+
+
+func test_the_same_seed_gives_the_same_choice_and_it_is_kept() -> bool:
+	var setup := _bound(1.0, 1.0)
+	var me: Unit = setup[0]
+	me.combat.state_ticks = 99
+	var cfg := _difficulty("normal")
+	var one := RandomNumberGenerator.new()
+	one.seed = 77
+	var two := RandomNumberGenerator.new()
+	two.seed = 77
+	var ai_one := DuelBind.new()
+	var ai_two := DuelBind.new()
+	var first := ai_one.choose(me, one, cfg)
+	check_eq(first, ai_two.choose(me, two, cfg), "same seed, same choice")
+	for i: int in 5:
+		check_eq(ai_one.choose(me, one, cfg), first, "and the choice is kept for the whole bind, whatever the generator does")
+	(setup[0] as Unit).free()
+	(setup[1] as Unit).free()
+	return true
+
+
+func test_a_choice_the_stamina_cannot_pay_is_not_made() -> bool:
+	var setup := _bound(1.0, 0.35)
+	var me: Unit = setup[0]
+	me.combat.state_ticks = 99
+	me.stamina.consume(me.stamina.value - (rules.force_stamina - 1.0))
+	var cfg := _difficulty("hard").duplicate() as DuelAIDifficulty
+	cfg.bind_mistake = 0.0
+	cfg.bind_read_error = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var choice := DuelBind.new().choose(me, rng, cfg)
+	check_eq(choice, Bind.Choice.BREAK, "too tired to force: it breaks, which costs the least")
+	me.stamina.consume(me.stamina.value)
+	var none := DuelBind.new().choose(me, rng, cfg)
+	check_eq(none, Bind.Choice.NONE, "and with nothing left, it does nothing")
+	(setup[0] as Unit).free()
+	(setup[1] as Unit).free()
+	return true
+
+
+func test_the_controller_sends_the_choice_as_a_command_and_nothing_else() -> bool:
+	var setup := _bound(1.0, 0.35)
+	var me: Unit = setup[0]
+	var other: Unit = setup[1]
+	var controller := DuelAIController.new()
+	controller.difficulty = _difficulty("hard")
+	controller.rng_seed = 11
+	me.set_controller(controller)
+	controller.set_target(other)
+	var chosen := 0
+	var attacked := false
+	for tick: int in 20:
+		me.combat.state_ticks = tick
+		var cmd := controller.produce(me, tick)
+		attacked = attacked or cmd.attack_pressed or cmd.dodge or cmd.jump
+		if cmd.bind_choice != 0 and chosen == 0:
+			chosen = cmd.bind_choice
+			check_eq(tick, controller.difficulty.bind_read_ticks, "chosen when it has felt the iron")
+	check(chosen != 0, "the controller made a choice (%d)" % chosen)
+	check(not attacked, "and pressed no other button")
+	check_eq(UnitCommand.from_array(controller.produce(me, 21).to_array()).bind_choice, controller.produce(me, 22).bind_choice, "the command travels like any other")
+	me.set_controller(null)
+	controller.free()
+	me.free()
+	other.free()
+	return true

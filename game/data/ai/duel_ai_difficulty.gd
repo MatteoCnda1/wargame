@@ -207,3 +207,16 @@ extends Resource
 ## Stamina ratio under which it stops sprinting towards a shooter.
 @export_range(0.0, 1.0) var close_in_sprint_stamina_ratio: float = 0.35
 
+
+@export_group("In a bind (docs/TECH.md 5.11)")
+## Ticks it takes to feel the iron and decide, from the start of the bind (the window is 24).
+@export var bind_read_ticks: int = 9
+## How badly it reads the lever: the ratio of its power to the other's is estimated with a log-normal error of this spread (0 = exact).
+@export var bind_read_error: float = 0.25
+## Estimated ratio above which it forces, and below which it breaks; between the two it disengages or forces / breaks by whichever side of 1 it is on.
+@export var bind_force_ratio: float = 1.35
+@export var bind_break_ratio: float = 0.8
+## In the middle band, the chance to disengage rather than to press or to give way.
+@export_range(0.0, 1.0) var bind_disengage_taste: float = 0.3
+## The chance to choose at random instead (a fighter who loses his head).
+@export_range(0.0, 1.0) var bind_mistake: float = 0.12
