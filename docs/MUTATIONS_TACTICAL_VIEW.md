@@ -29,9 +29,25 @@ Méthode : on casse volontairement une ligne du code, on lance la suite `phase3_
 | M23 | le ralenti s'applique aussi à plusieurs joueurs | `tactical_view.gd` | tuée (1) |
 | M24 | le zoom ignore le curseur (ancre ignorée) | `tactical_view.gd` | **survivait**, tuée après l'ajout de `test_zoom_goes_to_the_cursor` (1) |
 
-## Mutation survivante : M02
+## Mutation M02 (borne de pente des grands sauts), tuée après la relecture
 
-La borne de pente (`slope_limit`) ne sert qu'aux grands sauts du lancer de rayon, loin du sol. Réduite à 0,3 × sa valeur, aucun test ne change de résultat : sur battle_01 le relief ne dépasse guère 15 m de dénivelé et un saut n'est jamais assez grand pour franchir une arête. J'ai ajouté `test_rays_at_steep_relief_from_afar` (301 rayons visés sur les triangles les plus raides, de 25 à 260 m et de 2 à 90 m de haut, comparés à la physique : écart maximal 0,3 mm), qui a aussi attrapé un défaut du test lui-même (des rochers posés sur le terrain cachent le sol aux rayons de la physique ; ces points sont écartés), mais il ne tue pas M02. Ce que la borne protège est donc couvert **par un autre test** : `test_the_slope_bound_covers_the_whole_map` vérifie que la valeur réglée (6,5) est au-dessus du triangle le plus raide de la carte (5,84). Une carte plus haute et plus raide demanderait un test de rayons qui franchissent de vrais dénivelés de plusieurs dizaines de mètres.
+Réduite à 0,3 × sa valeur, M02 survivait : le relief de battle_01 est trop modeste pour que les grands sauts franchissent une arête. Un terrain synthétique la tue : une plaine basse, une rampe de 60 m sur 10 m (pente 6, juste sous la borne de 6,5) et une plaine haute ; 60 rayons lointains (100 à 400 m) et hauts (20 à 100 m) visés sur la rampe doivent tomber sur sa surface à moins d'un millimètre, et avec une borne de 0,3 le test constate que 46 des 60 rayons sautent par-dessus (`test_the_slope_bound_keeps_far_jumps_from_crossing_a_ramp`). M02 : tuée (échec : « worst 24622 mm »). Le test de la borne sur battle_01 (`test_the_slope_bound_covers_the_whole_map`, 5,84 sous 6,5) reste.
+
+## Mutations de la relecture de Fable (15/12/2026)
+
+| # | Mutation | Fichier | Résultat |
+|---|---|---|---|
+| R1 | `terrain.set_camera(_saved_terrain_camera)` retiré de `_restore_world` | `tactical_view.gd` | tuée (`test_the_terrain_gets_the_unit_camera_back`) |
+| R2a | `real_delta := delta` (plus de division par `Engine.time_scale`) | `tactical_view.gd` | tuée (3 échecs : delta réel, transition de 0,75 s réelles à `time_scale` 0,25, déplacement) |
+| R2b | `advance` n'appelle plus `_real_delta` | `tactical_view.gd` | tuée (2) |
+| R5a | `_input` du contrôleur ne rejette plus les événements pendant le maintien | `player_controller.gd` | tuée (2 : cran de molette compté, clic retenu comme attaque) |
+| R5b | le setter de `tactical_hold` ne remet plus `_weapon_steps` à zéro | `player_controller.gd` | tuée (1) |
+| R7 | à la sortie, l'horloge revient à 1,0 au lieu de la valeur sauvegardée | `tactical_view.gd` | tuée (1 : « expected 0.5, got 1.0 ») |
+| R8a | le setter `player_unit` ne libère plus l'ancien contrôleur | `tactical_view.gd` | tuée (3) |
+| R8b | `update_markers` reçoit l'unité libérée sans garde | `tactical_view.gd` | détectée par l'erreur de script du moteur (le test n'échoue pas par une vérification, la suite sort en erreur) |
+| R14 | `let_down()` retiré à l'entrée dans la vue | `tactical_view.gd` | tuée (4 : état, tension, flèche tirée) |
+| R15 | Tab ignore `menu_open` | `tactical_view.gd` | tuée (3) |
+| R4 | la borne du rayon à la boîte du terrain retirée (`enter > leave`) | `terrain_surface.gd` | survit : c'est une optimisation sans effet sur le résultat (mêmes rayons, mêmes points) ; elle est couverte par les mesures de coût de TECH §5.7 |
 
 ## Mesure de coût (14/12/2026, portable, machine partagée donc bruitée)
 
