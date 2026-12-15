@@ -216,6 +216,41 @@ func test_the_head_keeps_its_size_in_the_aim_of_the_third_person_and_is_shrunk_i
 	return true
 
 
+## `_apply_head_scale` is also called when the camera goes to the first person and back, when a corpse is frozen and when the skeleton is reset
+## (a respawn): none of them may shrink the head while the view is the aim of the third person.
+func test_the_head_stays_whole_in_the_aim_after_a_first_person_round_trip_a_frozen_corpse_and_a_reset() -> bool:
+	var shrunk := (load("res://game/data/visual/unit_visual_tuning.tres") as UnitVisualTuning).first_person_head_scale
+	_lane += 1
+	var archer := fx.spawn(Vector3(1300.0, 0.0, 1500.0 + 30.0 * float(_lane % 20)), 0.0, 700 + _lane, DummyController.new(), 0, _tough())
+	var visual := archer.visual as UnitVisual
+	await tree.physics_frame
+	check_eq(_head_scale(archer).x, 1.0, "a unit in the third person: the head is whole")
+	# 1. the first person and back, in the aim of the third person
+	visual.set_aim_view(true)
+	check_eq(_head_scale(archer).x, 1.0, "the aim view: the head is whole")
+	visual.set_first_person(true)
+	check(absf(_head_scale(archer).x - shrunk) < 1.0e-6, "the camera in the eyes (first person): the head is shrunk")
+	visual.set_first_person(false)
+	check_eq(_head_scale(archer).x, 1.0, "back to the third person while the aim view is on: the head is whole again")
+	# 2. a reset of the skeleton (a respawn), the aim view on
+	visual.reset_visual()
+	check_eq(_head_scale(archer).x, 1.0, "the skeleton reset in the aim view: the head is whole")
+	visual.set_first_person(true)
+	visual.reset_visual()
+	check(absf(_head_scale(archer).x - shrunk) < 1.0e-6, "(a reset in the first person keeps the head hidden)")
+	visual.set_first_person(false)
+	check_eq(_head_scale(archer).x, 1.0, "and back to the third person: whole")
+	# 3. a corpse frozen in the aim view
+	visual.start_ragdoll(Vector3(0.0, 40.0, -120.0))
+	for frame: int in 8:
+		await tree.physics_frame
+	visual.freeze_ragdoll()
+	check(not visual.is_ragdoll_active(), "the ragdoll is frozen")
+	check_eq(_head_scale(archer).x, 1.0, "the corpse frozen in the aim view: the head is whole")
+	archer.free()
+	return true
+
+
 ## The same shot as `_play` seen from the eyes of the archer (one archer, level aim).
 func _play_first_person(slot: int, watch: Callable) -> void:
 	_lane += 1
