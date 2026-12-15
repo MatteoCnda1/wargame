@@ -43,9 +43,9 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (0) : aucun
+**En cours ou en relecture** (1) : `weapons-in-hand` (visuel)
 
-**Prêts à démarrer, zone libre** (27), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (21), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -55,7 +55,6 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
-| `weapons-in-hand` Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | visuel | M | 10 |
 | `loot` Ramasser armes, boucliers et carquois ; inventaire simple | sim | M | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
@@ -63,21 +62,16 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `blade-clash` Parade à l'arme et lames liées (décision du développeur du 15/12/2026, GDD §4) : toute arme pare (épée contre épée, hampe, fer), contact lame contre lame balayé sur les lames cuites ; **lié** avec choix du joueur (forcer, se dégager, rompre), levier fort contre faible, force du coup, endurance ; IA selon la difficulté ; un coup s'arrête au premier obstacle (bouclier, arme, corps) au lieu de continuer sur la cible voisine ; étincelles et son par signaux | sim | L | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
-| `vfx` Effets Effekseer (étincelles, sang, poussière, éclats), ralenti à l'impact | visuel | M | 4 |
 | `armor-damage` Armures et types de dégâts | sim | M | 2 |
 | `carried-shield-zones` Bouclier porté sans garde et zones touchées : aujourd'hui 77 à 86 % des coups légers au corps tombent sur les bras (×0,6), à travers le bouclier porté ; un écu au bras arrête la lame qui le rencontre, mais il faut alors pouvoir le contourner (jambes, tête, côté de l'épée) : à décider avec le développeur, lié aux directions d'attaque (relecture de `baked-blades` du 15/12/2026) | sim | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `war-bow-anchor` Ancrage du grand arc de guerre à l'oreille : allonge d'environ 0,75 m au lieu de 0,43 m, inclinaison de la tête vers la corde, `muzzle_offset` et volume de tête recalés (limite la plus visible relevée à la relecture d'`archer-stance` du 15/12/2026) | sim, visuel | M | 2 |
-| `aim-camera-high` Cadrage de la visée vers le haut à la 3ᵉ personne : la caméra passe aujourd'hui sous l'épaule (−0,23 m à +15°, −0,8 m à +40°) comme une caméra orbitale ; le tir haut est courant pour un archer, cadrage AAA à trouver (pivot, recul, décalage selon l'élévation), tête toujours visible et réticule dégagé (relecture d'`aim-camera-head` du 15/12/2026) | visuel | S | 1 |
 | `duel-ai-retune` Réétalonner l'IA de duel après les lames cuites : la part de coups défendus mesure aujourd'hui le temps passé en garde (51 / 59 / 56 % en facile / normal / difficile au lieu de 13 / 24 / 40 %) ; recaler `guard_stance_*`, `preferred_distance`, la réaction, et rétablir des écarts stricts entre difficultés (relecture de `baked-blades` du 15/12/2026) | sim | S | 1 |
 | `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
 | `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
-| `physics-interp` Interpolation de physique (3.8) | visuel | S | 1 |
-| `ragdoll-settle` Chute des pantins réaliste : certains corps restent 2 à 3 s en équilibre sur un genou avant de basculer (vu à la relecture du 14/12/2026) ; mesurer la distribution des temps de pose et des poses finales, régler articulations, amortissements et poussée de mort | visuel | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (0) : aucun
+**Prêts, mais leur zone est occupée** (5) : `vfx` (visuel, 4), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -94,7 +88,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `shield-choice` | Écu ou rondache : les deux restent au choix (décidé le 13/12/2026) | 2b | — | toi | S | fait |
 | `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes (fusionné le 14/12/2026 ; sortie rapide du shader des armes à mesurer au lot `weapons-in-hand`) | 2b | `ranged` | visuel | S | fait |
 | `archer-stance` | Archer de profil, selon le tir au grand arc de guerre : buste tourné quand l'arc est levé, encochage l'arc baissé, ancrage à l'oreille ou à la mâchoire ; bras qui ne traversent plus le corps (test de non-traversée, remarque du développeur du 14/12/2026) ; torsion calculée dans la simulation, bouclier porté et zones de coup qui suivent le buste (décidé le 14/12/2026) | 2b | `ranged` | sim, visuel | M | fait |
-| `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade`, `archer-stance` | visuel | M | à faire |
+| `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade`, `archer-stance` | visuel | M | en cours |
 | `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | fait |
