@@ -10,6 +10,9 @@ const REST_COLOR := Color(1.0, 1.0, 1.0, 0.85)
 const TIRED_COLOR := Color(1.0, 0.62, 0.2, 0.95)
 const FULL_COLOR := Color(0.55, 0.95, 0.5, 0.95)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.6)
+## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera
+## sees past): the reticle turns red and the plus becomes a cross.
+const BLOCKED_COLOR := Color(1.0, 0.28, 0.2, 0.95)
 
 var unit: Unit
 ## Replaces the preference (tests, screenshots): null follows PlayerPreferences.
@@ -77,6 +80,20 @@ func reticle_enabled() -> bool:
 	return PlayerPreferences.current().show_reticle
 
 
+## True while the reticle says "blocked": the aim is held, the camera of the local player sees a point that the arrow cannot reach
+## (PlayerController.aim_blocked, worked out with the command: the camera over the shoulder sees past a low wall or a pillar at the bow).
+func reticle_blocked() -> bool:
+	if unit == null or not is_instance_valid(unit) or not unit.ranged.is_aiming:
+		return false
+	var player := unit.controller as PlayerController
+	return player != null and player.aim_blocked
+
+
+## The colour of the reticle: white, red when the arrow cannot go where it is.
+func reticle_color() -> Color:
+	return BLOCKED_COLOR if reticle_blocked() else REST_COLOR
+
+
 ## The text of the weapon line (also what the tests read).
 func status_text() -> String:
 	if unit == null or not is_instance_valid(unit):
@@ -127,10 +144,16 @@ func _draw_reticle() -> void:
 	if reticle_enabled():
 		var gap := 7.0 + 5.0 * (1.0 - aim)
 		var arm := 10.0
-		for direction: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var blocked := reticle_blocked()
+		var colour := reticle_color()
+		# A plus; a cross (the same arms turned by 45 degrees) when the arrow cannot go to the point.
+		var directions: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+		if blocked:
+			directions = [Vector2(-1, -1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, 1).normalized()]
+		for direction: Vector2 in directions:
 			_canvas.draw_line(centre + direction * gap + Vector2(1, 1), centre + direction * (gap + arm) + Vector2(1, 1), SHADOW, 3.0)
-			_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), REST_COLOR, 2.0)
-		_canvas.draw_circle(centre, 1.8, REST_COLOR)
+			_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, 2.0)
+		_canvas.draw_circle(centre, 1.8, colour)
 	var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
 	if drawing:
 		var colour := FULL_COLOR if ranged.tension >= 1.0 else REST_COLOR

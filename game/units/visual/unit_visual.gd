@@ -442,14 +442,15 @@ func set_first_person(enabled: bool) -> void:
 	_apply_proximity_fade()
 
 
-## Third person, aiming a bow or a crossbow: the camera sits on the line of the arrow, right behind the head, which is
-## scaled away like in first person so that it does not hide the target, and the shield slung on the back becomes see-through
-## (see `_slung_opacity_target`). Only the unit the camera follows is ever called with `true`.
+## Third person, aiming a bow or a crossbow: the camera sits over the right shoulder, beside the head (UnitCameraRig, aim_shoulder_offset),
+## and the shield slung on the back becomes see-through (see `_slung_opacity_target`). The head is NOT touched: it stays full size,
+## opaque and undithered (the developer refused a shrunk, see-through or faded head on 15/12/2026, "la tête est rentrée dans le
+## corps"); the camera is placed so that it never covers the reticle (test_phase2b_aim_camera). Only the unit the camera follows
+## is ever called with `true`.
 func set_aim_view(enabled: bool) -> void:
 	if enabled == _aim_view:
 		return
 	_aim_view = enabled
-	_apply_head_scale()
 	_retarget_slung_fade()
 
 
@@ -567,9 +568,10 @@ func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshad
 	return order
 
 
+## The head is scaled away in first person only (the camera is the eyes). The aim view of the third person never touches it.
 func _apply_head_scale() -> void:
 	var head: int = _skeleton.find_bone("Head")
-	var factor: float = tuning.first_person_head_scale if (_first_person or _aim_view) else 1.0
+	var factor: float = tuning.first_person_head_scale if _first_person else 1.0
 	_skeleton.set_bone_pose_scale(head, Vector3.ONE * factor)
 
 

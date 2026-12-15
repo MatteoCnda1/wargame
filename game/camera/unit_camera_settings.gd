@@ -57,6 +57,10 @@ extends Resource
 ## How far the reticle ray looks for something to aim at (metres); beyond, or on nothing, the arrow is pointed at the sighting
 ## distance of the weapon.
 @export var aim_probe_distance: float = 400.0
+## The reticle changes its look (RangedHud) when something stops the arrow between the bow and the point the reticle covers
+## although the camera sees past it. A thing the camera ray met is itself on the line of the arrow a little before the point
+## when the line comes in at a slant: the line has to be blocked by more than this many metres before the point to count.
+@export var aim_blocked_margin: float = 0.4
 
 @export_group("Look")
 ## Local player: read the controller's live look instead of the tick-sampled one.
