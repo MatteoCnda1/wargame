@@ -449,4 +449,13 @@ func validate_setup() -> PackedStringArray:
 			errors.append("%s: the Visual has no `head` socket (the first person camera needs it)." % who)
 	if equipment.weapon != null and (equipment.weapon.baked_blows == null or equipment.weapon.baked_blows.blows.is_empty()):
 		errors.append("%s has a weapon without baked blows (WeaponData.baked_blows, tools/bake_blades.gd): it can never hit anything." % who)
+	elif equipment.weapon != null:
+		# The baked data is whole, and as long as the weapon says its blows last (else the last ticks of a blow have no blade).
+		var weapon := equipment.weapon
+		for blow: BakedBlow in weapon.baked_blows.blows:
+			for problem: String in blow.problems():
+				errors.append("%s: the baked blow (kind %d, combo %d) of '%s' is not whole: %s (tools/bake_blades.gd)." % [who, blow.kind, blow.combo, weapon.display_name, problem])
+			var asked := weapon.active_ticks(blow.kind, blow.combo)
+			if asked > blow.active_ticks:
+				errors.append("%s: the blow (kind %d, combo %d) of '%s' is active for %d ticks, its bake for %d: the last ticks would have no blade (tools/bake_blades.gd)." % [who, blow.kind, blow.combo, weapon.display_name, asked, blow.active_ticks])
 	return errors

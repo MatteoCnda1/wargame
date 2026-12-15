@@ -521,3 +521,28 @@ func test_among_the_volumes_a_blade_touches_the_one_nearest_the_tip_then_the_low
 		check(MeleeSweep._contact_in_step(guard, tip, order, false, null, 0.0), "two capsules at the same place are touched")
 		check_eq(MeleeSweep._contact_zone, int(Unit.Zone.HEAD), "and the lower zone wins")
 	return true
+
+
+func test_a_bake_that_is_not_whole_or_shorter_than_the_weapon_is_reported_at_setup() -> bool:
+	var unit := fx.spawn(_origin(), 0.0, 7000 + _lane, null, 0)
+	check_eq(unit.validate_setup().size(), 0, "the sword of the project is valid")
+	var weapon := _sword()
+	weapon.light_active_ticks = PackedInt32Array([weapon.active_ticks(Unit.AttackKind.LIGHT, 0) + 4, 6, 7])
+	unit.equipment.weapon = weapon
+	var errors := unit.validate_setup()
+	check(errors.size() == 1 and "active for" in errors[0], "a weapon whose blow lasts longer than its bake is reported (%s)" % [errors])
+	var holed := _sword()
+	var bake := BladeBake.new()
+	bake.grip_length = holed.grip_length
+	bake.blade_length = holed.blade_length
+	for source: BakedBlow in holed.baked_blows.blows:
+		var blow := source.duplicate() as BakedBlow
+		blow.tip = source.tip.duplicate()
+		blow.tip.resize(blow.tip.size() - 3)
+		bake.blows.append(blow)
+	holed.baked_blows = bake
+	unit.equipment.weapon = holed
+	errors = unit.validate_setup()
+	check(errors.size() >= 1 and "not whole" in errors[0], "a bake with samples missing is reported (%d errors)" % errors.size())
+	unit.free()
+	return true

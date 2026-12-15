@@ -472,7 +472,7 @@ func test_results_hold_when_the_tick_order_is_reversed() -> bool:
 	check(wins[0] >= 1 and wins[1] >= 1, "reversed order: neither side wins every fight %s" % [wins])
 	var easy := (_defence_measure("easy", 4, 0, 50, true) as Dictionary)["light"] as Dictionary
 	var hard := (_defence_measure("hard", 4, 0, 50, true) as Dictionary)["light"] as Dictionary
-	check(hard["share"] > easy["share"] - 0.03, "reversed order: hard still defends clearly more than easy (%.2f vs %.2f)" % [hard["share"], easy["share"]])
+	check(hard["share"] > easy["share"] - 0.03, "reversed order: hard defends at least as much as easy, to within 3 points (the presets are to be retuned, lot duel-ai-retune) (%.2f vs %.2f)" % [hard["share"], easy["share"]])
 	return true
 
 
