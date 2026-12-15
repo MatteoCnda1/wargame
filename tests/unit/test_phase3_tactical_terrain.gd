@@ -517,3 +517,65 @@ func test_the_slope_bound_covers_the_whole_map() -> bool:
 	check(steepest > 0.5, "the scan found the relief (%.2f)" % steepest)
 	check(steepest <= _settings.terrain_slope_limit, "the bound %.2f covers the steepest triangle %.2f" % [_settings.terrain_slope_limit, steepest])
 	return true
+
+
+## A synthetic terrain: a low plain, a ramp of 60 m over 10 m (slope 6, just under the bound of 6.5) and a high plain. Rays from far
+## away and from high up, which only the far jumps can get to the ramp from: the bound on the slope is what keeps them from
+## stepping over it (a bound that is too low lets the ray jump past the ramp).
+func test_the_slope_bound_keeps_far_jumps_from_crossing_a_ramp() -> bool:
+	var terrain := Terrain3D.new()
+	tree.root.add_child(terrain)
+	var camera := Camera3D.new()
+	tree.root.add_child(camera)
+	terrain.set_camera(camera)
+	await tree.physics_frame
+	var image := Image.create_empty(512, 512, false, Image.FORMAT_RF)
+	for z: int in 512:
+		for x: int in 512:
+			image.set_pixel(x, z, Color(clampf(float(x - 256) * 6.0, 0.0, 60.0), 0.0, 0.0, 1.0))
+	var images: Array[Image] = [image, null, null]
+	terrain.data.import_images(images, Vector3(-256.0, 0.0, -256.0), 0.0, 1.0)
+	await tree.physics_frame
+	check_eq(TerrainSurface.height_at(terrain, 5.0, 5.5), 30.0, "(control) the ramp is where the image put it")
+	var bound := _settings.terrain_slope_limit
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var worst := 0.0
+	var wrong_with_a_low_bound := 0
+	var count := 0
+	for i: int in 60:
+		var origin := Vector3(-rng.randf_range(100.0, 400.0), rng.randf_range(20.0, 100.0), rng.randf_range(-100.0, 100.0))
+		var target := Vector3(rng.randf_range(0.0, 10.0), 0.0, origin.z + rng.randf_range(-3.0, 3.0))
+		target.y = target.x * 6.0 + rng.randf_range(-0.5, 0.5)
+		var ray := (target - origin).normalized()
+		# The analytic first hit: the ray comes from the low plain, over the ramp (y = 6 x) or on to the high plain (y = 60).
+		var best := INF
+		var low := -origin.y / ray.y if ray.y < 0.0 else INF
+		if low >= 0.0 and origin.x + ray.x * low <= 0.0:
+			best = minf(best, low)
+		var ramp_t := (6.0 * origin.x - origin.y) / (ray.y - 6.0 * ray.x)
+		var ramp_x := origin.x + ray.x * ramp_t
+		if ramp_t >= 0.0 and ramp_x >= 0.0 and ramp_x <= 10.0:
+			best = minf(best, ramp_t)
+		var high := (60.0 - origin.y) / ray.y if ray.y < 0.0 else INF
+		if high >= 0.0 and origin.x + ray.x * high >= 10.0:
+			best = minf(best, high)
+		if best == INF:
+			continue
+		count += 1
+		var hit := TerrainSurface.raycast(terrain, origin, ray, 2500.0, bound, _settings.march_max_step)
+		if hit == null:
+			check(false, "the ray from %s finds the ramp" % origin)
+			continue
+		worst = maxf(worst, hit.point.distance_to(origin + ray * best))
+		var careless := TerrainSurface.raycast(terrain, origin, ray, 2500.0, 0.3, _settings.march_max_step)
+		if careless == null or careless.point.distance_to(origin + ray * best) > 0.05:
+			wrong_with_a_low_bound += 1
+	print("tactical ramp rays: %d, worst %.2f mm, %d wrong with a bound of 0.3" % [count, worst * 1000.0, wrong_with_a_low_bound])
+	check(count > 40, "rays at the ramp compared (%d)" % count)
+	check(worst < 0.001, "with the bound of the settings every ray lands on the ramp's surface (worst %.3f mm)" % (worst * 1000.0))
+	check(wrong_with_a_low_bound > 5, "with a bound far under the ramp's slope the far jumps step over it (%d of %d wrong): the bound is what keeps them from it" % [wrong_with_a_low_bound, count])
+	terrain.queue_free()
+	camera.queue_free()
+	await tree.process_frame
+	return true
