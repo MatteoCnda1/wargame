@@ -36,8 +36,9 @@ signal hovered_changed(unit: Unit)
 @export var hidden_layers: Array[CanvasLayer] = []
 ## The ground of a scene with no terrain (a flat floor): the plane y = this. NAN: y = 0 without a terrain, none with one.
 @export var flat_ground_y: float = NAN
-## A game with a single human player: the slow motion preference applies. A multi-player game sets it to false.
-@export var solo: bool = true
+## A game with a single human player: the slow motion preference applies. Off by default (a game with several players never slows
+## down); the game that knows it is a solo game sets it, as does the demo scene.
+@export var solo: bool = false
 
 var state: State = State.OFF
 var camera_rig: TacticalCamera
@@ -62,6 +63,7 @@ var _from_pose: Transform3D = Transform3D.IDENTITY
 var _from_fov: float = 72.0
 var _saved_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 var _saved_time_scale: float = 1.0
+var _wrote_time_scale: bool = false
 var _saved_terrain_camera: Camera3D
 var _hidden_saved: Dictionary = {}
 var _wheel_steps: float = 0.0
@@ -195,17 +197,23 @@ func _process(delta: float) -> void:
 	if state == State.OFF:
 		return
 	if live_input:
-		# The view is made of presentation: it runs on the real clock, whatever the slow motion does to the game's.
-		var real_delta := delta / maxf(Engine.time_scale, 0.05)
-		advance(real_delta, _read_input(real_delta))
+		advance(delta, _read_input(_real_delta(delta)))
 	else:
 		advance(delta, TacticalViewInput.new())
 
 
-## One frame of the view with the input of the player. Public so that a test or a replay drives it with no device.
+## The view is made of presentation: it runs on the real clock, whatever the slow motion does to the game's. The `delta` of the
+## engine's frame is in game time (the slow motion has scaled it), so the real time of the frame is that divided by the scale.
+static func _real_delta(delta: float) -> float:
+	return delta / maxf(Engine.time_scale, 0.05)
+
+
+## One frame of the view with the input of the player. `delta` is the engine's (game time); the view runs on the real clock.
+## Public so that a test or a replay drives it with no device.
 func advance(delta: float, input: TacticalViewInput) -> void:
 	if state == State.OFF:
 		return
+	delta = _real_delta(delta)
 	if state == State.ENTERING or state == State.LEAVING:
 		_advance_transition(delta)
 		return
@@ -366,7 +374,9 @@ func _restore_world() -> void:
 		rig.resume()
 	if terrain != null and is_instance_valid(terrain):
 		terrain.set_camera(_saved_terrain_camera)
-	Engine.time_scale = _saved_time_scale
+	if _wrote_time_scale:
+		Engine.time_scale = _saved_time_scale
+		_wrote_time_scale = false
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = _saved_mouse_mode
 	for layer: Variant in _hidden_saved:
@@ -387,8 +397,12 @@ func _save_world() -> void:
 	_saved_time_scale = Engine.time_scale
 	_saved_terrain_camera = terrain.get_camera() if terrain != null else null
 	_apply_mouse_mode()
-	if solo or not settings.slow_motion_solo_only:
-		Engine.time_scale = _prefs().tactical_time_scale
+	# Written only when the player asked for a slow motion, and put back as it was found (not as 1.0) on the way out.
+	_wrote_time_scale = false
+	var wanted := _prefs().tactical_time_scale
+	if (solo or not settings.slow_motion_solo_only) and wanted < 1.0:
+		Engine.time_scale = wanted
+		_wrote_time_scale = true
 	_hidden_saved.clear()
 	var layers: Array[CanvasLayer] = hidden_layers.duplicate()
 	if get_parent() != null:

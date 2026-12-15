@@ -57,6 +57,7 @@ func _ready() -> void:
 	view.rig = rig
 	view.player_unit = player
 	view.terrain = _terrain
+	view.solo = true # one human player: the slow motion preference applies
 	view.hidden_layers = [layer]
 	if not pilot.is_empty():
 		view.live_input = false

@@ -208,6 +208,37 @@ func test_the_transition_has_no_jump_and_lasts_the_set_time() -> bool:
 	return true
 
 
+func test_the_view_runs_on_the_real_clock_in_slow_motion() -> bool:
+	await _build()
+	check_eq(TacticalView._real_delta(DT), DT, "(control) at full speed the real delta is the delta")
+	Engine.time_scale = 0.25
+	check(is_equal_approx(TacticalView._real_delta(DT * 0.25), DT), "at a quarter of the speed, the engine's delta is a quarter of the real one")
+	view.enter()
+	# The engine hands the view frames of DT * 0.25 (game time) while the clock of the wall runs at DT per frame.
+	var real := 0.0
+	var frames := 0
+	while view.state == TacticalView.State.ENTERING and frames < 1000:
+		view.advance(DT * 0.25, TacticalViewInput.new())
+		real += DT
+		frames += 1
+	check(absf(real - view.settings.transition_seconds) <= DT + 1e-6, "the way up lasts %.2f real seconds with the game at a quarter of the speed (%.3f s)" % [view.settings.transition_seconds, real])
+	# The camera is just as fast: a pan that lasts a real second goes as far as at full speed.
+	var input := TacticalViewInput.new()
+	input.pan = Vector2(0.0, 1.0)
+	var start := view.camera_rig.focus
+	for i: int in 60:
+		view.advance(DT * 0.25, input)
+	var slow_travel := view.camera_rig.focus.distance_to(start)
+	Engine.time_scale = 1.0
+	view.camera_rig.place(start, view.camera_rig.yaw, view.camera_rig.pitch, view.camera_rig.distance)
+	for i: int in 60:
+		view.advance(DT, input)
+	var fast_travel := view.camera_rig.focus.distance_to(start)
+	check(absf(slow_travel - fast_travel) < 0.05 * fast_travel, "a second of panning is the same distance at any game speed (%.2f and %.2f m)" % [slow_travel, fast_travel])
+	await _drop()
+	return true
+
+
 func test_one_can_leave_in_the_middle_of_going_up() -> bool:
 	await _build()
 	var before := rig.camera.global_transform
@@ -590,19 +621,37 @@ func test_slow_motion_is_a_solo_option_and_comes_back() -> bool:
 	var prefs := PlayerPreferences.new()
 	prefs.tactical_time_scale = 0.4
 	view.preferences = prefs
+	check(not view.solo, "a view is not solo unless the game says so")
+	view.enter()
+	check_eq(Engine.time_scale, 1.0, "(not solo: no slow motion)")
+	await _until_active()
+	view.leave()
+	await _until_off()
+	view.solo = true
 	view.enter()
 	check(is_equal_approx(Engine.time_scale, 0.4), "the preference slows the game down (%.2f)" % Engine.time_scale)
 	await _until_active()
 	view.leave()
 	await _until_off()
 	check_eq(Engine.time_scale, 1.0, "and the clock is back")
-	# A game with several players never slows down.
-	view.solo = false
+	# A game clock that was already slowed down for another reason comes back as it was, not as 1.0, and is not touched when the
+	# player asked for no slow motion.
+	Engine.time_scale = 0.5
+	view.preferences = PlayerPreferences.new()
 	view.enter()
-	check_eq(Engine.time_scale, 1.0, "not in a game with several players")
+	check_eq(Engine.time_scale, 0.5, "no slow motion asked: the clock is left alone")
 	await _until_active()
 	view.leave()
 	await _until_off()
+	check_eq(Engine.time_scale, 0.5, "and still what it was")
+	view.preferences = prefs
+	view.enter()
+	check(is_equal_approx(Engine.time_scale, 0.4), "the preference replaces it in the view")
+	await _until_active()
+	view.leave()
+	await _until_off()
+	check_eq(Engine.time_scale, 0.5, "and it comes back as it was found, not as 1.0")
+	Engine.time_scale = 1.0
 	# By default there is none.
 	view.solo = true
 	view.preferences = PlayerPreferences.new()
@@ -642,9 +691,11 @@ func test_removing_the_view_in_the_middle_puts_everything_back() -> bool:
 	var prefs := PlayerPreferences.new()
 	prefs.tactical_time_scale = 0.5
 	view.preferences = prefs
+	view.solo = true
 	view.enter()
 	await _frames(10)
 	check(controller.tactical_hold and rig.suspended, "(control) the view holds the soldier and the camera")
+	check_eq(Engine.time_scale, 0.5, "(control) the slow motion is on")
 	view.queue_free()
 	await tree.process_frame
 	await tree.process_frame
