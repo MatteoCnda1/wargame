@@ -82,3 +82,27 @@ func problems() -> PackedStringArray:
 	if recovery_pose.size() != recovery_ticks * POSE_POINTS:
 		out.append("recovery_pose has %d vectors, %d expected" % [recovery_pose.size(), recovery_ticks * POSE_POINTS])
 	return out
+
+
+## The landmark `point` (a `Pose`) at the end of tick `tick` of the phase `state` (a Unit.CombatState: WINDUP, ACTIVE or RECOVERY).
+func landmark(state: int, tick: int, point: int) -> Vector3:
+	match state:
+		Unit.CombatState.WINDUP:
+			return windup_landmark(tick, point)
+		Unit.CombatState.ACTIVE:
+			return active_landmark(tick, point)
+	return recovery_landmark(tick, point)
+
+
+## The blow `unit` is performing now (WINDUP, ACTIVE or RECOVERY), or null: no weapon, no baked blows, another state.
+static func of_unit(unit: Unit) -> BakedBlow:
+	var state := unit.combat.state
+	if state != Unit.CombatState.WINDUP and state != Unit.CombatState.ACTIVE and state != Unit.CombatState.RECOVERY:
+		return null
+	var weapon := unit.equipment.weapon
+	if weapon == null or weapon.baked_blows == null:
+		return null
+	var blow := weapon.baked_blows.blow(unit.combat.attack_kind, unit.combat.combo_index)
+	if blow == null or blow.windup_pose.size() != blow.windup_ticks * POSE_POINTS or blow.active_pose.is_empty():
+		return null
+	return blow

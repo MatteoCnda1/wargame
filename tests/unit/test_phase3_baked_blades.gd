@@ -1,0 +1,287 @@
+extends TestSuite
+## Phase 3, baked blades (docs/TECH.md 5.10): the bake of the blows of the arming sword, and the melee detection of the simulation
+## (MeleeSweep) that reads nothing but it, the hit volumes and the solid shield.
+##  - the bake: whole, as long as the .tres of the weapon says, no gap in the blade between two samples, the same as the animation that
+##    is drawn at level 0, and regenerable by the headless tool;
+##  - the sweep: the same blow at animation level 0, 1, 2, with a greybox and with no visual at all; a blade stopped by a shield stops
+##    there; thrust and cut; the reach comes from the weapon data; the zones and the armour.
+
+const SWORD_PATH := "res://game/data/combat/arming_sword.tres"
+const MAIL_PATH := "res://game/data/combat/mail.tres"
+
+var fx: Phase2Fixture
+var _lane: int = 0
+## Where and when the last swing started: signatures are relative to it, so two swings in two lanes compare.
+var _ref_origin: Vector3 = Vector3.ZERO
+var _ref_tick: int = 0
+
+
+func before_all() -> void:
+	fx = Phase2Fixture.new()
+	await fx.setup(tree)
+	Unit.report_setup_errors = false
+
+
+func after_all() -> void:
+	Unit.report_setup_errors = true
+	await fx.teardown()
+
+
+func _origin() -> Vector3:
+	_lane += 1
+	return Vector3(-1500.0 + float(_lane) * 20.0, 0.0, 0.0)
+
+
+func _sword() -> WeaponData:
+	return (load(SWORD_PATH) as WeaponData).duplicate() as WeaponData
+
+
+## What the target saw of a swing at it from `distance`: [hit infos]. `visual`: "mannequin", "greybox" or "none".
+## `lod`: animation level of both units (mannequin only). The attacker presses attack at tick 2 (light, combo 0); `hold` keeps the
+## button down (heavy). The target faces the attacker, with no shield unless `shielded`.
+func _swing(visual: String, lod: int, distance: float, weapon: WeaponData = null, shielded: bool = false, raised: bool = false,
+		hold: int = 1, armor: ArmorData = null, ticks: int = 80, carried_stops: bool = false) -> Array[HitInfo]:
+	var origin := _origin()
+	_ref_origin = origin
+	_ref_tick = CombatResolver.tick
+	var attacker_script := ScriptedController.new().attack(2, hold)
+	var target_script := ScriptedController.new().block(0, raised)
+	var attacker: Unit
+	var target: Unit
+	match visual:
+		"none":
+			attacker = UnitSpawner.spawn_without_visual(fx.root, origin, 0.0, 10 + _lane * 2, 0, attacker_script, 0, false)
+			target = UnitSpawner.spawn_without_visual(fx.root, origin + Vector3(0.0, 0.0, -distance), PI, 11 + _lane * 2, 1, target_script, 0, false)
+		"greybox":
+			attacker = UnitSpawner.spawn(fx.root, origin, 0.0, 10 + _lane * 2, 0, attacker_script, 0, false, null, UnitSpawner.GREYBOX_SCENE)
+			target = UnitSpawner.spawn(fx.root, origin + Vector3(0.0, 0.0, -distance), PI, 11 + _lane * 2, 1, target_script, 0, false, null, UnitSpawner.GREYBOX_SCENE)
+		_:
+			attacker = fx.spawn(origin, 0.0, 10 + _lane * 2, attacker_script, 0)
+			target = fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 11 + _lane * 2, target_script, 1)
+	if visual == "mannequin":
+		(attacker.visual as UnitVisual).set_animation_lod(lod)
+		(target.visual as UnitVisual).set_animation_lod(lod)
+	if weapon != null:
+		attacker.equipment.weapon = weapon
+	if not shielded:
+		target.equipment.shield = null
+	elif carried_stops:
+		var shield := target.equipment.shield.duplicate() as ShieldData
+		shield.stops_blade_when_carried = true
+		target.equipment.shield = shield
+	target.equipment.armor = armor
+	target.stats.max_health = 100000.0
+	target.health.reset()
+	var received: Array[HitInfo] = []
+	target.hit_received.connect(func(info: HitInfo) -> void: received.append(info))
+	var units: Array[Unit] = [attacker, target]
+	fx.step(units, ticks)
+	attacker.free()
+	target.free()
+	return received
+
+
+func _signature(infos: Array[HitInfo]) -> Array:
+	var out: Array = []
+	for info: HitInfo in infos:
+		var point := info.point - _ref_origin
+		out.append([info.tick - _ref_tick, info.zone, info.blocked, snappedf(info.damage, 0.0001), snappedf(point.x, 0.0001), snappedf(point.y, 0.0001),
+			snappedf(point.z, 0.0001), info.thrust])
+	return out
+
+
+# --- The bake --------------------------------------------------------------------------------------------------
+
+func test_the_bake_is_whole_and_as_long_as_the_weapon_says() -> bool:
+	var weapon := _sword()
+	var bake := weapon.baked_blows
+	check(bake != null, "the arming sword has its baked blows")
+	if bake == null:
+		return true
+	check_eq(bake.blows.size(), weapon.combo_count() + 1, "one blow per combo and one heavy")
+	check(absf(bake.grip_length - weapon.grip_length) < 0.0001 and absf(bake.blade_length - weapon.blade_length) < 0.0001, "baked for the geometry of the weapon")
+	for blow: BakedBlow in bake.blows:
+		var label := "%s (kind %d combo %d)" % [blow.clip, blow.kind, blow.combo]
+		check(blow.problems().is_empty(), "%s: every array has its size (%s)" % [label, blow.problems()])
+		check_eq(blow.windup_ticks, weapon.windup_ticks(blow.kind, blow.combo), "%s: windup ticks are the weapon's" % label)
+		check_eq(blow.active_ticks, weapon.active_ticks(blow.kind, blow.combo), "%s: active ticks are the weapon's" % label)
+		check_eq(blow.recovery_ticks, weapon.recovery_ticks(blow.kind, blow.combo), "%s: recovery ticks are the weapon's" % label)
+		var worst_length := 0.0
+		var worst_step := 0.0
+		for i: int in blow.sample_count():
+			worst_length = maxf(worst_length, absf(blow.guard[i].distance_to(blow.tip[i]) - weapon.blade_length))
+			worst_length = maxf(worst_length, absf(blow.grip[i].distance_to(blow.guard[i]) - weapon.grip_length))
+			if i > 0:
+				worst_step = maxf(worst_step, blow.tip[i].distance_to(blow.tip[i - 1]))
+		check(worst_length < 0.002, "%s: the blade keeps its length (off by %.1f mm)" % [label, worst_length * 1000.0])
+		# A blade that moves less than 17 cm between two samples cannot jump over the arm (8 cm radius + 2 cm of blade) it crosses.
+		check(worst_step < 0.17, "%s: the tip moves %.1f cm at most between two samples" % [label, worst_step * 100.0])
+		check(blow.despiked <= 2, "%s: at most two samples of the clip were glitches (%d)" % [label, blow.despiked])
+	return true
+
+
+func test_the_bake_is_the_animation_drawn_at_level_0() -> bool:
+	# A real mannequin at level 0 swings; at the end of every tick of the active phase the sword on screen is where the bake has it.
+	var weapon := _sword()
+	var blow := weapon.baked_blows.blow(Unit.AttackKind.LIGHT, 0)
+	var origin := _origin()
+	var unit := fx.spawn(origin, 0.0, 900 + _lane, ScriptedController.new().attack(2), 0)
+	var visual := unit.visual as UnitVisual
+	var trace: Array[Node3D] = visual.weapon_trace_points()
+	var units: Array[Unit] = [unit]
+	var worst := 0.0
+	var seen := 0
+	for i: int in 60:
+		fx.step(units, 1)
+		if unit.combat_state == Unit.CombatState.ACTIVE and unit.combat.state_ticks < blow.active_ticks:
+			var sample := (unit.combat.state_ticks + 1) * blow.samples_per_tick
+			var local := unit.global_transform.affine_inverse()
+			var tip: Vector3 = local * trace[1].global_position
+			var guard: Vector3 = local * trace[0].global_position
+			worst = maxf(worst, maxf(tip.distance_to(blow.tip[sample]), guard.distance_to(blow.guard[sample])))
+			seen += 1
+	check_eq(seen, blow.active_ticks, "every tick of the active phase was compared")
+	check(worst < 0.005, "the baked blade is the drawn one at the end of every tick (off by %.2f cm at most)" % (worst * 100.0))
+	print("baked blade against the animation at level 0: %.3f cm at most over %d ticks" % [worst * 100.0, seen])
+	unit.free()
+	return true
+
+
+func test_the_bake_is_regenerated_by_the_headless_tool() -> bool:
+	var output: Array = []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"),
+		"--script", "res://tools/bake_blades.gd", "--", "--check"], output, true)
+	check_eq(code, 0, "the tool bakes again and finds the same blows as the file: %s" % ("\n".join(output).right(400)))
+	return true
+
+
+# --- The sweep ---------------------------------------------------------------------------------------------------
+
+func test_a_swing_that_reaches_a_body_lands_and_the_zones_and_armour_apply() -> bool:
+	var weapon := _sword()
+	var bare := _swing("greybox", 0, 1.0, weapon)
+	check(not bare.is_empty(), "a swing at one metre reaches a target with no shield")
+	if bare.is_empty():
+		return true
+	var first := bare[0]
+	check(not first.blocked and first.damage_applied > 0.0, "the blade reaches the body")
+	var rules := load("res://game/data/combat/damage_rules.tres") as DamageRules
+	var expected := weapon.slash_damage * weapon.attack_multiplier(Unit.AttackKind.LIGHT, first.combo_index) * rules.zone_multiplier(first.zone)
+	check(absf(first.damage - expected) < 0.001, "damage is the weapon x the zone it touched (%.2f against %.2f)" % [first.damage, expected])
+	var mail := _swing("greybox", 0, 1.0, weapon, false, false, 1, load(MAIL_PATH) as ArmorData)
+	check(not mail.is_empty(), "the same swing against mail lands")
+	if not mail.is_empty():
+		check_eq(mail[0].zone, first.zone, "the same zone")
+		check(mail[0].damage < first.damage, "mail stops part of a cut (%.2f against %.2f)" % [mail[0].damage, first.damage])
+	return true
+
+
+func test_the_same_blow_at_every_animation_level_and_with_no_visual() -> bool:
+	var reference := _signature(_swing("mannequin", 0, 1.0))
+	check(not reference.is_empty(), "the swing lands at level 0")
+	for lod: int in [1, 2]:
+		check_eq(_signature(_swing("mannequin", lod, 1.0)), reference, "the same hits at animation level %d" % lod)
+	check_eq(_signature(_swing("greybox", 0, 1.0)), reference, "the same hits with a greybox")
+	check_eq(_signature(_swing("none", 0, 1.0)), reference, "the same hits with no visual at all")
+	# The same with a shield carried, a heavy blow, and a miss: equality of what lands AND of what does not.
+	var shielded := _signature(_swing("mannequin", 0, 1.0, null, true))
+	check_eq(_signature(_swing("mannequin", 2, 1.0, null, true)), shielded, "a carried shield: the same at level 2")
+	var heavy := _signature(_swing("mannequin", 0, 1.0, null, false, false, 45))
+	check(not heavy.is_empty(), "a heavy blow lands")
+	check_eq(_signature(_swing("none", 0, 1.0, null, false, false, 45)), heavy, "a heavy blow: the same with no visual")
+	check_eq(_signature(_swing("mannequin", 2, 3.0)), _signature(_swing("none", 0, 3.0)), "a swing at 3 m touches nobody at any level")
+	check(_swing("none", 0, 3.0).is_empty(), "nobody is touched 3 m away")
+	return true
+
+
+func test_a_raised_shield_stops_the_blade_and_a_missing_one_does_not() -> bool:
+	var without := _swing("greybox", 0, 1.0)
+	var carried := _swing("greybox", 0, 1.0, null, true, false)
+	var raised := _swing("greybox", 0, 1.0, null, true, true)
+	check(not without.is_empty() and not without[0].blocked, "no shield: the blade reaches the body")
+	check(not raised.is_empty() and raised[0].blocked, "a raised shield takes the blow")
+	check_eq(raised.size(), 1, "the blade stopped on the shield hits once: nothing passes through to the body")
+	if not raised.is_empty() and not without.is_empty():
+		check(raised[0].damage < without[0].damage * 0.2, "only the chip damage of the shield gets through (%.2f against %.2f)" % [raised[0].damage, without[0].damage])
+	check(not carried.is_empty() and not carried[0].blocked, "a shield carried at the side does not stop a blade by default (ShieldData.stops_blade_when_carried is off)")
+	var solid := _swing("greybox", 0, 1.0, null, true, false, 1, null, 80, true)
+	check(not solid.is_empty() and solid[0].blocked and solid[0].damage < without[0].damage * 0.2, "with it on, the carried shield takes the blade that meets it")
+	check_eq(solid.size(), 1, "and nothing passes through it")
+	return true
+
+
+func test_a_thrust_is_a_blade_moving_along_itself_and_touching_with_its_point() -> bool:
+	var weapon := _sword()
+	weapon.thrust_pierce_damage = 40.0
+	var cut := _swing("greybox", 0, 1.0, weapon)
+	check(not cut.is_empty() and not cut[0].thrust, "the arc of a cut is not a thrust")
+	# The same weapon with a blow whose blade runs forward along its own axis (what a thrust clip would give).
+	var thrust_weapon := _thrust_weapon(weapon)
+	var thrust := _swing("greybox", 0, 1.0, thrust_weapon)
+	check(not thrust.is_empty(), "the thrust lands")
+	if not thrust.is_empty():
+		check(thrust[0].thrust, "a blade that runs along its axis and touches with its point is a thrust")
+		check_eq(thrust[0].damage_type, Unit.DamageType.PIERCE, "a thrust does pierce damage")
+		var rules := load("res://game/data/combat/damage_rules.tres") as DamageRules
+		var expected := 40.0 * thrust_weapon.attack_multiplier(Unit.AttackKind.LIGHT, 0) * rules.zone_multiplier(thrust[0].zone)
+		check(absf(thrust[0].damage - expected) < 0.001, "its damage is the thrust damage x the zone (%.2f against %.2f)" % [thrust[0].damage, expected])
+	return true
+
+
+## The arming sword whose first light blow is a thrust: the blade, pointing forward, runs forward at chest height.
+func _thrust_weapon(weapon: WeaponData) -> WeaponData:
+	var copy := weapon.duplicate() as WeaponData
+	var bake := BladeBake.new()
+	bake.grip_length = weapon.grip_length
+	bake.blade_length = weapon.blade_length
+	for source: BakedBlow in weapon.baked_blows.blows:
+		var blow := source.duplicate() as BakedBlow
+		if source.kind == Unit.AttackKind.LIGHT and source.combo == 0:
+			var samples := blow.sample_count()
+			for i: int in samples:
+				var travel := float(i) / float(samples - 1) * 0.9 # the whole blade comes forward by 90 cm, starting behind the hand of the unit
+				blow.axis[i] = Vector3(0.0, 0.0, -1.0)
+				blow.edge[i] = Vector3(1.0, 0.0, 0.0)
+				blow.grip[i] = Vector3(0.0, 1.25, 0.4 - travel)
+				blow.guard[i] = blow.grip[i] + blow.axis[i] * weapon.grip_length
+				blow.tip[i] = blow.grip[i] + blow.axis[i] * (weapon.grip_length + weapon.blade_length)
+		bake.blows.append(blow)
+	copy.baked_blows = bake
+	return copy
+
+
+## The farthest distance (m, in steps of 10 cm) at which a swing of `weapon` still lands on a target with no shield.
+func _reach(weapon: WeaponData) -> float:
+	var farthest := 0.0
+	for tenth: int in range(5, 33):
+		var distance := float(tenth) / 10.0
+		if not _swing("greybox", 0, distance, weapon, false, false, 1, null, 70).is_empty():
+			farthest = distance
+	return farthest
+
+
+func test_the_reach_comes_from_the_weapon_data() -> bool:
+	var standard := _reach(_sword())
+	var short := _sword()
+	short.blade_length = 0.3
+	var long := _sword()
+	long.blade_length = 1.5
+	var short_reach := _reach(short)
+	var long_reach := _reach(long)
+	print("reach of a blow (m): blade 0.3 -> %.1f, blade 0.9 -> %.1f, blade 1.5 -> %.1f" % [short_reach, standard, long_reach])
+	check(short_reach < standard and standard < long_reach, "a longer blade reaches farther (%.1f < %.1f < %.1f)" % [short_reach, standard, long_reach])
+	# 60 cm of blade more is about 60 cm of reach more (the arc of the blow and the radius of the body make up the rest).
+	check(absf((long_reach - standard) - 0.6) < 0.4, "0.6 m of blade is about 0.6 m of reach (%.1f)" % (long_reach - standard))
+	check(standard > 1.2 and standard < 2.4, "the reach of the arming sword is the one of a sword (%.1f m)" % standard)
+	return true
+
+
+func test_a_swing_hits_each_target_once_and_a_dead_target_is_not_hit() -> bool:
+	var hits := _swing("greybox", 0, 1.0)
+	check_eq(hits.size(), 1, "one swing, one hit on one target")
+	return true
+
+
+func test_the_sweep_is_deterministic() -> bool:
+	check_eq(_signature(_swing("greybox", 0, 1.0)), _signature(_swing("greybox", 0, 1.0)), "the same swing twice gives the same hits")
+	return true

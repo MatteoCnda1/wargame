@@ -192,7 +192,7 @@ func _record(weapon: WeaponData, kind: int, combo: int) -> BakedBlow:
 	return blow
 
 
-## A sub-step the animation tree evaluates badly (the clip Attack1 jumps by 10 to 25 cm at one instant, at one sub-step of one tick
+## A sub-step (never the end of a tick, which is the pose drawn) the animation tree evaluates badly (the clip Attack1 jumps by 10 to 25 cm at one instant, at one sub-step of one tick
 ## and not at its neighbours, only at 6 sub-steps per tick) is replaced by the middle of its two neighbours. A sample is a spike when
 ## the tip leaves that middle by more than `SPIKE` metres. Returns how many were replaced, so that the bake reports it.
 const SPIKE: float = 0.04
@@ -201,6 +201,8 @@ const SPIKE: float = 0.04
 func _despike(frames: Array[Transform3D], guard_local: Vector3, tip_local: Vector3) -> int:
 	var replaced := 0
 	for i: int in range(1, frames.size() - 1):
+		if i % SAMPLES_PER_TICK == 0:
+			continue # the end of a tick is the pose that is drawn: an anchor, never a glitch
 		var middle := frames[i - 1].interpolate_with(frames[i + 1], 0.5)
 		var gap := ((frames[i] * tip_local) - (middle * tip_local)).length()
 		var gap_guard := ((frames[i] * guard_local) - (middle * guard_local)).length()

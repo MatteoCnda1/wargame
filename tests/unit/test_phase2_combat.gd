@@ -268,7 +268,7 @@ func test_a_light_shield_still_down_does_not_block() -> bool:
 	fx.step(units, 40)
 	check_eq(received.size(), 1, "the hit lands")
 	if received.size() == 1:
-		check(not received[0].block_broken and target.combat_state != Unit.CombatState.BLOCK_IMPACT, "a shield that is still rising takes the blow with no guard: no impact, nothing pays")
+		check(not received[0].blocked, "a shield that is still rising does not block")
 	_free(units)
 	return true
 
@@ -388,7 +388,6 @@ func test_death() -> bool:
 	var attacker := units[0]
 	var victim := units[1]
 	victim.health.value = 10.0
-	victim.equipment.shield = null # a carried shield at the side would stop the blade: this test is about death
 	var died: Array[HitInfo] = []
 	var received: Array[HitInfo] = []
 	var health_events: Array = []
@@ -658,8 +657,6 @@ func test_signal_order_on_a_lethal_blow() -> bool:
 		var units := _pair(ScriptedController.new().attack(2), ScriptedController.new().block(0, blocked), 1.0)
 		var attacker := units[0]
 		var victim := units[1]
-		if not blocked:
-			victim.equipment.shield = null # a carried shield at the side would stop the blade: the unblocked case is about the body
 		victim.health.value = 1.0
 		fx.step(units, 8) # the shield is up, nothing has landed yet
 		var order: Array[String] = []

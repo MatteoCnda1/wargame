@@ -45,6 +45,11 @@ static func volumes_of(unit: Unit) -> Array:
 	elif state == Unit.CombatState.BLOCKING:
 		guard = clampf(unit.combat.state_progress, 0.0, 1.0)
 	var ranged_active: bool = unit.equipment.is_ranged_active()
+	if not crouching and not ranged_active:
+		# During a blow the body is where the animation draws it, baked tick by tick (BakedBlow): the arm that swings, the shoulders that turn.
+		var blow := BakedBlow.of_unit(unit)
+		if blow != null:
+			return _from_blow(p, blow, state, unit.combat.state_ticks)
 	if crouching and guard == 0.0 and not ranged_active:
 		return _crouched(p)
 	var head := Vector3(p.head_offset.x, eye + p.head_offset.y, p.head_offset.z) + shift
@@ -89,6 +94,18 @@ static func volumes_of(unit: Unit) -> Array:
 		var foot: Vector3 = p.foot_left if index == 0 else p.foot_right
 		hip.y *= scale
 		_out.append([Unit.Zone.LEGS, hip, foot, p.leg_radius])
+	return _out
+
+
+## The volumes of a body in a blow, from the landmarks baked at that tick of that phase.
+static func _from_blow(p: HitVolumeProfile, blow: BakedBlow, state: int, tick: int) -> Array:
+	var head := blow.landmark(state, tick, BakedBlow.Pose.HEAD)
+	_out.append([Unit.Zone.HEAD, head, head, p.head_radius])
+	_out.append([Unit.Zone.TORSO, blow.landmark(state, tick, BakedBlow.Pose.TRUNK_BOTTOM), blow.landmark(state, tick, BakedBlow.Pose.TRUNK_TOP), p.torso_radius])
+	_out.append([Unit.Zone.ARMS, blow.landmark(state, tick, BakedBlow.Pose.SHOULDER_L), blow.landmark(state, tick, BakedBlow.Pose.HAND_L), p.arm_radius])
+	_out.append([Unit.Zone.LEGS, blow.landmark(state, tick, BakedBlow.Pose.HIP_L), blow.landmark(state, tick, BakedBlow.Pose.FOOT_L), p.leg_radius])
+	_out.append([Unit.Zone.ARMS, blow.landmark(state, tick, BakedBlow.Pose.SHOULDER_R), blow.landmark(state, tick, BakedBlow.Pose.HAND_R), p.arm_radius])
+	_out.append([Unit.Zone.LEGS, blow.landmark(state, tick, BakedBlow.Pose.HIP_R), blow.landmark(state, tick, BakedBlow.Pose.FOOT_R), p.leg_radius])
 	return _out
 
 

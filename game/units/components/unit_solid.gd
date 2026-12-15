@@ -69,13 +69,16 @@ func update() -> void:
 		return
 	var state := unit.combat.state
 	var crouching := unit.locomotion.is_crouching
-	if state == _aimed_state and crouching == _aimed_crouching and unit.ranged.stance_turn == _aimed_turn and state != Unit.CombatState.BLOCK_IMPACT \
+	var striking := state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE or state == Unit.CombatState.RECOVERY
+	if not striking and state == _aimed_state and crouching == _aimed_crouching and unit.ranged.stance_turn == _aimed_turn and state != Unit.CombatState.BLOCK_IMPACT \
 			and position == _aim_position and yaw_degrees == _aim_yaw and pitch_degrees == _aim_pitch:
 		return # already there, and nothing that decides the pose has changed: most units, most ticks
 	_aimed_state = state
 	_aimed_crouching = crouching
 	_aimed_turn = unit.ranged.stance_turn
 	_aim()
+	if striking and _baked_aim(state):
+		return # in a blow the shield is where the animation draws it (baked tick by tick): no lag, no limited speed
 	position = position.move_toward(_aim_position, stance.move_per_tick)
 	yaw_degrees = move_toward(yaw_degrees, _aim_yaw, stance.turn_per_tick_degrees)
 	pitch_degrees = move_toward(pitch_degrees, _aim_pitch, stance.turn_per_tick_degrees)
@@ -121,6 +124,25 @@ func _aim() -> void:
 	_aim_position = where
 	_aim_yaw = yaw
 	_aim_pitch = pitch
+
+
+## Puts the shield where the baked blow has it at this tick, in the aim and in the pose. False when the blow has no baked pose
+## (the strike pose of the stance is used then).
+func _baked_aim(state: int) -> bool:
+	if slung or unit.locomotion.is_crouching:
+		return false
+	var blow := BakedBlow.of_unit(unit)
+	if blow == null:
+		return false
+	var tick := unit.combat.state_ticks
+	var angles := blow.landmark(state, tick, BakedBlow.Pose.SHIELD_ANGLES)
+	position = blow.landmark(state, tick, BakedBlow.Pose.SHIELD_POSITION)
+	yaw_degrees = angles.x
+	pitch_degrees = angles.y
+	_aim_position = position
+	_aim_yaw = yaw_degrees
+	_aim_pitch = pitch_degrees
+	return true
 
 
 ## The horizontal footprint of the shield in the frame of the unit: the centre (a to the right, f forward), the

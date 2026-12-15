@@ -162,7 +162,9 @@ static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: 
 		box_low = box_low.min(a.min(b) - Vector3(r, r, r))
 		box_high = box_high.max(a.max(b) + Vector3(r, r, r))
 	var solid := target.solid
-	var shield := solid.has_shield
+	# A shield in guard stops a blade once it has been raised (ShieldData.raise_ticks: the rule of the guard has not changed); a carried
+	# one only when its data says it is a solid for blades too.
+	var shield := solid.has_shield and (_guard_is_up(target) or target.equipment.shield.stops_blade_when_carried)
 	if shield:
 		ProjectileSystem.shield_frame(solid, _frame)
 		var reach := maxf(solid.half_width, solid.half_height) + radius_extra
@@ -199,8 +201,8 @@ static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: 
 	# The motion of the blade in the unit frame of the attacker: over the sub-step for the class of the contact, over the tick for the
 	# direction of the blow.
 	var reach_tip := weapon.grip_length + weapon.blade_length
-	var previous := maxi(i - 1, 0)
-	var motion_step := _tip_at(blow, i, reach_tip) - _tip_at(blow, previous, reach_tip)
+	var previous := maxi(i - 1, 0) # at the very first sample the blade has not moved yet: the motion of the next sub-step tells where it goes
+	var motion_step := _tip_at(blow, previous + 1, reach_tip) - _tip_at(blow, previous, reach_tip)
 	var motion_tick := _tip_at(blow, step * samples + samples, reach_tip) - _tip_at(blow, step * samples, reach_tip)
 	var thrust := false
 	var flat := false
@@ -235,6 +237,13 @@ static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: 
 	if target.combat.state != Unit.CombatState.DEAD:
 		hits_found += 1
 		CombatResolver.queue_hit(hit)
+
+
+static func _guard_is_up(target: Unit) -> bool:
+	var combat := target.combat
+	if combat.state == Unit.CombatState.BLOCK_IMPACT:
+		return true
+	return combat.state == Unit.CombatState.BLOCKING and combat.state_ticks >= target.equipment.shield.raise_ticks
 
 
 static func _tip_at(blow: BakedBlow, index: int, reach_tip: float) -> Vector3:

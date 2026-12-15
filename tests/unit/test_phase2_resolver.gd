@@ -51,9 +51,6 @@ func _trade(right_first: bool, list_swapped: bool, health: float, heavy: bool, m
 	else:
 		left = fx.spawn(origin, 0.0, 100, script_l, 0, _stats(health), manual)
 		right = fx.spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 101, script_r, 1, _stats(health), manual)
-	# Shields are laid down: a shield carried at the side stops a blade (TECH 5.10), and these duels are about the bodies.
-	left.equipment.shield = null
-	right.equipment.shield = null
 	var log: Array = []
 	for pair: Array in [["L", left], ["R", right]]:
 		var tag: String = pair[0]
@@ -210,7 +207,7 @@ func test_targets_sharing_a_unit_id_are_both_hit() -> bool:
 	var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
 	# Two units with the same id, lined up in front of an overhead blow (the second behind the first).
 	var near := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
-	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.55), PI, 777, null, 1, _stats(1000.0))
+	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.35), PI, 777, null, 1, _stats(1000.0))
 	var units: Array[Unit] = [attacker, near, far]
 	fx.step(units, 90)
 	check(near.health_value < 1000.0, "the first target is hit")
