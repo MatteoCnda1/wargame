@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="FavorRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/favor_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kill = 10.0
+kill_gear_max = 10.0
+repeat_kill_ticks = 1800
+commander_kill = 40.0
+gear_weapon_weight = 0.3
+gear_armor_weight = 0.5
+gear_shield_weight = 0.2
+gear_weapon_span = 30.0
+gear_armor_span = 0.5
+gear_shield_span = 0.85
+armor_zone_weights = PackedFloat32Array(0.2, 0.5, 0.15, 0.15)
+head_shot = 6.0
+head_shot_target_cooldown_ticks = 600
+head_shot_window_cap = 24.0
+riposte = 8.0
+riposte_window_ticks = 90
+streak = 20.0
+streak_kills = 3
+streak_window_ticks = 600
+outnumbered_per_extra_enemy = 5.0
+outnumbered_cap = 15.0
+outnumbered_min_difference = 2
+outnumbered_min_ratio = 1.5
+context_radius = 10.0
+low_health = 8.0
+low_health_fraction = 0.25
+long_fight = 5.0
+long_fight_interval_ticks = 600
+long_fight_max_awards = 3
+long_fight_opponent_ticks = 18000
+long_fight_min_blows = 3
+long_fight_balance = 0.35
+long_fight_slack_health = 15.0
+engagement_gap_ticks = 300
+long_fight_window_cap = 20.0
+flee = -8.0
+away = -2.0
+finish_downed = -15.0
+finish_downed_dishonor = 1.0
+friendly_hit = -5.0
+friendly_kill = -25.0
+friendly_kill_dishonor = 1.0
+friendly_window_cap = 60.0
+engaged_ticks = 360
+flee_sample_ticks = 30
+flee_samples_needed = 3
+flee_distance = 6.0
+flee_min_step = 1.2
+flee_min_alignment = 0.5
+flee_cooldown_ticks = 600
+flee_start_max_distance = 5.0
+away_after_ticks = 2700
+away_period_ticks = 1200
+away_radius = 30.0
+battle_idle_ticks = 900
+away_sample_ticks = 120
+window_ticks = 3600
+gain_window_cap = 400.0
+memory_ticks = 3600
+log_capacity = 64
+tier_thresholds = PackedFloat32Array(25.0, 60.0, 105.0, 160.0, 225.0, 300.0, 385.0, 480.0)

@@ -61,6 +61,14 @@ signal reload_finished
 ## An attack was asked with no arrow or bolt left.
 signal ranged_dry
 signal ammo_changed(ammo_id: StringName, count: int)
+## An arrow or a bolt loosed by this unit reached a body, once its damage is applied (`info.lethal`, `info.zone`...). Emitted
+## on the shooter, the way `hit_landed` is for a blow; the shooter may be dead by then (not emitted when it is gone).
+signal projectile_landed(info: HitInfo)
+## The Favor of the crowd of this fighter changed (docs/TECH.md 5.7): `delta` is what was really added or removed,
+## `reason` a UnitFavor.Reason. Nothing is emitted for a loss at zero or a capped gain.
+signal favor_changed(value: float, delta: float, reason: int)
+## The fighter reached the tier `tier` (1 for the first) of the Favor scale. Once per tier and per game.
+signal favor_tier_reached(tier: int, value: float)
 
 @export var unit_id: int = 0
 @export var player_id: int = 0
@@ -83,6 +91,11 @@ var solid: UnitSolid = UnitSolid.new()
 var setup_errors: PackedStringArray = PackedStringArray()
 ## True once a dead unit has stopped simulating for good (respawn() wakes it up).
 var is_settled: bool = false
+## The Favor of the crowd (docs/TECH.md 5.7). Simulation state, read by the HUD and the sponsors.
+var favor: UnitFavor = UnitFavor.new()
+## Hook for a future knock-down state (nothing sets it yet): whether this unit lies on the ground. Finishing a
+## downed enemy costs Favor and earns dishonour (GDD 6). A stagger is not being downed.
+var is_downed: bool = false
 
 var _dead_ticks: int = 0
 var _idle_command: UnitCommand = UnitCommand.new()
@@ -121,6 +134,7 @@ func _ready() -> void:
 	combat.setup(self)
 	ranged.setup(self)
 	solid.setup(self)
+	favor.setup(self)
 	hitboxes.setup(self)
 	if visual != null and visual.has_method("bind_unit"):
 		visual.call("bind_unit", self)
@@ -245,6 +259,7 @@ func simulate_tick() -> void:
 		ranged.tick(cmd)
 		locomotion.tick(cmd)
 		stamina.tick()
+		favor.tick()
 		solid.update()
 		if visual != null and visual.has_method("advance_pose"):
 			visual.call("advance_pose")
@@ -376,6 +391,8 @@ func respawn(at: Transform3D) -> void:
 	UnitThreats.set_threat(self, false)
 	locomotion.reset()
 	solid.reset()
+	favor.on_respawn()
+	is_downed = false
 	hitboxes.set_enabled(true)
 	if controller != null:
 		controller.on_respawn(self)

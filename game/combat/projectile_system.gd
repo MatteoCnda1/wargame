@@ -471,6 +471,8 @@ static func _apply_contacts() -> void:
 					_stick(contact, HostKind.WORLD)
 				else:
 					_stick(contact, HostKind.BODY)
+					if shooter != null:
+						shooter.projectile_landed.emit(info) # the Favor of the shooter listens (after the damage and the death)
 			Fate.SHIELD:
 				contact.unit.combat.receive_shield_projectile(shot, contact.point, contact.direction)
 				_stick(contact, HostKind.SHIELD)
