@@ -425,6 +425,45 @@ func test_the_fast_pan_is_a_held_button_and_not_the_stick_click() -> bool:
 	return true
 
 
+func test_a_drawn_bow_is_let_down_not_loosed_when_the_view_comes_up() -> bool:
+	await _build()
+	ProjectileSystem.reset()
+	player.equipment.slot = Unit.WeaponSlot.BOW
+	player.ranged.reset()
+	player.ranged.set_nocked(true)
+	var arrows := player.ranged.ammo_left()
+	# The player draws the bow and holds it (the attack button down).
+	Input.action_press("attack")
+	var guard := 0
+	while player.ranged.state != UnitRanged.State.HELD and guard < 400:
+		await tree.physics_frame
+		guard += 1
+	check_eq(player.ranged.state, UnitRanged.State.HELD, "(control) the bow is at full draw")
+	check(player.ranged.tension >= 1.0, "(control) and the string is drawn")
+	# Tab with the button still down.
+	view.enter()
+	check_eq(player.ranged.state, UnitRanged.State.READY, "the string is let down at once")
+	check_eq(player.ranged.tension, 0.0, "to nothing")
+	check(player.ranged.nocked, "the arrow stays nocked")
+	# The controller releases the attack for the unit (the button is still down for it); nothing goes.
+	Input.action_release("attack")
+	for i: int in 30:
+		await tree.physics_frame
+		view.advance(DT, TacticalViewInput.new())
+	check_eq(ProjectileSystem.in_flight_count(), 0, "no arrow flew")
+	check_eq(player.ranged.ammo_left(), arrows, "and none was used")
+	check(player.ranged.state != UnitRanged.State.LOOSING, "the bow did not loose")
+	check(not player.ranged._attack_held, "the unit does not think the attack is held")
+	# And the soldier can draw again when he is back.
+	view.leave()
+	await _until_off()
+	check(controller.tactical_hold == false, "(the soldier is free)")
+	Input.action_release("attack")
+	await _drop()
+	ProjectileSystem.reset()
+	return true
+
+
 func test_the_battle_goes_on_while_the_view_is_up() -> bool:
 	await _build()
 	# Two soldiers fight next to the player's: the world keeps going, the tick counter keeps counting.

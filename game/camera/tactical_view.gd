@@ -162,6 +162,9 @@ func enter() -> void:
 		rig.suspend()
 	if controller != null:
 		controller.tactical_hold = true
+		# A drawn bow is let down, not loosed: the player's button is still down when the view takes the hands, and the release the
+		# controller then sends must not be a shot.
+		player_unit.ranged.let_down()
 	_save_world()
 	camera_rig.camera.make_current()
 	if terrain != null:
