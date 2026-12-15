@@ -71,8 +71,8 @@ func _sample(log: Dictionary) -> void:
 
 
 func test_scripted_duel_gives_the_expected_hits_and_is_deterministic() -> bool:
-	var first := _start_duel(Vector3(2000.0, 0.0, 0.0))
-	var second := _start_duel(Vector3(2100.0, 0.0, 0.0))
+	var first := _start_duel(Vector3(2100.0, 0.0, 0.0))
+	var second := _start_duel(Vector3(2200.0, 0.0, 0.0))
 	for i: int in 460:
 		await tree.physics_frame
 		_sample(first)
@@ -111,13 +111,13 @@ func test_scripted_duel_gives_the_expected_hits_and_is_deterministic() -> bool:
 	var ticks_b: Array = second["ticks"]
 	for i: int in mini(ticks_a.size(), ticks_b.size()):
 		var same: bool = (ticks_a[i] as Array).slice(0, 6) == (ticks_b[i] as Array).slice(0, 6)
-		# Positions: the same to 5 mm (a float at 2 km has a 0.1 mm step, they are snapped to the millimetre, and a shove is the sum of many of them; the baked blade is swept in float32 too, the worst gap measured is 3 mm).
+		# Positions: the same to 2 mm (a float at 2 km has a 0.1 mm step, they are snapped to the millimetre, and a shove is the sum of many of them). Both duels are on the same side of 2048 m, where the float step is the same (0.24 mm): a duel on each side of it would see two different roundings.
 		for k: int in [6, 7]:
-			same = same and absf(float(ticks_a[i][k]) - float(ticks_b[i][k])) < 0.005
+			same = same and absf(float(ticks_a[i][k]) - float(ticks_b[i][k])) < 0.002
 		if not same:
 			first_diff = i
 			break
-	check(first_diff < 0, "per-tick states, health, stamina are identical and positions agree to 5 mm in both duels (first difference at %d)" % first_diff)
+	check(first_diff < 0, "per-tick states, health, stamina are identical and positions agree to 2 mm in both duels (first difference at %d)" % first_diff)
 	check_eq(first["events"], second["events"], "signals fire at the same ticks in both duels")
 	check_eq(first["hits"], second["hits"], "hits (tick, attacker, target, zone, damage...) are identical in both duels")
 	var points_a: Array = first["points"]
