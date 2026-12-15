@@ -1003,9 +1003,9 @@ func test_the_reticle_follows_the_arc_of_the_arrow_over_a_low_wall() -> bool:
 	var out := Ballistics.fly_to_range(data.speed_at(1.0), Ballistics.pitch_for(data.speed_at(1.0), 60.0, 0.0, data.projectile.drag_k(ProjectileSystem.rules.air_density), ProjectileSystem.rules.gravity),
 			data.projectile.drag_k(ProjectileSystem.rules.air_density), ProjectileSystem.rules.gravity, 30.0)
 	print("ARC at 30 m of a shot to 60 m: the arrow is %.2f m over its launch height" % out[0])
-	var low := _box(origin + Vector3(0.0, 0.5, -30.0), Vector3(6.0, 1.0 + 1.0, 0.3))
+	var low := _box(origin + Vector3(0.0, 1.0, -30.0), Vector3(6.0, 3.0, 0.3)) # up to 2.5 m: across the straight line of sight (1.5 m)
 	await tree.physics_frame
-	check(not _blocked_to(archer, point, far_wall), "a wall 1.5 m high on the line of sight at 30 m: the arrow flies over it (the arc is %.1f m up there), plain" % out[0])
+	check(not _blocked_to(archer, point, far_wall), "a wall 2.5 m high across the line of sight at 30 m: the arrow flies over it (the arc is %.1f m up there), plain" % out[0])
 	low.free()
 	var high := _box(origin + Vector3(0.0, 4.0, -30.0), Vector3(6.0, 8.0, 0.3))
 	await tree.physics_frame
