@@ -43,9 +43,9 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (2) : `aim-camera-head` (visuel), `tactical-view` (ui, visuel)
+**En cours ou en relecture** (1) : `aim-camera-head` (visuel)
 
-**Prêts à démarrer, zone libre** (18), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (19), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -56,6 +56,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
 | `loot` Ramasser armes, boucliers et carquois ; inventaire simple | sim | M | 8 |
+| `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
@@ -68,7 +69,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (6) : `weapons-in-hand` (visuel, 10), `menus` (ui, 6), `vfx` (visuel, 4), `war-bow-anchor` (sim, visuel, 2), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
+**Prêts, mais leur zone est occupée** (5) : `weapons-in-hand` (visuel, 10), `vfx` (visuel, 4), `war-bow-anchor` (sim, visuel, 2), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -109,7 +110,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `hit-volumes-rest-pose` | Les volumes de touche suivent la pose affichée : angle de repos des épaules (environ 37° dans l'animation de repos) dans `HitVolumeProfile` en plus de la torsion, mesure absolue du solide du bouclier contre le bouclier affiché ; écart actuel d'environ 10 à 12 cm à l'épaule (relecture d'`archer-stance` du 15/12/2026) ; change l'équilibre de la mêlée, donc mesures avant/après | 3 | `archer-stance` | sim | S | à faire |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
-| `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick ; démarré le 14/12/2026 en parallèle à la demande du développeur (ne touche pas aux fichiers de `archer-stance`) | 3 | — | ui, visuel | M | en cours |
+| `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick ; démarré le 14/12/2026 en parallèle à la demande du développeur (ne touche pas aux fichiers de `archer-stance`) | 3 | — | ui, visuel | M | fait |
 | `orders` | Ordres : raccourcis, roue d'ordres (souris et stick), ordres en vue tactique | 3 | `squads`, `tactical-view` | ui | M | à faire |
 | `morale-hooks` | Direction des coups (face, flanc, dos) et pertes par escouade | 3 | `squads` | sim | S | à faire |
 | `commander-v0` | Commandant IA v0 : tenir, attaquer de front, déborder | 3 | `orders`, `soldier-ai` | ia | M | à faire |
