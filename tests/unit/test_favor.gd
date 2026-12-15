@@ -811,6 +811,18 @@ func test_an_enemy_in_sight_counts_as_being_in_the_fight() -> bool:
 	return true
 
 
+func test_two_live_units_cannot_share_the_id_the_favor_tables_are_keyed_on() -> bool:
+	_new_game()
+	var origin := _origin()
+	var first := fx.spawn(origin, 0.0, 9001, DummyController.new(), 0, _stats(1.0e6))
+	var second := fx.spawn(origin + Vector3(0.0, 0.0, -5.0), 0.0, 9001, DummyController.new(), 1, _stats(1.0e6))
+	check(first.setup_errors.is_empty(), "the first one is accepted")
+	check(not second.setup_errors.is_empty(), "the second one with the same unit_id is reported (Unit._owners guards every live unit)")
+	first.free()
+	second.free()
+	return true
+
+
 func test_nobody_is_charged_when_the_last_enemy_dies_in_a_battle_that_is_still_on() -> bool:
 	_new_game()
 	for stray: Unit in UnitContacts.units().duplicate(): # units that other tests left alive would be enemies too
