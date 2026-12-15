@@ -496,6 +496,8 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 	if state != Unit.CombatState.ACTIVE and state != Unit.CombatState.BLOCKING and state != Unit.CombatState.BLOCK_IMPACT:
 		return
 	_rules()
+	if attacker.combat.blade_ignore_id == target.get_instance_id():
+		return # this blow was freed from that blade (a won force, a disengagement: docs/TECH.md 5.11)
 	if attacker.combat.has_clashed(target.get_instance_id()):
 		return # already met in this swing: a parry that was carried away is not met again
 	var samples := blow.samples_per_tick

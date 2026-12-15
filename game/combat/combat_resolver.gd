@@ -52,6 +52,8 @@ static var last_blow_tick: int = -1
 static var profile_usec: int = 0
 
 static var _queue: Array[PendingHit] = []
+## The binds that are alive, in the order they were made (docs/TECH.md 5.11).
+static var _binds: Array[Bind] = []
 static var _sequence: int = 0
 static var _node: CombatResolver
 
@@ -101,6 +103,7 @@ static func end_tick() -> void:
 			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon, hit.shield_stop, hit.thrust, hit.flat, hit.force_mult)
 			if info != null:
 				hit.attacker.hit_landed.emit(info)
+	_step_binds()
 	ProjectileSystem.end_round()
 	UnitContacts.solve()
 	tick += 1
@@ -108,11 +111,67 @@ static func end_tick() -> void:
 		profile_usec += Time.get_ticks_usec() - started_usec
 
 
+static func add_bind(bind: Bind) -> void:
+	_binds.append(bind)
+
+
+static func bind_count() -> int:
+	return _binds.size()
+
+
+## Ages the binds of the round and resolves the ones that are ready, in the order they were made. A bind that lost a fighter (dead, staggered by
+## a third blow, freed) ends at once. Called in the resolution of the round, after every unit has ticked and every blow has been applied.
+static func _step_binds() -> void:
+	if _binds.is_empty():
+		return
+	var rules := MeleeSweep._rules()
+	var alive: Array[Bind] = []
+	for bind: Bind in _binds:
+		if bind.ended:
+			continue
+		if not is_instance_valid(bind.a) or not is_instance_valid(bind.b):
+			bind.ended = true
+			continue
+		if bind.born == tick:
+			alive.append(bind) # made in this very round: the fighters enter it at their next tick
+			continue
+		bind.age += 1
+		bind.ticks_left -= 1
+		var broken := false
+		for fighter: Unit in [bind.a, bind.b]:
+			var combat := fighter.combat
+			# Still bound (or about to be) and nobody is dead or about to be knocked out of it.
+			if combat.bind != bind or combat.state == Unit.CombatState.DEAD or combat._reaction == Unit.CombatState.STAGGERED \
+					or (combat.state != Unit.CombatState.BOUND and combat._reaction != Unit.CombatState.BOUND):
+				broken = true
+		if broken:
+			bind.ended = true
+			for fighter: Unit in [bind.a, bind.b]:
+				if is_instance_valid(fighter) and fighter.combat.bind == bind:
+					fighter.combat.leave_bind(Bind.Result.STAND, bind.other(fighter))
+			continue
+		if not bind.ready(rules):
+			alive.append(bind)
+			continue
+		bind.ended = true
+		var results := Bind.results(bind.choice_a, bind.choice_b, bind.power_of(bind.a, rules), bind.power_of(bind.b, rules), rules)
+		# A force that did not win (the other held, or they tied) costs more.
+		for index: int in 2:
+			var fighter: Unit = bind.a if index == 0 else bind.b
+			var chose := bind.choice_a if index == 0 else bind.choice_b
+			if chose == Bind.Choice.FORCE and (results[index] == Bind.Result.PUSHED or results[index] == Bind.Result.PUSHED_HARD):
+				fighter.stamina.consume(rules.failed_force_stamina * fighter.equipment.stamina_cost_mult())
+		bind.a.combat.leave_bind(results[0], bind.b)
+		bind.b.combat.leave_bind(results[1], bind.a)
+	_binds = alive
+
+
 ## Starts a new game: the global tick goes back to zero and nothing is pending. Call it when a match
 ## begins, before its units tick: `HitInfo.tick` (and what is seeded from it, such as the way a unit
 ## dies) then repeats from one game to the next instead of depending on how long the program has run.
 static func new_game() -> void:
 	_queue.clear()
+	_binds.clear()
 	_sequence = 0
 	UnitContacts.reset()
 	ProjectileSystem.reset()
@@ -124,6 +183,7 @@ static func new_game() -> void:
 ## Forgets everything pending (tests that free their units between scenarios).
 static func reset() -> void:
 	_queue.clear()
+	_binds.clear()
 	UnitContacts.reset()
 	ProjectileSystem.reset()
 	tick += 1 # every unit counts as not yet ticked in the new round

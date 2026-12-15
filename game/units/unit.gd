@@ -6,7 +6,7 @@ extends CharacterBody3D
 ## produces a UnitCommand each tick; the unit applies it, then emits signals. Visuals, sounds and
 ## UI only read the public state and react to the signals (contract: docs/TECH.md 5.1).
 
-enum CombatState { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, BLOCK_IMPACT, DODGING, STAGGERED, DEAD }
+enum CombatState { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, BLOCK_IMPACT, DODGING, STAGGERED, DEAD, BOUND }
 enum AttackKind { LIGHT, HEAVY }
 enum Zone { HEAD, TORSO, ARMS, LEGS }
 enum DamageType { SLASH, BLUNT, PIERCE }
@@ -49,6 +49,12 @@ signal shield_clashed(other: Unit, point: Vector3, strength: float)
 ## This unit's blade met the blade of `other` (a parry, or two blows that cross: docs/TECH.md 5.11). `point` is where, `strength` how hard (1.0 is
 ## a contact at 20 m/s), `u_self` and `u_other` where on each blade (0 the guard, 1 the tip). Emitted on both units at the end of the round.
 signal blades_met(other: Unit, point: Vector3, strength: float, u_self: float, u_other: float)
+## This unit's blade is bound to the blade of `other` (docs/TECH.md 5.11), at `point`.
+signal bind_started(other: Unit, point: Vector3)
+## This unit made its choice in the bind (a `Bind.Choice`).
+signal bind_choice_made(choice: int)
+## The bind of this unit is over, with this `Bind.Result` for it (the bind may also end by a death or a stagger: `Bind.Result.STAND`).
+signal bind_ended(result: int)
 ## A bow or a crossbow was brought out (or the sword): `slot` is the new Unit.WeaponSlot, emitted half way through the change.
 signal weapon_slot_changed(slot: int)
 ## The state of the bow or the crossbow changed (UnitRanged.State).
@@ -328,6 +334,8 @@ func _turn_towards(wanted_yaw: float) -> void:
 			rate_deg = stats.windup_turn_rate_deg
 		CombatState.ACTIVE:
 			rate_deg = stats.active_turn_rate_deg
+		CombatState.BOUND:
+			rate_deg = combat.parry.bind_turn_degrees
 	if rate_deg < 0.0:
 		look_yaw = wanted_yaw
 		return

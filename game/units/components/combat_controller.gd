@@ -43,6 +43,13 @@ var _hit_set: Dictionary = {}
 var blow_spent: bool = false
 ## The share of its force the blow still has (a parry that carried it away took some, docs/TECH.md 5.11). Cleared when the next blow becomes active.
 var blow_mult: float = 1.0
+## The bind this unit is in (docs/TECH.md 5.11), or null.
+var bind: Bind
+## The blade of the unit with this instance id does not stop the blow that is coming (a won force, a disengagement); 0 for none.
+var blade_ignore_id: int = 0
+## Ticks the next blow starts ahead in its preparation, from a bind won: applied when the unit leaves the bind.
+var _follow_skip: int = 0
+var _follow_ignore: int = 0
 
 func setup(owner_unit: Unit) -> void:
 	unit = owner_unit
@@ -72,6 +79,9 @@ func reset() -> void:
 	_hit_set.clear()
 	blow_spent = false
 	blow_mult = 1.0
+	bind = null
+	blade_ignore_id = 0
+	_follow_skip = 0
 	unit.combat_state_changed.emit(state)
 
 
@@ -149,6 +159,12 @@ func _apply_reaction() -> void:
 	var reaction := _reaction as Unit.CombatState
 	_reaction = -1
 	_set_state(reaction)
+	if reaction == Unit.CombatState.BOUND:
+		_pending_attack_age = -1
+		_pending_dodge_age = -1
+		_clear_combo()
+	elif reaction == Unit.CombatState.IDLE and _follow_skip > 0:
+		_start_follow_up()
 
 
 func _register_inputs(cmd: UnitCommand) -> void:
@@ -204,6 +220,15 @@ func _process_state(cmd: UnitCommand) -> void:
 		Unit.CombatState.STAGGERED:
 			if state_ticks >= _stagger_duration:
 				_to_idle(cmd)
+		Unit.CombatState.BOUND:
+			# The buttons of the blow and of the dodge mean nothing in a bind: its choices are the command's `bind_choice`.
+			_pending_attack_age = -1
+			_pending_dodge_age = -1
+			if bind == null or bind.ended:
+				bind = null
+				_to_idle(cmd)
+			elif cmd.bind_choice != 0:
+				bind.commit(unit, cmd.bind_choice, parry)
 
 
 func _process_idle(cmd: UnitCommand) -> void:
@@ -276,6 +301,7 @@ func _try_start_attack(combo: int) -> bool:
 		return false
 	_pending_attack_age = -1
 	_hold_ticks = 0
+	blade_ignore_id = 0
 	attack_kind = Unit.AttackKind.LIGHT
 	combo_index = clampi(combo, 0, weapon.combo_count() - 1)
 	unit.stamina.consume(weapon.stamina_cost(combo_index) * unit.equipment.stamina_cost_mult())
@@ -357,6 +383,8 @@ func _update_progress() -> void:
 			duration = unit.stats.dodge_ticks
 		Unit.CombatState.STAGGERED:
 			duration = _stagger_duration
+		Unit.CombatState.BOUND:
+			duration = parry.bind_window_ticks
 		Unit.CombatState.DEAD:
 			state_progress = 1.0
 			return
@@ -476,11 +504,12 @@ func receive_blade_clash(contact: BladeContact) -> void:
 			attacker.combat._beaten(contact, ParryJudge.force_of(unit, true), parry.overpower_shove, unit)
 		_:
 			_parry_holds(contact)
+			_start_bind(contact)
 	unit.blades_met.emit(attacker, contact.point, strength, contact.u_target, contact.u_attacker)
 	attacker.blades_met.emit(unit, contact.point, strength, contact.u_attacker, contact.u_target)
 
 
-## The parry holds: the blow is stopped (and, until the bind of step 4, that is all). A guard pays by the lever (a blow on its weak costs more).
+## The parry holds: the blow is stopped. A guard pays by the lever (a blow on its weak costs more); the blades then bind (`_start_bind`).
 func _parry_holds(contact: BladeContact) -> void:
 	var attacker := contact.attacker
 	var force := ParryJudge.force_of(attacker, true)
@@ -494,9 +523,82 @@ func _parry_holds(contact: BladeContact) -> void:
 		_stagger(rules.block_break_stagger_ticks)
 	elif _reaction != Unit.CombatState.STAGGERED and (state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT):
 		_reaction = Unit.CombatState.BLOCK_IMPACT
-	_shove_line(unit, attacker, parry.parry_shove_heavy if heavy else parry.parry_shove)
-	if heavy:
-		_shove_line(attacker, unit, parry.rebound_shove_heavy)
+
+
+## The two blades bind: both fighters go into `BOUND` at their next tick, with one `Bind` between them. Nothing binds if one of them is already in
+## a bind, is dead, or is about to be staggered by something else this round (the blow is then only stopped).
+func _start_bind(contact: BladeContact) -> void:
+	var attacker := contact.attacker
+	if bind != null or attacker.combat.bind != null or state == Unit.CombatState.DEAD or attacker.combat.state == Unit.CombatState.DEAD:
+		return
+	if _reaction == Unit.CombatState.STAGGERED or attacker.combat._reaction == Unit.CombatState.STAGGERED or unit.stamina.value <= 0.0:
+		return
+	var made := Bind.new()
+	var attacker_first := attacker.unit_id <= unit.unit_id
+	made.a = attacker if attacker_first else unit
+	made.b = unit if attacker_first else attacker
+	var force_attacker := ParryJudge.force_of(attacker, true)
+	var force_target := ParryJudge.force_of(unit, contact.crossing)
+	made.force_a = force_attacker if attacker_first else force_target
+	made.force_b = force_target if attacker_first else force_attacker
+	made.lever_a = contact.lever_attacker if attacker_first else contact.lever_target
+	made.lever_b = contact.lever_target if attacker_first else contact.lever_attacker
+	made.point = contact.point
+	made.born = CombatResolver.tick
+	made.ticks_left = parry.bind_window_ticks
+	CombatResolver.add_bind(made)
+	for fighter: Unit in [made.a, made.b]:
+		fighter.combat.bind = made
+		fighter.combat._reaction = Unit.CombatState.BOUND
+	attacker.bind_started.emit(unit, contact.point)
+	unit.bind_started.emit(attacker, contact.point)
+
+
+## The bind of this unit is over: `result` (a `Bind.Result`) says what it becomes, `with` is the other fighter. The state changes at the
+## unit's next tick (as a reaction does), so nothing depends on who ticked first.
+func leave_bind(result: int, with: Unit) -> void:
+	var was := bind
+	bind = null
+	if state == Unit.CombatState.DEAD:
+		return
+	match result:
+		Bind.Result.PUSHED:
+			_shove_line(unit, with, parry.push_apart_shove)
+		Bind.Result.PUSHED_HARD:
+			_shove_line(unit, with, parry.tie_shove)
+		Bind.Result.RETREAT:
+			_shove_line(unit, with, parry.break_shove)
+		Bind.Result.STRIKE_FORCED:
+			_follow_skip = parry.force_skip_ticks
+			_follow_ignore = with.get_instance_id()
+		Bind.Result.STRIKE_FAST:
+			_follow_skip = parry.disengage_skip_ticks
+			_follow_ignore = with.get_instance_id()
+		Bind.Result.BEATEN:
+			unit.stamina.consume(parry.beaten_stamina * unit.equipment.stamina_cost_mult())
+			_shove_line(unit, with, parry.push_apart_shove)
+			_stagger(parry.beaten_ticks)
+	if result != Bind.Result.BEATEN and _reaction != Unit.CombatState.STAGGERED:
+		_reaction = Unit.CombatState.IDLE
+	if was != null:
+		unit.bind_ended.emit(result)
+
+
+## The blow that a won bind gives starts ahead in its preparation (a light blow, the first of the chain, paid as usual), and the blade of the other
+## no longer stops it. With no stamina to pay it, nothing starts.
+func _start_follow_up() -> void:
+	var skip := _follow_skip
+	var ignore := _follow_ignore
+	_follow_skip = 0
+	_follow_ignore = 0
+	var weapon := unit.equipment.weapon
+	if weapon == null or not unit.ranged.allows_melee() or not unit.stamina.can_spend():
+		return
+	if not _try_start_attack(0):
+		return
+	blade_ignore_id = ignore
+	state_ticks = clampi(skip, 0, weapon.windup_ticks(attack_kind, combo_index) - 1)
+	_update_progress()
 
 
 ## This unit lost the contact: it pays for the force of the other blade, is shoved away from `by`, and with no stamina left is staggered
@@ -674,6 +776,7 @@ func kill(info: HitInfo = null) -> void:
 ## follows. A death without a blow (`kill()`) emits health_changed, combat_state_changed(DEAD), died(null).
 func _die(info: HitInfo) -> void:
 	_reaction = -1
+	bind = null
 	_clear_combo()
 	_pending_attack_age = -1
 	_pending_dodge_age = -1

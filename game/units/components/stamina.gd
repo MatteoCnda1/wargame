@@ -49,6 +49,8 @@ func tick() -> void:
 		var combat_state := unit.combat.state
 		if unit.equipment.shield != null and (combat_state == Unit.CombatState.BLOCKING or combat_state == Unit.CombatState.BLOCK_IMPACT):
 			mult *= unit.equipment.shield.stamina_regen_mult
+		if combat_state == Unit.CombatState.BOUND:
+			mult = 0.0 # the iron is felt with the whole body: nothing comes back while the blades are bound
 		var gain := maxf(0.0, stats.stamina_regen_per_second * Unit.TICK_DELTA * mult)
 		value = minf(max_value, value + (gain if is_finite(gain) else 0.0))
 		# One signal per tick and per unit is a call into every listener for a value nobody can tell

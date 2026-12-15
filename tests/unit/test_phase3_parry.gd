@@ -117,7 +117,7 @@ func test_a_guard_that_holds_stops_the_blow_and_pays_for_the_lever() -> bool:
 	check(out.attacker.combat.blow_spent or out.attacker.combat_state != Unit.CombatState.ACTIVE, "the blow is spent")
 	var expected := rules.parry_stamina_cost * 2.2 * (2.0 - c.lever_target)
 	check(absf((100.0 - out.defender.stamina_value) - expected) < 1.5, "the defender pays cost x force x (2 - lever) = %.1f (lost %.1f, a little comes back)" % [expected, 100.0 - out.defender.stamina_value])
-	check(out.states.has(Unit.CombatState.BLOCK_IMPACT), "the guard feels the blow")
+	check(out.states.has(Unit.CombatState.BOUND), "the blades are bound (docs/TECH.md 5.11)")
 	_free(out)
 	return true
 
@@ -282,10 +282,10 @@ func test_a_blow_stops_at_the_first_body_it_meets_and_not_on_the_next_one() -> b
 	var targets: Array = out[1]
 	var hurt := 0
 	for target: Unit in targets:
-		if target.health_value < 100.0:
+		if target.health_value < target.health.max_value:
 			hurt += 1
 	check_eq(hurt, 1, "one blow hurts one body, though three stand in a line")
-	check((targets[0] as Unit).health_value < 100.0, "the first one in the way")
+	check((targets[0] as Unit).health_value < (targets[0] as Unit).health.max_value, "the first one in the way")
 	check(not (out[0] as Unit).combat.blow_spent or (out[0] as Unit).combat_state != Unit.CombatState.ACTIVE, "and the blow is over")
 	for unit: Unit in [out[0]] + targets:
 		unit.free()
@@ -295,8 +295,8 @@ func test_a_blow_stops_at_the_first_body_it_meets_and_not_on_the_next_one() -> b
 func test_a_blow_stopped_by_a_shield_does_not_go_on_to_the_one_behind() -> bool:
 	var out := _line(2, 0.4, true)
 	var targets: Array = out[1]
-	check((targets[1] as Unit).health_value >= 100.0, "the one behind the raised shield is not touched")
-	check((targets[0] as Unit).health_value < 100.0 or (targets[0] as Unit).stamina_value < 100.0, "the shield took the blow")
+	check((targets[1] as Unit).health_value >= (targets[1] as Unit).health.max_value, "the one behind the raised shield is not touched")
+	check((targets[0] as Unit).stamina_value < 100.0, "the shield took the blow (it paid)")
 	for unit: Unit in [out[0]] + targets:
 		unit.free()
 	return true
