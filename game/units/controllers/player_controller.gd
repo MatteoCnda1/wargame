@@ -18,6 +18,16 @@ extends UnitController
 @export var preferences: PlayerPreferences
 ## A menu (or a test) sets it: the unit stands still and every held button is released.
 var menu_open: bool = false
+## The tactical view sets it (docs/TECH.md 5.8): the unit stands still with its guard up (shield raised, if it has one in
+## hand), reads no input, and the mouse stays free. A limit until the soldier AI can take the unit over (`soldier-ai`).
+var tactical_hold: bool = false:
+	set(value):
+		if value != tactical_hold:
+			# What was clicked or turned while the view was up (or just before it) is not the soldier's: nothing carries over.
+			_tap_press = false
+			_tap_release = false
+			_weapon_steps = 0
+		tactical_hold = value
 ## Tests: the device sprint and crouch modes are looked up for (-1 = the last used device).
 var forced_device: int = -1
 
@@ -123,6 +133,8 @@ func live_look() -> Vector2:
 
 
 func _input(event: InputEvent) -> void:
+	if tactical_hold:
+		return # a click or a notch of the wheel in the tactical view is the view's (designate, zoom), not an attack or a weapon change
 	_count_weapon_change(event)
 	# A click shorter than a tick is polled as nothing: remember the digital events of `attack`.
 	if event is InputEventJoypadMotion or not event.is_action("attack"):
@@ -163,6 +175,8 @@ func _weapon_after(unit: Unit, steps: int) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if tactical_hold:
+		return # the tactical view owns the mouse and the buttons
 	var motion := event as InputEventMouseMotion
 	if motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var prefs := _prefs()
@@ -197,7 +211,7 @@ func _recapture_mouse() -> void:
 ## True when the unit may be driven: no menu, the window has the focus, and the mouse is captured
 ## (unless this controller was told not to capture it, or the game runs headless).
 func _is_active() -> bool:
-	if menu_open or not _window_focused():
+	if menu_open or tactical_hold or not _window_focused():
 		return false
 	return not capture_mouse or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"
 
@@ -273,6 +287,8 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		_weapon_steps = 0
 		_sprint.reset()
 		_crouch.reset()
+		# In the tactical view the soldier does not stand defenceless: shield up, facing where it faced.
+		cmd.block = tactical_hold and unit.equipment.shield != null and unit.ranged.allows_melee()
 		return cmd
 	# Raw stick (no action dead zone), then the dead zone and the curve of the settings. A key gives
 	# a vector of length 1, which the curve leaves alone.

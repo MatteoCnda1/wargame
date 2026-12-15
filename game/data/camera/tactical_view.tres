@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="TacticalViewSettings" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/camera/tactical_view_settings.gd" id="1"]
+[ext_resource type="Script" path="res://game/input/stick_profile.gd" id="2"]
+
+[sub_resource type="Resource" id="cursor_profile"]
+script = ExtResource("2")
+inner_deadzone = 0.12
+outer_deadzone = 0.03
+response_exponent = 1.8
+
+[resource]
+script = ExtResource("1")
+start_distance = 45.0
+distance_min = 8.0
+distance_max = 220.0
+wheel_step_factor = 0.86
+analog_zoom_rate = 1.3
+zoom_smoothing_rate = 12.0
+zoom_to_cursor = true
+pitch_min_degrees = 10.0
+pitch_max_degrees = 85.0
+start_pitch_degrees = 55.0
+rotate_key_speed_degrees = 90.0
+tilt_key_speed_degrees = 50.0
+pan_speed_per_distance = 0.9
+pan_boost = 2.4
+pan_smoothing_rate = 12.0
+follow_ground_rate = 9.0
+terrain_margin = 2.0
+edge_margin_px = 14.0
+edge_speed_scale = 0.85
+ground_clearance = 1.8
+clearance_radius = 2.2
+scenery_radius = 0.45
+scenery_mask = 3
+scenery_lift = 1.0
+arm_grow_speed = 28.0
+transition_seconds = 0.75
+fov = 55.0
+near_plane = 0.3
+far_plane = 4000.0
+cursor_stick = SubResource("cursor_profile")
+magnet_radius_px = 34.0
+magnet_pull = 0.22
+magnet_slowdown = 0.6
+pick_radius_px = 16.0
+unit_height = 1.8
+terrain_slope_limit = 6.5
+ray_max_distance = 2500.0
+march_max_step = 25.0
+pick_needs_sight = true
+sight_mask = 3
+marker_size_px = 18.0
+marker_min_world = 0.15
+marker_max_world = 5.0
+marker_height = 2.35
+player_marker_scale = 1.35
+hover_marker_scale = 1.5
+dead_marker_enabled = false
+army_marker_shapes = PackedInt32Array(0, 2, 3, 1, 4)
+ring_outline_width = 0.07
+ring_outline_color = Color(0.03, 0.03, 0.04, 1)
+point_ring_radius = 1.4
+point_pin_height = 3.2
+point_color = Color(1, 0.86, 0.25, 1)
+hover_ring_radius = 0.85
+hover_color = Color(1, 1, 1, 1)
+designated_unit_color = Color(1, 0.86, 0.25, 1)
+slow_motion_solo_only = true

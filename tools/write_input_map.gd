@@ -60,6 +60,22 @@ func _table() -> Dictionary:
 		# A fifth squad (GDD 11): the d-pad has four directions, so F5 is keyboard only.
 		"squad_5": [[["key", KEY_F5]], [], 0.2],
 		"tactical_view": [[["key", KEY_TAB]], [["button", JOY_BUTTON_BACK]], 0.2],
+		# --- Tactical view (docs/TECH.md 5.8). The left stick and WASD pan the camera (move_*), the right stick is the
+		# cursor (look_*), and the fast pan is its own held button (tactical_boost: Shift / B), not the left stick's click, which
+		# cannot be held while the stick is tilted. Wheel notches are counted from events, not polled: the wheel has its
+		# own actions, apart from the analog zoom of the triggers and of PageUp / PageDown. Rotating and tilting have
+		# keys only: the gamepad turns the view with the orbit button (RB) held and the right stick.
+		"tactical_click": [[["mouse", MOUSE_BUTTON_LEFT]], [["button", JOY_BUTTON_A]], 0.2],
+		"tactical_zoom_in": [[["key", KEY_PAGEUP]], [["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]], 0.4],
+		"tactical_zoom_out": [[["key", KEY_PAGEDOWN]], [["axis", JOY_AXIS_TRIGGER_LEFT, 1.0]], 0.4],
+		"tactical_wheel_in": [[["mouse", MOUSE_BUTTON_WHEEL_UP]], [], 0.2],
+		"tactical_wheel_out": [[["mouse", MOUSE_BUTTON_WHEEL_DOWN]], [], 0.2],
+		"tactical_rotate_left": [[["key", KEY_Q]], [], 0.2],
+		"tactical_rotate_right": [[["key", KEY_E]], [], 0.2],
+		"tactical_tilt_up": [[["key", KEY_HOME]], [], 0.2],
+		"tactical_tilt_down": [[["key", KEY_END]], [], 0.2],
+		"tactical_orbit": [[["mouse", MOUSE_BUTTON_MIDDLE]], [["button", JOY_BUTTON_RIGHT_SHOULDER]], 0.2],
+		"tactical_boost": [[["key", KEY_SHIFT]], [["button", JOY_BUTTON_B]], 0.2],
 	}
 
 

@@ -332,6 +332,16 @@ func _set_state(new_state: State) -> void:
 	unit.ranged_state_changed.emit(state)
 
 
+## The hands go off the string without a shot, as an archer lowers the bow: a drawn bow (drawing or at full draw) is let down, the arrow
+## stays nocked, and the unit no longer counts the attack as held (so a later release does not loose it). The tactical view calls it
+## when it takes the soldier's hands (docs/TECH.md 5.8). A reload goes on.
+func let_down() -> void:
+	_attack_held = false
+	_press_age = -1
+	if state == State.DRAWING or state == State.HELD:
+		_interrupt(true)
+
+
 ## Takes the hands off the string: the draw is let down (no shot, the arrow is not used), a reload stops.
 func _interrupt(show_signal: bool) -> void:
 	var data := unit.equipment.active_ranged()

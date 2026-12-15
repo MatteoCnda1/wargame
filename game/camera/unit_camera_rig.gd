@@ -130,6 +130,31 @@ func toggle_mode() -> void:
 	set_mode(Mode.THIRD_PERSON if mode == Mode.FIRST_PERSON else Mode.FIRST_PERSON)
 
 
+## The tactical view has the camera (docs/TECH.md 5.8): the rig stops following the unit and keeps what it had (mode, shoulder,
+## distance, shake) untouched, so that `resume` gives back exactly the same view. The unit shows its whole body meanwhile.
+var suspended: bool = false
+
+
+func suspend() -> void:
+	if suspended:
+		return
+	suspended = true
+	set_process(false)
+	set_process_unhandled_input(false)
+	if target != null and is_instance_valid(target) and target.visual != null and target.visual.has_method("set_aim_view"):
+		target.visual.call("set_aim_view", false)
+	_set_first_person(false)
+
+
+func resume() -> void:
+	if not suspended:
+		return
+	suspended = false
+	set_process(true)
+	set_process_unhandled_input(true)
+	_set_first_person(mode == Mode.FIRST_PERSON)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_view"):
 		toggle_mode()
