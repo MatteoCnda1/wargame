@@ -25,10 +25,11 @@ func _tough() -> UnitStats:
 
 
 ## An archer (the bow in the hands, a shield slung on the back when `shield`), drawing from tick 5 to 270, on its own lane.
-func _archer(shield: bool = false) -> Unit:
+func _archer(shield: bool = false, script: ScriptedController = null) -> Unit:
 	_lane += 1
 	ProjectileSystem.reset()
-	var script := ScriptedController.new().look(0, 0.0, 0.0).attack(5, 270)
+	if script == null:
+		script = ScriptedController.new().look(0, 0.0, 0.0).attack(5, 270)
 	var unit := fx.spawn(Vector3(1800.0 + 20.0 * float(_lane % 60), 0.0, 2700.0), 0.0, 120 + _lane, script, 0, _tough())
 	unit.equipment.slot = Unit.WeaponSlot.BOW
 	unit.ranged.reset()
@@ -434,5 +435,122 @@ func test_the_shoulders_of_the_volumes_turn_the_right_way_and_the_trunk_follows_
 	# The top of the trunk is where the shift puts it: a front shot at its side meets the trunk only because of the shift.
 	var front := HitVolumes.first_hit(archer, home * Vector3(-0.27, 1.28, -3.0), home * Vector3(-0.27, 1.28, 3.0))
 	check(not front.is_empty() and front[1] == Unit.Zone.TORSO, "a front shot on the shifted side of the trunk hits it (%s)" % [front])
+	_free(archer)
+	return true
+
+
+## The state of the stance of the archer, tick by tick, for `count` ticks: [stance_turn, state] pairs.
+func _run(unit: Unit, count: int) -> Array:
+	var trace: Array = []
+	for tick_index: int in count:
+		_step(unit, 1)
+		trace.append([unit.ranged.stance_turn, unit.ranged.state])
+	return trace
+
+
+## Stunned half way through the draw: the string is let down, no arrow leaves, the arrow stays nocked and nothing is left half turned.
+func test_a_stagger_at_half_draw_lets_the_string_down_without_a_shot() -> bool:
+	var archer := _archer()
+	var shots := archer.ranged.shot_count
+	var cancelled: Array = [0]
+	archer.draw_cancelled.connect(func() -> void: cancelled[0] += 1)
+	while archer.ranged.tension < 0.5 and archer.sim_tick < 200:
+		_step(archer, 1)
+	check(archer.ranged.state == UnitRanged.State.DRAWING and archer.ranged.tension >= 0.5, "half way through the draw")
+	archer.combat.call("_stagger", 30)
+	_step(archer, 5)
+	check(archer.ranged.tension == 0.0 and archer.ranged.state == UnitRanged.State.READY, "the string is let down (%s, %.2f)" % [archer.ranged.state, archer.ranged.tension])
+	check_eq(archer.ranged.shot_count, shots, "no arrow left")
+	check_eq(cancelled[0], 1, "the draw was cancelled once")
+	check(ProjectileSystem.stuck.is_empty(), "nothing is stuck anywhere")
+	# Nothing jumps: the angle only moves by a step of the .tres per tick, whatever the stagger does.
+	var data: RangedWeaponData = archer.equipment.active_ranged()
+	var worst := 0.0
+	var last := archer.ranged.stance_turn
+	for tick_index: int in 90:
+		_step(archer, 1)
+		worst = maxf(worst, absf(archer.ranged.stance_turn - last))
+		last = archer.ranged.stance_turn
+	check(worst <= 1.0 / float(minf(data.stance_turn_ticks, data.stance_return_ticks)) + 1.0e-6, "the trunk moves by steps (%.3f per tick at most)" % worst)
+	_free(archer)
+	return true
+
+
+## The sword taken out at full turn: the bow goes back to the bag, the trunk comes back in the ticks of the .tres (never in a jump),
+## and the shield goes back on the back.
+func test_a_weapon_change_at_full_turn_brings_the_trunk_back_in_the_ticks_of_the_tres() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, 0.0).attack(5, 400)
+	script.at(150, {"select_weapon": Unit.WeaponSlot.SWORD})
+	var archer := _archer(true, script)
+	var data: RangedWeaponData = archer.equipment.active_ranged()
+	_step(archer, 148)
+	check(archer.ranged.stance_turn == 1.0, "turned to the full angle")
+	var trace := _run(archer, 120)
+	var worst := 0.0
+	var last := 1.0
+	var back_at := -1
+	for index: int in trace.size():
+		var turn: float = trace[index][0]
+		worst = maxf(worst, last - turn)
+		last = turn
+		if turn == 0.0 and back_at < 0:
+			back_at = index
+	check(archer.equipment.slot == Unit.WeaponSlot.SWORD, "the sword is in the hand")
+	check(back_at >= 0, "the trunk came back")
+	check(worst <= 1.0 / float(data.stance_return_ticks) + 1.0e-6, "in steps of the .tres (%.3f per tick at most)" % worst)
+	check(absf(archer.ranged.stance_angle()) < 1.0e-9, "the angle of the simulation is 0")
+	_free(archer)
+	return true
+
+
+## A unit that dies turned: its trunk is let back along the death clip (`death_return_seconds`), not in one tick, and nothing is
+## left drawn.
+func test_a_death_at_full_turn_lets_the_trunk_back_along_the_clip_not_in_one_tick() -> bool:
+	var archer := _turned_archer()
+	var tuning: UnitVisualTuning = (archer.visual as UnitVisual).tuning
+	var ragdoll_was := tuning.death_ragdoll_enabled
+	tuning.death_ragdoll_enabled = false # a ragdoll takes the body from the pose: here the clip plays
+	var view: RangedView = (archer.visual as UnitVisual)._ranged_view
+	var profile: BodyTurnProfile = view._turn_profile
+	check(absf(view._turn_angle - deg_to_rad(profile_degrees(archer))) < 0.02, "on screen the trunk is at the full angle (%.3f)" % view._turn_angle)
+	var full := view._turn_angle
+	archer.combat.kill()
+	_step(archer, 1)
+	check(archer.is_dead, "dead")
+	check(archer.ranged.tension == 0.0 and not archer.ranged.is_aiming, "nothing is drawn any more")
+	check(view._turn_angle > full * 0.9, "one tick after the death the trunk is still turned (%.3f of %.3f)" % [view._turn_angle, full])
+	var half_ticks := int(profile.death_return_seconds * 30.0)
+	_step(archer, half_ticks)
+	check(view._turn_angle > full * 0.2 and view._turn_angle < full * 0.8, "half way along the clip it is half back (%.3f of %.3f)" % [view._turn_angle, full])
+	_step(archer, half_ticks + 20)
+	check(view._turn_angle < 0.001, "and straight at the end (%.4f)" % view._turn_angle)
+	tuning.death_ragdoll_enabled = ragdoll_was
+	_free(archer)
+	return true
+
+
+func profile_degrees(archer: Unit) -> float:
+	return (archer.equipment.active_ranged() as RangedWeaponData).stance_turn_degrees
+
+
+## A shot, then the next arrow: the archer does not come down between the two (the state of the draw goes LOOSING, READY, NOCKING).
+func test_after_the_loose_the_next_arrow_is_nocked_without_the_trunk_coming_down() -> bool:
+	var script := ScriptedController.new().look(0, 0.0, 0.0).attack(5, 95)
+	script.attack(125, 400) # pressed again while the string is still recovering: nocks as soon as the recovery ends
+	var archer := _archer(false, script)
+	var turned_at := -1
+	var worst_after := 1.0
+	var shots_seen := 0
+	var states: Dictionary = {}
+	for tick_index: int in 300:
+		_step(archer, 1)
+		if archer.ranged.stance_turn == 1.0 and turned_at < 0:
+			turned_at = tick_index
+		if turned_at >= 0:
+			worst_after = minf(worst_after, archer.ranged.stance_turn)
+		states[archer.ranged.state] = true
+	check(archer.ranged.shot_count >= 1, "an arrow was loosed (%d)" % archer.ranged.shot_count)
+	check(states.has(UnitRanged.State.LOOSING) and states.has(UnitRanged.State.NOCKING), "the loose and the nocking were both played")
+	check(worst_after == 1.0, "the trunk stayed at the full angle from the first draw to the next one (%.3f)" % worst_after)
 	_free(archer)
 	return true

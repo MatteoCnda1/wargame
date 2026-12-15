@@ -91,6 +91,8 @@ var _string_collar: float = 0.0
 var _raised: float = 1.0
 ## The angle the trunk is turned by now (radians, as for `UnitVisual.turn_body`).
 var _turn_angle: float = 0.0
+## 1 while the unit lives, then 0 over `BodyTurnProfile.death_return_seconds` after its death (the trunk goes back along the death clip).
+var _death_fade: float = 1.0
 var _weight: float = 0.0
 var _draw_blend: float = 0.0
 var _reload_pose: float = 0.0
@@ -178,7 +180,7 @@ func update(delta: float) -> void:
 		return
 	var data := _unit.equipment.active_ranged()
 	var alive := not _unit.is_dead
-	_follow_stance(alive)
+	_follow_stance(alive, delta)
 	var want := 1.0 if (data != null and alive) else 0.0
 	_weight = move_toward(_weight, want, delta / 0.18)
 	var slot := _unit.equipment.slot
@@ -466,10 +468,12 @@ func _right_collar() -> Vector2:
 ## Turns the trunk to the angle the SIMULATION gives it (`UnitRanged.stance_angle`, `stance_offset`; the shield on the back, its solid
 ## and the hit volumes follow the same angle). Presentation only: it reads, it decides nothing. The pose of the unit is evaluated
 ## once per tick, with the rest of the skeleton, so the angle is the one of the tick.
-func _follow_stance(alive: bool) -> void:
-	var angle: float = _unit.ranged.stance_angle() if alive else 0.0
+func _follow_stance(alive: bool, delta: float) -> void:
+	# A dead unit is not ticked any more: `stance_angle` is the one of the moment of the death, and it is let back along the clip.
+	_death_fade = 1.0 if alive else move_toward(_death_fade, 0.0, delta / _turn_profile.death_return_seconds)
+	var angle: float = _unit.ranged.stance_angle() * _death_fade
 	_turn_angle = angle
-	var offset: Vector3 = _unit.ranged.stance_offset() if alive else Vector3.ZERO
+	var offset: Vector3 = _unit.ranged.stance_offset() * _death_fade
 	_visual.turn_body(_turn_profile, angle, Basis.from_euler(Vector3(0.0, _unit.look_yaw, 0.0)) * offset)
 
 

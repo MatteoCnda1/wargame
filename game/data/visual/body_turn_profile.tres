@@ -15,3 +15,4 @@ string_collar_max_degrees = 8.0
 collar_blend_seconds = 0.25
 quiver_share = 0.6
 rest_hand_share = 0.9
+death_return_seconds = 1.0

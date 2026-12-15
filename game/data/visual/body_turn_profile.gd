@@ -26,4 +26,7 @@ extends Resource
 ## crossing the trunk.
 @export_range(0.0, 1.0) var quiver_share: float = 0.6
 @export_range(0.0, 1.0) var rest_hand_share: float = 0.9
+## A unit that dies turned side on (and is not thrown into a ragdoll) lets the trunk back to the straight in this time instead of
+## in one tick: the angle of the moment of the death, brought back along the death clip.
+@export_range(0.1, 3.0) var death_return_seconds: float = 1.0
 
