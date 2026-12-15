@@ -67,6 +67,25 @@ const KIND_HEAVY: int = 1  ## Same value as Unit.AttackKind.HEAVY (checked by a 
 ## A cut that lands with the flat of the blade (the blade moves across its width, not along its edge) does this share of its damage.
 @export_range(0.0, 1.0) var flat_damage_mult: float = 1.0
 
+@export_group("Parry (docs/TECH.md 5.11)")
+## The parts of the weapon that stop another blade (the blade of a sword, the shaft and the iron of a polearm). The first one is the part
+## that strikes: its leverage is the one of a blow. A weapon with none does not parry and meets no blade.
+@export var parry_segments: Array[ParrySegment] = []
+## A guard made with the weapon (no shield needed) only covers once it has been raised this long (ticks).
+@export var parry_raise_ticks: int = 8
+## The force of a guard made with this weapon, against the damage multiplier of a blow (1.0 = a light blow).
+@export var parry_force: float = 1.0
+## The guard made with the weapon alone (no shield: with one the weapon is where the animation `Block` draws it, baked in the BladeBake): the
+## origin of the weapon (the hand, unit frame, x right, y up, the unit looks towards -z) and the direction of the blade from the guard to the
+## tip. No clip draws this guard yet: the visual follows it by reach. The pose is a high diagonal ward (a hanging guard): the hand at the right
+## of the chest and ahead of it, the blade rising ahead and across to the left, so that a cut comes onto it before it reaches the body. It is the
+## pose of a grid that, from 1.2 to 1.8 m, meets first (before any body part) the most baked blows: the second horizontal cut (left to right),
+## the overhead cut and the heavy blow. The first cut (right to left, at the belt) goes under it: one ward does not cover every line.
+@export var parry_grip: Vector3 = Vector3(0.3, 1.2, -0.4)
+@export var parry_axis: Vector3 = Vector3(-0.366, 0.658, -0.658)
+## Duration of the reaction of a guard made with the weapon that took a blow (ticks).
+@export var parry_impact_ticks: int = 8
+
 @export_group("Fallbacks for incomplete data")
 ## Used when a per-combo array is empty, so a half-filled .tres still behaves sensibly.
 @export var fallback_windup_ticks: int = 10

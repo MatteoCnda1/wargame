@@ -9,6 +9,13 @@ extends Resource
 @export var blade_length: float = 0.0
 @export var blows: Array[BakedBlow] = []
 
+@export_group("Guard (docs/TECH.md 5.11)")
+## The weapon as the animation `Block` draws it, at the end of each tick of the guard (`BLOCKING`, `BLOCK_IMPACT`): the origin of the weapon,
+## the unit vector along the blade and the one towards the edge, in the frame of the unit, like the blade of a blow. The last entry is held.
+@export var guard_grip: PackedVector3Array = PackedVector3Array()
+@export var guard_axis: PackedVector3Array = PackedVector3Array()
+@export var guard_edge: PackedVector3Array = PackedVector3Array()
+
 
 ## The blow for an attack kind and a combo index (heavy blows have a single one), or null.
 func blow(kind: int, combo: int) -> BakedBlow:
@@ -17,3 +24,13 @@ func blow(kind: int, combo: int) -> BakedBlow:
 		if candidate.kind == kind and candidate.combo == wanted_combo:
 			return candidate
 	return null
+
+
+## Whether the guard was baked.
+func has_guard() -> bool:
+	return guard_grip.size() > 0 and guard_axis.size() == guard_grip.size() and guard_edge.size() == guard_grip.size()
+
+
+## The entry of the guard at `state_ticks` ticks into it (the last one is held).
+func guard_index(state_ticks: int) -> int:
+	return clampi(state_ticks, 0, maxi(guard_grip.size() - 1, 0))

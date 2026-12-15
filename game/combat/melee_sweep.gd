@@ -50,6 +50,11 @@ static var _contact_zone: int = 0
 static var _contact_point: Vector3 = Vector3.ZERO
 static var _contact_u: float = 0.0
 static var _contact_shield: bool = false
+## Blade-on-blade contacts found by the last `detect()` (docs/TECH.md 5.11); tests read it.
+static var blade_contacts: Array[BladeContact] = []
+static var _target_guards: PackedVector3Array = PackedVector3Array()
+static var _target_tips: PackedVector3Array = PackedVector3Array()
+static var _parry_rules: ParryRules
 static var _scenery_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
@@ -57,6 +62,7 @@ static var _scenery_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParamete
 static func detect() -> void:
 	hits_found = 0
 	attackers_swept = 0
+	blade_contacts.clear()
 	var attackers := UnitThreats.attackers
 	var any := false
 	for attacker: Unit in attackers:
@@ -136,6 +142,7 @@ static func _sweep_attacker(attacker: Unit) -> void:
 		var at := target.global_position
 		if at.x < near_low.x or at.x > near_high.x or at.z < near_low.y or at.z > near_high.y:
 			continue
+		_test_blades(attacker, target, weapon, blow, step, first, count)
 		_test_target(attacker, target, blow, weapon, step, first, count, low, high)
 
 
@@ -368,3 +375,124 @@ static func _scenery_between(attacker: Unit, point: Vector3) -> bool:
 	_scenery_query.to = point + back * (minf(rules.scenery_ray_margin, length) / length) if length > 0.0001 else point
 	_scenery_query.collision_mask = rules.scenery_mask
 	return not space.intersect_ray(_scenery_query).is_empty()
+
+
+# --- Blade against blade (docs/TECH.md 5.11) -----------------------------------------------------------------------------------------
+
+## Whether `target` has a blade that stops another one now, and where its segments are at sub-step `j` of the tick: fills `_target_guards` and
+## `_target_tips` (relative to `_anchor`, one pair per segment, in the order of `WeaponData.parry_segments`). A unit in the active phase of a
+## blow has the blade of that blow; a unit in guard (raised) the baked guard of its weapon. A unit that winds up, recovers, or rests has none:
+## it is open (the counter-time of the fencers), and nothing about its weapon is baked outside these two cases.
+static func _target_blade_origin(target: Unit, attacker: Unit, j: int, out: Array) -> bool:
+	var weapon := target.equipment.weapon
+	if weapon == null or weapon.parry_segments.is_empty() or weapon.baked_blows == null:
+		return false
+	var combat := target.combat
+	var grip: Vector3
+	var axis: Vector3
+	match combat.state:
+		Unit.CombatState.ACTIVE:
+			# Two blows that cross are found once, by the sweep of the unit with the smaller id.
+			if target.unit_id < attacker.unit_id:
+				return false
+			var blow := weapon.baked_blows.blow(combat.attack_kind, combat.combo_index)
+			if blow == null or combat.state_ticks >= blow.active_ticks:
+				return false
+			var i := combat.state_ticks * blow.samples_per_tick + j
+			grip = blow.grip[i]
+			axis = blow.axis[i]
+		Unit.CombatState.BLOCKING, Unit.CombatState.BLOCK_IMPACT:
+			if combat.state == Unit.CombatState.BLOCKING and combat.state_ticks < weapon.parry_raise_ticks:
+				return false
+			if target.equipment.shield == null:
+				# A guard made with the weapon alone: the pose of the .tres (no clip draws it).
+				grip = weapon.parry_grip
+				axis = weapon.parry_axis.normalized()
+			else:
+				var bake := weapon.baked_blows
+				if not bake.has_guard():
+					return false
+				var gi := bake.guard_index(combat.state_ticks)
+				grip = bake.guard_grip[gi]
+				axis = bake.guard_axis[gi]
+		_:
+			return false
+	out.append(grip)
+	out.append(axis)
+	return true
+
+
+static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow: BakedBlow, step: int, first: int, count: int) -> void:
+	var target_weapon := target.equipment.weapon
+	if weapon.parry_segments.is_empty() or target_weapon == null or target_weapon.parry_segments.is_empty():
+		return
+	var state := target.combat.state
+	if state != Unit.CombatState.ACTIVE and state != Unit.CombatState.BLOCKING and state != Unit.CombatState.BLOCK_IMPACT:
+		return
+	if _parry_rules == null:
+		_parry_rules = load("res://game/data/combat/parry_rules.tres") as ParryRules
+	var samples := blow.samples_per_tick
+	var start := Transform3D(target.tick_start_transform.basis, target.tick_start_transform.origin - _anchor)
+	var now := Transform3D(target.global_transform.basis, target.global_position - _anchor)
+	var strike := weapon.parry_segments[0]
+	var ends: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	for n: int in count:
+		var j := first + n
+		for k: int in target_weapon.parry_segments.size():
+			var segment := target_weapon.parry_segments[k]
+			if not _segment_ends(target, attacker, j, segment, start, now, samples, ends):
+				return # this unit has no blade that stops another one (it is not guarding, not striking)
+			var reach := weapon.blade_contact_radius + segment.radius
+			if _segment_distance_squared(_guards[n], _tips[n], ends[0], ends[1]) > reach * reach:
+				continue
+			var u_a := _seg_s
+			var u_t := _seg_t
+			var a_dir := (_tips[n] - _guards[n]).normalized()
+			var t_dir := (ends[1] - ends[0]).normalized()
+			var sine := a_dir.cross(t_dir).length()
+			if sine < _parry_rules.glance_sin:
+				continue # the blades slide along each other
+			var point_a := _guards[n].lerp(_tips[n], u_a)
+			var point_t := ends[0].lerp(ends[1], u_t)
+			# Speed of one contact point against the other over one sub-step (the one before, or the one after at the very first).
+			var other := n - 1 if n > 0 else (n + 1 if n + 1 < count else n)
+			var speed := 0.0
+			if other != n:
+				var ends_other: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+				if _segment_ends(target, attacker, first + other, segment, start, now, samples, ends_other):
+					var a_other := _guards[other].lerp(_tips[other], u_a)
+					var t_other := ends_other[0].lerp(ends_other[1], u_t)
+					speed = ((point_a - a_other) - (point_t - t_other)).length() * float(samples) / Unit.TICK_DELTA
+			if speed < _parry_rules.min_relative_speed:
+				continue
+			var contact := BladeContact.new()
+			contact.attacker = attacker
+			contact.target = target
+			contact.sub_step = j
+			contact.u_attacker = u_a
+			contact.u_target = u_t
+			contact.part_attacker = strike.part_at(u_a)
+			contact.part_target = segment.part_at(u_t)
+			contact.lever_attacker = strike.lever_at(u_a)
+			contact.lever_target = segment.lever_at(u_t)
+			contact.sin_angle = sine
+			contact.relative_speed = speed
+			contact.point = _anchor + point_a.lerp(point_t, 0.5)
+			contact.segment = k
+			contact.crossing = state == Unit.CombatState.ACTIVE
+			blade_contacts.append(contact)
+			return
+
+
+## The ends (relative to `_anchor`) of `segment` of the weapon of `target` at sub-step `j`, carried by the place the target had between the
+## start of its tick and its end. False when the target has no blade that stops another one.
+static func _segment_ends(target: Unit, attacker: Unit, j: int, segment: ParrySegment, start: Transform3D, now: Transform3D, samples: int, out: Array[Vector3]) -> bool:
+	var origin: Array = []
+	if not _target_blade_origin(target, attacker, j, origin):
+		return false
+	var place := start.interpolate_with(now, float(j) / float(samples))
+	var grip: Vector3 = origin[0]
+	var axis: Vector3 = origin[1]
+	out[0] = place * (grip + axis * segment.from_distance)
+	out[1] = place * (grip + axis * segment.to_distance)
+	return true

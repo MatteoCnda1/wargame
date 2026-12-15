@@ -75,6 +75,32 @@ func is_blocking() -> bool:
 	return state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT
 
 
+## Whether this unit can put up a guard: with a shield, or with a weapon whose parts stop a blade (docs/TECH.md 5.11).
+func can_guard() -> bool:
+	if unit.equipment.shield != null:
+		return true
+	var weapon := unit.equipment.weapon
+	return weapon != null and not weapon.parry_segments.is_empty()
+
+
+## Ticks a guard takes to go up: the shield's, else the weapon's.
+func guard_raise_ticks() -> int:
+	var shield := unit.equipment.shield
+	if shield != null:
+		return shield.raise_ticks
+	var weapon := unit.equipment.weapon
+	return weapon.parry_raise_ticks if weapon != null else 1
+
+
+## Ticks the guard reacts to a blow it stopped.
+func guard_impact_ticks() -> int:
+	var shield := unit.equipment.shield
+	if shield != null:
+		return shield.impact_ticks
+	var weapon := unit.equipment.weapon
+	return weapon.parry_impact_ticks if weapon != null else 1
+
+
 func is_invulnerable() -> bool:
 	if state != Unit.CombatState.DODGING:
 		return false
@@ -154,11 +180,10 @@ func _process_state(cmd: UnitCommand) -> void:
 			if not cmd.block or not unit.ranged.allows_melee():
 				_to_idle(cmd)
 		Unit.CombatState.BLOCK_IMPACT:
-			var shield := unit.equipment.shield
-			if state_ticks >= (shield.impact_ticks if shield != null else 1):
-				if cmd.block and shield != null:
+			if state_ticks >= guard_impact_ticks():
+				if cmd.block and can_guard():
 					_set_state(Unit.CombatState.BLOCKING)
-					state_ticks = shield.raise_ticks # still raised
+					state_ticks = guard_raise_ticks() # still raised
 					_update_progress()
 				else:
 					_to_idle(cmd)
@@ -179,7 +204,7 @@ func _process_idle(cmd: UnitCommand) -> void:
 		return
 	if _pending_attack_age >= 0 and _try_start_attack(_next_combo):
 		return
-	if cmd.block and unit.equipment.shield != null and unit.ranged.allows_melee():
+	if cmd.block and can_guard() and unit.ranged.allows_melee():
 		_set_state(Unit.CombatState.BLOCKING)
 
 
@@ -312,9 +337,9 @@ func _update_progress() -> void:
 		Unit.CombatState.RECOVERY:
 			duration = weapon.recovery_ticks(attack_kind, combo_index)
 		Unit.CombatState.BLOCKING:
-			duration = unit.equipment.shield.raise_ticks if unit.equipment.shield != null else 1
+			duration = guard_raise_ticks()
 		Unit.CombatState.BLOCK_IMPACT:
-			duration = unit.equipment.shield.impact_ticks if unit.equipment.shield != null else 1
+			duration = guard_impact_ticks()
 		Unit.CombatState.DODGING:
 			duration = unit.stats.dodge_ticks
 		Unit.CombatState.STAGGERED:
@@ -482,7 +507,7 @@ func receive_clash(stamina_cost: float, _strength: float) -> void:
 	unit.stamina.consume(stamina_cost * unit.equipment.stamina_cost_mult())
 	if unit.stamina.value <= 0.0 and is_blocking():
 		_stagger(rules.block_break_stagger_ticks)
-	elif state == Unit.CombatState.BLOCKING and state_ticks >= unit.equipment.shield.raise_ticks \
+	elif state == Unit.CombatState.BLOCKING and state_ticks >= guard_raise_ticks() \
 			and _reaction != Unit.CombatState.STAGGERED:
 		_reaction = Unit.CombatState.BLOCK_IMPACT
 
