@@ -3,6 +3,7 @@ extends DemoStage
 ##   WIH_CASE=duel  an AI duel, rondache against ecu (the pointed shield), filmed from the side and from the corner;
 ##   WIH_CASE=crowd 150 soldiers (both shields), the three levels of detail by distance, the camera flying over them;
 ##   WIH_CASE=hands two soldiers standing, one with each shield, the camera close on the fists (guard and rest).
+##   WIH_CASE=arm   one soldier (WIH_SHIELD=heater|round) through every pose (rest, walk, run, crouch, guard, blows, dodge, jump), the camera on the shield arm;
 ##   WIH_CASE=back the two kinds of shield slung on the back (a bow in the hands).
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/weapons_in_hand_demo.tscn <frames> <dir> <name> 30 4
 
@@ -37,6 +38,15 @@ func _ready() -> void:
 		"hands":
 			_round = spawn(Vector3(-0.8, 0.0, 0.0), 0.0, 1, 0, Poser.new(), 1.0e6, load(ROUND_STATS) as UnitStats)
 			_heater = spawn(Vector3(0.8, 0.0, 0.0), 0.0, 2, 1, Poser.new(), 1.0e6, load(HEATER_STATS) as UnitStats)
+		"arm":
+			var script := ScriptedController.new().look(0, 0.0).stop(0)
+			script.move(60, Vector2(0, 1)).run(120, true).sprint(180, true).sprint(240, false).run(240, false).stop(260)
+			script.crouch(300, true).move(340, Vector2(0, 1)).stop(400).crouch(420, false)
+			script.block(450, true).move(480, Vector2(0, 1)).stop(520).block(540, false)
+			script.attack(560).attack(620, 30).attack(700, 60).attack(800).dodge(900).jump(960)
+			script.move(1000, Vector2(1, 0)).move(1040, Vector2(-1, 0)).move(1080, Vector2(0, -1)).stop(1120)
+			var path: String = HEATER_STATS if OS.get_environment("WIH_SHIELD") != "round" else ROUND_STATS
+			_round = spawn(Vector3.ZERO, 0.0, 1, 0, script, 1.0e6, load(path) as UnitStats)
 		"crowd":
 			_build_crowd()
 
@@ -85,6 +95,12 @@ func _physics_process(delta: float) -> void:
 			else:
 				look_camera(Vector3(-1.9, 1.3, 1.2), Vector3(-0.3, 1.1, 0.0))
 				caption("seen from behind the shield arm: the fist on the handle")
+		"arm":
+			# Three views of the shield arm, swapped every second and a half; the camera follows the soldier.
+			var at: Vector3 = _round.global_position + Vector3(0.0, 1.15, 0.0)
+			var views: Array[Vector3] = [Vector3(-1.3, 0.35, -1.7), Vector3(-2.0, 0.25, 0.0), Vector3(-1.2, 0.3, 1.8)]
+			look_camera(at + views[(tick() / 90) % 3], at)
+			caption("shield arm: front, side, back (tick %d)" % tick())
 		"crowd":
 			var t: float = float(tick()) / 600.0
 			# The camera crosses the crowd low, then climbs: the weapons of the near soldiers are LOD 0, the far ones LOD 1 and 2 (visibility ranges).

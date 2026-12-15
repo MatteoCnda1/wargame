@@ -131,6 +131,7 @@ var _blade_point: Vector3 = Vector3.ZERO
 var _weapon_base: Transform3D = Transform3D.IDENTITY
 ## True while _process has the sword socket shifted from its bone (blade stop and rebound).
 var _blade_shifted: bool = false
+var _blade_arm: Array[Quaternion] = [] # the pose of the sword arm before the blade stop moved it
 var _jump_until: int = 0
 var _land_until: int = 0
 var _twist_value: float = 0.0
@@ -1277,7 +1278,7 @@ func _step() -> void:
 	if _blade_shifted:
 		# The blade stop and rebound are drawn per frame by _process; whatever the animation level (a pose
 		# evaluated one tick in four, or never), the simulation reads the blade of the pose, not the shifted one.
-		_weapon_socket.transform = _weapon_base
+		_unshift_blade()
 		_blade_shifted = false
 	if _ragdoll != Ragdoll.NONE:
 		_ragdoll_step()
@@ -1932,7 +1933,7 @@ func _process(delta: float) -> void:
 	if _blade_reaction == null:
 		set_process(fading)
 		return
-	_weapon_socket.transform = _weapon_base
+	_unshift_blade()
 	var age: float = float(_tick - _blade_start) / 60.0
 	var reaction: HitReaction = _blade_reaction
 	var release: float = 0.1
@@ -1950,8 +1951,46 @@ func _process(delta: float) -> void:
 		offset -= _blade_dir * maxf(deepest, 0.0) * hold
 	if age < reaction.rebound_seconds:
 		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
-	_weapon_socket.global_position += offset
+	_shift_blade(offset)
+
+
+## The sword and the fist that holds it go together: the blade that stops at a surface (or rebounds) stops the hand with it, the arm gives
+## (`ArmReach`, kept out of the body), up to `BLADE_SHIFT_MAX` metres; the sword never leaves the fist (the follow-through of a heavy blow
+## used to leave it more than a metre from the hand). Where the arm is not solved (a far unit, the first person view, the ragdoll) the sword
+## alone moves, by `BLADE_SHIFT_FAR` at most.
+const BLADE_SHIFT_MAX: float = 0.25
+const BLADE_SHIFT_FAR: float = 0.04
+
+
+func _shift_blade(offset: Vector3) -> void:
+	if offset.length_squared() < 0.000001:
+		return
 	_blade_shifted = true
+	if _lod != 0 or _first_person or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
+		_weapon_socket.global_position += offset.limit_length(BLADE_SHIFT_FAR)
+		return
+	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
+	_blade_arm.clear()
+	for bone: int in bones:
+		_blade_arm.append(_skeleton.get_bone_pose_rotation(bone))
+	var to_world: Transform3D = _skeleton.global_transform
+	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[1]).origin
+	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[2]).origin
+	var hand: Transform3D = to_world * _skeleton.get_bone_global_pose(bones[3])
+	_pose_arm("Right", hand.origin + offset.limit_length(BLADE_SHIFT_MAX), hand.basis, 1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), (elbow - shoulder).normalized(), Vector2.ZERO, true)
+	_skeleton.force_update_all_bone_transforms()
+	_update_weapon_socket()
+
+
+## Puts the sword arm and the sword back where the tick left them (the blade stop is drawn over the pose, per frame).
+func _unshift_blade() -> void:
+	if not _blade_arm.is_empty():
+		var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
+		for i: int in bones.size():
+			_skeleton.set_bone_pose_rotation(bones[i], _blade_arm[i])
+		_skeleton.force_update_all_bone_transforms()
+		_blade_arm.clear()
+	_weapon_socket.transform = _weapon_base
 
 
 # ---------------------------------------------------------------- body motion

@@ -656,3 +656,52 @@ func test_during_a_blow_the_solid_of_each_shield_is_where_the_shield_is_drawn() 
 		check(worst < 0.06, "%s: during the blow the solid shield is within 6 cm of the drawn one (%.1f cm)" % [path.get_file(), worst * 100.0])
 		unit.free()
 	return true
+
+
+## The sword stays in the fist through every blow, those that land and those that are parried (the blade stops at the surface and rebounds,
+## drawn per frame over the pose): the hand goes with it. The distance from the hand bone to the grip of the model, frame after frame.
+func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool, hold_ticks: int) -> Dictionary:
+	var origin := _origin()
+	var attacker_script := ScriptedController.new().attack(4, hold_ticks).attack(150, 1).attack(260, hold_ticks)
+	var victim_script := ScriptedController.new().look(0, PI)
+	if blocking:
+		victim_script.block(0, true)
+	var attacker := fx.spawn(origin, 0.0, 7000 + _lane * 2, attacker_script, 0, _stats(attacker_stats))
+	var victim := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 7001 + _lane * 2, victim_script, 1, _stats(victim_stats))
+	var visual := attacker.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var rest := -1.0
+	var worst := 0.0
+	var reaction_frames := 0
+	var hand_moved := 0.0
+	var dropped := false
+	for i: int in 420:
+		fx.step([attacker, victim] as Array[Unit], 1)
+		var clean_hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+		visual._process(1.0 / 60.0) # the frame is drawn: the blade stop and the rebound over the pose of the tick
+		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+		var gap: float = hand.distance_to((visual._sword.get_node("Grip") as Node3D).global_position)
+		if rest < 0.0:
+			rest = gap
+		worst = maxf(worst, absf(gap - rest))
+		if visual._blade_reaction != null:
+			reaction_frames += 1
+			hand_moved = maxf(hand_moved, hand.distance_to(clean_hand))
+		dropped = dropped or not visual._dropped.is_empty() or not visual._sword.visible
+	attacker.free()
+	victim.free()
+	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped}
+
+
+func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death() -> bool:
+	for attacker_stats: String in [STATS_ROUND, STATS_HEATER]:
+		for victim_stats: String in [STATS_ROUND, STATS_HEATER]:
+			for blocking: bool in [false, true]:
+				for hold_ticks: int in [1, 45]:
+					var label := "%s against %s, %s, %s blow" % [attacker_stats.get_file(), victim_stats.get_file(), "parried" if blocking else "open", "heavy" if hold_ticks > 1 else "light"]
+					var result: Dictionary = _sword_in_hand(attacker_stats, victim_stats, blocking, hold_ticks)
+					check(result["frames"] > 0, "%s: the blade stop is drawn (%d frames)" % [label, result["frames"]])
+					check(result["worst"] < 0.01, "%s: the grip stays in the fist (%.1f cm off)" % [label, result["worst"] * 100.0])
+					check(result["moved"] < 0.30, "%s: the hand gives by %.1f cm at most" % [label, result["moved"] * 100.0])
+					check(not result["dropped"], "%s: the sword was not dropped" % label)
+	return true
