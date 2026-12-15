@@ -51,6 +51,9 @@ extends Resource
 @export var guard_shoulder_centre: Vector2 = Vector2(-0.01, 0.065)
 @export var guard_hand_left: Vector3 = Vector3(0.115, 1.22, -0.33)
 @export var guard_hand_right: Vector3 = Vector3(0.25, 0.9, 0.26)
+## The lift of the shield arm (ShieldStance.guard_lift) the left hand above was measured with. A shield held with another lift (the pointed shield
+## is held lower in its face, so the arm goes higher for the same guard) moves the guard hand by the difference.
+@export var guard_lift_reference: Vector3 = Vector3(0.0, 0.22, 0.0)
 
 @export_group("Crouch (crouched, no guard up)")
 ## The crouched pose, measured the same way: the head leans forward, the knees are bent, the hips go back. The guard and a weapon in

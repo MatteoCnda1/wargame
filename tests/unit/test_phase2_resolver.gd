@@ -14,6 +14,7 @@ var _spot: int = 0
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
+	fx.grey_shield = true # these tests look at the materials of the grey shield; the modelled ones are in test_phase2b_weapons_in_hand.gd
 	await fx.setup(tree)
 	# Several tests here keep two runs of the same duel alive at once, with the same unit ids on
 	# purpose (the order must not depend on the scene tree): the duplicate-id error is silent.
@@ -205,6 +206,10 @@ func test_hit_info_carries_the_global_tick_and_the_health_really_lost() -> bool:
 func test_targets_sharing_a_unit_id_are_both_hit() -> bool:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
+	# The sword of the model is 13.5 cm shorter than the grey one this test was made with: the same reach (a longer blade in the data).
+	var long_sword := attacker.equipment.weapon.duplicate() as WeaponData
+	long_sword.blade_length += 0.135
+	attacker.equipment.weapon = long_sword
 	# Two units with the same id, lined up in front of an overhead blow (the second behind the first).
 	var near := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
 	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.35), PI, 777, null, 1, _stats(1000.0))

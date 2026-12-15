@@ -77,7 +77,16 @@ var _trace_points: Array[Node3D] = []
 var _weapon_socket: Node3D
 var _shield_socket: Node3D
 var _sword: Node3D
+## Node whose origin is the centre of the face of the shield (the grey disc, or `ShieldFace` holding the model): what the solid, the baked blows
+## and the tools measure. `_shield_model` is the modelled shield below it (null for the grey disc), `_sword_id` the modelled sword (empty: the grey box).
 var _shield_node: Node3D
+var _shield_model: WeaponModel
+var _shield_id: StringName = &""
+## Where the grip of the modelled shield is in the frame of its face centre.
+var _shield_grip_local: Vector3 = Vector3.ZERO
+## ShieldData.hold_offset of the shield on the arm.
+var _shield_hold_offset: Vector3 = Vector3.ZERO
+var _sword_id: StringName = &""
 var _shield_slung: bool = false
 var _shield_arm_entry: Array = []
 ## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
@@ -303,6 +312,40 @@ func _update_sockets(elapsed: float = Unit.TICK_DELTA) -> void:
 		_place_socket(&"head")
 
 
+## The face of a modelled shield is drawn upright: the clip holds the shield wherever the forearm points (a disc does not mind, a pointed shield
+## would lie on its side), so the node takes the direction the face looks along (the clip's, or the first person view's), no roll, like the solid
+## shield of the simulation (UnitSolid, ProjectileSystem.shield_frame: the up of the face is the up of the world tilted by the pitch). Its centre is
+## the centre of the round shield held by the same hand, moved by `hold_offset` (the other grip) turned with the face, the sum the simulation
+## makes from the baked blows. The grey disc is round: left as it is.
+func _upright_shield(combat: int = Unit.CombatState.IDLE) -> void:
+	if _shield_model == null or _dead or _shield_slung:
+		return
+	var socket: Transform3D = _shield_socket.global_transform
+	var normal: Vector3 = (socket.basis * Vector3(0.0, 0.0, 1.0)).normalized()
+	# In guard the shield looks where the guard of the simulation has it (ShieldStance.raised_*): the arm that lifts it turns the clip's shield
+	# by up to 30 degrees, which the simulation does not do (its solid stays straight, TECH 5.10); the drawn shield follows the solid, by the guard.
+	var guard: float = 0.0
+	if combat == Unit.CombatState.BLOCK_IMPACT:
+		guard = 1.0
+	elif combat == Unit.CombatState.BLOCKING:
+		guard = clampf(_in_progress, 0.0, 1.0)
+	if guard > 0.0 and _unit != null and _unit.solid != null:
+		var stance: ShieldStance = _unit.solid.stance
+		var yaw: float = deg_to_rad(stance.raised_yaw_degrees)
+		var pitch: float = deg_to_rad(stance.raised_pitch_degrees)
+		# The unit frame has z forward and a yaw to the left; the node has -z forward: the face of the solid looks along (-sin yaw, sin pitch, cos yaw)
+		# in the frame of the unit with the z flipped.
+		var wanted_local := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+		var wanted: Vector3 = (global_basis * wanted_local).normalized()
+		normal = normal.slerp(wanted, guard * guard * (3.0 - 2.0 * guard)).normalized()
+	var across: Vector3 = Vector3.UP.cross(normal)
+	if across.length_squared() < 0.0001:
+		return
+	across = across.normalized()
+	var upright := Basis(across, normal.cross(across), normal)
+	_shield_node.global_transform = Transform3D(upright, socket.origin + upright * _shield_hold_offset)
+
+
 func _place_socket(socket_name: StringName) -> void:
 	var entry: Array = _socket_bones[socket_name]
 	var pose: Transform3D = _skeleton.get_bone_global_pose(entry[0])
@@ -339,6 +382,74 @@ func _set_shield(width: float, height: float) -> void:
 	if width > 0.0 and height > 0.0:
 		_shield_size = Vector2(width, height)
 		_shield_node.scale = Vector3(width, height, 1.0)
+
+
+## Puts the sword of model `id` in the hand in place of the one it holds (`&""`: the grey box sword). The model keeps the origin of the socket
+## at its pommel, moved along the blade so that its `Grip` is where the grip of the grey sword was (tuning.weapon_hold_along): the hand does not
+## move, the guard and the tip are the `TraceGuard` and `TraceTip` markers of the model.
+func _use_sword(id: StringName) -> void:
+	if _sword != null and id == _sword_id:
+		return
+	var fresh: Node3D = null
+	if id != &"":
+		var model := WeaponModel.instantiate_for_unit(id)
+		if model == null:
+			push_error("UnitVisual: no model '%s' for the sword: the grey sword stays" % id)
+			return
+		var grip := model.marker(&"Grip")
+		model.position = Vector3(0.0, tuning.weapon_hold_along - (grip.position.y if grip != null else tuning.weapon_hold_along), 0.0)
+		fresh = model
+	else:
+		fresh = SWORD_SCENE.instantiate()
+	if _sword != null:
+		fresh.visible = _sword.visible
+		_weapon_socket.remove_child(_sword)
+		_sword.free()
+	else:
+		fresh.visible = show_weapon
+	_weapon_socket.add_child(fresh)
+	_sword = fresh
+	_sword_id = id
+	_trace_points = [_sword.get_node("TraceGuard") as Node3D, _sword.get_node("TraceTip") as Node3D]
+	_sockets[&"weapon_guard"] = _trace_points[0]
+	_sockets[&"weapon_tip"] = _trace_points[1]
+
+
+## Puts the shield of `data` on the forearm: the modelled one (held by its `Grip`, see tuning.shield_hold_point) or the grey disc (no `model_id`).
+func _use_shield(data: ShieldData) -> void:
+	if _shield_node != null and data.model_id == _shield_id:
+		if data.model_id == &"":
+			_set_shield(data.width, data.height)
+		return
+	var fresh: Node3D = null
+	var model: WeaponModel = null
+	if data.model_id != &"":
+		model = WeaponModel.instantiate_for_unit(data.model_id)
+		if model == null:
+			push_error("UnitVisual: no model '%s' for the shield: the grey disc stays" % data.model_id)
+			return
+		var grip := model.marker(&"Grip")
+		model.position = -data.face_in_model
+		_shield_grip_local = (grip.position if grip != null else tuning.shield_hold_point) - data.face_in_model
+		fresh = Node3D.new()
+		fresh.name = "ShieldFace"
+		# Placed every tick by `_upright_shield` (the centre of the face, upright, where the simulation has it).
+		fresh.add_child(model)
+	else:
+		fresh = SHIELD_SCENE.instantiate()
+		ShieldBack.build(fresh)
+		fresh.scale = Vector3(data.width, data.height, 1.0)
+	if _shield_node != null:
+		fresh.visible = _shield_node.visible
+		_shield_socket.remove_child(_shield_node)
+		_shield_node.free()
+	_shield_socket.add_child(fresh)
+	_shield_socket.move_child(fresh, 0)
+	_shield_node = fresh
+	_shield_model = model
+	_shield_id = data.model_id
+	_shield_size = Vector2(data.width, data.height)
+	_shield_hold_offset = data.hold_offset if model != null else Vector3.ZERO
 
 
 func _set_blade(grip: float, blade: float) -> void:
@@ -548,6 +659,17 @@ func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshad
 	var order: int = first_priority
 	for mesh_instance: MeshInstance3D in parts:
 		for surface: int in mesh_instance.mesh.get_surface_count():
+			var weapon_shader := mesh_instance.get_active_material(surface) as ShaderMaterial
+			if weapon_shader != null:
+				# A modelled weapon: its own copy of the shader draws without a depth test, at this draw order (WeaponOverdraw).
+				var shader_key: Array = [weapon_shader, order]
+				var shader_own := _overdraw_cache.get(shader_key) as ShaderMaterial
+				if shader_own == null:
+					shader_own = WeaponOverdraw.variant(weapon_shader, clampi(order, -128, 127))
+				used[shader_key] = shader_own
+				mesh_instance.set_surface_override_material(surface, shader_own)
+				order += 1
+				continue
 			var shown := mesh_instance.get_active_material(surface) as BaseMaterial3D
 			if shown == null:
 				continue
@@ -661,10 +783,12 @@ func bind_unit(unit: Unit) -> void:
 	if weapon != null:
 		_weapon_grip = weapon.grip_length
 		_weapon_blade = weapon.blade_length
-		_set_blade(_weapon_grip, _weapon_blade)
+		_use_sword(weapon.model_id)
+		if weapon.model_id == &"":
+			_set_blade(_weapon_grip, _weapon_blade)
 	var shield := equipment.shield
 	if shield != null:
-		_set_shield(shield.width, shield.height)
+		_use_shield(shield)
 	create_hitboxes()
 	for node: Hitbox in _zones.nodes:
 		node.unit = unit
@@ -678,6 +802,7 @@ func bind_unit(unit: Unit) -> void:
 	_prime_pose()
 	# Sockets last, so the first tick already finds them on their bones (not at the unit's feet).
 	_update_sockets()
+	_upright_shield()
 	_stabilize_eyes()
 
 
@@ -694,9 +819,13 @@ func apply_army_colors(army_id: int) -> void:
 			continue
 		for surface: int in body.mesh.get_surface_count():
 			ArmyTint.paint_surface(body, surface, color, mixes[mini(surface, mixes.size() - 1)])
-	var face := _shield_node.get_node_or_null("Face") as MeshInstance3D
-	if face != null:
-		ArmyTint.paint_surface(face, 0, color, army_palette.shield_mix)
+	if _shield_model != null:
+		# The modelled shield: the colours are parameters of this one shield (instance uniforms), no copy of the material.
+		_shield_model.set_army(color, army_palette.charge_color_for(army_id), army_palette.charge_cell_for(army_id))
+	else:
+		var face := _shield_node.get_node_or_null("Face") as MeshInstance3D
+		if face != null:
+			ArmyTint.paint_surface(face, 0, color, army_palette.shield_mix)
 	_apply_proximity_fade()
 
 
@@ -887,7 +1016,7 @@ func _drop_gear() -> void:
 	var launch: Vector3 = _unit_velocity() + (_skeleton.global_basis * _hand_velocity) * gear_profile.hand_velocity_share \
 			+ _death_impulse / ragdoll_profile.total_mass() * gear_profile.push_velocity_scale
 	var tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.sword_spin
-	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform, _weapon_grip, _weapon_blade, launch, tumble, gear_profile))
+	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform * _sword.transform, _weapon_grip, _weapon_blade, launch, tumble, gear_profile, _sword_id))
 	_sword.visible = false
 
 
@@ -1155,6 +1284,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	if view_active:
 		_place_first_person_shield()
 	_apply_shakes(state, combat)
+	_upright_shield(combat)
 	_stabilize_eyes()
 	if _dead and _ragdoll == Ragdoll.NONE:
 		_record_body_pose()
@@ -1409,7 +1539,8 @@ func _drive_first_person(combat: Unit.CombatState, delta: float) -> bool:
 		_pose_arm("Right", pommel - hand_basis * socket_local.origin, hand_basis, 1.0, view_basis, _fp_right, to_model)
 	if _fp_left > 0.001:
 		_fp_shield = _first_person_shield_transform(view_basis, eyes)
-		var hand_target: Vector3 = _fp_shield.origin + view_basis * view.shield_hand_offset
+		# The fist closes on the grip of the modelled shield (the handle behind the face); the grey disc keeps the view's offset.
+		var hand_target: Vector3 = (_fp_shield * _shield_grip_local) if _shield_model != null else (_fp_shield.origin + view_basis * view.shield_hand_offset)
 		var left_hand: int = _skeleton.find_bone("LeftHand")
 		var hand_basis: Basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(left_hand).basis
 		_pose_arm("Left", hand_target, hand_basis, -1.0, view_basis, _fp_left, to_model)
@@ -1420,7 +1551,10 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 	var view: FirstPersonView = first_person_view
 	var tilt: Vector3 = view.shield_rest_tilt_degrees.lerp(view.shield_parry_tilt_degrees, _fp_block) * PI / 180.0
 	var facing := Basis(Vector3.UP, PI) # the front of the shield (+Z of its model) looks away from the player
-	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * view.shield_rest_position.lerp(view.shield_parry_position, _fp_block))
+	# The view tuned the centre for a shield of `first_person_reference_half_height`: a taller shield goes down by the difference, so that its upper edge
+	# stays under the eyes where the view put it (the view is not the simulation: the guard of the solid, 9 cm above the eyes, is not what the camera draws).
+	var drop: float = (_shield_size.y * 0.5 - tuning.first_person_reference_half_height) if _shield_model != null else 0.0
+	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * (view.shield_rest_position.lerp(view.shield_parry_position, _fp_block) - Vector3(0.0, drop, 0.0)))
 
 
 ## The raised guard of the shield (TECH 5.10): the clip holds the shield with its top at the chin, the guard of the shield of the XIVth and
@@ -2036,6 +2170,7 @@ func freeze_ragdoll() -> void:
 		_skeleton.set_bone_pose_scale(bone, Vector3.ONE)
 	_apply_head_scale() # the head hidden in first person stays hidden on the frozen corpse
 	_update_sockets()
+	_upright_shield()
 	_stabilize_eyes()
 	set_physics_process(not _externally_driven)
 
@@ -2137,4 +2272,5 @@ func reset_visual() -> void:
 	_head_stale = true
 	_prime_pose()
 	_update_sockets()
+	_upright_shield()
 	_stabilize_eyes()

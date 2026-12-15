@@ -74,6 +74,9 @@ static func volumes_of(unit: Unit) -> Array:
 		var side: float = -1.0 if index == 0 else 1.0
 		var hand: Vector3 = (p.rest_hand_left if index == 0 else p.rest_hand_right).lerp(p.guard_hand_left if index == 0 else p.guard_hand_right, guard)
 		hand.y *= scale
+		if index == 0 and guard > 0.0 and not ranged_active and unit.solid.has_shield:
+			var extra: Vector3 = unit.solid.stance.guard_lift - p.guard_lift_reference
+			hand += Vector3(extra.x, extra.y, -extra.z) * guard # the profile is in the frame of the node (-z forward), the stance in the one of the simulation
 		if ranged_active:
 			if crossbow:
 				hand = p.crossbow_hand_left if index == 0 else p.crossbow_hand_right

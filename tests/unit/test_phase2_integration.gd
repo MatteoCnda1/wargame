@@ -10,6 +10,7 @@ var _spot: int = 0
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
+	fx.grey_shield = true # these tests look at the materials of the grey shield; the modelled ones are in test_phase2b_weapons_in_hand.gd
 	await fx.setup(tree)
 
 
@@ -402,7 +403,19 @@ func _first_person(shield: ShieldData, script: ScriptedController) -> Array:
 
 func _shield_polygon(unit: Unit) -> Array[Vector3]:
 	var face: Transform3D = (unit.get_socket(&"shield_l").get_child(0) as Node3D).global_transform
+	var visual := unit.visual as UnitVisual
 	var polygon: Array[Vector3] = []
+	if visual._shield_model != null:
+		# The modelled shield: its face is the outline of its data (an ellipse of width x height for the round one), the node is not scaled.
+		var shield := unit.equipment.shield
+		if not shield.outline.is_empty():
+			for point: Vector2 in shield.outline:
+				polygon.append(face * Vector3(point.x, point.y, 0.0))
+			return polygon
+		for i: int in 64:
+			var angle := TAU * float(i) / 64.0
+			polygon.append(face * Vector3(cos(angle) * shield.width * 0.5, sin(angle) * shield.height * 0.5, 0.0))
+		return polygon
 	for i: int in 64:
 		var angle := TAU * float(i) / 64.0
 		polygon.append(face * Vector3(cos(angle) * 0.5, sin(angle) * 0.5, 0.0))
@@ -474,7 +487,7 @@ func test_a_bigger_shield_covers_more_of_the_first_person_view() -> bool:
 	var cover := ScreenCover.new(16.0 / 9.0)
 	var fractions: Array[float] = []
 	for size: float in [0.45, 0.66, 0.9]:
-		var shield := (load("res://game/data/combat/round_shield.tres") as ShieldData).duplicate() as ShieldData
+		var shield := Phase2Fixture.grey_shield_data() # the grey disc takes its size from its data (a model has the size of the shield it is)
 		shield.width = size
 		shield.height = size
 		var pair := _first_person(shield, ScriptedController.new().look(0, 0.0).block(40, true))

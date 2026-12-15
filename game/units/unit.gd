@@ -130,6 +130,8 @@ func _ready() -> void:
 	assert(Engine.physics_ticks_per_second == TICK_RATE, "Unit durations assume %d physics ticks per second" % TICK_RATE)
 	if stats == null:
 		stats = UnitStats.new()
+	if stats.shield != null:
+		equipment.shield = stats.shield # the kind of soldier decides the shield (data, not code)
 	look_yaw = rotation.y
 	locomotion.setup(self)
 	health.setup(self)

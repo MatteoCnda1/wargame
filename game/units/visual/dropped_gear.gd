@@ -54,13 +54,15 @@ static func fit_sword(sword: Node3D, grip: float, blade: float, trace: Array = [
 		(trace[1] as Node3D).position = Vector3(0.0, grip + blade, 0.0)
 
 
-## A sword leaving the hand. `socket_transform` is the world transform of the weapon socket (origin
-## at the pommel, blade along +Y).
+## A sword leaving the hand. `socket_transform` is the world transform of the sword (origin
+## at the pommel, blade along +Y); `model_id` the modelled sword to let fall (empty: the grey box one).
 static func drop_sword(parent: Node, socket_transform: Transform3D, grip: float, blade: float,
-		velocity: Vector3, angular_velocity: Vector3, gear_profile: DroppedGearProfile) -> DroppedGear:
+		velocity: Vector3, angular_velocity: Vector3, gear_profile: DroppedGearProfile, model_id: StringName = &"") -> DroppedGear:
 	var length: float = grip + blade
-	var sword: Node3D = SWORD_SCENE.instantiate()
-	fit_sword(sword, grip, blade)
+	var sword: Node3D = WeaponModel.instantiate_for_unit(model_id) if model_id != &"" else null
+	if sword == null:
+		sword = SWORD_SCENE.instantiate()
+		fit_sword(sword, grip, blade)
 	sword.position = Vector3(0.0, -length * 0.5, 0.0)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(gear_profile.sword_box_width, length, gear_profile.sword_box_thickness)

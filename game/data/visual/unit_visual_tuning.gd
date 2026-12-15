@@ -131,6 +131,17 @@ extends Resource
 ## Shield on the outside of the left forearm: offset along the bone and rotation.
 @export var shield_offset: Vector3 = Vector3(-0.075, 0.13, 0.0)
 @export var shield_rotation_degrees: Vector3 = Vector3(0.0, -90.0, 0.0)
+## Where the `Grip` marker of the ROUND shield is in the frame of its face (x right, y up, z out of the face): the shield the baked blows and the
+## stance were measured with, so that the face of the round shield is where the grey disc was and ShieldData.hold_offset is the difference of the
+## grips for another shield (a test recomputes it from the markers of the two models).
+@export var shield_hold_point: Vector3 = Vector3(0.0, 0.02, -0.0333)
+## First person: the FirstPersonView places the shield by its centre, tuned for a shield of this half height (the grey disc of 0.66 m). A taller shield
+## (the pointed one) is lowered by the difference, a smaller one raised: the upper edge stays where the view put it, just under the eyes, whatever
+## the shield (the roadmap asks for the rim under the eyes; the guard of the simulation, 9 cm above the eyes, is another matter, see docs/TECH.md 5.2).
+@export var first_person_reference_half_height: float = 0.33
+## The modelled sword is held by its `Grip` marker, which sits this far along the blade from the pommel in the hand (the grey sword had its grip centre
+## at 0.1 m): the model moves along the blade so that its grip is where the grey one was, and the hand does not move.
+@export var weapon_hold_along: float = 0.1
 ## First person: the Head bone is scaled down to this (the arms and the weapon stay).
 @export var first_person_head_scale: float = 0.001
 

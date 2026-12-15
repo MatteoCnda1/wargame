@@ -335,7 +335,7 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 
 ## The fraction (0..1) of the segment `from`-`to` at which it first meets the solid shield of `unit`, or -1. The
 ## shield is a thin disc: the segment enters the slab of its thickness, and the point where it does must lie inside
-## the face (an ellipse of the width and the height of the shield, `margin` larger).
+## the face (the outline of the shield, an ellipse of its width and height when it has none, `margin` larger).
 static func shield_hit_fraction(unit: Unit, from: Vector3, to: Vector3, margin: float = 0.0) -> float:
 	var solid := unit.solid
 	shield_frame(solid, _frame)
@@ -363,9 +363,7 @@ static func shield_hit_fraction(unit: Unit, from: Vector3, to: Vector3, margin: 
 	else:
 		return -1.0
 	var point := a.lerp(b, enter)
-	var across: float = point.dot(tangent) / (solid.half_width + margin)
-	var along: float = point.dot(up) / (solid.half_height + margin)
-	if across * across + along * along > 1.0:
+	if not solid.face_contains(point.dot(tangent), point.dot(up), margin):
 		return -1.0
 	return enter
 

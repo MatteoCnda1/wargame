@@ -302,6 +302,9 @@ static func _shield_contact(guard: Vector3, tip: Vector3, solid: UnitSolid, extr
 		hi = minf(hi, maxf(t1, t2))
 		if lo > hi:
 			return -1.0
+	if not solid.edges.is_empty():
+		var entry := solid.face_entry(a.dot(tangent), a.dot(up), d.dot(tangent), d.dot(up), lo, hi, extra)
+		return entry
 	var wx := 1.0 / (solid.half_width + extra)
 	var wy := 1.0 / (solid.half_height + extra)
 	var x0 := a.dot(tangent) * wx
