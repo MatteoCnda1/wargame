@@ -226,7 +226,9 @@ func test_a_thrust_is_a_blade_moving_along_itself_and_touching_with_its_point() 
 		var expected := 40.0 * thrust_weapon.attack_multiplier(Unit.AttackKind.LIGHT, 0) * rules.zone_multiplier(thrust[0].zone)
 		check(absf(thrust[0].damage - expected) < 0.001, "its damage is the thrust damage x the zone (%.2f against %.2f)" % [thrust[0].damage, expected])
 	# The same run played backwards (a blade pulled back along its own axis) touches with its point too, but it is not a thrust.
-	var pulled := _swing("greybox", 0, 1.0, _thrust_weapon(weapon, true))
+	var pulled := _swing("greybox", 0, 1.6, _thrust_weapon(weapon, true))
+	var pushed := _swing("greybox", 0, 1.6, _thrust_weapon(weapon))
+	check(not pushed.is_empty() and pushed[0].thrust, "the same run forward, touching with the tip only, is a thrust")
 	check(not pulled.is_empty(), "the blade pulled back along itself still touches")
 	if not pulled.is_empty():
 		check(not pulled[0].thrust, "a blade that moves back along its axis is not a thrust")
@@ -428,35 +430,37 @@ func test_a_raised_shield_covers_the_head_from_the_heavy_blow_coming_down_from_t
 	return true
 
 
-## A swing at a target `distance` away in which the attacker is moved by `move` metres forward at the active tick `moved_at` (the
-## step is taken inside the tick, after `tick_start_transform` was taken: the blade starts the tick where the attacker was and ends where it is).
-## Returns the number of blows the sweep found over the whole swing.
-func _swing_with_a_step(distance: float, move: float, moved_at: int) -> int:
+## The sweep of one tick of a swing at a target `distance` away, the attacker having been `from_z` and being `to_z` metres forward of
+## where it stood (it stepped that far during the tick: `tick_start_transform` is where the tick began): blows the sweep found.
+func _sweep_of_a_step(distance: float, from_z: float, to_z: float, active_tick: int) -> int:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 5000 + _lane * 3, ScriptedController.new().attack(2), 0)
 	var target := fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 5001 + _lane * 3, null, 1)
-	target.stats.max_health = 100000.0
-	target.health.reset()
 	var units: Array[Unit] = [attacker, target]
-	var found := 0
+	var found := -1
 	for tick_index: int in 60:
-		for unit: Unit in units:
-			unit.simulate_tick()
-		if attacker.combat_state == Unit.CombatState.ACTIVE and attacker.combat.state_ticks == moved_at and move != 0.0:
-			attacker.global_position += Vector3(0.0, 0.0, -move)
-		CombatResolver.end_tick()
-		found += MeleeSweep.hits_found
+		fx.step(units, 1)
+		if attacker.combat_state == Unit.CombatState.ACTIVE and attacker.combat.state_ticks == active_tick:
+			# The same tick, swept again for the placed attacker (nothing was found yet: the target is out of reach at rest).
+			attacker.combat._hit_set.clear()
+			attacker.global_position = origin + Vector3(0.0, 0.0, -to_z)
+			attacker.tick_start_transform = Transform3D(attacker.global_transform.basis, origin + Vector3(0.0, 0.0, -from_z))
+			MeleeSweep.detect()
+			found = MeleeSweep.hits_found
+			CombatResolver._queue.clear()
+			break
 	attacker.free()
 	target.free()
 	return found
 
 
 func test_the_blade_follows_the_step_the_attacker_takes_in_the_tick() -> bool:
-	# A target out of the reach of the blade of a unit that stands, and a unit that steps forward in the tick: the blade ends the tick
-	# where the attacker is, and gets there carried along (not left where the attacker was at the start of the tick).
-	check_eq(_swing_with_a_step(1.9, 0.0, 0), 0, "standing, the blade does not reach a target 1.9 m away")
-	for tick_index: int in 3:
-		check_eq(_swing_with_a_step(1.9, 0.5, tick_index), 1, "a step of 0.5 m forward at active tick %d brings the target within reach: the blow lands once" % tick_index)
+	# A target out of the reach of a unit that stands (1.9 m), the same tick swept for an attacker that stepped 0.5 m during it: the blade
+	# starts the tick where the attacker was and ends it where it is, so it reaches the target when the step is forward (it ends the tick
+	# closer) and also when the attacker came back from a step forward (it started the tick closer), not when it stays.
+	check_eq(_sweep_of_a_step(1.9, 0.0, 0.0, 2) + _sweep_of_a_step(1.9, 0.0, 0.0, 3), 0, "standing, the blade does not reach a target 1.9 m away")
+	check_eq(_sweep_of_a_step(1.9, 0.0, 0.5, 2), 1, "a step of 0.5 m forward in the tick (active tick 2) brings the target within reach at the end of it")
+	check_eq(_sweep_of_a_step(1.9, 0.5, 0.0, 3), 1, "an attacker that came back 0.5 m in the tick (active tick 3) had it within reach at the start of it")
 	return true
 
 
