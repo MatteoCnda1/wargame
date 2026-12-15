@@ -50,6 +50,7 @@ aim_lean_max_degrees = 18.0
 stance_turn_degrees = 60.0
 stance_turn_ticks = 21
 stance_return_ticks = 27
+stance_hold_when_nocked = true
 stance_shift = Vector3(-0.1, 0, 0)
 nock_pitch_degrees = -8.0
 nock_drop = 0.3

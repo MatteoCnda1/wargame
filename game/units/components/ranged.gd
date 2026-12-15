@@ -245,10 +245,13 @@ func _step_stance() -> void:
 		stance_turn = 0.0
 
 
-## Whether the archer stands side on now: a bow is being nocked, drawn, held or loosed, or the player aims it.
+## Whether the archer stands side on now: a bow is being nocked, drawn, held or loosed, the player aims it, or an arrow is nocked
+## and the string is at rest (`stance_hold_when_nocked`).
 func bow_is_up(data: RangedWeaponData) -> bool:
 	if data == null or data.is_crossbow() or data.stance_turn_degrees <= 0.0 or state == State.SWAPPING:
 		return false
+	if data.stance_hold_when_nocked and nocked and state == State.READY:
+		return true
 	return is_aiming or state == State.NOCKING or state == State.DRAWING or state == State.HELD or state == State.LOOSING
 
 

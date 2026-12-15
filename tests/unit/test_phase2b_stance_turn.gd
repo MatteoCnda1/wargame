@@ -5,15 +5,25 @@ extends TestSuite
 
 var fx: Phase2Fixture
 var _lane: int = 0
+var _hold_was: bool = true
+
+
+func _hold(value: bool) -> void:
+	(load("res://game/data/ranged/longbow.tres") as RangedWeaponData).stance_hold_when_nocked = value
 
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
 	fx.greybox = false
 	await fx.setup(tree)
+	# Most of the checks below start from an archer straight at rest (an arrow nocked, nothing drawn): the hold is switched off for
+	# them, and on again, in both directions, in the tests of the hold.
+	_hold_was = (load("res://game/data/ranged/longbow.tres") as RangedWeaponData).stance_hold_when_nocked
+	_hold(false)
 
 
 func after_all() -> void:
+	_hold(_hold_was)
 	await fx.teardown()
 	ProjectileSystem.reset()
 
@@ -552,5 +562,40 @@ func test_after_the_loose_the_next_arrow_is_nocked_without_the_trunk_coming_down
 	check(archer.ranged.shot_count >= 1, "an arrow was loosed (%d)" % archer.ranged.shot_count)
 	check(states.has(UnitRanged.State.LOOSING) and states.has(UnitRanged.State.NOCKING), "the loose and the nocking were both played")
 	check(worst_after == 1.0, "the trunk stayed at the full angle from the first draw to the next one (%.3f)" % worst_after)
+	_free(archer)
+	return true
+
+
+## The decision of the developer (15/12/2026): a war archer does not turn to face the enemy between two shots. An arrow nocked, the string
+## at rest: the trunk stays side on. Let down with nothing on the string, it comes back.
+func test_with_an_arrow_nocked_the_archer_stays_side_on_between_two_shots() -> bool:
+	_hold(true)
+	var script := ScriptedController.new().look(0, 0.0, 0.0).attack(60, 5)
+	var archer := _archer(false, script)
+	var data: RangedWeaponData = archer.equipment.active_ranged()
+	check(data.stance_hold_when_nocked, "the hold is on in the .tres of the bow")
+	_step(archer, 40)
+	check(archer.ranged.state == UnitRanged.State.READY and archer.ranged.nocked, "the arrow is nocked, nothing is drawn")
+	check(archer.ranged.stance_turn == 1.0, "and the archer stands side on (%.2f)" % archer.ranged.stance_turn)
+	# A draw short of the minimum is let down with the arrow still on the string: the trunk stays.
+	_step(archer, 40)
+	check(archer.ranged.state == UnitRanged.State.READY and archer.ranged.nocked, "a short draw is let down, the arrow stays nocked")
+	_step(archer, 100)
+	check(archer.ranged.stance_turn == 1.0, "and he is still side on a long while later (%.2f)" % archer.ranged.stance_turn)
+	# The arrow goes with the shot, the string is bare: the trunk comes back.
+	archer.ranged.set_nocked(false)
+	_step(archer, 60)
+	check(archer.ranged.stance_turn == 0.0, "a bare string: he faces the target again (%.2f)" % archer.ranged.stance_turn)
+	_free(archer)
+	_hold(false)
+	return true
+
+
+func test_without_the_hold_a_nocked_bow_at_rest_is_carried_straight() -> bool:
+	_hold(false)
+	var archer := _archer(false, ScriptedController.new().look(0, 0.0, 0.0))
+	_step(archer, 100)
+	check(archer.ranged.state == UnitRanged.State.READY and archer.ranged.nocked, "an arrow is nocked")
+	check(archer.ranged.stance_turn == 0.0, "the hold is off: the trunk is straight (%.2f)" % archer.ranged.stance_turn)
 	_free(archer)
 	return true

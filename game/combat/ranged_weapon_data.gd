@@ -103,6 +103,9 @@ enum Kind { BOW, CROSSBOW }
 @export_range(1, 120) var stance_turn_ticks: int = 21
 @export_range(1, 120) var stance_return_ticks: int = 27
 @export var stance_shift: Vector3 = Vector3.ZERO
+## An arrow nocked (and the string not drawn) keeps the archer side on: a war archer does not turn to face the enemy between two shots
+## (decision of the developer, 15/12/2026). False: the trunk comes back as soon as the string is let down.
+@export var stance_hold_when_nocked: bool = true
 ## Presentation: the farthest (m) the arm solve may push a hand out of the body to keep the arm clear of it (0 = the default of
 ## BodyClearanceProfile). The crossbow is held against the chest, its grip is nearer the trunk than the string hand of the bow.
 @export_range(0.0, 0.2) var hand_push_limit: float = 0.0
