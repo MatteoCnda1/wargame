@@ -68,14 +68,14 @@ func _build(kind: String) -> void:
 			stats.max_health = 1.0e9
 			if kind == "grey":
 				stats.shield = Phase2Fixture.grey_shield_data()
-				var weapon := (stats.weapon if stats.weapon != null else load("res://game/data/combat/arming_sword.tres")).duplicate() as WeaponData
-				weapon.model_id = &""
-				stats.weapon = weapon
 			var at := Vector3((float(column) - float(COLUMNS - 1) * 0.5) * SPACING.x, 0.0, (float(row) - float(ROWS - 1) * 0.5) * SPACING.y)
 			var unit := UnitSpawner.spawn(_view, at, 0.0, 1000 + index, index % 2, null, 0, true, stats)
-			if kind == "none":
-				(unit.visual as UnitVisual).show_weapon = false
-				(unit.visual as UnitVisual).show_shield = false
+			var visual := unit.visual as UnitVisual
+			if kind == "grey":
+				visual._use_sword(&"") # the greybox sword of the phase 2
+			elif kind == "none":
+				visual._sword.visible = false
+				visual._shield_node.visible = false
 			_units.append(unit)
 			index += 1
 	await get_tree().process_frame
@@ -86,7 +86,9 @@ func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	print("BENCH adapter %s, %s, 150 soldiers" % [RenderingServer.get_video_adapter_name(), _view.size])
 	for pass_number: int in 2: # the second pass repeats the kinds in the other order: the first frames of a run are not the others
-		var kinds: Array[String] = KINDS if pass_number == 0 else [KINDS[2], KINDS[1], KINDS[0]]
+		var kinds: Array[String] = KINDS.duplicate()
+		if pass_number == 1:
+			kinds.reverse()
 		for kind: String in kinds:
 			await _build(kind)
 			for k: int in VIEWPOINTS.size() / 2:
