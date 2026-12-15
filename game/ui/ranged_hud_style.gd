@@ -5,8 +5,8 @@ extends Resource
 ## dark outline that stays readable on any ground, any sky and any enemy.
 
 ## How opaque the whole reticle is (plus, ring of the draw, cross of the blocked shot, with their outlines): a see-through reticle
-## does not hide what the player aims at. Around 0.5 it stays readable on any ground without drawing the eye.
-@export_range(0.1, 1.0) var reticle_opacity: float = 0.5
+## does not hide what the player aims at. At 0.5 the plus is lost on bright grass; 0.65 with the dark shadow stays readable on grass, sky and a red enemy without drawing the eye.
+@export_range(0.1, 1.0) var reticle_opacity: float = 0.65
 
 ## The arms of the cross (the plus of the free reticle turned by 45 degrees).
 @export var blocked_color: Color = Color(1.0, 1.0, 1.0, 1.0)

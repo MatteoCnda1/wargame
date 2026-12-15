@@ -11,7 +11,7 @@ extends CanvasLayer
 const REST_COLOR := Color(1.0, 1.0, 1.0, 1.0)
 const TIRED_COLOR := Color(1.0, 0.62, 0.2, 1.0)
 const FULL_COLOR := Color(0.55, 0.95, 0.5, 1.0)
-const SHADOW := Color(0.0, 0.0, 0.0, 0.6)
+const SHADOW := Color(0.0, 0.0, 0.0, 0.9)
 ## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera
 ## sees past): the plus becomes a cross with a thick dark outline (the look is in this resource).
 const STYLE_PATH := "res://game/data/ui/ranged_hud_style.tres"
@@ -184,7 +184,7 @@ func _draw_reticle() -> void:
 			_canvas.draw_circle(centre, 1.8, colour)
 		else:
 			for direction: Vector2 in directions:
-				_canvas.draw_line(centre + direction * gap + Vector2(1, 1), centre + direction * (gap + arm) + Vector2(1, 1), SHADOW, 3.0)
+				_canvas.draw_line(centre + direction * gap + Vector2(1, 1), centre + direction * (gap + arm) + Vector2(1, 1), SHADOW, 4.0)
 				_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, 2.0)
 			_canvas.draw_circle(centre, 1.8, colour)
 	var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
