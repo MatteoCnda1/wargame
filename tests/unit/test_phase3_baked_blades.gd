@@ -399,3 +399,17 @@ func test_a_stopped_blow_costs_the_guard_only_once_the_shield_is_up() -> bool:
 	check_eq(results[1], [true, true, true], "a shield that is up pays stamina and is shaken")
 	attacker.free()
 	return true
+
+
+func test_a_raised_shield_covers_the_head_from_the_heavy_blow_coming_down_from_the_front() -> bool:
+	# The guard of the shield of the XIVth and XVth centuries has its top at the eyes: the overhead blow is stopped by the shield, at the
+	# distances a duel is fought at, whatever the animation level (the drawn arm lifts the shield by the same `guard_lift` as the solid).
+	for visual: String in ["greybox", "mannequin", "none"]:
+		for distance: float in [0.8, 1.1, 1.4]:
+			var seen := _swing(visual, 0, distance, null, true, true, 45)
+			check(not seen.is_empty(), "%s, %.1f m: the heavy blow lands on something" % [visual, distance])
+			if not seen.is_empty():
+				check(seen[0].blocked and seen[0].zone != Unit.Zone.HEAD, "%s, %.1f m: the raised shield stops it, the head is not touched (blocked %s, zone %d at %s)" % [visual, distance, seen[0].blocked, seen[0].zone, seen[0].point - _ref_origin])
+	var low := _swing("mannequin", 2, 1.1, null, true, true, 45)
+	check(not low.is_empty() and low[0].blocked, "and at animation level 2 too")
+	return true

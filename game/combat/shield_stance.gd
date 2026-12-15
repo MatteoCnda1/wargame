@@ -19,6 +19,9 @@ extends Resource
 @export var raised_position: Vector3 = Vector3(-0.04, 1.24, 0.42)
 @export var raised_yaw_degrees: float = 0.0
 @export var raised_pitch_degrees: float = 0.0
+## How much higher the guard is held than the clip holds the shield (unit frame, x right, y up, z forward): `raised_position` has it
+## already, and so has `HitVolumeProfile.guard_hand_left`; UnitVisual puts the arm that far up, so the drawn shield is the solid one.
+@export var guard_lift: Vector3 = Vector3(0.0, 0.12, 0.0)
 ## BLOCK_IMPACT: the raised shield is shoved back by this much (metres) and comes back as the reaction ends.
 @export var impact_pushback: float = 0.10
 

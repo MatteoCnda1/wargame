@@ -1143,6 +1143,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	# in front of the camera: whatever the camera mode, the same unit has the same zones (multiplayer).
 	_update_zones()
 	_apply_flinch(combat)
+	_apply_guard_lift(state, combat)
 	var view_active: bool = _drive_first_person(combat, delta)
 	_evaluated_delta = delta
 	_clearance = []
@@ -1418,6 +1419,32 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 	var tilt: Vector3 = view.shield_rest_tilt_degrees.lerp(view.shield_parry_tilt_degrees, _fp_block) * PI / 180.0
 	var facing := Basis(Vector3.UP, PI) # the front of the shield (+Z of its model) looks away from the player
 	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * view.shield_rest_position.lerp(view.shield_parry_position, _fp_block))
+
+
+## The raised guard of the shield (TECH 5.10): the clip holds the shield with its top at the chin, the guard of the shield of the XIVth and
+## XVth centuries has it at the eyes, to cover the head from an overhead blow. The arm that holds the shield is put `ShieldStance.guard_lift` higher
+## as the guard goes up, the same lift the solid shield (`raised_position`) and the hit volumes (`guard_hand_left`) have, so what is drawn is what is hit.
+## Near units only: farther away the shield is where the clip has it (a few centimetres, not seen).
+func _apply_guard_lift(state: StringName, combat: Unit.CombatState) -> void:
+	if _lod > 1 or state != &"Block" or _shield_slung or _unit == null or not show_shield or _unit.solid == null:
+		return
+	var raise: float = clampf(1.0 if combat == Unit.CombatState.BLOCK_IMPACT else _in_progress, 0.0, 1.0)
+	var lift: Vector3 = _unit.solid.stance.guard_lift
+	if raise < 0.001 or lift == Vector3.ZERO:
+		return
+	var upper: int = _skeleton.find_bone("LeftUpperArm")
+	var lower: int = _skeleton.find_bone("LeftLowerArm")
+	var hand: int = _skeleton.find_bone("LeftHand")
+	if upper < 0 or lower < 0 or hand < 0:
+		return
+	_skeleton.force_update_all_bone_transforms()
+	var shoulder: Vector3 = _skeleton.get_bone_global_pose(upper).origin
+	var elbow: Vector3 = _skeleton.get_bone_global_pose(lower).origin
+	var wrist: Transform3D = _skeleton.get_bone_global_pose(hand)
+	var to_skeleton: Transform3D = _skeleton.global_transform.affine_inverse() * global_transform
+	var target: Vector3 = wrist.origin + to_skeleton.basis * Vector3(lift.x, lift.y, -lift.z) * raise
+	var view: FirstPersonView = first_person_view
+	ArmReach.reach(_skeleton, "Left", target, wrist.basis, (elbow - (shoulder + wrist.origin) * 0.5).normalized() + Vector3.UP * (-0.3), 0.0, 0.0)
 
 
 ## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.

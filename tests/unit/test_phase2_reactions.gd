@@ -524,7 +524,6 @@ func test_a_blow_that_lands_shoves_the_victim_a_little_and_never_far() -> bool:
 
 func test_a_parry_pushes_the_one_who_parries_back_more_for_a_heavy_blow() -> bool:
 	var moved: Array[float] = []
-	var heavy_parried := false
 	for heavy: bool in [false, true]:
 		var attacker_script := ScriptedController.new().look(0, PI).attack(30, 40 if heavy else 1)
 		var duel := _duel(attacker_script, ScriptedController.new().block(0, true), 1.3)
@@ -533,20 +532,11 @@ func test_a_parry_pushes_the_one_who_parries_back_more_for_a_heavy_blow() -> boo
 		var farthest := 0.0
 		var parried: Array[int] = [0]
 		victim.blocked.connect(func(_info: HitInfo) -> void: parried[0] += 1)
-		var over_the_shield: Array[int] = [0]
-		victim.hit_received.connect(func(info: HitInfo) -> void: over_the_shield[0] += 1 if (not info.blocked and info.zone == Unit.Zone.HEAD) else 0)
 		for i: int in 140:
 			fx.step(duel)
 			farthest = maxf(farthest, victim.global_position.distance_to(start))
-		if heavy:
-			# The overhead blow comes down on the head, whose top clears the raised shield (shield top 1.57 m, head 1.5 to 1.8 m): the
-			# blade is stopped by what it meets first (TECH 5.10). Parried when the shield is met first, the head otherwise.
-			check(parried[0] >= 1 or over_the_shield[0] >= 1, "the heavy blow is parried, or lands on the head above the shield")
-			heavy_parried = parried[0] >= 1
-		else:
-			check(parried[0] >= 1, "parried (light)")
+		check(parried[0] >= 1, "parried (%s)" % ["heavy" if heavy else "light"])
 		moved.append(farthest)
 		_free(duel)
-	if heavy_parried:
-		check(moved[1] > moved[0] + 0.03, "a heavy parried blow pushes further (%.2f m against %.2f m)" % [moved[1], moved[0]])
+	check(moved[1] > moved[0] + 0.03, "a heavy parried blow pushes further (%.2f m against %.2f m)" % [moved[1], moved[0]])
 	return true
