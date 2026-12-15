@@ -548,8 +548,8 @@ func _box(centre: Vector3, size: Vector3) -> StaticBody3D:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
+	body.position = centre # before it enters the tree: a box that starts at the origin would push anything standing there
 	fx.root.add_child(body)
-	body.global_position = centre
 	return body
 
 
