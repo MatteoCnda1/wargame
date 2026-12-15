@@ -69,9 +69,9 @@ func _add_terrain() -> Terrain3D:
 func _drop() -> void:
 	if view != null and view.state != TacticalView.State.OFF:
 		view._restore_world()
-	for node: Node in [view, rig, player, friend, foe, foe_far]:
+	for node: Variant in [view, rig, player, friend, foe, foe_far]:
 		if is_instance_valid(node):
-			node.queue_free()
+			(node as Node).queue_free()
 	await tree.process_frame
 	Engine.time_scale = 1.0
 
@@ -357,6 +357,56 @@ func test_a_click_or_a_notch_in_the_view_is_not_the_soldiers() -> bool:
 	notch.pressed = false
 	Input.parse_input_event(notch)
 	Input.flush_buffered_events()
+	await _drop()
+	return true
+
+
+func test_the_players_unit_dies_and_is_freed_in_the_view() -> bool:
+	await _build()
+	view.enter()
+	await _until_active()
+	player.combat.state = Unit.CombatState.DEAD
+	await _frames(3)
+	check(view.markers.shown == 3 and not view.markers.colors.has(player.unit_id), "a dead player's soldier has no marker")
+	# Then the body is removed from the world, the view still up.
+	player.queue_free()
+	await tree.process_frame
+	await tree.process_frame
+	await _frames(5)
+	var pixel := _pixel_of(view.camera_rig.focus + Vector3(3.0, 0.0, 2.0))
+	await _frames(1, _click_at(pixel))
+	check_eq(view.command_log.size(), 1, "a click still gives a command")
+	check_eq(view.command_log[0].army_id, 0, "with the army the player had (0: none known any more)")
+	check_eq(view.command_log[0].player_id, 0, "and player 0 when nobody is known")
+	view.leave()
+	await _until_off()
+	check_eq(view.state, TacticalView.State.OFF, "the view comes down")
+	check(not rig.suspended, "the camera is back")
+	await _drop()
+	return true
+
+
+func test_the_player_takes_another_soldier_in_the_view() -> bool:
+	await _build()
+	var other_controller := PlayerController.new()
+	other_controller.capture_mouse = false
+	var other := fx.spawn(Vector3(-8.0, 0.0, 2.0), 0.0, 20, other_controller, 0, null, false)
+	other.player_id = 9
+	view.enter()
+	await _until_active()
+	check(controller.tactical_hold and not other_controller.tactical_hold, "(control) the first soldier is held")
+	view.player_unit = other
+	check(not controller.tactical_hold, "the soldier left is free")
+	check(other_controller.tactical_hold, "the new one is held")
+	await _frames(1, _click_at(_pixel_of(view.camera_rig.focus + Vector3(3.0, 0.0, 2.0))))
+	check_eq(view.command_log[-1].player_id, 9, "commands are the new soldier's player's")
+	view.leave()
+	await _until_off()
+	check(not other_controller.tactical_hold and not controller.tactical_hold, "and both are free once the view is down")
+	# Changed while the view is down: nothing is held.
+	view.player_unit = player
+	check(not controller.tactical_hold, "while it is down the hold is not touched")
+	other.queue_free()
 	await _drop()
 	return true
 

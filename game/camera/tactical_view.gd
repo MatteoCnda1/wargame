@@ -23,7 +23,20 @@ signal hovered_changed(unit: Unit)
 @export var preferences: PlayerPreferences
 ## The unit camera that hands over and takes back (its view comes back exactly as it was).
 @export var rig: UnitCameraRig
-@export var player_unit: Unit
+## The unit of the player. Changed while the view is up (the player takes another soldier), the hold passes from the old
+## controller to the new one.
+@export var player_unit: Unit:
+	set(value):
+		if value == player_unit:
+			return
+		var old := _player_controller()
+		player_unit = value
+		if state != State.OFF:
+			if old != null:
+				old.tactical_hold = false
+			var controller := _player_controller()
+			if controller != null:
+				controller.tactical_hold = true
 ## Null: the first Terrain3D found in the scene.
 @export var terrain: Terrain3D
 ## The player that gives the commands. -1: the player of `player_unit`.
@@ -315,7 +328,7 @@ func _update_markers(units: Array[Unit] = []) -> void:
 		units = _units()
 	if designated_unit != null and (not is_instance_valid(designated_unit) or designated_unit.is_dead):
 		designated_unit = null
-	markers.update_units(units, player_unit, hovered_unit, designated_unit)
+	markers.update_units(units, player_unit if is_instance_valid(player_unit) else null, hovered_unit if is_instance_valid(hovered_unit) else null, designated_unit)
 
 
 func _units() -> Array[Unit]:
