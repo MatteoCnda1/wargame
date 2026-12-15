@@ -43,35 +43,26 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (1) : `weapons-in-hand` (visuel)
+**En cours ou en relecture** (2) : `weapons-in-hand` (visuel), `blade-clash` (sim)
 
-**Prêts à démarrer, zone libre** (21), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (12), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
-| `tick-budget` Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | sim | L | 26 |
-| `unit-scene` Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | sim | M | 24 |
-| `destruction` Pièces destructibles en bois à trois états, débris Jolt | sim | L | 16 |
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
-| `loot` Ramasser armes, boucliers et carquois ; inventaire simple | sim | M | 8 |
 | `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
-| `blade-clash` Parade à l'arme et lames liées (décision du développeur du 15/12/2026, GDD §4) : toute arme pare (épée contre épée, hampe, fer), contact lame contre lame balayé sur les lames cuites ; **lié** avec choix du joueur (forcer, se dégager, rompre), levier fort contre faible, force du coup, endurance ; IA selon la difficulté ; un coup s'arrête au premier obstacle (bouclier, arme, corps) au lieu de continuer sur la cible voisine ; étincelles et son par signaux | sim | L | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
-| `armor-damage` Armures et types de dégâts | sim | M | 2 |
-| `carried-shield-zones` Bouclier porté sans garde et zones touchées : aujourd'hui 77 à 86 % des coups légers au corps tombent sur les bras (×0,6), à travers le bouclier porté ; un écu au bras arrête la lame qui le rencontre, mais il faut alors pouvoir le contourner (jambes, tête, côté de l'épée) : à décider avec le développeur, lié aux directions d'attaque (relecture de `baked-blades` du 15/12/2026) | sim | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
-| `duel-ai-retune` Réétalonner l'IA de duel après les lames cuites : la part de coups défendus mesure aujourd'hui le temps passé en garde (51 / 59 / 56 % en facile / normal / difficile au lieu de 13 / 24 / 40 %) ; recaler `guard_stance_*`, `preferred_distance`, la réaction, et rétablir des écarts stricts entre difficultés (relecture de `baked-blades` du 15/12/2026) | sim | S | 1 |
 | `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
-| `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (5) : `vfx` (visuel, 4), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
+**Prêts, mais leur zone est occupée** (13) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `vfx` (visuel, 4), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -93,7 +84,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | fait |
 | `duel-ai-retune` | Réétalonner l'IA de duel après les lames cuites : la part de coups défendus mesure aujourd'hui le temps passé en garde (51 / 59 / 56 % en facile / normal / difficile au lieu de 13 / 24 / 40 %) ; recaler `guard_stance_*`, `preferred_distance`, la réaction, et rétablir des écarts stricts entre difficultés (relecture de `baked-blades` du 15/12/2026) | 3 | `baked-blades` | sim | S | à faire |
-| `blade-clash` | Parade à l'arme et lames liées (décision du développeur du 15/12/2026, GDD §4) : toute arme pare (épée contre épée, hampe, fer), contact lame contre lame balayé sur les lames cuites ; **lié** avec choix du joueur (forcer, se dégager, rompre), levier fort contre faible, force du coup, endurance ; IA selon la difficulté ; un coup s'arrête au premier obstacle (bouclier, arme, corps) au lieu de continuer sur la cible voisine ; étincelles et son par signaux | 3 | `baked-blades` | sim | L | à faire |
+| `blade-clash` | Parade à l'arme et lames liées (décision du développeur du 15/12/2026, GDD §4) : toute arme pare (épée contre épée, hampe, fer), contact lame contre lame balayé sur les lames cuites ; **lié** avec choix du joueur (forcer, se dégager, rompre), levier fort contre faible, force du coup, endurance ; IA selon la difficulté ; un coup s'arrête au premier obstacle (bouclier, arme, corps) au lieu de continuer sur la cible voisine ; étincelles et son par signaux | 3 | `baked-blades` | sim | L | en cours |
 | `carried-shield-zones` | Bouclier porté sans garde et zones touchées : aujourd'hui 77 à 86 % des coups légers au corps tombent sur les bras (×0,6), à travers le bouclier porté ; un écu au bras arrête la lame qui le rencontre, mais il faut alors pouvoir le contourner (jambes, tête, côté de l'épée) : à décider avec le développeur, lié aux directions d'attaque (relecture de `baked-blades` du 15/12/2026) | 3 | `baked-blades` | sim | M | à faire |
 | `on2-costs` | Coûts en O(n²) : `_threat_near` (grille des attaquants, −1,3 ms par tick à 150), `stamina_changed` (une fois par pas) (3.3) ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | `ranged` | sim, visuel | S | fait |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
