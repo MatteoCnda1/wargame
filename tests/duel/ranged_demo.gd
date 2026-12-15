@@ -626,6 +626,8 @@ func _setup_elbow() -> void:
 		script.look(t, 0.0, ELBOW_PITCHES[i])
 		if elbow_view.begins_with("gesture") or elbow_view.begins_with("hand"):
 			script.attack(t + 20, 215) # the nocking (90 ticks), the draw (96 ticks), the hold, the shot
+		elif archer_crossbow and elbow_view == "shoulder":
+			script.attack(t + 200, 2) # the crossbow stays armed and aimed (the sheets), then the shot at the end of the segment
 		else:
 			script.attack(t + 20, 110) # 96 ticks of draw, then the hold
 	if elbow_view == "shoulder":
