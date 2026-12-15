@@ -40,9 +40,9 @@ func setup(owner_unit: Unit) -> void:
 func reset() -> void:
 	_refresh()
 	if slung:
-		position = stance.slung_position
-		yaw_degrees = stance.slung_yaw_degrees
-		pitch_degrees = stance.slung_pitch_degrees
+		position = stance.back_position
+		yaw_degrees = stance.back_yaw_degrees
+		pitch_degrees = stance.back_pitch_degrees
 	else:
 		position = stance.carry_position
 		yaw_degrees = stance.carry_yaw_degrees
@@ -88,19 +88,12 @@ func _aim() -> void:
 	var yaw: float = stance.carry_yaw_degrees
 	var pitch: float = stance.carry_pitch_degrees
 	if slung:
-		_aim_position = stance.slung_position
-		_aim_yaw = stance.slung_yaw_degrees
-		_aim_pitch = stance.slung_pitch_degrees
-		var turn := unit.ranged.stance_angle()
-		if turn != 0.0:
-			# The trunk turns about the spine, the left shoulder forward: the shield on the back goes round with it, clockwise seen
-			# from above (x right, z forward here), and the upper body sits back by `stance_offset` (z back in the scene).
-			var pivot := Vector3(0.0, 0.0, stance.slung_turn_pivot_z)
-			var rel := _aim_position - pivot
-			_aim_position = pivot + Vector3(rel.x * cos(turn) + rel.z * sin(turn), rel.y, -rel.x * sin(turn) + rel.z * cos(turn))
-			_aim_yaw -= rad_to_deg(turn)
-			var shift := unit.ranged.stance_offset()
-			_aim_position += Vector3(shift.x, shift.y, -shift.z)
+		# The pose on the back as drawn, going to the one of the archer side on with the eased stance (UnitRanged): both measured in
+		# absolute position (ShieldStance.back_*), so the solid is where the shield is drawn, not "the visual's pose, turned".
+		var turned: float = unit.ranged.stance_fraction()
+		_aim_position = stance.back_position.lerp(stance.back_turned_position, turned)
+		_aim_yaw = lerpf(stance.back_yaw_degrees, stance.back_turned_yaw_degrees, turned)
+		_aim_pitch = lerpf(stance.back_pitch_degrees, stance.back_turned_pitch_degrees, turned)
 		return
 	match unit.combat.state:
 		Unit.CombatState.BLOCKING:
@@ -121,6 +114,10 @@ func _aim() -> void:
 	var guarding: bool = unit.combat.state == Unit.CombatState.BLOCKING or unit.combat.state == Unit.CombatState.BLOCK_IMPACT
 	if unit.locomotion.is_crouching and not guarding:
 		where.y -= stance.crouch_drop
+		if unit.combat.state == Unit.CombatState.IDLE or unit.combat.state == Unit.CombatState.DODGING or unit.combat.state == Unit.CombatState.STAGGERED:
+			where += stance.crouch_carry_shift
+			yaw = stance.crouch_carry_yaw_degrees
+			pitch = stance.crouch_carry_pitch_degrees
 	_aim_position = where
 	_aim_yaw = yaw
 	_aim_pitch = pitch

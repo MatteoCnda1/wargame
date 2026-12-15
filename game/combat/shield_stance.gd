@@ -29,13 +29,22 @@ extends Resource
 
 @export_group("Slung on the back (a bow or a crossbow in the hands)")
 ## The shield hangs on the back, its outer face behind: it still stops an arrow that reaches it from either side, but it is
-## no obstacle on the ground (UnitContacts ignores it) and is not a guard.
+## no obstacle on the ground (UnitContacts ignores it) and is not a guard. `slung_*` is where the VISUAL hangs it (on the upper chest
+## bone at rest, UnitVisual._set_shield_slung); what the simulation uses is `back_*`, the pose that is DRAWN once the animation has
+## moved that bone (the chest of the fighting stance leans back and turns): measured in absolute position on the mannequin at level 0
+## (tools/measure_hit_volumes.gd), the solid is no longer "the pose of the visual, moved by the turn".
 @export var slung_position: Vector3 = Vector3(0.0, 1.12, -0.24)
 @export var slung_yaw_degrees: float = 180.0
 @export var slung_pitch_degrees: float = 0.0
-## The shield turns with the trunk of an archer standing side on (UnitRanged.stance_angle) about the spine: how far behind the
-## point of the foot (z forward, so negative here) that axis is, metres.
-@export var slung_turn_pivot_z: float = -0.065
+## As drawn, the trunk facing the target (a crossbow in the hands).
+@export var back_position: Vector3 = Vector3(-0.06, 1.17, -0.34)
+@export var back_yaw_degrees: float = 167.0
+@export var back_pitch_degrees: float = 19.0
+## As drawn, the archer side on (UnitRanged.stance_fraction() = 1, the longbow: its shift is in the numbers): the pose goes from
+## `back_*` to this one with the eased stance.
+@export var back_turned_position: Vector3 = Vector3(-0.39, 1.16, -0.115)
+@export var back_turned_yaw_degrees: float = 107.0
+@export var back_turned_pitch_degrees: float = 17.0
 
 @export_group("Solid")
 ## Thickness of the shield with its boss and rim (metres). Half of it is on each side of the face.
@@ -49,3 +58,7 @@ extends Resource
 @export var turn_per_tick_degrees: float = 12.0
 ## The shield sinks by this much when its unit crouches.
 @export var crouch_drop: float = 0.46
+## A shield carried while crouched is where the animation puts it, measured: down by `crouch_drop`, then shifted and turned.
+@export var crouch_carry_shift: Vector3 = Vector3(-0.11, 0.0, -0.15)
+@export var crouch_carry_yaw_degrees: float = 70.0
+@export var crouch_carry_pitch_degrees: float = 10.0
