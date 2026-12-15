@@ -11,6 +11,8 @@ var choice: int = 0
 var delay: int = 0
 var fidget: bool = false
 var look_yaw: float = 0.0
+## Walks this way (x right, y forward) while bound.
+var walk: Vector2 = Vector2.ZERO
 var choices_made: int = 0
 var _released_at: int = -1
 
@@ -26,7 +28,8 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 	elif tick == _released_at:
 		cmd.attack_released = true
 	if unit.combat.state == Unit.CombatState.BOUND:
-		if fidget:
+		cmd.move = walk
+		if fidget and unit.combat.bind != null and not unit.combat.bind.ended:
 			cmd.attack_pressed = true
 			cmd.dodge = true
 			cmd.jump = true

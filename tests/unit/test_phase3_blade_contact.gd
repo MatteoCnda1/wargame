@@ -155,6 +155,19 @@ func test_a_weapon_with_no_part_that_stops_a_blade_meets_none() -> bool:
 	return true
 
 
+func test_the_place_and_the_speed_of_a_contact_do_not_depend_on_where_the_fight_is() -> bool:
+	# The lever and the breath are worked from the place of the contact: it is put on a grid (1 % of the blade, 0.1 m/s) so that the noise of a far
+	# world origin never reaches them (two machines, two spawn points: the same fight).
+	var seen := _clash(1.4, false, true, -0.3, 0.6)
+	check(not seen.is_empty(), "there are contacts")
+	for entry: Array in seen:
+		var c: BladeContact = entry[1]
+		check(absf(c.u_attacker * 100.0 - roundf(c.u_attacker * 100.0)) < 0.0001, "the place on the blade of the attacker is on the grid (%.5f)" % c.u_attacker)
+		check(absf(c.u_target * 100.0 - roundf(c.u_target * 100.0)) < 0.0001, "and on the blade of the target (%.5f)" % c.u_target)
+		check(absf(c.relative_speed * 10.0 - roundf(c.relative_speed * 10.0)) < 0.0001, "the speed is on the grid (%.5f)" % c.relative_speed)
+	return true
+
+
 func test_two_blows_that_cross_meet_once_per_tick_and_the_contact_says_so() -> bool:
 	var seen := _clash(1.4, false, true, -0.3, 0.6)
 	check(not seen.is_empty(), "two blows that cross meet")

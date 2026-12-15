@@ -309,6 +309,40 @@ func test_the_buttons_of_a_blow_a_dodge_and_a_jump_mean_nothing_in_a_bind() -> b
 	return true
 
 
+func test_a_button_pressed_in_a_bind_is_not_remembered_when_it_ends() -> bool:
+	# A press of the blow (or the dodge) in a bind is not kept for later: nothing starts by itself when the window is over.
+	var pair := _pair(NONE, NONE, 2, 2, 130, false, true)
+	var last_bound := -1
+	for i: int in pair.states_a.size():
+		if pair.states_a[i] == Unit.CombatState.BOUND:
+			last_bound = i
+	check(last_bound > 0, "the pair was bound")
+	for i: int in range(last_bound + 1, mini(last_bound + 14, pair.states_a.size())):
+		var state: int = pair.states_a[i]
+		check(state != Unit.CombatState.WINDUP and state != Unit.CombatState.ACTIVE and state != Unit.CombatState.DODGING, "tick +%d after the bind: state %d is not a remembered blow or dodge" % [i - last_bound, state])
+	_free(pair)
+	return true
+
+
+func test_a_bound_fighter_walks_at_a_fifth_of_his_pace() -> bool:
+	var probe := _pair(NONE, NONE)
+	var bound_tick := probe.bound_tick
+	_free(probe)
+	check(bound_tick > 0, "the probe pair binds")
+	var pair := _pair(NONE, NONE, 2, 2, bound_tick + 4)
+	pair.ca.walk = Vector2(1.0, 0.0)
+	check_eq(pair.a.combat_state, Unit.CombatState.BOUND, "bound")
+	var units: Array[Unit] = [pair.a, pair.b]
+	var before := pair.a.global_position
+	fx.step(units, 6)
+	var walked := pair.a.global_position.distance_to(before)
+	var free_pace := pair.a.stats.walk_speed * 6.0 * Unit.TICK_DELTA
+	check(walked > 0.0, "he still moves a little (%.3f m)" % walked)
+	check(walked < free_pace * 0.5, "but at a slow pace, that of the bind (%.3f m in 6 ticks, free: %.3f m)" % [walked, free_pace])
+	_free(pair)
+	return true
+
+
 func test_no_stamina_comes_back_in_a_bind() -> bool:
 	var origin := _origin()
 	var unit := fx.spawn(origin, 0.0, 800 + _lane, null, 0)
