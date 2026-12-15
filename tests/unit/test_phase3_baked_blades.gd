@@ -368,3 +368,34 @@ func test_a_blow_looks_at_the_units_around_it_not_at_every_unit() -> bool:
 	for unit: Unit in units:
 		unit.free()
 	return true
+
+
+func test_the_zone_the_blade_touches_decides_the_damage() -> bool:
+	# The overhead heavy blow comes down on the head: 30 x 2.2 x 2.0. The first light cut meets the arm side of the body.
+	var heavy := _swing("greybox", 0, 1.0, null, false, false, 45)
+	check(not heavy.is_empty() and heavy[0].zone == Unit.Zone.HEAD, "the heavy overhead blow lands on the head")
+	if not heavy.is_empty():
+		check(absf(heavy[0].damage - 30.0 * 2.2 * 2.0) < 0.001, "and does the damage of the head (%.1f)" % heavy[0].damage)
+	var light := _swing("greybox", 0, 1.0)
+	check(not light.is_empty() and light[0].zone != Unit.Zone.HEAD, "the first light cut does not reach the head")
+	return true
+
+
+func test_a_stopped_blow_costs_the_guard_only_once_the_shield_is_up() -> bool:
+	# Direct reception of a blow the sweep found on the shield (`shield_stop` 1): a guard that is up pays and feels it, a shield still
+	# rising does not (ShieldData.raise_ticks), and neither lets the damage through.
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 1300 + _lane, null, 0)
+	var results: Array = []
+	for ticks_up: int in [1, 12]:
+		var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.0), PI, 1301 + _lane + ticks_up, ScriptedController.new().block(0, true), 1)
+		var units: Array[Unit] = [attacker, target]
+		fx.step(units, ticks_up)
+		var stamina := target.stamina_value
+		var info := target.combat.receive_hit(attacker, Unit.Zone.ARMS, target.global_position, Vector3.FORWARD, Unit.AttackKind.LIGHT, 0, attacker.equipment.weapon, 1)
+		results.append([info != null and info.blocked, target.stamina_value < stamina, target.combat._reaction == Unit.CombatState.BLOCK_IMPACT])
+		target.free()
+	check_eq(results[0], [true, false, false], "a shield still rising stops the blow but pays nothing and is not shaken")
+	check_eq(results[1], [true, true, true], "a shield that is up pays stamina and is shaken")
+	attacker.free()
+	return true
