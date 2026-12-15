@@ -649,3 +649,27 @@ func test_the_camera_sits_above_and_to_the_right_of_the_right_shoulder() -> bool
 			if PITCHES[index] <= 0.0:
 				check(local.y > 0.1, "%s %+.0f deg: and above it when the aim is level or down (%.2f m); aiming up the arm of the camera swings it under the shoulder, as in any third person orbit" % [_label(slot), PITCHES[index], local.y])
 	return true
+
+
+## The preference of the left shoulder puts the camera on the other side of the head, the side of the arm that holds the bow: the same
+## measure, the same limit.
+func test_with_the_camera_over_the_left_shoulder_the_head_and_the_arms_still_stay_off_the_reticle() -> bool:
+	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
+		var worst: Array[Dictionary] = []
+		for pitch: float in PITCHES:
+			worst.append({})
+		var watch := func(index: int, archer: Unit, rig: UnitCameraRig, _tick: int) -> void:
+			if rig.aim_amount() < 0.999:
+				return
+			var now := gaps(archer, rig.camera.global_transform)
+			for key: String in now:
+				worst[index][key] = minf(float(worst[index].get(key, 180.0)), float(now[key]))
+		await _play(slot, PITCHES, watch, 460, -1)
+		for index: int in PITCHES.size():
+			var parts: Array[String] = []
+			for key: String in worst[index]:
+				parts.append("%s %.1f" % [key, worst[index][key]])
+			print("LEFT %s %+.0f deg: %s" % [_label(slot), PITCHES[index], "; ".join(parts)])
+			for key: String in worst[index]:
+				check(float(worst[index][key]) >= MIN_GAP_DEGREES, "left shoulder, %s %+.0f deg: the %s is %.1f degrees from the axis" % [_label(slot), PITCHES[index], key, worst[index][key]])
+	return true
