@@ -625,6 +625,273 @@ func test_a_unit_or_a_wall_the_reticle_covers_does_not_block_it_at_10_30_and_60_
 	return true
 
 
+## The aim held for `frames` frames (the camera and the controller going), the button left down.
+func _hold(shooter: Shooter, frames: int = 30) -> void:
+	Input.action_press("block")
+	for frame: int in frames:
+		await tree.physics_frame
+		shooter.rig._process(1.0 / 60.0)
+
+
+func _let_go() -> void:
+	Input.action_release("block")
+	for frame: int in 4:
+		await tree.physics_frame
+
+
+## The camera ray of the rig: [origin, direction].
+func _camera_ray(shooter: Shooter) -> Array:
+	return [shooter.rig.camera.global_position, -shooter.rig.camera.global_basis.z]
+
+
+## `AimConvergence.is_blocked` for an arrow from the shooter's bow to `point`, `collider` being what the reticle covers there.
+func _blocked_to(shooter: Shooter, point: Vector3, collider: Object, margin: float = 0.4) -> bool:
+	var unit := shooter.unit
+	var data := unit.equipment.active_ranged()
+	var ranged := unit.ranged
+	var muzzle_for := func(yaw: float, pitch: float) -> Vector3:
+		return ranged.muzzle_point(data, yaw, UnitRanged.clamp_pitch(data, pitch))
+	var solution := AimConvergence.solve(muzzle_for, point, 0.0, 0.0, Vector2.ZERO)
+	var muzzle: Vector3 = muzzle_for.call(solution.angles.x, solution.angles.y)
+	var target := AimConvergence.Target.new()
+	target.point = point
+	target.collider = collider
+	return AimConvergence.is_blocked(unit.get_world_3d().direct_space_state, unit, ranged.eye_point(), muzzle, target, data, margin)
+
+
+## The margin is for the thing aimed at: an arrow that meets the wall the reticle covers a hand before the point (the camera sees the
+## edge of the wall, the arrow grazes its corner) is not blocked; one that meets it a body length before is.
+func test_the_margin_of_the_reticle_is_for_the_wall_aimed_at_and_no_other() -> bool:
+	var slot := Unit.WeaponSlot.BOW
+	for thickness: float in [0.15, 0.8]:
+		var shooter := _shooter(0, slot, 40.0, 0.012, 0.0)
+		var hud := RangedHud.new()
+		fx.root.add_child(hud)
+		hud.bind(shooter.unit)
+		hud.force_reticle = true
+		await _hold(shooter)
+		var ray := _camera_ray(shooter)
+		var origin: Vector3 = ray[0]
+		var direction: Vector3 = ray[1]
+		# a wall `thickness` deep whose right end face is where the camera ray goes through it, midway of its depth: at 4 m
+		var depth := (shooter.unit.global_position.z - 4.0 - origin.z) / direction.z
+		var end_point := origin + direction * (depth + thickness * 0.5 / absf(direction.z))
+		var wall := _box(Vector3(end_point.x - 3.0, end_point.y, shooter.unit.global_position.z - 4.0 - thickness * 0.5), Vector3(6.0, 4.0, thickness))
+		for frame: int in 6:
+			await tree.physics_frame
+			shooter.rig._process(1.0 / 60.0)
+		var blocked := hud.reticle_blocked()
+		var covered := _axis_point(shooter, shooter.rig.camera.global_transform)
+		check(covered.distance_to(end_point) < thickness * 0.5 + 0.3 and covered.z > shooter.unit.global_position.z - 5.0, "wall %.2f m deep: the camera covers the end of the wall at 4 m (%s)" % [thickness, covered])
+		if thickness < 0.4:
+			check(not blocked, "a wall %.2f m deep: the arrow meets the wall that is aimed at %.2f m before the point, inside the margin of %.1f m: plain" % [thickness, thickness, shooter.rig.settings.aim_blocked_margin])
+		else:
+			check(blocked, "a wall %.2f m deep: the arrow meets it %.2f m before the point, beyond the margin of %.1f m: blocked" % [thickness, thickness, shooter.rig.settings.aim_blocked_margin])
+		await _let_go()
+		wall.free()
+		hud.free()
+		_release([shooter] as Array[Shooter])
+	# and a palisade 0.3 m in front of the enemy blocks (it is not the thing aimed at, the margin does not cover it)
+	var archer := _shooter(0, slot, 0.0)
+	var origin := archer.unit.global_position
+	var enemy := fx.spawn(origin + Vector3(0.0, 0.0, -14.0), PI, 900 + _lane, DummyController.new(), 1, _tough())
+	var far_wall := _box(origin + Vector3(0.0, 2.0, -20.2), Vector3(10.0, 6.0, 0.4))
+	var palisade := _box(origin + Vector3(0.0, 1.0, -13.35 + 0.0), Vector3(6.0, 2.0, 0.1))
+	for frame: int in 4:
+		await tree.physics_frame
+	var enemy_front := origin + Vector3(0.0, 1.3, -13.65)
+	check(_blocked_to(archer, enemy_front, enemy), "a palisade 0.3 m before the enemy that is aimed at: the arrow stops in it, blocked")
+	check(_blocked_to(archer, origin + Vector3(0.0, 1.3, -20.0), far_wall), "a palisade 6.7 m before the wall that is aimed at: blocked")
+	palisade.free()
+	check(not _blocked_to(archer, enemy_front, enemy), "the palisade gone: the enemy is reached, plain")
+	var near_wall := _box(origin + Vector3(0.0, 1.0, -13.8), Vector3(6.0, 2.0, 0.5))
+	check(_blocked_to(archer, enemy_front, enemy), "a wall that starts before the enemy, another object than the enemy: blocked, whatever its distance from the point")
+	near_wall.free()
+	far_wall.free()
+	enemy.free()
+	_release([archer] as Array[Shooter])
+	return true
+
+
+## The line from the eye to the muzzle is part of the way: the camera, above the wall, sees past a low wall between the head and the bow.
+func test_a_low_wall_between_the_eye_and_the_muzzle_blocks_what_the_camera_sees_past() -> bool:
+	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
+		var label := _label(slot)
+		var shooter := _shooter(0, slot, 40.0)
+		var hud := RangedHud.new()
+		fx.root.add_child(hud)
+		hud.bind(shooter.unit)
+		hud.force_reticle = true
+		await _hold(shooter)
+		var unit := shooter.unit
+		var data := unit.equipment.active_ranged()
+		var eye := unit.ranged.eye_point()
+		var muzzle := unit.ranged.muzzle_point(data, unit.look_yaw, unit.look_pitch)
+		var camera: Vector3 = _camera_ray(shooter)[0]
+		await _let_go()
+		var across := eye.distance_to(muzzle)
+		print("EYE-MUZZLE %s: eye %s, muzzle %s (%.2f m), camera %s" % [label, eye, muzzle, across, camera])
+		check(across > 0.3, "%s: the muzzle is a good way from the eye (%.2f m)" % [label, across])
+		# a thin wall across the middle of the line, its top under the camera: the camera ray (above) and the arrow (from the muzzle on) pass it
+		var middle := eye.lerp(muzzle, 0.5)
+		var top := camera.y - 0.03
+		var height := top - (minf(eye.y, muzzle.y) - 0.3)
+		var wall := _box(Vector3(middle.x, top - height * 0.5, middle.z), Vector3(0.6, height, 0.04))
+		check(middle.y < top and top < camera.y, "%s: the wall is lower than the camera (top %.2f m, camera %.2f m) and crosses the line" % [label, top, camera.y])
+		check(await _aim_for(shooter, hud), "%s: a low wall between the eye and the muzzle that the camera sees over: blocked" % label)
+		wall.free()
+		check(not await _aim_for(shooter, hud), "%s: the wall gone: plain" % label)
+		hud.free()
+		_release([shooter] as Array[Shooter])
+	return true
+
+
+## The arrow meets what the arrows meet (ProjectileSystem): the hit volumes and the raised shields, not the capsules that push the
+## units apart. A shot between two men that stand closer than their bodies' capsules goes through; a shield on the line stops it.
+func test_the_reticle_tests_the_volumes_and_the_shields_the_arrow_meets() -> bool:
+	var slot := Unit.WeaponSlot.BOW
+	var archer := _shooter(0, slot, 0.0)
+	var origin := archer.unit.global_position
+	var far_wall := _box(origin + Vector3(0.0, 2.0, -30.2), Vector3(20.0, 6.0, 0.4))
+	var unit := archer.unit
+	var data := unit.equipment.active_ranged()
+	var point := origin + Vector3(0.55, 1.5, -30.0)
+	# the line of the arrow at 26 m
+	var muzzle_for := func(yaw: float, pitch: float) -> Vector3:
+		return unit.ranged.muzzle_point(data, yaw, UnitRanged.clamp_pitch(data, pitch))
+	var solution := AimConvergence.solve(muzzle_for, point, 0.0, 0.0, Vector2.ZERO)
+	var muzzle: Vector3 = muzzle_for.call(solution.angles.x, solution.angles.y)
+	var along := (26.0 + muzzle.z - origin.z) / (muzzle.z - point.z)
+	var line_x := lerpf(muzzle.x, point.x, clampf(along, 0.0, 1.0))
+	var men: Array[Unit] = []
+	for offset: float in [-0.3, 0.4]:
+		# side on to the shooter: the volumes (torso 0.2 m) are narrower than the capsule (0.35 m) that pushes units apart; the line
+		# is 0.3 m from the axis of one and 0.4 m from the other (their capsules, 0.7 m apart, touch without pushing)
+		men.append(fx.spawn(Vector3(line_x + offset, origin.y, origin.z - 26.0), PI * 0.5, 950 + _lane + int(offset * 10.0), DummyController.new(), 1, _tough()))
+	await tree.physics_frame
+	await tree.physics_frame
+	var query := PhysicsRayQueryParameters3D.create(muzzle, point, 7)
+	query.exclude = [unit.get_rid()]
+	var physical := unit.get_world_3d().direct_space_state.intersect_ray(query)
+	check(not physical.is_empty() and physical.get("collider") is Unit, "two men 0.7 m apart, the line 0.3 m from one: a ray that follows the line of the arrow meets the capsule of one of them (it is what the old reticle tested)")
+	for man: Unit in men:
+		check(HitVolumes.first_hit(man, muzzle, point).is_empty(), "and the line of the arrow goes through none of the volumes of his body")
+	check(not _blocked_to(archer, point, far_wall), "a shot between two men whose bodies it does not touch: plain")
+	# the line of the arrow against the body of one of them: blocked
+	men[0].global_position.x = line_x
+	men[1].global_position.x = line_x + 3.0
+	await tree.physics_frame
+	check(_blocked_to(archer, point, far_wall), "a man on the line of the arrow: blocked")
+	var chest := Vector3(line_x, 1.3, origin.z - 25.8)
+	check(not _blocked_to(archer, chest, men[0]), "the same man is what is aimed at (the camera ray ends on him): he is not an obstacle to himself")
+	men[0].combat.state = Unit.CombatState.DEAD
+	check(not _blocked_to(archer, point, far_wall), "the man dead: his volumes are not tested (the projectile system skips the dead)")
+	men[0].combat.state = Unit.CombatState.IDLE
+	for man: Unit in men:
+		man.free()
+	# a shield on the line: where the shield is on the line and no volume (a shield held out to the side)
+	# (near the end of the line: the arc flies high over a man in the middle of a long shot)
+	var bearer := fx.spawn(Vector3(line_x, origin.y, origin.z - 27.0), PI, 960 + _lane, ScriptedController.new().block(0, true), 1, _tough(), false)
+	for frame: int in 40:
+		await tree.physics_frame
+	check(bearer.solid.has_shield, "a man with a shield")
+	# Somewhere across the line the shield stops the arrow where the body of the man does not: with the shield on his arm the reticle
+	# says blocked there, without it plain.
+	var low_point := point + Vector3(0.0, -0.5, 0.0) # (the shield is at the chest: the line, with the arc a hand over it, comes down to it)
+	var only_shield := 0
+	var only_body := 0
+	for step: int in 161:
+		bearer.global_position.x = line_x - 0.4 + float(step) * 0.005
+		bearer.solid.has_shield = true
+		var with_shield := _blocked_to(archer, low_point, far_wall)
+		bearer.solid.has_shield = false
+		var without := _blocked_to(archer, low_point, far_wall)
+		if with_shield and not without:
+			only_shield += 1
+		if without:
+			only_body += 1
+	bearer.solid.has_shield = true
+	print("SHIELD: of 161 places of the man across the line, %d where only the shield stops the arrow, %d where his body does" % [only_shield, only_body])
+	check(only_shield > 0, "there are places where the raised shield stops the arrow and the body of the man does not: blocked")
+	check(only_body > 0, "and places where his body stops it")
+	bearer.free()
+	far_wall.free()
+	_release([archer] as Array[Shooter])
+	return true
+
+
+## A unit in contact with the muzzle is the thing aimed at, not an obstacle: the point is too close to turn the arrow towards, and the
+## reticle is plain; a wall in the same place blocks.
+func test_a_man_against_the_muzzle_is_the_target_and_does_not_block_the_reticle() -> bool:
+	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
+		var label := _label(slot)
+		var shooter := _shooter(0, slot, 40.0)
+		var hud := RangedHud.new()
+		fx.root.add_child(hud)
+		hud.bind(shooter.unit)
+		hud.force_reticle = true
+		var origin := shooter.unit.global_position
+		for distance: float in [0.75, 1.0, 1.5]:
+			var man := fx.spawn(origin + Vector3(0.45, 0.0, -distance), PI, 970 + _lane, DummyController.new(), 1, _tough())
+			await tree.physics_frame
+			await tree.physics_frame
+			check(not await _aim_for(shooter, hud), "%s: a man %.2f m in front, the muzzle in contact with him: he is the target, plain" % [label, distance])
+			man.free()
+		var wall := _box(origin + Vector3(0.0, 2.0, -0.7), Vector3(6.0, 4.0, 0.2))
+		check(await _aim_for(shooter, hud), "%s: a wall at the same place: blocked" % label)
+		wall.free()
+		hud.free()
+		_release([shooter] as Array[Shooter])
+	return true
+
+
+## The path is the arc of the arrow, not the straight line: a low wall on the line of sight at 30 m, which the arrow flies over on its way
+## to a wall 60 m away (the shooter holds the drop), does not block; a high one does.
+func test_the_reticle_follows_the_arc_of_the_arrow_over_a_low_wall() -> bool:
+	var archer := _shooter(0, Unit.WeaponSlot.BOW, 0.0)
+	var origin := archer.unit.global_position
+	var far_wall := _box(origin + Vector3(0.0, 2.0, -60.2), Vector3(20.0, 8.0, 0.4))
+	var point := origin + Vector3(0.0, 1.5, -60.0)
+	var data := archer.unit.equipment.active_ranged()
+	var out := Ballistics.fly_to_range(data.speed_at(1.0), Ballistics.pitch_for(data.speed_at(1.0), 60.0, 0.0, data.projectile.drag_k(ProjectileSystem.rules.air_density), ProjectileSystem.rules.gravity),
+			data.projectile.drag_k(ProjectileSystem.rules.air_density), ProjectileSystem.rules.gravity, 30.0)
+	print("ARC at 30 m of a shot to 60 m: the arrow is %.2f m over its launch height" % out[0])
+	var low := _box(origin + Vector3(0.0, 0.5, -30.0), Vector3(6.0, 1.0 + 1.0, 0.3))
+	await tree.physics_frame
+	check(not _blocked_to(archer, point, far_wall), "a wall 1.5 m high on the line of sight at 30 m: the arrow flies over it (the arc is %.1f m up there), plain" % out[0])
+	low.free()
+	var high := _box(origin + Vector3(0.0, 4.0, -30.0), Vector3(6.0, 8.0, 0.3))
+	await tree.physics_frame
+	check(_blocked_to(archer, point, far_wall), "a wall 8 m high at 30 m: blocked")
+	high.free()
+	far_wall.free()
+	_release([archer] as Array[Shooter])
+	return true
+
+
+## The reticle goes back to plain whenever the command is produced without the aim: a menu opened in the middle of a blocked aim.
+func test_a_menu_or_a_lost_focus_clears_the_blocked_reticle() -> bool:
+	var shooter := _shooter(0, Unit.WeaponSlot.BOW, 40.0)
+	var origin := shooter.unit.global_position
+	var pillar := _box(origin + Vector3(-0.125, 1.5, -2.0), Vector3(0.75, 3.0, 1.0))
+	await _hold(shooter)
+	check(shooter.player.aim_blocked, "a pillar at the bow: blocked while the aim is held")
+	shooter.player.menu_open = true
+	for frame: int in 4:
+		await tree.physics_frame
+		shooter.rig._process(1.0 / 60.0)
+	check(not shooter.player.aim_blocked, "a menu opens: the controller no longer says blocked (the command is produced without the aim)")
+	shooter.player.menu_open = false
+	for frame: int in 4:
+		await tree.physics_frame
+		shooter.rig._process(1.0 / 60.0)
+	check(shooter.player.aim_blocked, "the menu closed, the aim still held: blocked again")
+	await _let_go()
+	pillar.free()
+	_release([shooter] as Array[Shooter])
+	return true
+
+
 func test_the_camera_sits_above_and_to_the_right_of_the_right_shoulder() -> bool:
 	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
 		var offsets: Array[Vector3] = []

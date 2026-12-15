@@ -49,7 +49,7 @@ func _player_with_camera(unit: Unit, right: float, up: float, behind: float, yaw
 	player.capture_mouse = false
 	var view := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var eye := unit.ranged.eye_point()
-	player.set_aim_ray(eye + view * Vector3(right, up, behind), view * Vector3.FORWARD, 7, 400.0)
+	player.set_aim_ray(eye + view * Vector3(right, up, behind), view * Vector3.FORWARD, 7, 400.0, 0.4)
 	player.on_attached(unit)
 	player.on_respawn(unit)
 	return player
@@ -191,7 +191,7 @@ func test_the_reticle_aims_the_arrow_at_what_the_camera_ray_meets() -> bool:
 	var pitch := asin(to_chest.y)
 	var player := PlayerController.new()
 	player.capture_mouse = false
-	player.set_aim_ray(camera, to_chest, 7, 400.0)
+	player.set_aim_ray(camera, to_chest, 7, 400.0, 0.4)
 	player.on_attached(unit)
 	_look_of(player, yaw, pitch)
 	var angles := player.aimed_look(unit)
@@ -267,7 +267,7 @@ func test_the_aim_gives_the_command_the_converged_direction_only_while_aiming() 
 	player.capture_mouse = false
 	var unit := _archer(origin, player)
 	var view := Basis.from_euler(Vector3(0.0, 0.3, 0.0))
-	player.set_aim_ray(unit.ranged.eye_point() + view * Vector3(0.55, 0.1, 1.9), view * Vector3.FORWARD, 7, 400.0)
+	player.set_aim_ray(unit.ranged.eye_point() + view * Vector3(0.55, 0.1, 1.9), view * Vector3.FORWARD, 7, 400.0, 0.4)
 	_look_of(player, 0.3, 0.0)
 	var idle := player.produce(unit, 1)
 	check_eq(idle.look_yaw, 0.3, "without the aim button the command carries the mouse angles")
@@ -354,7 +354,7 @@ func test_a_ray_the_camera_stopped_giving_is_forgotten() -> bool:
 	for i: int in 10:
 		await tree.process_frame
 	check_eq(player.aimed_look(unit), Vector2(0.2, -0.1), "ten frames later with no new ray, the raw look is used")
-	player.set_aim_ray(unit.ranged.eye_point(), Vector3.FORWARD, 7, 400.0)
+	player.set_aim_ray(unit.ranged.eye_point(), Vector3.FORWARD, 7, 400.0, 0.4)
 	check(player.aimed_look(unit) != Vector2(0.2, -0.1), "and a new ray is used again")
 	_free([unit] as Array[Unit])
 	return true

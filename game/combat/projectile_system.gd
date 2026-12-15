@@ -286,7 +286,7 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		var body_hit: Array = []
 		var near: Array[Unit] = _units_near_segment(from, to, rules.unit_reach)
 		for unit: Unit in near:
-			if unit.is_dead or not _near_unit(unit, from, to):
+			if unit.is_dead or not is_near_unit(unit, from, to):
 				continue
 			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
 				continue
@@ -308,7 +308,7 @@ static func _sweep(shot: Shot, space: PhysicsDirectSpaceState3D) -> Contact:
 		var shield_unit: Unit = null
 		var shield_fraction: float = best
 		for unit: Unit in near:
-			if not unit.solid.has_shield or unit.is_dead or not _near_unit(unit, from, to):
+			if not unit.solid.has_shield or unit.is_dead or not is_near_unit(unit, from, to):
 				continue
 			if unit.unit_id == shot.ignore_unit_id or (unit.get_instance_id() == shot.owner_instance_id and shot.age <= rules.self_hit_grace_ticks):
 				continue
@@ -432,7 +432,7 @@ static func _units_near_segment(from: Vector3, to: Vector3, reach: float) -> Arr
 
 ## Cheap rejection before the volumes (ProjectileRules.near_unit_*): the segment must pass near the unit's axis
 ## (horizontally) and overlap its height.
-static func _near_unit(unit: Unit, from: Vector3, to: Vector3) -> bool:
+static func is_near_unit(unit: Unit, from: Vector3, to: Vector3) -> bool:
 	var position := unit.global_position
 	if minf(from.y, to.y) > position.y + rules.near_unit_above or maxf(from.y, to.y) < position.y - rules.near_unit_below:
 		return false
