@@ -72,6 +72,7 @@ var _mouse_position: Vector2 = Vector2.ZERO
 var _mouse_moved: bool = false
 var _mouse_relative: Vector2 = Vector2.ZERO
 var _in_tree_ready: bool = false
+var _screen_units: TacticalProjection.UnitScreen
 
 
 func _ready() -> void:
@@ -242,7 +243,11 @@ func _advance_active(delta: float, input: TacticalViewInput) -> void:
 	if device == InputDeviceService.Device.GAMEPAD:
 		var targets := PackedVector2Array()
 		if prefs.tactical_cursor_magnet:
-			targets = _unit_screen_points(units, size)
+			# The feet projected at the end of the last frame (the camera is where it was left; the units are one tick old, which
+			# is under a pixel): no second projection of every unit. Worked out again if the camera or the window changed.
+			if _screen_units == null or _screen_units.frame.size != size or _screen_units.frame.pose != camera_rig.pose():
+				_screen_units = TacticalProjection.UnitScreen.new(TacticalProjection.Frame.new(camera_rig.pose(), settings.fov, size), units)
+			targets = _magnet_points(_screen_units)
 		cursor.push(input.cursor_stick, delta, settings, prefs.tactical_cursor_speed, prefs.tactical_cursor_magnet, targets)
 	elif input.mouse_moved or input.click:
 		cursor.place(input.mouse_position)
@@ -255,7 +260,9 @@ func _advance_active(delta: float, input: TacticalViewInput) -> void:
 	camera_input.anchor_valid = last_pick.has_point
 	camera_input.anchor = last_pick.point
 	camera_rig.step(camera_input, delta)
-	last_pick = _pick(units, size)
+	# The camera has moved: the units' feet are projected from where it is now, once, for the pick (and the next frame's magnet).
+	_screen_units = TacticalProjection.UnitScreen.new(TacticalProjection.Frame.new(camera_rig.pose(), settings.fov, size), units)
+	last_pick = _pick(units, size, _screen_units)
 	_set_hover(last_pick.unit)
 	if input.click:
 		designate(last_pick)
@@ -264,10 +271,10 @@ func _advance_active(delta: float, input: TacticalViewInput) -> void:
 
 
 ## What the ground and the units under the cursor are, now.
-func _pick(units: Array[Unit], size: Vector2) -> MapPicker.Pick:
+func _pick(units: Array[Unit], size: Vector2, screen_units: TacticalProjection.UnitScreen = null) -> MapPicker.Pick:
 	var space := camera_rig.get_world_3d().direct_space_state if camera_rig.is_inside_tree() else null
 	var flat := flat_ground_y if not is_nan(flat_ground_y) else (0.0 if terrain == null else NAN)
-	return MapPicker.pick(camera_rig.pose(), settings.fov, size, cursor.position, terrain, units, space, settings, flat)
+	return MapPicker.pick(camera_rig.pose(), settings.fov, size, cursor.position, terrain, units, space, settings, flat, screen_units)
 
 
 func _set_hover(unit: Unit) -> void:
@@ -315,14 +322,25 @@ func _units() -> Array[Unit]:
 	return UnitContacts.units()
 
 
-## Window positions of the chest of every living unit in front of the camera (what the magnet pulls towards).
-func _unit_screen_points(units: Array[Unit], size: Vector2) -> PackedVector2Array:
+## Window positions of the chest of every living unit near the cursor (what the magnet pulls towards). The feet, projected once for
+## the frame, tell which units are near enough to matter; only those have their chest projected.
+func _magnet_points(screen_units: TacticalProjection.UnitScreen) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	var pose := camera_rig.pose()
-	for unit: Unit in units:
-		if not is_instance_valid(unit) or unit.is_dead or not unit.is_inside_tree():
+	var frame := screen_units.frame
+	var size := frame.size
+	var reach_px := settings.magnet_radius_px + 2.0
+	for i: int in screen_units.units.size():
+		var feet := screen_units.feet[i]
+		if is_nan(feet.x):
 			continue
-		var p := TacticalProjection.project(pose, settings.fov, size, unit.global_position + Vector3.UP * settings.unit_height * 0.5)
+		# The chest is `unit_height / 2` above the feet: at most that many pixels away on the screen.
+		var near_depth := feet.z - settings.unit_height
+		var margin := settings.unit_height * 0.5 * frame.focal / near_depth if near_depth > 0.1 else INF
+		var dx := feet.x - cursor.position.x
+		var dy := feet.y - cursor.position.y
+		if margin != INF and dx * dx + dy * dy > (reach_px + margin) * (reach_px + margin):
+			continue
+		var p := frame.project(screen_units.units[i].global_position + Vector3.UP * settings.unit_height * 0.5)
 		if not is_nan(p.x) and p.x >= 0.0 and p.y >= 0.0 and p.x <= size.x and p.y <= size.y:
 			points.append(Vector2(p.x, p.y))
 	return points

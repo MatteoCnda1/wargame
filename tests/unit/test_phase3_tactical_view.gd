@@ -50,6 +50,7 @@ func _build(device: int = InputDeviceService.Device.KEYBOARD_MOUSE) -> void:
 	view.viewport_size_override = WINDOW
 	fx.root.add_child(view)
 	view.set_process(false)
+	view.markers.record = true
 	view.device = device
 	await tree.physics_frame # the spring arm places the camera in the physics frame
 	await tree.physics_frame
@@ -417,6 +418,25 @@ func test_a_click_on_a_unit_designates_the_unit() -> bool:
 	check(view.hovered_unit != foe, "a dead soldier is not under the cursor")
 	check(not view.markers.colors.has(foe.unit_id), "and has no marker")
 	foe.combat.state = Unit.CombatState.IDLE
+	await _drop()
+	return true
+
+
+func test_a_unit_is_picked_by_its_head_its_feet_and_when_close() -> bool:
+	await _build()
+	view.enter()
+	await _until_active()
+	for part: Vector3 in [Vector3(0.0, 0.1, 0.0), Vector3(0.0, 1.7, 0.0)]:
+		await _frames(1, _hover_at(_pixel_of(foe.global_position + part)))
+		check(view.hovered_unit == foe, "the foe is under the cursor at %s above its feet" % part)
+	# The camera very close to a unit (its head is nearer to the camera than its feet).
+	view.camera_rig.place(foe.global_position + Vector3(0.0, 0.0, 2.0), 0.0, deg_to_rad(20.0), 6.0)
+	await _frames(2)
+	for part: Vector3 in [Vector3(0.0, 0.2, 0.0), Vector3(0.0, 1.6, 0.0)]:
+		await _frames(1, _hover_at(_pixel_of(foe.global_position + part)))
+		check(view.hovered_unit == foe, "close up: still picked at %s" % part)
+	await _frames(1, _hover_at(Vector2(4.0, WINDOW.y - 4.0)))
+	check(view.hovered_unit == null or view.hovered_unit != foe, "and not from the other side of the window")
 	await _drop()
 	return true
 

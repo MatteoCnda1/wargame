@@ -155,6 +155,23 @@ func test_a_point_projected_then_cast_comes_back() -> bool:
 	return true
 
 
+func test_a_frame_projects_like_the_single_call() -> bool:
+	var pose := Transform3D(Basis.from_euler(Vector3(-0.7, -0.5, 0.0)), Vector3(-12.0, 30.0, 18.0))
+	var frame := TacticalProjection.Frame.new(pose, 55.0, WINDOW)
+	var worst := 0.0
+	for i: int in 200:
+		var world := Vector3(fmod(float(i) * 7.3, 60.0) - 30.0, fmod(float(i) * 1.7, 4.0), fmod(float(i) * 3.1, 60.0) - 30.0)
+		var one := TacticalProjection.project(pose, 55.0, WINDOW, world)
+		var many := frame.project(world)
+		if is_nan(one.x):
+			check(is_nan(many.x), "behind the camera in both")
+		else:
+			worst = maxf(worst, Vector3(one.x - many.x, one.y - many.y, one.z - many.z).length())
+	check(worst < 1e-3, "the same pixel and depth as the single call (worst %.6f)" % worst)
+	check(absf(frame.focal - WINDOW.y * 0.5 / tan(deg_to_rad(55.0) * 0.5)) < 1e-6, "the focal length in pixels")
+	return true
+
+
 # --- The command ---------------------------------------------------------------------------------------------------------------
 
 func test_the_command_carries_the_player_and_survives_the_wire() -> bool:

@@ -25,9 +25,11 @@ var _buffer := PackedFloat32Array()
 var _capacity: int = 0
 ## Number of markers drawn at the last update (tests).
 var shown: int = 0
-## Colour of the marker of each unit as last written, by unit_id (tests).
+## Tests only: fill `colors` and `custom` (two dictionaries a frame are a cost per unit that the game has no use for).
+var record: bool = false
+## Colour of the marker of each unit as last written, by unit_id (tests, with `record`).
 var colors: Dictionary = {}
-## The custom data (kind, scale, flag) of each marker as last written, by unit_id (tests).
+## The custom data (kind, scale, flag) of each marker as last written, by unit_id (tests, with `record`).
 var custom: Dictionary = {}
 var point_visible: bool = false
 var point_position: Vector3 = Vector3.ZERO
@@ -74,14 +76,11 @@ func setup(view_settings: TacticalViewSettings, view_terrain: Terrain3D) -> void
 
 ## One marker per living unit; `hovered` and `designated` are drawn larger / outlined. `player` gets the diamond.
 func update_units(units: Array[Unit], player: Unit, hovered: Unit, designated: Unit) -> void:
-	var count := 0
-	for unit: Unit in units:
-		if is_instance_valid(unit) and unit.is_inside_tree() and (settings.dead_marker_enabled or not unit.is_dead):
-			count += 1
-	_ensure_capacity(count)
+	_ensure_capacity(units.size())
 	var index := 0
-	colors.clear()
-	custom.clear()
+	if record:
+		colors.clear()
+		custom.clear()
 	for unit: Unit in units:
 		if not is_instance_valid(unit) or not unit.is_inside_tree() or (unit.is_dead and not settings.dead_marker_enabled):
 			continue
@@ -99,8 +98,9 @@ func update_units(units: Array[Unit], player: Unit, hovered: Unit, designated: U
 			flag = 1.0
 			scale = maxf(scale, settings.hover_marker_scale)
 		_write(index, origin, color, Vector4(kind, scale, flag, 0.0))
-		colors[unit.unit_id] = color
-		custom[unit.unit_id] = Vector4(kind, scale, flag, 0.0)
+		if record:
+			colors[unit.unit_id] = color
+			custom[unit.unit_id] = Vector4(kind, scale, flag, 0.0)
 		index += 1
 	shown = index
 	_units_mesh.visible_instance_count = index

@@ -24,9 +24,11 @@ class Pick extends RefCounted:
 
 
 ## `units` are the candidates; `space` and `terrain` may be null (no scenery test, no ground). Without a terrain the ground is
-## the plane y = `flat_y` when that is a number (a scene with a flat floor), else there is none.
+## the plane y = `flat_y` when that is a number (a scene with a flat floor), else there is none. `screen_units`: the feet already
+## projected for this frame (the magnet shares them); built here when null.
 static func pick(pose: Transform3D, fov_degrees: float, size: Vector2, screen: Vector2, terrain: Terrain3D,
-		units: Array[Unit], space: PhysicsDirectSpaceState3D, settings: TacticalViewSettings, flat_y: float = NAN) -> Pick:
+		units: Array[Unit], space: PhysicsDirectSpaceState3D, settings: TacticalViewSettings, flat_y: float = NAN,
+		screen_units: TacticalProjection.UnitScreen = null) -> Pick:
 	var result := Pick.new()
 	result.ray_origin = pose.origin
 	result.ray_direction = TacticalProjection.ray_direction(pose, fov_degrees, size, screen)
@@ -43,27 +45,38 @@ static func pick(pose: Transform3D, fov_degrees: float, size: Vector2, screen: V
 			result.has_point = true
 			result.point = result.ray_origin + result.ray_direction * t
 			result.point.y = flat_y
-	result.unit = pick_unit(pose, fov_degrees, size, screen, terrain, units, space, settings, result)
+	if screen_units == null:
+		screen_units = TacticalProjection.UnitScreen.new(TacticalProjection.Frame.new(pose, fov_degrees, size), units)
+	result.unit = pick_unit(screen, terrain, screen_units, space, settings, result)
 	return result
 
 
-static func pick_unit(pose: Transform3D, fov_degrees: float, size: Vector2, screen: Vector2, terrain: Terrain3D,
-		units: Array[Unit], space: PhysicsDirectSpaceState3D, settings: TacticalViewSettings, into: Pick = null) -> Unit:
+static func pick_unit(screen: Vector2, terrain: Terrain3D, screen_units: TacticalProjection.UnitScreen,
+		space: PhysicsDirectSpaceState3D, settings: TacticalViewSettings, into: Pick = null) -> Unit:
 	var best: Unit = null
 	var best_score := INF
 	var best_distance := INF
 	var inner := settings.pick_radius_px * 0.5
+	var frame := screen_units.frame
 	var terrain_rid := RID()
 	if terrain != null and terrain.get_collision() != null:
 		terrain_rid = terrain.get_collision().get_rid()
-	for unit: Unit in units:
-		if unit == null or not is_instance_valid(unit) or unit.is_dead or not unit.is_inside_tree():
+	for i: int in screen_units.units.size():
+		var a := screen_units.feet[i]
+		if is_nan(a.x):
 			continue
+		# The feet first: the head is at most `unit_height` of the way up, which on the screen is at most this many pixels from
+		# the feet (the head can be nearer to the camera than the feet), so a unit whose feet are further than that from the
+		# cursor, plus the radius, cannot be picked and its head is not even projected.
+		var near_depth := a.z - settings.unit_height
+		if near_depth > 0.1:
+			var reach := settings.pick_radius_px + settings.unit_height * frame.focal / near_depth
+			if Vector2(a.x - screen.x, a.y - screen.y).length_squared() > reach * reach:
+				continue
+		var unit := screen_units.units[i]
 		var feet := unit.global_position
-		var head := feet + Vector3.UP * settings.unit_height
-		var a := TacticalProjection.project(pose, fov_degrees, size, feet)
-		var b := TacticalProjection.project(pose, fov_degrees, size, head)
-		if is_nan(a.x) or is_nan(b.x):
+		var b := frame.project(feet + Vector3.UP * settings.unit_height)
+		if is_nan(b.x):
 			continue
 		var distance := _distance_to_segment(screen, Vector2(a.x, a.y), Vector2(b.x, b.y))
 		if distance > settings.pick_radius_px:
@@ -72,7 +85,7 @@ static func pick_unit(pose: Transform3D, fov_degrees: float, size: Vector2, scre
 		var score := maxf(distance - inner, 0.0) * 1000.0 + a.z
 		if score >= best_score:
 			continue
-		if settings.pick_needs_sight and not _in_sight(pose.origin, feet + Vector3.UP * settings.unit_height * 0.6, terrain, space, settings, terrain_rid):
+		if settings.pick_needs_sight and not _in_sight(frame.pose.origin, feet + Vector3.UP * settings.unit_height * 0.6, terrain, space, settings, terrain_rid):
 			continue
 		best = unit
 		best_score = score
