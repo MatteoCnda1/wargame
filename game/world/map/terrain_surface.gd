@@ -118,10 +118,32 @@ static func raycast(terrain: Terrain3D, origin: Vector3, direction: Vector3, max
 	var closing := slope_limit * horizontal - dir.y
 	var top: float = terrain.data.get_height_range().y + 2.0
 	var t := 0.0
-	if origin.y > top:
+	# Only the part of the ray over the terrain's own box can meet the ground: clip it to the box, so that a ray that leaves the
+	# map (a camera near the edge looking out) or never comes in is not walked at all, and one that comes in starts at the edge.
+	var box := bounds(terrain)
+	var enter := 0.0
+	var leave := max_distance
+	for axis: int in 2:
+		var o := origin.x if axis == 0 else origin.z
+		var d := dir.x if axis == 0 else dir.z
+		var low := box.position.x if axis == 0 else box.position.y
+		var high := box.end.x if axis == 0 else box.end.y
+		if absf(d) < 1e-12:
+			if o < low or o > high:
+				return null
+			continue
+		var t_low := (low - o) / d
+		var t_high := (high - o) / d
+		enter = maxf(enter, minf(t_low, t_high))
+		leave = minf(leave, maxf(t_low, t_high))
+	if enter > leave:
+		return null
+	t = enter
+	max_distance = leave + 0.01
+	if origin.y + dir.y * t > top:
 		if dir.y >= 0.0:
 			return null
-		t = maxf((origin.y - top) / -dir.y - 1.0, 0.0) # the part of the ray above every hill cannot hit anything
+		t = maxf(t, (origin.y - top) / -dir.y - 1.0) # the part of the ray above every hill cannot hit anything
 	var iterations := 0
 	while t <= max_distance and iterations < 6000:
 		iterations += 1

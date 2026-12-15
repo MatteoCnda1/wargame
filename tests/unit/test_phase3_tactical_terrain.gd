@@ -285,6 +285,57 @@ func test_rays_at_steep_relief_from_afar() -> bool:
 	return true
 
 
+## The ray is clipped to the box of the terrain: from outside it starts at the edge, and a ray that leaves the map or never comes
+## in is not walked at all.
+func test_rays_clipped_to_the_map_box() -> bool:
+	var box := TerrainSurface.bounds(_terrain)
+	var matched := 0
+	var rim := 0
+	var worst := 0.0
+	for i: int in 80:
+		# From outside the map, over the edge, towards a point inside, from a few metres up to well above the hills.
+		var inside := _random_ground()
+		var down := _physics_ray_hit(inside + Vector3.UP * 20.0, Vector3.DOWN) # not under a rock (see the steep relief test)
+		if down.is_empty() or absf((down["position"] as Vector3).y - inside.y) > 0.001:
+			continue
+		var angle := _rng.randf_range(-PI, PI)
+		var side := Vector3(cos(angle), 0.0, sin(angle))
+		var origin := inside + side * 700.0
+		origin.y = inside.y + _rng.randf_range(6.0, 120.0)
+		var ray := (inside + Vector3.UP * 0.4 - origin).normalized()
+		var reference := _physics_ray_hit(origin, ray)
+		if reference.is_empty():
+			continue
+		var hit := TerrainSurface.raycast(_terrain, origin, ray, 2500.0, _settings.terrain_slope_limit, _settings.march_max_step)
+		if hit == null:
+			check(false, "a ray that comes in over the edge meets the ground the physics ray meets")
+			continue
+		var on_the_rim := hit.point.x > box.end.x - 1.5 or hit.point.x < box.position.x + 1.5 or hit.point.z > box.end.y - 1.5 or hit.point.z < box.position.y + 1.5
+		if on_the_rim:
+			# The ray came in through the side of the map, under the ground at the edge: the physics engine has no wall there and lets
+			# it through; here it hits where it goes in, under the ground of the rim (as a ray that starts under the ground does).
+			rim += 1
+			var rim_ground := TerrainSurface.height_at(_terrain, hit.point.x, hit.point.z) # nan on the last row: its cells have no far corner
+			check(is_nan(rim_ground) or hit.point.y <= rim_ground + 0.001, "a ray entering through the side is stopped under the ground of the rim (%s, ground %s)" % [hit.point, rim_ground])
+			continue
+		matched += 1
+		worst = maxf(worst, hit.point.distance_to(reference["position"] as Vector3))
+	print("tactical rays from outside the map: %d matched, %d on the rim, worst %.2f mm" % [matched, rim, worst * 1000.0])
+	check(matched > 10 and worst < CLICK_TOLERANCE, "rays from outside land within 5 cm of the physics surface (%d, worst %.2f mm)" % [matched, worst * 1000.0])
+	# Leaving the map, grazing or slightly up, from just inside the edge: nothing.
+	var edge := Vector3(box.end.x - 3.0, 0.0, 0.0)
+	edge.y = TerrainSurface.height_at(_terrain, edge.x, edge.z) + 2.5
+	check(TerrainSurface.raycast(_terrain, edge, Vector3(1.0, -0.01, 0.0).normalized(), 2500.0) == null, "a grazing ray that leaves the map hits nothing")
+	check(TerrainSurface.raycast(_terrain, edge, Vector3(1.0, 0.05, 0.3).normalized(), 2500.0) == null, "nor one going up and out")
+	check(TerrainSurface.raycast(_terrain, Vector3(box.end.x + 50.0, edge.y + 40.0, 0.0), Vector3(1.0, -0.2, 0.0).normalized(), 2500.0) == null, "nor one that starts outside and goes away")
+	# Parallel to an edge and outside: it never comes in.
+	check(TerrainSurface.raycast(_terrain, Vector3(box.end.x + 10.0, 60.0, 0.0), Vector3(0.0, -0.1, 1.0).normalized(), 2500.0) == null, "a ray along the outside of the map hits nothing")
+	# The ray that is inside the box for only a stretch at the end of its length.
+	var towards := TerrainSurface.raycast(_terrain, Vector3(box.end.x + 100.0, edge.y + 30.0, 10.0), Vector3(-1.0, -0.3, 0.0).normalized(), 2500.0)
+	check(towards != null and towards.distance > 100.0, "a ray from outside going in finds the ground behind the edge (%s)" % [towards.point if towards else null])
+	return true
+
+
 func test_rays_that_hit_nothing() -> bool:
 	var spot := _random_ground()
 	var up := TerrainSurface.raycast(_terrain, spot + Vector3.UP * 10.0, Vector3(0.3, 0.2, 0.1), 2500.0)
