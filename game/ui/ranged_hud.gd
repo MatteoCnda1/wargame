@@ -38,14 +38,13 @@ func _ready() -> void:
 	_group.modulate = Color(1.0, 1.0, 1.0, style.reticle_opacity)
 	add_child(_group)
 	_canvas = Control.new()
-	_canvas.set_anchors_preset(Control.PRESET_CENTER)
-	_canvas.offset_left = -CANVAS_HALF
-	_canvas.offset_right = CANVAS_HALF
-	_canvas.offset_top = -CANVAS_HALF
-	_canvas.offset_bottom = CANVAS_HALF
+	_canvas.position = Vector2(-CANVAS_HALF, -CANVAS_HALF)
+	_canvas.size = Vector2(CANVAS_HALF, CANVAS_HALF) * 2.0
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_reticle)
 	_group.add_child(_canvas)
+	_centre_group()
+	get_viewport().size_changed.connect(_centre_group)
 	_label = Label.new()
 	_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_label.anchor_left = 1.0
@@ -63,6 +62,11 @@ func _ready() -> void:
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override("outline_size", 6)
 	add_child(_label)
+
+
+## The group sits at the centre of the window (a Node2D: nothing anchors it).
+func _centre_group() -> void:
+	_group.position = get_viewport().get_visible_rect().size * 0.5
 
 
 func bind(target: Unit) -> void:
