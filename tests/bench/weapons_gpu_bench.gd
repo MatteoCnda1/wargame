@@ -1,6 +1,6 @@
 extends Node3D
 ## GPU and draw cost of the weapons in hand: 150 standing soldiers (rondaches and ecus half and half), measured in the engine
-## (frame GPU time, draw calls, objects and triangles of the frame) with three kinds of equipment: `none` (no sword, no shield drawn: the
+## (frame GPU time, draw calls, objects and triangles of the frame) with four kinds of equipment: `models_no_shadow` is `models` with no shadow cast by the weapons; `none` (no sword, no shield drawn: the
 ## cost of the bodies), `grey` (the greybox sword and disc the game had before `weapons-in-hand`) and `models` (the modelled sword and shields,
 ## three levels of detail each). Three viewpoints: the line seen from low and near (the 30 nearest soldiers at LOD 0 of the weapons), from the
 ## height of a commander, and from the sky. Each is measured over `FRAMES` drawn frames after a settling pause.
@@ -12,7 +12,7 @@ const SPACING: Vector2 = Vector2(2.2, 3.0)
 const SETTLE_FRAMES: int = 40
 const FRAMES: int = 120
 const SIZE := Vector2i(1920, 1080)
-const KINDS: Array[String] = ["none", "grey", "models"]
+const KINDS: Array[String] = ["none", "grey", "models", "models_no_shadow"]
 ## Camera position then target, relative to the middle of the formation.
 const VIEWPOINTS: Array[Vector3] = [Vector3(0, 1.7, 14), Vector3(0, 0.9, -4), Vector3(0, 12, 30), Vector3(0, 0.5, -8), Vector3(0, 70, 40), Vector3(0, 0, -6)]
 
@@ -73,6 +73,9 @@ func _build(kind: String) -> void:
 			var visual := unit.visual as UnitVisual
 			if kind == "grey":
 				visual._use_sword(&"") # the greybox sword of the phase 2
+			elif kind == "models_no_shadow":
+				for piece: Node in visual._sword.find_children("*", "MeshInstance3D", true, false) + visual._shield_node.find_children("*", "MeshInstance3D", true, false):
+					(piece as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif kind == "none":
 				visual._sword.visible = false
 				visual._shield_node.visible = false
@@ -85,7 +88,7 @@ func _run() -> void:
 	var viewport := _view.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	print("BENCH adapter %s, %s, 150 soldiers" % [RenderingServer.get_video_adapter_name(), _view.size])
-	for pass_number: int in 2: # the second pass repeats the kinds in the other order: the first frames of a run are not the others
+	for pass_number: int in int(OS.get_environment("BENCH_PASSES")) if OS.get_environment("BENCH_PASSES") != "" else 2: # the second pass repeats the kinds in the other order: the first frames of a run are not the others
 		var kinds: Array[String] = KINDS.duplicate()
 		if pass_number == 1:
 			kinds.reverse()
