@@ -813,6 +813,9 @@ func test_an_enemy_in_sight_counts_as_being_in_the_fight() -> bool:
 
 func test_nobody_is_charged_when_the_last_enemy_dies_in_a_battle_that_is_still_on() -> bool:
 	_new_game()
+	for stray: Unit in UnitContacts.units().duplicate(): # units that other tests left alive would be enemies too
+		if is_instance_valid(stray):
+			stray.free()
 	var origin := _origin()
 	var a := _spawn(origin, 0.0, 0)
 	var friend := _spawn(origin + Vector3(0.0, 0.0, 60.0), 0.0, 0)
