@@ -5,9 +5,16 @@ extends TestSuite
 ## and the reticle says when the arrow cannot go there.
 
 const PITCHES: Array[float] = [-30.0, -15.0, 0.0, 15.0, 30.0, 40.0, 60.0, 75.0]
-## The reticle with the ring of the draw (RangedHud: 30 px radius, 33 with its line) and the picture of a 1080p screen: the arm,
-## the head and the neck stay at least this many degrees (about 38 px at the aim fov) beyond the axis of the camera.
-const MIN_GAP_DEGREES := 2.0
+## The reticle with the ring of the draw (RangedHud: 30 px radius, 33 with its line) is about 2 degrees wide at the aim fov (1080p). Each part
+## of the picture has its own limit, a little under what was measured (the smallest gap over a whole shot, every pitch): the head, the neck
+## and the trunk 8 degrees (measured 11.0), the arms 5 (7.5), the bow 8 (10.0), the stock of the crossbow 8 (10.9) and its prod 4 (5.8).
+const MIN_GAP_HEAD := 8.0
+const MIN_GAP_ARM := 5.0
+const MIN_GAP_WEAPON := 8.0
+const MIN_GAP_PROD := 4.0
+## From what point of the blend into the aim the gaps are measured too (the camera starts behind the head, which covers the reticle
+## until the camera has gone to the side).
+const BLEND_FROM := 0.5
 
 var fx: Phase2Fixture
 var _lane: int = 0
@@ -54,6 +61,17 @@ static func gap_of_capsule(cam: Transform3D, a: Vector3, b: Vector3, radius: flo
 	return least
 
 
+## The least gap (degrees) a part of the picture may have, see MIN_GAP_*.
+static func min_gap(part: String) -> float:
+	if part == "head" or part == "neck" or part == "trunk":
+		return MIN_GAP_HEAD
+	if part == "crossbow prod":
+		return MIN_GAP_PROD
+	if part.begins_with("bow limb") or part == "crossbow stock":
+		return MIN_GAP_WEAPON
+	return MIN_GAP_ARM
+
+
 ## The gaps of every part of the body of the archer: head, neck, trunk, upper arm, forearm and fist of both arms.
 func gaps(archer: Unit, cam: Transform3D) -> Dictionary:
 	var skeleton := (archer.visual as UnitVisual).get_skeleton()
@@ -68,6 +86,36 @@ func gaps(archer: Unit, cam: Transform3D) -> Dictionary:
 		out[side + " upper arm"] = gap_of_capsule(cam, arm[0], arm[1], _profile.upper_arm_radius)
 		out[side + " forearm"] = gap_of_capsule(cam, arm[1], arm[2], _profile.forearm_radius)
 		out[side + " fist"] = gap_of_sphere(cam, arm[3], _profile.fist_radius)
+	out.merge(weapon_gaps(archer, cam))
+	return out
+
+
+## The gaps of the weapon in the hands: the four limbs of the bow (as posed), the stock and the prod of the crossbow (boxes: the gap of a
+## grid of points over each).
+func weapon_gaps(archer: Unit, cam: Transform3D) -> Dictionary:
+	var out := {}
+	var view: RangedView = null
+	for child: Node in archer.visual.get_children():
+		if child is RangedView:
+			view = child as RangedView
+	if view == null:
+		return out
+	if archer.equipment.slot == Unit.WeaponSlot.BOW:
+		var limbs: Array = view.shapes.get("limbs", [])
+		for index: int in limbs.size():
+			out["bow limb %d" % index] = gap_of_capsule(cam, limbs[index][0], limbs[index][1], 0.04)
+	else:
+		for part: MeshInstance3D in [view._stock, view._prod]:
+			if part == null or not part.is_visible_in_tree():
+				continue
+			var box := part.get_aabb()
+			var least := 180.0
+			for ix: int in 3:
+				for iy: int in 3:
+					for iz: int in 3:
+						var local := box.position + box.size * Vector3(float(ix), float(iy), float(iz)) * 0.5
+						least = minf(least, gap_of_sphere(cam, part.global_transform * local, 0.01))
+			out["crossbow " + ("stock" if part == view._stock else "prod")] = least
 	return out
 
 
@@ -202,7 +250,7 @@ func _label(slot: int) -> String:
 
 
 ## Printed: the smallest gap (degrees between the axis of the camera and the edge of the part) of every part of the body, over the whole
-## shot, at every pitch, for the bow and the crossbow; the checks are the head, the neck, the trunk and the arms against MIN_GAP_DEGREES.
+## shot, at every pitch, for the bow and the crossbow; the checks are the head, the neck, the trunk and the arms against `min_gap`.
 func test_the_head_and_the_elbow_never_cover_the_reticle_in_the_whole_shot_from_minus_30_to_plus_75() -> bool:
 	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
 		var worst: Array[Dictionary] = []
@@ -214,8 +262,17 @@ func test_the_head_and_the_elbow_never_cover_the_reticle_in_the_whole_shot_from_
 			states.append({})
 			nearest_head.append(INF)
 			turn.append(0.0)
+		var blend: Array[Dictionary] = []
+		for pitch: float in PITCHES:
+			blend.append({})
 		var watch := func(index: int, archer: Unit, rig: UnitCameraRig, _tick: int) -> void:
 			if rig.aim_amount() < 0.999:
+				# the blend into the aim: the worst gap seen from the half of it on (before, the camera is still behind the head)
+				if rig.aim_amount() >= BLEND_FROM:
+					var early := gaps(archer, rig.camera.global_transform)
+					for key: String in early:
+						if not blend[index].has(key) or float(early[key]) < float(blend[index][key]):
+							blend[index][key] = early[key]
 				return
 			var state_name: String = UnitRanged.State.keys()[archer.ranged.state]
 			states[index][state_name] = true
@@ -229,6 +286,13 @@ func test_the_head_and_the_elbow_never_cover_the_reticle_in_the_whole_shot_from_
 			if archer.ranged.state == UnitRanged.State.HELD:
 				turn[index] = _shoulder_yaw(archer)
 		await _play(slot, PITCHES, watch)
+		for index: int in PITCHES.size():
+			var parts: Array[String] = []
+			for key: String in blend[index]:
+				parts.append("%s %.1f" % [key, blend[index][key]])
+			print("BLEND %s %+.0f deg (aim from 50%%): %s" % [_label(slot), PITCHES[index], "; ".join(parts)])
+			for key: String in blend[index]:
+				check(float(blend[index][key]) >= min_gap(key), "%s %+.0f deg: during the blend into the aim (from %.0f%%) the %s is %.1f degrees from the axis (at least %.1f)" % [_label(slot), PITCHES[index], BLEND_FROM * 100.0, key, blend[index][key], min_gap(key)])
 		var fade_max := (load("res://game/data/visual/unit_visual_tuning.tres") as UnitVisualTuning).fade_max_distance
 		var overall := {}
 		for index: int in PITCHES.size():
@@ -239,7 +303,7 @@ func test_the_head_and_the_elbow_never_cover_the_reticle_in_the_whole_shot_from_
 				parts.append("%s %.1f" % [key, gap])
 				if not overall.has(key) or gap < float(overall[key][0]):
 					overall[key] = [gap, label, worst[index][key][1]]
-				check(gap >= MIN_GAP_DEGREES, "%s: the %s stays %.1f degrees from the axis of the camera at least (worst %.1f, %s)" % [label, key, MIN_GAP_DEGREES, gap, worst[index][key][1]])
+				check(gap >= min_gap(key), "%s: the %s stays %.1f degrees from the axis of the camera at least (worst %.1f, %s)" % [label, key, min_gap(key), gap, worst[index][key][1]])
 			print("GAP %s: %s; nearest head surface %.2f m; shoulders at %.0f deg from the front" % [label, "; ".join(parts), nearest_head[index], turn[index]])
 			check(nearest_head[index] > fade_max, "%s: the head is farther than the proximity fade (%.2f m) on every frame (nearest %.2f m)" % [label, fade_max, nearest_head[index]])
 			for needed: String in ["NOCKING", "DRAWING", "HELD", "LOOSING"] if slot == Unit.WeaponSlot.BOW else ["READY", "LOOSING"]:
@@ -939,5 +1003,5 @@ func test_with_the_camera_over_the_left_shoulder_the_head_and_the_arms_still_sta
 				parts.append("%s %.1f" % [key, worst[index][key]])
 			print("LEFT %s %+.0f deg: %s" % [_label(slot), PITCHES[index], "; ".join(parts)])
 			for key: String in worst[index]:
-				check(float(worst[index][key]) >= MIN_GAP_DEGREES, "left shoulder, %s %+.0f deg: the %s is %.1f degrees from the axis" % [_label(slot), PITCHES[index], key, worst[index][key]])
+				check(float(worst[index][key]) >= min_gap(key), "left shoulder, %s %+.0f deg: the %s is %.1f degrees from the axis (at least %.1f)" % [_label(slot), PITCHES[index], key, worst[index][key], min_gap(key)])
 	return true
