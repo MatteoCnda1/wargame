@@ -728,6 +728,16 @@ func _setup_blocked() -> void:
 	_make_rig(_player, false)
 	_rig.settings.shake_enabled = false
 	_hud.force_reticle = true
+	# A green ground over the pale grid, to see the reticle on grass (a picture only: no collision).
+	var grass := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(300.0, 300.0)
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.30, 0.50, 0.17)
+	plane.material = green
+	grass.mesh = plane
+	grass.position = Vector3(0.0, 0.02, -60.0)
+	add_child(grass)
 
 
 func _follow_blocked() -> void:
