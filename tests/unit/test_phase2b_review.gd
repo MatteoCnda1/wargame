@@ -339,8 +339,10 @@ func test_a_shield_slung_on_the_back_stops_an_arrow_from_behind_and_costs_no_sta
 	var origin := _begin()
 	var script := ScriptedController.new().look(0, 0.0, -0.07).attack(2, 112)
 	var shooter := _unit(origin, 0.0, 1, script, 1)
-	# The bearer faces away from the archer, with a bow in the hands: the shield hangs on his back.
+	# The bearer faces away from the archer, with a bow in the hands (a bare string: with an arrow nocked he would stand side on, the
+	# shield turned with him, see test_phase2b_stance_turn.gd): the shield hangs on his back.
 	var bearer := _unit(origin + Vector3(0.0, 0.0, -14.0), 0.0, 2, DummyController.new(), 0)
+	bearer.ranged.set_nocked(false)
 	check(bearer.solid.has_shield and bearer.solid.slung, "the shield is slung (has_shield, slung)")
 	check(not bearer.solid.blocks_movement(), "and it is no obstacle on the ground")
 	var blocked: Array = [0]

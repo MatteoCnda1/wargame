@@ -24,6 +24,9 @@ var exhausted: bool = false
 var weapon_slot: int = 0
 var ranged_state: int = 0
 var tension: float = 0.0
+## How far the archer stands side on (UnitRanged.stance_turn, 0..1). **Simulation state to replicate** with the rest of the ranged state
+## (the angle, the shift, the slung shield, its solid and the hit volumes all derive from it).
+var stance_turn: float = 0.0
 
 
 ## Copies what `unit` shows now. `at_round` is the round this state belongs to.
@@ -42,3 +45,4 @@ func take(unit: Unit, at_round: int) -> void:
 	weapon_slot = unit.equipment.slot
 	ranged_state = unit.ranged.state
 	tension = unit.ranged.tension
+	stance_turn = unit.ranged.stance_turn

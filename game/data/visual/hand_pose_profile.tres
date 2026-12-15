@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="HandPoseProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/hand_pose_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+relaxed = PackedVector3Array(-8, 2, 5, 10, 0, 0, 20, 0, 0, 20, 0, 0, 30, 0, 0, 15, 0, 0, 22, 0, 0, 34, 0, 0, 17, 0, 0, 26, 0, 0, 38, 0, 0, 19, 0, 0, 30, 0, 0, 42, 0, 0, 22, 0, 0)
+open = PackedVector3Array(-5, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 4, 0, 0, 2, 0, 0, 4, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 5, 0, 0, 2, 0, 0, 6, 0, 0, 6, 0, 0, 3, 0, 0)
+pinch = PackedVector3Array(4.1, -0.2, -0.5, 28.2, -12.9, -13.5, -0.3, 0.4, 0.3, 40, 0, 0, 50, 0, 0, 25, 0, 0, 78, 0, 0, 85, 0, 0, 65, 0, 0, 82, 0, 0, 88, 0, 0, 68, 0, 0, 85, 0, 0, 88, 0, 0, 70, 0, 0)
+hook = PackedVector3Array(-32.3, -5.7, 20.9, 26.3, -15, 15, 85, -10, 10, 22, 0, 0, 100, 0, 0, 55, 0, 0, 22, 0, 0, 100, 0, 0, 55, 0, 0, 28, 0, 0, 100, 0, 0, 50, 0, 0, 45, 0, 0, 65, 0, 0, 40, 0, 0)
+hook_along = 0.8
+hook_inside = 0.007
+pinch_seconds = 0.12
+hook_seconds = 0.12
+open_seconds = 0.04
+relax_seconds = 0.3
+open_ticks = 18
