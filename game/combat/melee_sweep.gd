@@ -9,9 +9,9 @@ extends RefCounted
 ##  1. the blade of sub-step `j` of this tick is the baked one (guard and tip put where the `.tres` of the weapon says: grip length
 ##     and blade length), carried by the place the attacker had between the start of its tick and its end (`Unit.tick_start_transform`
 ##     to its transform now): the swept blade follows the attacker's step;
-##  2. the targets are the units whose cell of a grid of the round touches the box the blade swept this tick. The grid is built
-##     once per round and only when somebody is ACTIVE, so a battle where nobody strikes pays nothing, and a blow looks at the
-##     units around it, never at every unit;
+##  2. the targets are the units whose cell of the grid of the contact solver (`UnitContacts.nearby`, gathered at the last round: no grid
+##     of its own, no pass over every unit) touches the box the blade swept this tick, then those whose place is in that box widened by
+##     a margin; nobody ACTIVE means nothing is looked at, and a blow looks at the units around it, never at every unit;
 ##  3. in the frame of each target, at every sub-step in order, the blade segment is tested against the capsules of the hit volumes
 ##     (radius + `blade_contact_radius`) and against the thin disc of the shield. The first sub-step with a contact decides. At
 ##     that sub-step a contact with the shield wins over the body (the blade is stopped there: it never reaches what is behind the
@@ -21,10 +21,6 @@ extends RefCounted
 ##  5. scenery (walls, trunks) between the attacker's shoulders and the point cancels the blow, as before.
 ## The blows found are queued in CombatResolver, which applies them in a stable order.
 
-## Cell of the grid of units (m): a little more than the body radius plus half the reach of a blow.
-const CELL: float = 2.0
-const _TABLE_SIZE: int = 1024
-const _NO_UNIT: int = -1
 ## Margin (m, in the plane of the ground) round the box swept by a blade in which a target is considered: the arm of the target
 ## reaches out of its position and so does its weapon arm when it strikes.
 const _TARGET_MARGIN: float = 1.2
@@ -34,17 +30,13 @@ static var hits_found: int = 0
 static var attackers_swept: int = 0
 ## Targets whose volumes were tested since the start (tests: a blow looks at the units around it, not at every unit).
 static var targets_tested: int = 0
+## Blades swept since the start (the bench divides it by its ticks).
+static var swept_total: int = 0
 ## Blows that could not be swept for lack of baked data (one error per weapon).
 static var missing_bake: int = 0
 ## Microseconds spent in `detect()` while `Unit.profiling` is on (benches).
 static var profile_usec: int = 0
 
-static var _table: PackedInt32Array = PackedInt32Array()
-static var _next: PackedInt32Array = PackedInt32Array()
-static var _stamp: PackedInt32Array = PackedInt32Array()
-static var _stamp_id: int = 0
-static var _grid_units: Array[Unit] = []
-static var _grid_built: bool = false
 static var _warned: Dictionary = {}
 static var _guards: PackedVector3Array = PackedVector3Array()
 static var _tips: PackedVector3Array = PackedVector3Array()
@@ -74,7 +66,6 @@ static func detect() -> void:
 	if not any:
 		return
 	var started_usec := Time.get_ticks_usec() if Unit.profiling else 0
-	_grid_built = false
 	for attacker: Unit in attackers:
 		if attacker.combat.state == Unit.CombatState.ACTIVE and is_instance_valid(attacker) and attacker.is_inside_tree():
 			_sweep_attacker(attacker)
@@ -98,6 +89,7 @@ static func _sweep_attacker(attacker: Unit) -> void:
 				push_error("MeleeSweep: the weapon '%s' has no baked blow for kind %d, combo %d (tools/bake_blades.gd): it can hit nothing." % [weapon.display_name, combat.attack_kind, combat.combo_index])
 		return
 	attackers_swept += 1
+	swept_total += 1
 	var samples := blow.samples_per_tick
 	var first := 0 if step == 0 else 1
 	var count := samples + 1 - first
@@ -128,31 +120,21 @@ static func _sweep_attacker(attacker: Unit) -> void:
 	var margin := weapon.blade_contact_radius
 	low -= Vector3(margin, margin, margin)
 	high += Vector3(margin, margin, margin)
-	if not _grid_built:
-		_build_grid()
 	low += _anchor
 	high += _anchor
-	var cell_low_x := floori((low.x - _TARGET_MARGIN) / CELL)
-	var cell_high_x := floori((high.x + _TARGET_MARGIN) / CELL)
-	var cell_low_z := floori((low.z - _TARGET_MARGIN) / CELL)
-	var cell_high_z := floori((high.z + _TARGET_MARGIN) / CELL)
-	_stamp_id += 1
-	if _stamp_id > 1000000000:
-		_stamp.fill(0)
-		_stamp_id = 1
+	# The targets: the units of the cells round the box of the blade (the grid the contact solver gathered at the last round, one tick of
+	# movement old, which the margin covers), then the exact place of each against that box.
 	var found: Array[Unit] = []
-	for cx: int in range(cell_low_x, cell_high_x + 1):
-		for cz: int in range(cell_low_z, cell_high_z + 1):
-			var index: int = _table[_cell_hash(cx, cz)]
-			while index != _NO_UNIT:
-				if _stamp[index] != _stamp_id:
-					_stamp[index] = _stamp_id
-					var target := _grid_units[index]
-					if target != attacker:
-						found.append(target)
-				index = _next[index]
+	UnitContacts.nearby(Vector2(low.x - _TARGET_MARGIN, low.z - _TARGET_MARGIN), Vector2(high.x + _TARGET_MARGIN, high.z + _TARGET_MARGIN), found)
+	var near_low := Vector2(low.x - _TARGET_MARGIN, low.z - _TARGET_MARGIN)
+	var near_high := Vector2(high.x + _TARGET_MARGIN, high.z + _TARGET_MARGIN)
 	for target: Unit in found:
-		if combat.has_hit(target.get_instance_id()):
+		if target == attacker or target.combat.state == Unit.CombatState.DEAD or combat.has_hit(target.get_instance_id()):
+			continue
+		# The cells of the grid reach farther than the blade does: a target whose place is out of the box of the blade, widened by what the
+		# volumes of a body and the shield reach from it, is dismissed before its volumes are even worked out.
+		var at := target.global_position
+		if at.x < near_low.x or at.x > near_high.x or at.z < near_low.y or at.z > near_high.y:
 			continue
 		_test_target(attacker, target, blow, weapon, step, first, count, low, high)
 
@@ -386,31 +368,3 @@ static func _scenery_between(attacker: Unit, point: Vector3) -> bool:
 	_scenery_query.to = point + back * (minf(rules.scenery_ray_margin, length) / length) if length > 0.0001 else point
 	_scenery_query.collision_mask = rules.scenery_mask
 	return not space.intersect_ray(_scenery_query).is_empty()
-
-
-# --- Grid of the units of the round ---------------------------------------------------------------------
-
-static func _build_grid() -> void:
-	_grid_built = true
-	if _table.size() != _TABLE_SIZE:
-		_table.resize(_TABLE_SIZE)
-	_table.fill(_NO_UNIT)
-	_grid_units.clear()
-	for unit: Unit in UnitContacts.units():
-		if not is_instance_valid(unit) or not unit.is_inside_tree() or unit.combat.state == Unit.CombatState.DEAD:
-			continue
-		_grid_units.append(unit)
-	var total := _grid_units.size()
-	if _next.size() < total:
-		_next.resize(total + 64)
-	if _stamp.size() < total:
-		_stamp.resize(total + 64)
-	for index: int in total:
-		var at := _grid_units[index].global_position
-		var cell := _cell_hash(floori(at.x / CELL), floori(at.z / CELL))
-		_next[index] = _table[cell]
-		_table[cell] = index
-
-
-static func _cell_hash(cx: int, cz: int) -> int:
-	return ((cx * 73856093) ^ (cz * 19349663)) & (_TABLE_SIZE - 1)

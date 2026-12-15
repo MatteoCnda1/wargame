@@ -277,6 +277,30 @@ static func _find_pairs() -> void:
 				_pairs.append(j)
 
 
+## The units whose place, as the last round of `solve()` gathered it, is in the cells that meet the box [low, high] (x, z of the ground),
+## appended to `out` once each (the cells are the ones of the pair search: nothing is gathered again). A unit may be a cell or two
+## farther than the box: the caller keeps the margin of one tick of movement and tests the exact place itself. `MeleeSweep` asks it for
+## the targets of a blade instead of going through every unit of the battle.
+static func nearby(low: Vector2, high: Vector2, out: Array[Unit]) -> void:
+	if _count < 2 or _table.size() != _TABLE_SIZE:
+		return
+	var inverse := 1.0 / maxf(rules.cell_size, 0.5)
+	_stamp_id += 1
+	if _stamp_id > 1000000000:
+		_stamp.fill(0)
+		_stamp_id = 1
+	for cx: int in range(floori(low.x * inverse), floori(high.x * inverse) + 1):
+		for cz: int in range(floori(low.y * inverse), floori(high.y * inverse) + 1):
+			var index: int = _table[_cell_hash(cx, cz)]
+			while index != _NO_PAIR:
+				if _stamp[index] != _stamp_id:
+					_stamp[index] = _stamp_id
+					var unit := _bodies[index].unit
+					if is_instance_valid(unit):
+						out.append(unit)
+				index = _next[index]
+
+
 static func _cell_hash(cx: int, cz: int) -> int:
 	return ((cx * 73856093) ^ (cz * 19349663)) & (_TABLE_SIZE - 1)
 

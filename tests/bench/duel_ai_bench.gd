@@ -67,6 +67,9 @@ func _run(preset: String) -> void:
 	Unit.profile_usec = 0
 	Unit.profile_ticks = 0
 	DuelAIController.profile_usec = 0
+	MeleeSweep.profile_usec = 0
+	MeleeSweep.targets_tested = 0
+	MeleeSweep.swept_total = 0
 	var resolver_script := load("res://game/combat/combat_resolver.gd") as GDScript
 	resolver_script.set("profile_usec", 0)
 	for i: int in MEASURED_TICKS:
@@ -76,7 +79,10 @@ func _run(preset: String) -> void:
 	var ai_ms := float(DuelAIController.profile_usec) / 1000.0 / float(MEASURED_TICKS)
 	# The end-of-tick resolver (queued hits; since the collision work, also the contact solver UnitContacts).
 	var resolver_ms := float(resolver_script.get("profile_usec")) / 1000.0 / float(MEASURED_TICKS)
-	print("  %-7s AI controllers: %.3f ms per tick for %d units (%.1f us per AI) | whole simulate_tick: %.3f ms | end-of-tick resolver %.3f ms | %d hits landed" % [
-		preset, ai_ms, units.size(), ai_ms * 1000.0 / float(units.size()), total_ms, resolver_ms, hits[0]])
+	# The sweep of the baked blades (MeleeSweep, inside the resolver): time per tick, blades swept and targets tested per tick.
+	var sweep_ms := float(MeleeSweep.profile_usec) / 1000.0 / float(MEASURED_TICKS)
+	print("  %-7s AI controllers: %.3f ms per tick for %d units (%.1f us per AI) | whole simulate_tick: %.3f ms | end-of-tick resolver %.3f ms (melee sweep %.3f ms: %.1f blades, %.1f targets tested per tick) | %d hits landed" % [
+		preset, ai_ms, units.size(), ai_ms * 1000.0 / float(units.size()), total_ms, resolver_ms, sweep_ms,
+		float(MeleeSweep.swept_total) / float(MEASURED_TICKS), float(MeleeSweep.targets_tested) / float(MEASURED_TICKS), hits[0]])
 	_root.queue_free()
 	await process_frame
