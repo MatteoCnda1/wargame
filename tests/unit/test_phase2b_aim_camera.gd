@@ -733,7 +733,7 @@ func test_the_reticle_turns_red_when_something_the_camera_sees_past_stops_the_ar
 			await tree.physics_frame
 			shooter.rig._process(1.0 / 60.0)
 		check(shooter.player.aim_blocked and hud.reticle_color() == hud.style.blocked_color, "%s: and it is the colour of the style (white, outlined in dark) while the aim is held" % label)
-		check(hud.reticle_opacity() == hud.style.reticle_opacity and hud.style.reticle_opacity > 0.3 and hud.style.reticle_opacity < 0.8, "%s: the whole reticle, ring and cross with their outline, is blended see-through (%.2f)" % [label, hud.reticle_opacity()])
+		check(absf(hud.reticle_opacity() - hud.style.reticle_opacity) < 1.0e-4 and hud.style.reticle_opacity > 0.3 and hud.style.reticle_opacity < 0.8, "%s: the whole reticle, ring and cross with their outline, is blended see-through (%.2f)" % [label, hud.reticle_opacity()])
 		check(hud.style.blocked_outline_color.a > 0.5 and hud.style.blocked_outline_color.v < 0.2 and hud.style.blocked_outline_width >= 2.0, "%s: the cross has a thick dark outline (it is read by its shape on any enemy or ground)" % label)
 		Input.action_release("block")
 		for frame: int in 4:
