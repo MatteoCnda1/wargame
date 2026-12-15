@@ -49,6 +49,8 @@ func _ready() -> void:
 	overlay.font_size = overlay_font_size
 	add_child(overlay)
 	overlay.watch_favor(hero)
+	# The caption goes to the bottom of the screen: the overlay (top left, several lines) would cover it.
+	_caption.position = Vector2(24.0, get_viewport().get_visible_rect().size.y - 70.0)
 	caption("Favor of the crowd: wave 1")
 	_spawn_wave()
 
