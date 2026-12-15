@@ -225,11 +225,16 @@ func test_a_thrust_is_a_blade_moving_along_itself_and_touching_with_its_point() 
 		var rules := load("res://game/data/combat/damage_rules.tres") as DamageRules
 		var expected := 40.0 * thrust_weapon.attack_multiplier(Unit.AttackKind.LIGHT, 0) * rules.zone_multiplier(thrust[0].zone)
 		check(absf(thrust[0].damage - expected) < 0.001, "its damage is the thrust damage x the zone (%.2f against %.2f)" % [thrust[0].damage, expected])
+	# The same run played backwards (a blade pulled back along its own axis) touches with its point too, but it is not a thrust.
+	var pulled := _swing("greybox", 0, 1.0, _thrust_weapon(weapon, true))
+	check(not pulled.is_empty(), "the blade pulled back along itself still touches")
+	if not pulled.is_empty():
+		check(not pulled[0].thrust, "a blade that moves back along its axis is not a thrust")
 	return true
 
 
 ## The arming sword whose first light blow is a thrust: the blade, pointing forward, runs forward at chest height.
-func _thrust_weapon(weapon: WeaponData) -> WeaponData:
+func _thrust_weapon(weapon: WeaponData, backwards: bool = false) -> WeaponData:
 	var copy := weapon.duplicate() as WeaponData
 	var bake := BladeBake.new()
 	bake.grip_length = weapon.grip_length
@@ -237,9 +242,17 @@ func _thrust_weapon(weapon: WeaponData) -> WeaponData:
 	for source: BakedBlow in weapon.baked_blows.blows:
 		var blow := source.duplicate() as BakedBlow
 		if source.kind == Unit.AttackKind.LIGHT and source.combo == 0:
+			# `duplicate()` shares the packed arrays with the source (the sword of the project): own copies before writing.
+			blow.grip = source.grip.duplicate()
+			blow.axis = source.axis.duplicate()
+			blow.edge = source.edge.duplicate()
+			blow.guard = source.guard.duplicate()
+			blow.tip = source.tip.duplicate()
 			var samples := blow.sample_count()
 			for i: int in samples:
 				var travel := float(i) / float(samples - 1) * 0.9 # the whole blade comes forward by 90 cm, starting behind the hand of the unit
+				if backwards:
+					travel = 0.9 - travel # the same run played the other way: the blade is pulled back along itself
 				blow.axis[i] = Vector3(0.0, 0.0, -1.0)
 				blow.edge[i] = Vector3(1.0, 0.0, 0.0)
 				blow.grip[i] = Vector3(0.0, 1.25, 0.4 - travel)
@@ -412,4 +425,95 @@ func test_a_raised_shield_covers_the_head_from_the_heavy_blow_coming_down_from_t
 				check(seen[0].blocked and seen[0].zone != Unit.Zone.HEAD, "%s, %.1f m: the raised shield stops it, the head is not touched (blocked %s, zone %d at %s)" % [visual, distance, seen[0].blocked, seen[0].zone, seen[0].point - _ref_origin])
 	var low := _swing("mannequin", 2, 1.1, null, true, true, 45)
 	check(not low.is_empty() and low[0].blocked, "and at animation level 2 too")
+	return true
+
+
+## A swing at a target `distance` away in which the attacker is moved by `move` metres forward at the active tick `moved_at` (the
+## step is taken inside the tick, after `tick_start_transform` was taken: the blade starts the tick where the attacker was and ends where it is).
+## Returns the number of blows the sweep found over the whole swing.
+func _swing_with_a_step(distance: float, move: float, moved_at: int) -> int:
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 5000 + _lane * 3, ScriptedController.new().attack(2), 0)
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 5001 + _lane * 3, null, 1)
+	target.stats.max_health = 100000.0
+	target.health.reset()
+	var units: Array[Unit] = [attacker, target]
+	var found := 0
+	for tick_index: int in 60:
+		for unit: Unit in units:
+			unit.simulate_tick()
+		if attacker.combat_state == Unit.CombatState.ACTIVE and attacker.combat.state_ticks == moved_at and move != 0.0:
+			attacker.global_position += Vector3(0.0, 0.0, -move)
+		CombatResolver.end_tick()
+		found += MeleeSweep.hits_found
+	attacker.free()
+	target.free()
+	return found
+
+
+func test_the_blade_follows_the_step_the_attacker_takes_in_the_tick() -> bool:
+	# A target out of the reach of the blade of a unit that stands, and a unit that steps forward in the tick: the blade ends the tick
+	# where the attacker is, and gets there carried along (not left where the attacker was at the start of the tick).
+	check_eq(_swing_with_a_step(1.9, 0.0, 0), 0, "standing, the blade does not reach a target 1.9 m away")
+	for tick_index: int in 3:
+		check_eq(_swing_with_a_step(1.9, 0.5, tick_index), 1, "a step of 0.5 m forward at active tick %d brings the target within reach: the blow lands once" % tick_index)
+	return true
+
+
+## A swing at a raised shield 1 m away, shaken by an impact `before` ticks before the blade arrives: [what the sweep found, state of the
+## shield the round before the blow arrived].
+func _blow_on_a_shield_that_was_just_hit(before: int) -> Array:
+	var hit_round := -1
+	var probe := _swing("greybox", 0, 1.0, null, true, true)
+	if probe.is_empty():
+		return [probe, -1]
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 6000 + _lane * 3, ScriptedController.new().attack(2), 0)
+	var target := fx.spawn(origin + Vector3(0.0, 0.0, -1.0), PI, 6001 + _lane * 3, ScriptedController.new().block(0, true), 1)
+	target.stats.max_health = 100000.0
+	target.health.reset()
+	var received: Array[HitInfo] = []
+	target.hit_received.connect(func(info: HitInfo) -> void: received.append(info))
+	var units: Array[Unit] = [attacker, target]
+	var start := CombatResolver.tick
+	var blow_round: int = probe[0].tick - _ref_tick
+	var state_before := -1
+	for round_index: int in 70:
+		if round_index == blow_round - before:
+			target.combat.receive_hit(attacker, Unit.Zone.ARMS, target.global_position, Vector3.FORWARD, Unit.AttackKind.LIGHT, 0, attacker.equipment.weapon, 1)
+		if round_index == blow_round - 1:
+			state_before = target.combat_state
+		fx.step(units, 1)
+	var from_the_sweep := received.filter(func(info: HitInfo) -> bool: return info.tick - start >= blow_round - 1)
+	attacker.free()
+	target.free()
+	return [from_the_sweep, state_before]
+
+
+func test_a_shield_still_shaken_by_a_blow_still_stops_the_next_one() -> bool:
+	# The guard of a shield is up while it is shaken by an impact (BLOCK_IMPACT), not only while it is held (BLOCKING).
+	for before: int in [2, 4]:
+		var result := _blow_on_a_shield_that_was_just_hit(before)
+		check_eq(result[1], int(Unit.CombatState.BLOCK_IMPACT), "%d ticks after an impact the shield is shaken (BLOCK_IMPACT) when the blade arrives" % before)
+		var seen: Array = result[0]
+		check(not seen.is_empty() and seen[0].blocked, "and it stops the blade (%d impacts seen)" % seen.size())
+	return true
+
+
+func test_among_the_volumes_a_blade_touches_the_one_nearest_the_tip_then_the_lower_zone() -> bool:
+	# A blade laid by hand along +X from (0, 1, 0) to (1, 1, 0), through two capsules: one near the guard, one near the tip.
+	var guard := Vector3(0.0, 1.0, 0.0)
+	var tip := Vector3(1.0, 1.0, 0.0)
+	var near_guard: Array = [Unit.Zone.ARMS, Vector3(0.2, 0.5, 0.0), Vector3(0.2, 1.5, 0.0), 0.1]
+	var near_tip: Array = [Unit.Zone.TORSO, Vector3(0.8, 0.5, 0.0), Vector3(0.8, 1.5, 0.0), 0.1]
+	for order: Array in [[near_guard, near_tip], [near_tip, near_guard]]:
+		check(MeleeSweep._contact_in_step(guard, tip, order, false, null, 0.0), "the blade touches the capsules")
+		check_eq(MeleeSweep._contact_zone, int(Unit.Zone.TORSO), "the capsule nearest the tip is the one touched, whatever the order of the list")
+		check(MeleeSweep._contact_u > 0.7, "at the tip end of the blade (%.2f)" % MeleeSweep._contact_u)
+	# Two capsules touched at the same place of the blade: the lower zone (the head is 0) wins, whatever the order.
+	var head: Array = [Unit.Zone.HEAD, Vector3(0.5, 0.5, 0.0), Vector3(0.5, 1.5, 0.0), 0.1]
+	var legs: Array = [Unit.Zone.LEGS, Vector3(0.5, 0.5, 0.0), Vector3(0.5, 1.5, 0.0), 0.1]
+	for order: Array in [[head, legs], [legs, head]]:
+		check(MeleeSweep._contact_in_step(guard, tip, order, false, null, 0.0), "two capsules at the same place are touched")
+		check_eq(MeleeSweep._contact_zone, int(Unit.Zone.HEAD), "and the lower zone wins")
 	return true
