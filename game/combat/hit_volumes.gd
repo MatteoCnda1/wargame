@@ -31,17 +31,29 @@ static func volumes_of(unit: Unit) -> Array:
 	var scale: float = (stats.eye_height_crouch / stats.eye_height_stand) if crouching else 1.0
 	var eye: float = stats.eye_height_crouch if crouching else stats.eye_height_stand
 	_out.clear()
-	var head := Vector3(0.0, eye - p.head_below_eye, 0.0)
+	# An archer standing side on: the trunk is turned about the spine (left shoulder forward) and the upper body sits back, away from
+	# the string (UnitRanged, never the pose on screen): the shoulders, the head and the top of the trunk follow.
+	var turn: float = unit.ranged.stance_angle()
+	var shift: Vector3 = unit.ranged.stance_offset()
+	var head := Vector3(0.0, eye - p.head_below_eye, 0.0) + shift
 	_out.append([Unit.Zone.HEAD, head, head, p.head_radius])
-	_out.append([Unit.Zone.TORSO, Vector3(0.0, p.torso_bottom * scale, 0.0), Vector3(0.0, p.torso_top * scale, 0.0), p.torso_radius])
+	_out.append([Unit.Zone.TORSO, Vector3(0.0, p.torso_bottom * scale, 0.0), Vector3(0.0, p.torso_top * scale, 0.0) + shift, p.torso_radius])
 	var shoulder_y: float = p.shoulder_height * scale
 	var state := unit.combat.state
 	var ranged_active: bool = unit.equipment.is_ranged_active()
+	var string_drawn: bool = ranged_active and not unit.equipment.active_ranged().is_crossbow() and unit.ranged.tension >= p.string_hand_from_tension
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector3(side * p.shoulder_half_width, shoulder_y, 0.0)
+		if turn != 0.0:
+			# About the vertical through the spine, the left (-x) shoulder going forward (-z): x' = x cos - z sin, z' = x sin + z cos.
+			var from_spine := Vector3(shoulder.x, 0.0, -p.stance_pivot_back)
+			shoulder = Vector3(from_spine.x * cos(turn) - from_spine.z * sin(turn), shoulder_y, p.stance_pivot_back + from_spine.x * sin(turn) + from_spine.z * cos(turn)) + shift
 		var hand := Vector3(side * (p.shoulder_half_width + p.hand_hang_out), shoulder_y - p.hand_hang_drop * scale, 0.0)
 		if ranged_active:
 			hand = Vector3(side * p.ranged_hand_side, p.ranged_hand_height * scale, -p.ranged_hand_forward)
+			if side > 0.0 and string_drawn:
+				# The string hand of the bow, drawn: at the anchor by the face (with the head), the arm folded behind the arrow.
+				hand = Vector3(p.string_hand_side, (eye - p.string_hand_below_eye * scale), p.string_hand_back) + shift
 		elif side < 0.0 and (state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT):
 			hand = Vector3(side * p.guard_hand_side, p.guard_hand_height * scale, -p.guard_hand_forward)
 		elif side > 0.0 and (state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE):

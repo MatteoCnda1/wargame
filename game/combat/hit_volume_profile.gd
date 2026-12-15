@@ -43,3 +43,12 @@ extends Resource
 @export var ranged_hand_forward: float = 0.55
 @export var ranged_hand_height: float = 1.3
 @export var ranged_hand_side: float = 0.12
+## The string hand of a bow, once the string is drawn from this tension (0..1) on: it is at the anchor, by the face (measured on the
+## mannequin: about 6 cm to the right of the eye, 12 cm below it, 10 cm behind it, with the head), not out in front of the chest.
+@export_range(0.0, 1.0) var string_hand_from_tension: float = 0.25
+@export var string_hand_side: float = 0.06
+@export var string_hand_below_eye: float = 0.12
+@export var string_hand_back: float = 0.10
+## An archer standing side on (UnitRanged.stance_angle): the shoulders turn about the spine, that far behind the foot point (m); the
+## head, the top of the trunk and the shoulders also move by `UnitRanged.stance_offset`.
+@export var stance_pivot_back: float = 0.065

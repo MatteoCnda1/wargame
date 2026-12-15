@@ -92,6 +92,32 @@ enum Kind { BOW, CROSSBOW }
 ## up to `aim_lean_max_degrees` (the arm that holds the weapon follows it, the muzzle of the simulation does not move).
 @export_range(0.0, 1.0) var aim_lean_per_pitch: float = 0.3
 @export_range(0.0, 45.0) var aim_lean_max_degrees: float = 18.0
+## The archer stands side on while the weapon is up (bow: aiming, nocking, drawing, holding, loosing; the simulation turns the
+## trunk, left shoulder towards the target, and everything that depends on it follows: the slung shield and its solid, the hit
+## volumes of the shoulders, the head and the trunk). `stance_turn_degrees` is the angle (0 = faces the target); it is reached in
+## `stance_turn_ticks` ticks and left in `stance_return_ticks` (smoothstepped). `stance_shift` moves the whole upper body at the same
+## time (x to the right, y up, z back, in the frame of the unit; m): the archer sits back and away from the string, which is
+## drawn along the line of the arrow, so that it passes by the side of the head instead of through it. How the angle is shared along
+## the body on screen is in BodyTurnProfile.
+@export_range(0.0, 100.0) var stance_turn_degrees: float = 0.0
+@export_range(1, 120) var stance_turn_ticks: int = 21
+@export_range(1, 120) var stance_return_ticks: int = 27
+@export var stance_shift: Vector3 = Vector3.ZERO
+## An arrow nocked (and the string not drawn) keeps the archer side on: a war archer does not turn to face the enemy between two shots
+## (decision of the developer, 15/12/2026). False: the trunk comes back as soon as the string is let down.
+@export var stance_hold_when_nocked: bool = true
+## Presentation: the farthest (m) the arm solve may push a hand out of the body to keep the arm clear of it (0 = the default of
+## BodyClearanceProfile). The crossbow is held against the chest, its grip is nearer the trunk than the string hand of the bow.
+@export_range(0.0, 0.2) var hand_push_limit: float = 0.0
+## Presentation (the simulation never reads it): the bow is carried and nocked LOW (chest height, this pitch whatever the aim, so the arms stay below the head) and
+## comes up to the aim over `raise_seconds` when the arrow is on the string and the draw starts. `nock_drop` is how far under the
+## eye (m) the string hand is then. 0 and the pitch of the aim = no low carry (the crossbow).
+@export_range(-45.0, 45.0) var nock_pitch_degrees: float = -8.0
+@export_range(0.0, 0.6) var nock_drop: float = 0.0
+## And how far back towards the body (m, along the aim): the bow is held nearer to the chest while the arrow is nocked, so the string arm
+## is not stretched straight across the chest to reach the string.
+@export_range(0.0, 0.4) var nock_back: float = 0.0
+@export_range(0.05, 2.0) var raise_seconds: float = 0.35
 
 @export_group("Muzzle and view")
 ## Where the projectile leaves, from the eye point (the head height of the unit): x to the right, y up, z forward.

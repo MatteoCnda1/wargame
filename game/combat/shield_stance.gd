@@ -33,6 +33,9 @@ extends Resource
 @export var slung_position: Vector3 = Vector3(0.0, 1.12, -0.24)
 @export var slung_yaw_degrees: float = 180.0
 @export var slung_pitch_degrees: float = 0.0
+## The shield turns with the trunk of an archer standing side on (UnitRanged.stance_angle) about the spine: how far behind the
+## point of the foot (z forward, so negative here) that axis is, metres.
+@export var slung_turn_pivot_z: float = -0.065
 
 @export_group("Solid")
 ## Thickness of the shield with its boss and rim (metres). Half of it is on each side of the face.

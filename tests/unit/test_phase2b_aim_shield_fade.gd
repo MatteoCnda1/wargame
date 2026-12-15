@@ -297,12 +297,14 @@ func test_the_see_through_shield_keeps_its_fade_near_the_camera() -> bool:
 
 func test_the_see_through_shield_on_the_back_still_stops_an_arrow() -> bool:
 	var origin := _origin()
-	var shooter := fx.spawn(origin, 0.0, 71, ScriptedController.new().look(0, 0.0, -0.07).attack(2, 112), 1, _tough())
+	# The archer who aims stands side on, left shoulder to the target: the shield on his back has turned with the trunk and is on
+	# his left now, so the shooter is on his left (looking along +x, yaw -PI/2).
+	var shooter := fx.spawn(origin + Vector3(-14.0, 0.0, 0.0), 0.0, 71, ScriptedController.new().look(0, -PI * 0.5, -0.07).attack(2, 112), 1, _tough())
 	shooter.equipment.slot = Unit.WeaponSlot.BOW
 	shooter.ranged.reset()
 	shooter.ranged.set_nocked(true)
-	# The player faces away from the shooter, bow in hands, aiming: the shield on his back is see-through.
-	var bearer := _archer(origin + Vector3(0.0, 0.0, -14.0), 72, true)
+	# The player aims the bow, side on: the shield on his back is see-through.
+	var bearer := _archer(origin, 72, true)
 	var rig := _rig(bearer)
 	var units: Array[Unit] = [shooter, bearer]
 	var blocked: Array[int] = [0]
@@ -317,7 +319,7 @@ func test_the_see_through_shield_on_the_back_still_stops_an_arrow() -> bool:
 		fx.step(units, 1)
 		rig._process(1.0 / 60.0)
 		(bearer.visual as UnitVisual)._process(1.0 / 60.0)
-	check_eq(blocked[0], 1, "the arrow struck the shield on the back")
+	check_eq(blocked[0], 1, "the arrow struck the shield, turned with the trunk")
 	check_eq(wounded[0], 0, "and wounded nobody")
 	check(bearer.ranged.is_aiming, "the player was aiming at that moment")
 	check(is_equal_approx(opacity_at_impact[0], (bearer.visual as UnitVisual).tuning.aimed_slung_shield_opacity), "while the shield was see-through (%.3f)" % opacity_at_impact[0])

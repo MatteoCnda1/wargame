@@ -9,6 +9,7 @@ max_stamina = 100.0
 stamina_regen_per_second = 22.0
 stamina_regen_delay_ticks = 40
 exhaustion_recover_threshold = 25.0
+stamina_signal_step = 1.0
 walk_speed = 1.7
 run_speed = 4.2
 sprint_speed = 6.2

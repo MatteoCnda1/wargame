@@ -6,7 +6,8 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --audio-driver Dummy --path . --script res://tools/determinism_trace.gd -- <out.txt> [ticks] [seed] [scene]
 ## Every unit alive in the scene is written, by unit_id, with its ranged state (state, tension, arrows left), and so is every
 ## projectile in the air (number, position and velocity) and the number stuck: a scene with archers
-## (res://tests/duel/duel_ranged.tscn) traces the arrows as well.
+## (res://tests/duel/duel_ranged.tscn) traces the arrows as well, and, for the units that hold a bow or a crossbow, the stance (`stance_turn`) and the
+## position and yaw of the solid of their shield.
 
 const SCENE: String = "res://tests/duel/duel_ai_vs_ai.tscn"
 
@@ -51,6 +52,12 @@ func _on_physics_frame() -> void:
 		parts.append("%d:%s,%s,%s|%s|%s|%s|%d,%d|%d,%s,%d" % [unit.unit_id, _f(p.x), _f(p.y), _f(p.z), _f(unit.look_yaw),
 			_f(unit.health.value), _f(unit.stamina.value), unit.combat.state, unit.combat.state_ticks,
 			unit.ranged.state, _f(unit.ranged.tension), unit.ranged.ammo_left()])
+		if unit.equipment.slot != Unit.WeaponSlot.SWORD or unit.ranged.stance_turn > 0.0:
+			# Units with a bow or a crossbow in the hands (or still turned): the stance (the angle of the trunk) and the solid of the
+			# shield, which follows it. A unit that keeps the sword all along keeps the line of before (the digest of the sword duel
+			# does not move).
+			var solid := unit.solid
+			parts[parts.size() - 1] += "|T%s,%s,%s,%s,%s" % [_f(unit.ranged.stance_turn), _f(solid.position.x), _f(solid.position.y), _f(solid.position.z), _f(solid.yaw_degrees)]
 	var shots := PackedStringArray()
 	for shot: ProjectileSystem.Shot in ProjectileSystem.flying:
 		shots.append("%d:%s,%s,%s|%s,%s,%s" % [shot.uid, _f(shot.position.x), _f(shot.position.y), _f(shot.position.z),

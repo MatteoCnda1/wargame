@@ -2,7 +2,11 @@ class_name UnitEquipment
 extends Node
 ## What the unit carries: weapon, shield and armor (all Resources, see game/data/combat/).
 
-@export var weapon: WeaponData
+## A new weapon may reach further than the grid of UnitThreats was built for.
+@export var weapon: WeaponData:
+	set(value):
+		weapon = value
+		UnitThreats.invalidate()
 @export var shield: ShieldData
 @export var armor: ArmorData
 ## The weapons at range. A unit brings out one of three: the sword with the shield (`weapon`, `shield`), the bow or the

@@ -1,0 +1,30 @@
+class_name HandPoseProfile
+extends Resource
+## The poses of the fingers of the string hand of an archer (presentation only): a curl for every bone of the hand, the time the
+## fingers take to go from one pose to the next, and where on the fingers the arrow and the string are held (`HandPose`).
+##
+## Each pose has 15 entries, in the order of `HandPose.BONES` (thumb: metacarpal, proximal, distal; then index, middle, ring and little:
+## proximal, intermediate, distal). An entry is the rotation of the bone from its rest pose, Euler angles in degrees in the frame of the bone
+## (for the fingers: x bends the finger towards the palm, z spreads it; the bones of the thumb have their own axes).
+
+## The hand at rest, hanging: the fingers loosely curled.
+@export var relaxed: PackedVector3Array = PackedVector3Array()
+## The hand open and loose, as it ends after the string is let go.
+@export var open: PackedVector3Array = PackedVector3Array()
+## The arrow taken from the bag and held by its nock between the thumb and the index, the other fingers folded.
+@export var pinch: PackedVector3Array = PackedVector3Array()
+## The Mediterranean hook: the index, the middle finger and the ring finger bent round the string, the nock between the index and the middle
+## finger, the thumb and the little finger folded and loose.
+@export var hook: PackedVector3Array = PackedVector3Array()
+
+## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
+@export_range(0.0, 1.0) var hook_along: float = 0.8
+@export_range(0.0, 0.03) var hook_inside: float = 0.007
+
+## The time constant (s) with which the fingers go to each pose.
+@export_range(0.01, 1.0) var pinch_seconds: float = 0.12
+@export_range(0.01, 1.0) var hook_seconds: float = 0.12
+@export_range(0.01, 1.0) var open_seconds: float = 0.04
+@export_range(0.01, 1.0) var relax_seconds: float = 0.3
+## The hand stays open this many ticks after the loose (it goes back and out meanwhile), then relaxes.
+@export_range(0, 120) var open_ticks: int = 18

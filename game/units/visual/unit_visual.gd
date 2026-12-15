@@ -27,6 +27,7 @@ const DEFAULT_TUNING: UnitVisualTuning = preload("res://game/data/visual/unit_vi
 const DEFAULT_RAGDOLL: RagdollProfile = preload("res://game/data/visual/ragdoll_humanoid.tres")
 const DEFAULT_GEAR: DroppedGearProfile = preload("res://game/data/visual/dropped_gear.tres")
 const DEFAULT_VIEW: FirstPersonView = preload("res://game/data/visual/first_person_view.tres")
+const BODY_CLEARANCE: BodyClearanceProfile = preload("res://game/data/visual/body_clearance_profile.tres")
 const DEFAULT_DEATH: DeathProfile = preload("res://game/data/visual/death_profile.tres")
 const DEFAULT_REACTIONS: HitReactionProfile = preload("res://game/data/visual/hit_reaction_profile.tres")
 const DEFAULT_ARMY_PALETTE: ArmyPalette = preload("res://game/data/visual/army_palette.tres")
@@ -304,7 +305,9 @@ func _update_sockets(elapsed: float = Unit.TICK_DELTA) -> void:
 
 func _place_socket(socket_name: StringName) -> void:
 	var entry: Array = _socket_bones[socket_name]
-	(_sockets[socket_name] as Node3D).transform = _skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D)
+	var pose: Transform3D = _skeleton.get_bone_global_pose(entry[0])
+	var placed: Transform3D = pose * (entry[1] as Transform3D)
+	(_sockets[socket_name] as Node3D).transform = placed
 
 
 ## The `head` socket is the eye point of the first person camera, not the head bone: it keeps the
@@ -428,6 +431,10 @@ func create_hitboxes() -> Array[Hitbox]:
 
 ## First person: the head is scaled away (the arms and the weapon stay in view) and the `head`
 ## socket, on the Neck, stays where the eyes are.
+func is_first_person() -> bool:
+	return _first_person
+
+
 func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
 	_head_stale = true
@@ -1128,6 +1135,8 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	_update_zones()
 	_apply_flinch(combat)
 	var view_active: bool = _drive_first_person(combat, delta)
+	_evaluated_delta = delta
+	_clearance = []
 	if _ranged_view != null:
 		_ranged_view.update(delta)
 	_update_sockets(delta)
@@ -1403,7 +1412,8 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 
 
 ## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
-func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, hint_override: Vector3 = Vector3.ZERO) -> void:
+func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, hint_override: Vector3 = Vector3.ZERO,
+		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = false, grip: Array = []) -> void:
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
 	var animated: Array[Quaternion] = []
 	for bone: int in bones:
@@ -1412,7 +1422,10 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 	var hint: Vector3 = view_basis * Vector3(view.elbow_hint.x * mirror, view.elbow_hint.y, view.elbow_hint.z)
 	if hint_override != Vector3.ZERO:
 		hint = view_basis * hint_override
-	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint, view.collar_share, view.collar_max_degrees)
+	ArmReach.reach(_skeleton, side, to_model * world_target, to_model.basis * world_hand, to_model.basis * hint,
+			view.collar_share if collar.x < 0.0 else collar.x, view.collar_max_degrees if collar.y < 0.0 else collar.y,
+			_body_clearance() if clear_of_body and _lod == 0 else [],
+			[grip[0], to_model * (grip[1] as Vector3), to_model.basis * (grip[2] as Vector3)] + ([to_model.basis * (grip[3] as Basis), grip[4]] if grip.size() > 4 else []) if not grip.is_empty() else [])
 	if weight < 0.999:
 		for i: int in bones.size():
 			_skeleton.set_bone_pose_rotation(bones[i], animated[i].slerp(_skeleton.get_bone_pose_rotation(bones[i]), weight))
@@ -1421,8 +1434,49 @@ func _pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: f
 
 ## Puts one arm on a world target for the ranged poses (RangedView): the same solve as the first person view, with
 ## the hint for the elbow given in the frame of `view_basis` (x right, y up, -z forward).
-func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, elbow_hint: Vector3) -> void:
-	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint)
+## `grip` is [point of the hand (frame of the hand bone), where it must be (world), the direction the index side of the hand follows (world), optionally the hand basis of the tick before (world) and the most the hand may turn from it
+## (radians)] for a hand held straight on the
+## forearm (`ArmReach.reach`): `world_target` and `world_hand` are then only the first guess.
+func pose_arm(side: String, world_target: Vector3, world_hand: Basis, mirror: float, view_basis: Basis, weight: float, to_model: Transform3D, elbow_hint: Vector3,
+		collar: Vector2 = Vector2(-1.0, -1.0), clear_of_body: bool = true, grip: Array = []) -> void:
+	_pose_arm(side, world_target, world_hand, mirror, view_basis, weight, to_model, elbow_hint, collar, clear_of_body, grip)
+
+
+## Puts the fingers of `hand` in the pose `curls` by `weight` (near units only: the fingers of a far unit stay in the grip of the sword).
+func pose_fingers(hand: HandPose, curls: PackedVector3Array, weight: float) -> void:
+	if _lod == 0:
+		hand.apply(curls, weight)
+
+
+## The volumes the arms of the ranged poses stay out of, for the arm solve: [profile, body points in the space of the skeleton],
+## built once per evaluation (after the trunk is turned and leaned, before the arms are put on their targets).
+func _body_clearance() -> Array:
+	if _clearance.is_empty():
+		var body: Array[Vector3] = BodyClearance.body_points(_skeleton, BODY_CLEARANCE, true)
+		if _first_person:
+			# The head is shrunk and hidden in first person (the camera is inside it): only the trunk is kept clear of.
+			for i: int in 3:
+				body[i] = Vector3(0.0, -1000.0, 0.0)
+		_clearance = [BODY_CLEARANCE, body, clearance_push, pole_memory, deg_to_rad(BODY_CLEARANCE.solver_elbow_degrees_per_second) * _evaluated_delta]
+	return _clearance
+
+
+## Where the shoulder joint of `side` ends up (world) when the arm is put on `world_target`: the collar swings towards the
+## target before the arm is solved, so the shoulder is not where it was. The pose of the arm is put back as it was.
+func shoulder_after_reach(side: String, world_target: Vector3, collar: Vector2) -> Vector3:
+	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, side)
+	var saved: Array[Quaternion] = []
+	for bone: int in bones:
+		saved.append(_skeleton.get_bone_pose_rotation(bone))
+	var view: FirstPersonView = first_person_view
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	ArmReach.reach(_skeleton, side, to_model * world_target, Basis.IDENTITY, Vector3.DOWN,
+			view.collar_share if collar.x < 0.0 else collar.x, view.collar_max_degrees if collar.y < 0.0 else collar.y)
+	var shoulder: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(side + "UpperArm")).origin
+	for i: int in bones.size():
+		_skeleton.set_bone_pose_rotation(bones[i], saved[i])
+	_skeleton.force_update_all_bone_transforms()
+	return shoulder
 
 
 ## The sword is shown only while the sword slot is in the hands (the bow and the crossbow have their own models). The
@@ -1522,6 +1576,80 @@ func lean_torso(axis: Vector3, angle: float) -> void:
 	_skeleton.force_update_all_bone_transforms()
 
 
+## The bones whose pose position `turn_body` moved ([bone, pose found, pose left]: the spine, the thighs).
+var _shifted_bones: Array = []
+## The volumes of the body for the arm solve of this evaluation (`_body_clearance`).
+var _clearance: Array = []
+## The farthest (m) the arm solve may push a hand out of the body for the weapon in the hands (0 = the profile's): the ranged view sets it.
+var clearance_push: float = 0.0
+## The bend of the elbow of each arm at the last solve (the ranged view clears it when the arm is not posed), and the seconds of this evaluation.
+var pole_memory: Dictionary = {}
+var _evaluated_delta: float = Unit.TICK_DELTA
+
+
+## `upper_body_shift` (world, m) moves the whole upper body as well (the archer sits back, away from the string: `UnitRanged.stance_offset`).
+## The archer stands side on: the trunk turns about the vertical by `angle` radians (positive: the left shoulder goes
+## forward, the right shoulder back), shared along the body by `profile`. The head turns back by its share and the legs keep
+## their orientation, so the look and the feet are the ones of the simulation. Presentation only; called by the ranged view
+## before it poses the arms (and before the lean, which then bends the turned trunk); not on a far level of detail. In first person
+## the trunk turns as well (the arms hang from it) and the neck stays where it was: the camera does not move.
+func turn_body(profile: BodyTurnProfile, angle: float, upper_body_shift: Vector3 = Vector3.ZERO) -> void:
+	_restore_spine()
+	if _skeleton == null or _lod != 0 or profile == null or absf(angle) < 1.0e-4:
+		return
+	var trunk: float = profile.pelvis_share + profile.spine_share + profile.chest_share + profile.upper_chest_share + profile.neck_share
+	var chain: Array = [["Hips", profile.pelvis_share], ["Spine", profile.spine_share], ["Chest", profile.chest_share],
+			["UpperChest", profile.upper_chest_share], ["Neck", profile.neck_share], ["Head", -trunk * profile.head_gaze_share],
+			["LeftUpperLeg", -profile.pelvis_share], ["RightUpperLeg", -profile.pelvis_share]]
+	var neck: int = _skeleton.find_bone("Neck")
+	var spine: int = _skeleton.find_bone("Spine")
+	_skeleton.force_update_all_bone_transforms()
+	var neck_before: Vector3 = _skeleton.get_bone_global_pose(neck).origin
+	var thighs: Array = []
+	for thigh_name: String in ["LeftUpperLeg", "RightUpperLeg"]:
+		var thigh: int = _skeleton.find_bone(thigh_name)
+		if thigh >= 0:
+			thighs.append([thigh, _skeleton.get_bone_global_pose(thigh).origin])
+	_push_bones(chain, Vector3.UP, -angle)
+	_skeleton.force_update_all_bone_transforms()
+	# The hips turn about their own centre: the hip joints swing with them and the feet would slide. The thighs are put back where
+	# they were (their turn back is in the chain), so the legs stay where the simulation and the animation have them.
+	for entry: Array in thighs:
+		var hips: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(entry[0])).basis
+		var found: Vector3 = _skeleton.get_bone_pose_position(entry[0])
+		var left: Vector3 = found + hips.inverse() * (entry[1] - _skeleton.get_bone_global_pose(entry[0]).origin)
+		_skeleton.set_bone_pose_position(entry[0], left)
+		_shifted_bones.append([entry[0], found, left])
+	_skeleton.force_update_all_bone_transforms()
+	# The turn swings the neck about the axis of the spine, which is not where the head is: the whole upper body is moved back
+	# (in the pose of the spine) so that the neck stays where it was, under the eye of the simulation and the arrow line.
+	var shift: Vector3 = neck_before - _skeleton.get_bone_global_pose(neck).origin + _skeleton.global_basis.inverse() * upper_body_shift
+	var parent_basis: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(spine)).basis
+	var spine_base: Vector3 = _skeleton.get_bone_pose_position(spine)
+	var spine_shifted: Vector3 = spine_base + parent_basis.inverse() * shift
+	_skeleton.set_bone_pose_position(spine, spine_shifted)
+	_shifted_bones.append([spine, spine_base, spine_shifted])
+	_skeleton.force_update_all_bone_transforms()
+	if _first_person:
+		# The camera is on the neck: the upper body sits back below it, the neck stays where it was.
+		var neck_parent: Basis = _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(neck)).basis
+		var neck_base: Vector3 = _skeleton.get_bone_pose_position(neck)
+		var neck_kept: Vector3 = neck_base + neck_parent.inverse() * (neck_before - _skeleton.get_bone_global_pose(neck).origin)
+		_skeleton.set_bone_pose_position(neck, neck_kept)
+		_shifted_bones.append([neck, neck_base, neck_kept])
+	_skeleton.force_update_all_bone_transforms()
+
+
+## Puts the bones back where the animation has them after `turn_body` moved them.
+func _restore_spine() -> void:
+	if _skeleton == null:
+		return
+	for entry: Array in _shifted_bones:
+		if _skeleton.get_bone_pose_position(entry[0]).is_equal_approx(entry[2]):
+			_skeleton.set_bone_pose_position(entry[0], entry[1])
+	_shifted_bones.clear()
+
+
 ## Rotates each bone of `chain` ([name, share]) about the world `axis` by `angle * share` (radians).
 func _push_bones(chain: Array, axis: Vector3, angle: float) -> void:
 	var local_axis: Vector3 = (_skeleton.global_basis.inverse() * axis).normalized()
@@ -1619,16 +1747,11 @@ func _update_zones() -> void:
 		_zones.set_active(false)
 
 
+## Whether a blade that is coming can reach this unit (UnitThreats.any_near: a grid of the attackers
+## answers exactly what the loop over all of them would).
 func _threat_near() -> bool:
-	var here: Vector3 = global_position
-	for threat: Unit in UnitThreats.attackers:
-		if threat == _unit or not is_instance_valid(threat):
-			continue
-		var reach: float = UnitThreats.reach_of(threat, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach)
-		var radius: float = reach + tuning.hit_zone_alert_margin
-		if here.distance_squared_to(threat.global_position) < radius * radius:
-			return true
-	return false
+	return UnitThreats.any_near(_unit, global_position, tuning.hit_zone_arm_reach, tuning.hit_zone_default_reach, \
+			tuning.hit_zone_alert_margin, tuning.hit_zone_threat_drift)
 
 
 # ---------------------------------------------------------------- death and ragdoll

@@ -43,20 +43,32 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (6) : `archer-stance` (sim, visuel), `on2-costs` (sim, visuel), `flaky-ragdoll-test` (outils), `tactical-view` (ui, visuel), `map-generator` (carte), `favor` (jeu)
+**En cours ou en relecture** (2) : `tactical-view` (ui, visuel), `favor` (jeu)
 
-**Prêts à démarrer, zone libre** (6), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (18), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
+| `baked-blades` Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | sim | M | 28 |
+| `unit-scene` Une seule scène d'unité ; duel et classes sortent de `tests/` (3.4) | sim | M | 24 |
+| `destruction` Pièces destructibles en bois à trois états, débris Jolt | sim | L | 16 |
 | `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
 | `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
+| `loot` Ramasser armes, boucliers et carquois ; inventaire simple | sim | M | 8 |
 | `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
+| `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
 | `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
+| `armor-damage` Armures et types de dégâts | sim | M | 2 |
+| `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
+| `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
+| `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
+| `hit-volumes-rest-pose` Les volumes de touche suivent la pose affichée : angle de repos des épaules (environ 37° dans l'animation de repos) dans `HitVolumeProfile` en plus de la torsion, mesure absolue du solide du bouclier contre le bouclier affiché ; écart actuel d'environ 10 à 12 cm à l'épaule (relecture d'`archer-stance` du 15/12/2026) ; change l'équilibre de la mêlée, donc mesures avant/après | sim | S | 1 |
+| `limb-zones` Zones de dégâts des avant-bras et des tibias (3.5) | sim | S | 1 |
+| `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (14) : `baked-blades` (sim, 28), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `menus` (ui, 6), `day-night-weather` (carte, 4), `vfx` (visuel, 4), `armor-damage` (sim, 2), `trenches` (carte, 2), `voxel-trial` (outils, 2), `full-tres` (outils, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `windows-build` (outils, 1)
+**Prêts, mais leur zone est occupée** (6) : `weapons-in-hand` (visuel, 10), `menus` (ui, 6), `vfx` (visuel, 4), `war-bow-anchor` (sim, visuel, 2), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -72,12 +84,12 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `fp-guard` | Garde 1re personne « bord sous les yeux » par défaut | 2b | — | visuel | S | fait |
 | `shield-choice` | Écu ou rondache : les deux restent au choix (décidé le 13/12/2026) | 2b | — | toi | S | fait |
 | `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes (fusionné le 14/12/2026 ; sortie rapide du shader des armes à mesurer au lot `weapons-in-hand`) | 2b | `ranged` | visuel | S | fait |
-| `archer-stance` | Archer de profil, selon le tir au grand arc de guerre : buste tourné quand l'arc est levé, encochage l'arc baissé, ancrage à l'oreille ou à la mâchoire ; bras qui ne traversent plus le corps (test de non-traversée, remarque du développeur du 14/12/2026) ; torsion calculée dans la simulation, bouclier porté et zones de coup qui suivent le buste (décidé le 14/12/2026) | 2b | `ranged` | sim, visuel | M | en cours |
+| `archer-stance` | Archer de profil, selon le tir au grand arc de guerre : buste tourné quand l'arc est levé, encochage l'arc baissé, ancrage à l'oreille ou à la mâchoire ; bras qui ne traversent plus le corps (test de non-traversée, remarque du développeur du 14/12/2026) ; torsion calculée dans la simulation, bouclier porté et zones de coup qui suivent le buste (décidé le 14/12/2026) | 2b | `ranged` | sim, visuel | M | fait |
 | `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade`, `archer-stance` | visuel | M | à faire |
 | `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | à faire |
-| `on2-costs` | Coûts en O(n²) : `_threat_near`, `stamina_changed` (3.3) ; démarré le 14/12/2026 en parallèle de `archer-stance` à la demande du développeur (seules les fonctions visées sont touchées dans `unit_visual.gd` et `stamina.gd`) | 3 | `ranged` | sim, visuel | S | en cours |
+| `on2-costs` | Coûts en O(n²) : `_threat_near` (grille des attaquants, −1,3 ms par tick à 150), `stamina_changed` (une fois par pas) (3.3) ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | `ranged` | sim, visuel | S | fait |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
 | `cpp-setup` | Mise en place du C++ (GDExtension, godot-cpp 4.7) : compilation Linux et Windows, une première fonction portée avec ses tests (fusionné le 14/12/2026 dans `a7434d9` : géométrie de la perception de duel, identique au bit près) | 3 | — | outils | S | fait |
 | `cpp-win-parity` | Écart C++ / GDScript sous Windows (17 cas sur 67 605 au dernier bit, vu sur n4 le 14/12/2026) : cause (`atan2` de l'UCRT ≠ celui du moteur, 93 sur 100 000), corrigé en appelant celui du moteur (`EngineMath`, 0 écart, +21 ns sous Windows) ; règle de calcul pour `sim-cpp` dans TECH §2.1, gardée par le lint et par le contrôle des imports des bibliothèques (`check_native_imports.sh`) ; `windows_pc.sh` rend le code de ce qu'il lance | 3 | `cpp-setup` | outils | S | fait |
@@ -89,7 +101,11 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `determinism-win` | Déterminisme Linux / Windows comparé tick par tick (3.6) | 3 | — | outils | S | fait |
 | `full-tres` | Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | 3 | `ranged` | outils | S | à faire |
 | `physics-interp` | Interpolation de physique (3.8) | 3 | `ranged` | visuel | S | à faire |
-| `flaky-ragdoll-test` | Test fragile des pantins (3.9) | 3 | — | outils | S | en cours |
+| `n4-test-slots` | Suites de tests complètes lancées sur n4 (24 fils, 64 Go) en plusieurs exemplaires à la fois, une copie du dépôt par emplacement, en priorité basse pour ne pas gêner le développeur (demandé le 14/12/2026 : cinq agents se partagent les 14 Go du portable ; fusionné le 14/12/2026, `tools/run_suite.sh`) | 3 | — | outils | S | fait |
+| `flaky-ragdoll-test` | Test fragile des pantins (3.9) : cause trouvée (temps de pose selon le tick global du coup), test corrigé ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | — | outils | S | fait |
+| `ragdoll-settle` | Chute des pantins réaliste : certains corps restent 2 à 3 s en équilibre sur un genou avant de basculer (vu à la relecture du 14/12/2026) ; mesurer la distribution des temps de pose et des poses finales, régler articulations, amortissements et poussée de mort | 5 | — | visuel | S | à faire |
+| `war-bow-anchor` | Ancrage du grand arc de guerre à l'oreille : allonge d'environ 0,75 m au lieu de 0,43 m, inclinaison de la tête vers la corde, `muzzle_offset` et volume de tête recalés (limite la plus visible relevée à la relecture d'`archer-stance` du 15/12/2026) | 2b | `archer-stance` | sim, visuel | M | à faire |
+| `hit-volumes-rest-pose` | Les volumes de touche suivent la pose affichée : angle de repos des épaules (environ 37° dans l'animation de repos) dans `HitVolumeProfile` en plus de la torsion, mesure absolue du solide du bouclier contre le bouclier affiché ; écart actuel d'environ 10 à 12 cm à l'épaule (relecture d'`archer-stance` du 15/12/2026) ; change l'équilibre de la mêlée, donc mesures avant/après | 3 | `archer-stance` | sim | S | à faire |
 | `soldier-ai` | Soldat IA, arbre LimboAI : repérer, engager, combattre, repli | 3 | `unit-scene` | ia | L | à faire |
 | `squads` | Escouades, formations (ligne, colonne, cercle, mur de boucliers), chemin par escouade | 3 | `unit-scene` | ia | L | à faire |
 | `tactical-view` | Vue tactique : caméra haute, clic sur la carte, curseur au stick ; démarré le 14/12/2026 en parallèle à la demande du développeur (ne touche pas aux fichiers de `archer-stance`) | 3 | — | ui, visuel | M | en cours |
@@ -125,7 +141,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | à faire |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
-| `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine | 7 | — | carte | L | en cours |
+| `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | en cours |
 | `sponsor-chests` | Coffres des sponsors, avantageux ou piégés | 7 | `favor`, `loot` | jeu | M | à faire |
 | `hunger-games` | Mode Hunger Games : 2 × 2 km, zone qui se resserre, loot | 7 | `map-generator`, `squads`, `soldier-ai`, `sponsor-chests`, `menus` | jeu | L | à faire |

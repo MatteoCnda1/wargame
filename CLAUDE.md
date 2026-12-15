@@ -22,6 +22,7 @@ Godot 4.7.2-stable (Forward+), Jolt (intégré), Terrain3D 1.1.0, LimboAI 1.8.1 
 Il travaille sur la même machine. Tout se lance en headless ou hors écran :
 - Import : `godot --headless --path . --import`
 - Tests : `godot --headless --path . --script res://tests/run_tests.gd` (code de sortie 1 en cas d'échec)
+- Suite complète d'un commit : `tools/run_suite.sh [filtres]` la lance sur le PC n4 (4 emplacements en parallèle, priorité basse, seul le travail commité part), et en local derrière `flock /tmp/wargame-suite.lock` si n4 est éteint (TECH §3)
 - Captures d'images : `tools/render_offscreen.sh capture <res://scene.tscn> <dossier> [images] [fps]` (Xvnc virtuel + GPU NVIDIA)
 - Lancement de vérification : `tools/render_offscreen.sh run <res://scene.tscn> [images]`, puis chercher `SCRIPT ERROR` / `ERROR` dans le log
 - Le FPS mesuré sur l'écran virtuel ne veut rien dire (il est plafonné par la copie vers Xvnc) : la performance se mesure dans le moteur.

@@ -27,6 +27,8 @@ var _aim_yaw: float = 0.0
 var _aim_pitch: float = 0.0
 var _aimed_state: int = -1
 var _aimed_crouching: bool = false
+## `UnitRanged.stance_turn` the pose was worked out for (the slung shield turns with the trunk of an archer standing side on).
+var _aimed_turn: float = 0.0
 
 
 func setup(owner_unit: Unit) -> void:
@@ -67,11 +69,12 @@ func update() -> void:
 		return
 	var state := unit.combat.state
 	var crouching := unit.locomotion.is_crouching
-	if state == _aimed_state and crouching == _aimed_crouching and state != Unit.CombatState.BLOCK_IMPACT \
+	if state == _aimed_state and crouching == _aimed_crouching and unit.ranged.stance_turn == _aimed_turn and state != Unit.CombatState.BLOCK_IMPACT \
 			and position == _aim_position and yaw_degrees == _aim_yaw and pitch_degrees == _aim_pitch:
 		return # already there, and nothing that decides the pose has changed: most units, most ticks
 	_aimed_state = state
 	_aimed_crouching = crouching
+	_aimed_turn = unit.ranged.stance_turn
 	_aim()
 	position = position.move_toward(_aim_position, stance.move_per_tick)
 	yaw_degrees = move_toward(yaw_degrees, _aim_yaw, stance.turn_per_tick_degrees)
@@ -88,6 +91,16 @@ func _aim() -> void:
 		_aim_position = stance.slung_position
 		_aim_yaw = stance.slung_yaw_degrees
 		_aim_pitch = stance.slung_pitch_degrees
+		var turn := unit.ranged.stance_angle()
+		if turn != 0.0:
+			# The trunk turns about the spine, the left shoulder forward: the shield on the back goes round with it, clockwise seen
+			# from above (x right, z forward here), and the upper body sits back by `stance_offset` (z back in the scene).
+			var pivot := Vector3(0.0, 0.0, stance.slung_turn_pivot_z)
+			var rel := _aim_position - pivot
+			_aim_position = pivot + Vector3(rel.x * cos(turn) + rel.z * sin(turn), rel.y, -rel.x * sin(turn) + rel.z * cos(turn))
+			_aim_yaw -= rad_to_deg(turn)
+			var shift := unit.ranged.stance_offset()
+			_aim_position += Vector3(shift.x, shift.y, -shift.z)
 		return
 	match unit.combat.state:
 		Unit.CombatState.BLOCKING:
