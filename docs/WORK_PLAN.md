@@ -43,7 +43,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (3) : `aim-camera-head` (visuel), `tactical-view` (ui, visuel), `favor` (jeu)
+**En cours ou en relecture** (2) : `aim-camera-head` (visuel), `tactical-view` (ui, visuel)
 
 **Prêts à démarrer, zone libre** (18), du plus prioritaire (chemin critique) au moins prioritaire :
 
@@ -143,7 +143,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | à faire |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
 | `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
-| `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | en cours |
+| `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | fait |
 | `sponsor-chests` | Coffres des sponsors, avantageux ou piégés | 7 | `favor`, `loot` | jeu | M | à faire |
 | `hunger-games` | Mode Hunger Games : 2 × 2 km, zone qui se resserre, loot | 7 | `map-generator`, `squads`, `soldier-ai`, `sponsor-chests`, `menus` | jeu | L | à faire |
 | `tournament` | Mode Tournoi | 7 | `arena`, `battle-v0`, `menus` | jeu | M | à faire |
