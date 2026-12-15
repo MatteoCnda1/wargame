@@ -56,6 +56,15 @@ func _build(device: int = InputDeviceService.Device.KEYBOARD_MOUSE) -> void:
 	await tree.process_frame
 
 
+## An empty Terrain3D next to the view, to see what the view does to the terrain's camera (the level of detail follows it).
+func _add_terrain() -> Terrain3D:
+	var terrain := Terrain3D.new()
+	fx.root.add_child(terrain)
+	terrain.set_camera(rig.camera)
+	view.terrain = terrain
+	return terrain
+
+
 func _drop() -> void:
 	if view != null and view.state != TacticalView.State.OFF:
 		view._restore_world()
@@ -213,6 +222,30 @@ func test_one_can_leave_in_the_middle_of_going_up() -> bool:
 	check(rig.camera.current and not rig.suspended, "the unit camera is back")
 	check(rig.camera.global_position.distance_to(before.origin) < 1e-3, "where it was")
 	check(not controller.tactical_hold, "and the soldier is free")
+	await _drop()
+	return true
+
+
+func test_the_terrain_gets_the_unit_camera_back() -> bool:
+	await _build()
+	var terrain := _add_terrain()
+	check(terrain.get_camera() == rig.camera, "(control) the terrain follows the unit camera")
+	view.enter()
+	await _until_active()
+	check(terrain.get_camera() == view.camera_rig.camera, "in the view, it follows the high camera")
+	view.leave()
+	await _until_off()
+	check(terrain.get_camera() == rig.camera, "back down: the unit camera again")
+	# The view removed in the middle of the trip.
+	view.enter()
+	await _frames(10)
+	check(terrain.get_camera() == view.camera_rig.camera, "(control) going up again")
+	view.queue_free()
+	await tree.process_frame
+	await tree.process_frame
+	check(terrain.get_camera() == rig.camera, "the view removed on the way: the unit camera again")
+	view = null
+	terrain.queue_free()
 	await _drop()
 	return true
 
