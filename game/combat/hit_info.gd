@@ -28,6 +28,8 @@ var block_broken: bool = false
 var attack_kind: int = 0
 var combo_index: int = 0
 var lethal: bool = false
+## The point of the weapon, not an edge, landed the blow (WeaponData.thrust_pierce_damage).
+var thrust: bool = false
 ## Attacker and target belong to the same army (`army_id`): friendly fire. The Favor penalty of the
 ## GDD (§6) hangs on it; nothing in the simulation treats such a blow differently.
 var friendly: bool = false

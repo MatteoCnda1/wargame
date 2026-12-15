@@ -51,6 +51,9 @@ func _trade(right_first: bool, list_swapped: bool, health: float, heavy: bool, m
 	else:
 		left = fx.spawn(origin, 0.0, 100, script_l, 0, _stats(health), manual)
 		right = fx.spawn(origin + Vector3(0.0, 0.0, -1.3), PI, 101, script_r, 1, _stats(health), manual)
+	# Shields are laid down: a shield carried at the side stops a blade (TECH 5.10), and these duels are about the bodies.
+	left.equipment.shield = null
+	right.equipment.shield = null
 	var log: Array = []
 	for pair: Array in [["L", left], ["R", right]]:
 		var tag: String = pair[0]

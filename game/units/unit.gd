@@ -117,6 +117,9 @@ var _snap_epoch: int = 0
 @onready var hitboxes: UnitHitboxes = $Hitboxes
 @onready var visual: Node3D = get_node_or_null("Visual") as Node3D
 
+## The transform of the unit when its tick began: MeleeSweep carries the baked blade from it to the transform at the end of the tick.
+var tick_start_transform: Transform3D = Transform3D.IDENTITY
+
 # Micro-profiling of the tick, enabled by benches only.
 static var profiling: bool = false
 static var profile_usec: int = 0
@@ -243,6 +246,7 @@ var stamina_value: float:
 func simulate_tick() -> void:
 	var started_usec := Time.get_ticks_usec() if profiling else 0
 	CombatResolver.begin_unit_tick(self)
+	tick_start_transform = global_transform # where the blade of a blow starts this round (MeleeSweep)
 	if not _has_ticked():
 		_snap_ticked = true
 		_snap_epoch = CombatResolver.game_epoch
@@ -263,7 +267,6 @@ func simulate_tick() -> void:
 		solid.update()
 		if visual != null and visual.has_method("advance_pose"):
 			visual.call("advance_pose")
-		combat.capture_blade()
 	_publish_snapshot()
 	sim_tick += 1
 	if profiling:
@@ -437,24 +440,13 @@ func get_look_direction() -> Vector3:
 func validate_setup() -> PackedStringArray:
 	var errors := PackedStringArray()
 	var who := "Unit %d" % unit_id
-	if visual == null:
-		errors.append("%s has no Visual node: no hitbox, no sockets, no weapon." % who)
-		return errors
-	if not visual.has_method("get_socket"):
-		errors.append("%s: the Visual must implement get_socket(name) (docs/TECH.md 5.1)." % who)
-	elif get_socket(&"head") == null:
-		errors.append("%s: the Visual has no `head` socket (the first person camera needs it)." % who)
-	if hitboxes.hitboxes.is_empty():
-		errors.append("%s has no Hitbox: it cannot be hit. The Visual must create Hitbox nodes (zone = Unit.Zone) before bind_unit returns." % who)
-	else:
-		for zone: int in Zone.size():
-			var covered := false
-			for hitbox: Hitbox in hitboxes.hitboxes:
-				if hitbox.zone == zone:
-					covered = true
-					break
-			if not covered:
-				errors.append("%s has no Hitbox for the zone %s." % [who, Zone.keys()[zone]])
-	if equipment.weapon != null and weapon_trace_points().size() < 2:
-		errors.append("%s has a weapon but its Visual gives fewer than 2 weapon_trace_points(): it can never hit anything." % who)
+	# A unit with no visual at all (a server, a bench) is valid: the simulation reads the hit volumes and the baked blows, never the
+	# skeleton (docs/TECH.md 5.10). A visual, when there is one, must give the sockets the presentation needs.
+	if visual != null:
+		if not visual.has_method("get_socket"):
+			errors.append("%s: the Visual must implement get_socket(name) (docs/TECH.md 5.1)." % who)
+		elif get_socket(&"head") == null:
+			errors.append("%s: the Visual has no `head` socket (the first person camera needs it)." % who)
+	if equipment.weapon != null and (equipment.weapon.baked_blows == null or equipment.weapon.baked_blows.blows.is_empty()):
+		errors.append("%s has a weapon without baked blows (WeaponData.baked_blows, tools/bake_blades.gd): it can never hit anything." % who)
 	return errors

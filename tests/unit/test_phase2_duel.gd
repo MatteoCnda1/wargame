@@ -88,7 +88,7 @@ func test_scripted_duel_gives_the_expected_hits_and_is_deterministic() -> bool:
 	check_eq(opponent_hits.size(), 1, "opponent lands its one swing")
 	if fighter_hits.size() >= 5:
 		check_eq(fighter_hits.slice(0, 3).map(func(hit: Array) -> int: return hit[9]), [0, 1, 2], "the chain lands combo 0, 1, 2 in order")
-		check_eq(fighter_hits.slice(0, 3).map(func(hit: Array) -> bool: return hit[6]), [false, false, false], "the chain was not blocked")
+		check_eq(fighter_hits.slice(0, 3).map(func(hit: Array) -> bool: return hit[6]), [true, false, false], "the first cut of the chain meets the opponent's carried shield (the blade stops there, TECH 5.10); the next two reach the body")
 		check_eq(fighter_hits[3][8], int(Unit.AttackKind.HEAVY), "then the heavy attack")
 		check(absf(float(fighter_hits[3][5]) - 66.0 * _zone_mult(fighter_hits[3][3])) < 0.001, "heavy hit damage = 66 x zone")
 		check(fighter_hits[4][6], "the swing at tick 285 hits the raised shield")
@@ -100,7 +100,7 @@ func test_scripted_duel_gives_the_expected_hits_and_is_deterministic() -> bool:
 	if opponent_hits.size() == 1:
 		check(opponent_hits[0][6], "the opponent's swing hit the fighter's raised shield")
 	var kinds := (first["events"] as Array).filter(func(event: Array) -> bool: return event[1] == "blocked")
-	check_eq(kinds.size(), 2, "two blocked impacts: one each")
+	check_eq(kinds.size(), 4, "four blocked impacts: the carried shield stops the first cut, the raised shields stop the two swings and the last one")
 	var staggers := (first["events"] as Array).filter(func(event: Array) -> bool: return event[0] == "O" and event[1] == "state" and event[3] == Unit.CombatState.STAGGERED)
 	check_eq(staggers.size(), 1, "the heavy hit staggered the opponent once")
 	check(opponent.health_value < 600.0 and fighter.health_value == 600.0 - float(opponent_hits[0][5]), "health follows the hits")

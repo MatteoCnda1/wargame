@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/combat/weapon_data.gd" id="1"]
+[ext_resource type="Resource" path="res://game/data/combat/arming_sword_blades.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -25,6 +26,7 @@ light_move_mult = 0.5
 heavy_move_mult = 0.35
 grip_length = 0.2
 blade_length = 0.9
+baked_blows = ExtResource("2")
 fallback_windup_ticks = 10
 fallback_active_ticks = 6
 fallback_recovery_ticks = 16

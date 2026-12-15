@@ -366,11 +366,22 @@ func weapon_trace_points() -> Array[Node3D]:
 ## per swinging unit, once per tick.
 func weapon_blade_samples(count: int) -> PackedVector3Array:
 	var samples := PackedVector3Array()
+	var guard_local: Vector3 = _trace_points[0].position
+	var tip_local: Vector3 = _trace_points[1].position
+	for frame: Transform3D in weapon_blade_frames(count):
+		samples.append(frame * guard_local)
+		samples.append(frame * tip_local)
+	return samples
+
+
+## The world transform of the weapon (origin at the pommel, blade along +Y, edges along the local X) at `count` instants between the
+## previous tick's pose and this one, the final pose excluded, oldest first: what `weapon_blade_samples` and the bake of the blows
+## (tools/bake_blades.gd) are made of. Same conditions as `weapon_blade_samples`: only while the swing is ACTIVE at animation level 0.
+func weapon_blade_frames(count: int) -> Array[Transform3D]:
+	var frames: Array[Transform3D] = []
 	if count < 1 or _sample_state == &"" or _blade_from < 0.0 or _blade_from >= _sample_to:
-		return samples
+		return frames
 	var seek: StringName = UnitAnimationTree.seek_path(_sample_state)
-	var guard_local: Vector3 = _sword.transform * _trace_points[0].position
-	var tip_local: Vector3 = _sword.transform * _trace_points[1].position
 	# Every advance of the tree puts back the pose of the clips on every bone it animates: the fingers
 	# (grip) and the arms the first person view poses are not its own, so they are saved here and
 	# restored with the pose of the tick (a fist opened and a forearm jumping during every swing).
@@ -386,9 +397,7 @@ func weapon_blade_samples(count: int) -> PackedVector3Array:
 		_update_weapon_socket()
 		# The blade in the unit's space, carried by the unit's place between the two ticks.
 		var in_unit: Transform3D = global_transform.affine_inverse() * _weapon_socket.global_transform
-		var world: Transform3D = _global_before.interpolate_with(global_transform, float(k) / float(count + 1)) * in_unit
-		samples.append(world * guard_local)
-		samples.append(world * tip_local)
+		frames.append(_global_before.interpolate_with(global_transform, float(k) / float(count + 1)) * in_unit * _sword.transform)
 	_tree.set(seek, _sample_to)
 	_tree.advance(0.0)
 	if _twist.active:
@@ -397,7 +406,7 @@ func weapon_blade_samples(count: int) -> PackedVector3Array:
 		_skeleton.set_bone_pose_rotation(kept_bones[i], kept[i])
 	_skeleton.force_update_all_bone_transforms()
 	_update_weapon_socket()
-	return samples
+	return frames
 
 
 ## Bones whose pose is not the tree's: the fingers (`hands_grip`) and, while the first person view

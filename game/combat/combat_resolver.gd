@@ -4,11 +4,10 @@ extends Node
 ## are processed (the scene tree order, or later the order in which armies were created).
 ##
 ## A tick has two phases:
-##  1. detection: every unit ticks. While its blade is ACTIVE it traces the swept blade against the
-##     hitboxes as they were at the end of the previous tick and queues what it touched here. Nothing
-##     about any victim changes in this phase, so a unit that ticks later sees exactly what a unit
-##     that ticks first saw;
-##  2. resolution: once every unit has ticked, `end_tick()` applies the queue in a stable order
+##  1. detection: every unit ticks, then `end_tick()` sweeps the baked blade of every unit whose blow is ACTIVE against the hit
+##     volumes and the shield of the units near it, as they are at the end of this same round (MeleeSweep), and queues what it
+##     touched. Nothing about any victim changes in this phase, so the order in which the units ticked does not matter;
+##  2. resolution: `end_tick()` applies the queue in a stable order
 ##     (attacker `unit_id`, target `unit_id`, instance ids, detection sequence): damage, stamina,
 ##     reactions and signals. Two units striking each other in the same tick both land their blow,
 ##     and both can die.
@@ -32,6 +31,10 @@ class PendingHit extends RefCounted:
 	var combo: int = 0
 	var weapon: WeaponData
 	var sequence: int = 0
+	## 1: the blade was stopped by the solid shield of the target, 0: it reached the body (MeleeSweep).
+	var shield_stop: int = 0
+	var thrust: bool = false
+	var flat: bool = false
 
 
 ## Global simulation tick: the number of rounds closed so far. `HitInfo.tick` carries it.
@@ -78,6 +81,7 @@ static func queue_hit(hit: PendingHit) -> void:
 ## Closes the current round: resolves the queued hits and moves the global tick forward.
 static func end_tick() -> void:
 	var started_usec := Time.get_ticks_usec() if Unit.profiling else 0
+	MeleeSweep.detect()
 	if not _queue.is_empty():
 		var hits: Array[PendingHit] = []
 		for hit: PendingHit in _queue:
@@ -87,7 +91,7 @@ static func end_tick() -> void:
 		_queue = []
 		hits.sort_custom(_before)
 		for hit: PendingHit in hits:
-			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon)
+			var info := hit.target.combat.receive_hit(hit.attacker, hit.zone, hit.point, hit.direction, hit.kind, hit.combo, hit.weapon, hit.shield_stop, hit.thrust, hit.flat)
 			if info != null:
 				hit.attacker.hit_landed.emit(info)
 	ProjectileSystem.end_round()
