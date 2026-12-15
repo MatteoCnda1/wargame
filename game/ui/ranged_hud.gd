@@ -6,9 +6,11 @@ extends CanvasLayer
 ## weapon line is rebuilt when a signal of the unit says something changed (weapon, state, ammunition), not every frame;
 ## the ring around the reticle is redrawn each frame only while it moves (a draw, a winding, an aim).
 
-const REST_COLOR := Color(1.0, 1.0, 1.0, 0.85)
-const TIRED_COLOR := Color(1.0, 0.62, 0.2, 0.95)
-const FULL_COLOR := Color(0.55, 0.95, 0.5, 0.95)
+## The colours are opaque: the whole reticle (plus, ring of the draw, cross of the blocked shot, with their outlines) is drawn as one
+## picture whose opacity is `RangedHudStyle.reticle_opacity`, so that the parts of it that overlap do not show through each other.
+const REST_COLOR := Color(1.0, 1.0, 1.0, 1.0)
+const TIRED_COLOR := Color(1.0, 0.62, 0.2, 1.0)
+const FULL_COLOR := Color(0.55, 0.95, 0.5, 1.0)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.6)
 ## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera
 ## sees past): the plus becomes a cross with a thick dark outline (the look is in this resource).
@@ -19,6 +21,10 @@ var unit: Unit
 ## Replaces the preference (tests, screenshots): null follows PlayerPreferences.
 var force_reticle: Variant = null
 
+## Half the side (pixels) of the square the reticle is drawn in: the ring of the draw is 33 px, the cross a little less.
+const CANVAS_HALF := 64.0
+
+var _group: CanvasGroup
 var _canvas: Control
 var _label: Label
 var _text_dirty: bool = true
@@ -27,11 +33,19 @@ var _redraw: bool = true
 
 func _ready() -> void:
 	layer = 5
+	# The reticle is drawn in a square around the centre of the screen, in a group that is blended as a whole (a see-through reticle).
+	_group = CanvasGroup.new()
+	_group.modulate = Color(1.0, 1.0, 1.0, style.reticle_opacity)
+	add_child(_group)
 	_canvas = Control.new()
-	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_canvas.set_anchors_preset(Control.PRESET_CENTER)
+	_canvas.offset_left = -CANVAS_HALF
+	_canvas.offset_right = CANVAS_HALF
+	_canvas.offset_top = -CANVAS_HALF
+	_canvas.offset_bottom = CANVAS_HALF
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_reticle)
-	add_child(_canvas)
+	_group.add_child(_canvas)
 	_label = Label.new()
 	_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_label.anchor_left = 1.0
@@ -95,6 +109,11 @@ func reticle_color() -> Color:
 	return style.blocked_color if reticle_blocked() else REST_COLOR
 
 
+## The opacity the reticle is blended with (RangedHudStyle.reticle_opacity).
+func reticle_opacity() -> float:
+	return _group.modulate.a if _group != null else style.reticle_opacity
+
+
 ## The text of the weapon line (also what the tests read).
 func status_text() -> String:
 	if unit == null or not is_instance_valid(unit):
@@ -140,7 +159,7 @@ func _draw_reticle() -> void:
 	if data == null:
 		return
 	var ranged := unit.ranged
-	var centre := _canvas.size * 0.5
+	var centre := Vector2(CANVAS_HALF, CANVAS_HALF) # (the centre of the square the reticle is drawn in)
 	var aim := 1.0 if ranged.is_aiming else 0.0
 	if reticle_enabled():
 		var gap := 7.0 + 5.0 * (1.0 - aim)

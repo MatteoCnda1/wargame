@@ -733,6 +733,7 @@ func test_the_reticle_turns_red_when_something_the_camera_sees_past_stops_the_ar
 			await tree.physics_frame
 			shooter.rig._process(1.0 / 60.0)
 		check(shooter.player.aim_blocked and hud.reticle_color() == hud.style.blocked_color, "%s: and it is the colour of the style (white, outlined in dark) while the aim is held" % label)
+		check(hud.reticle_opacity() == hud.style.reticle_opacity and hud.style.reticle_opacity > 0.3 and hud.style.reticle_opacity < 0.8, "%s: the whole reticle, ring and cross with their outline, is blended see-through (%.2f)" % [label, hud.reticle_opacity()])
 		check(hud.style.blocked_outline_color.a > 0.5 and hud.style.blocked_outline_color.v < 0.2 and hud.style.blocked_outline_width >= 2.0, "%s: the cross has a thick dark outline (it is read by its shape on any enemy or ground)" % label)
 		Input.action_release("block")
 		for frame: int in 4:
@@ -1034,6 +1035,45 @@ func test_a_menu_or_a_lost_focus_clears_the_blocked_reticle() -> bool:
 	check(shooter.player.aim_blocked, "the menu closed, the aim still held: blocked again")
 	await _let_go()
 	pillar.free()
+	_release([shooter] as Array[Shooter])
+	return true
+
+
+## The player aims alone: no magnet towards a man near the reticle, no correction of the drop, no slowing of the look over a target. The
+## command carries the line from the muzzle to the point the reticle covers and nothing else (the sight set for a distance, `zero_distance`,
+## is the weapon's own and does not follow the target).
+func test_there_is_no_aim_assist_the_arrow_goes_to_the_point_under_the_reticle_and_nowhere_else() -> bool:
+	var slot := Unit.WeaponSlot.BOW
+	var shooter := _shooter(0, slot, 40.0)
+	var origin := shooter.unit.global_position
+	var hud := RangedHud.new()
+	fx.root.add_child(hud)
+	hud.bind(shooter.unit)
+	await _hold(shooter)
+	var ray := _camera_ray(shooter)
+	var camera: Vector3 = ray[0]
+	var direction: Vector3 = ray[1]
+	var before := shooter.player.log.back() as UnitCommand
+	# a man 0.45 m beside the line of the reticle at 20 m
+	var depth := (origin.z - 20.0 - camera.z) / direction.z
+	var on_line := camera + direction * depth
+	var man := fx.spawn(Vector3(on_line.x + 0.8, 0.0, on_line.z), PI, 980 + _lane, DummyController.new(), 1, _tough())
+	for frame: int in 20:
+		await tree.physics_frame
+		shooter.rig._process(1.0 / 60.0)
+	var after := shooter.player.log.back() as UnitCommand
+	check(absf(after.look_yaw - before.look_yaw) < 1.0e-3 and absf(after.look_pitch - before.look_pitch) < 1.0e-3, "a man 0.8 m beside the line of the reticle at 20 m: the command does not turn towards him, 2.3 degrees away (a tolerance of 0.06 degrees: %.5f, %.5f against %.5f, %.5f)" % [after.look_yaw, after.look_pitch, before.look_yaw, before.look_pitch])
+	# the arrow goes where the reticle is: the angle between the command and the line from the muzzle to the point the camera covers is nil
+	var data := shooter.unit.equipment.active_ranged()
+	var covered := _axis_point(shooter, shooter.rig.camera.global_transform)
+	var muzzle := shooter.unit.ranged.muzzle_point(data, after.look_yaw, after.look_pitch)
+	var asked := Basis.from_euler(Vector3(after.look_pitch, after.look_yaw, 0.0)) * Vector3.FORWARD
+	check(rad_to_deg(asked.angle_to((covered - muzzle).normalized())) < 0.02, "and the command goes from the muzzle to the point the reticle covers, to 0.02 degrees (%.4f)" % rad_to_deg(asked.angle_to((covered - muzzle).normalized())))
+	# the drop is the player's: the sight is set for a distance of the weapon, whatever is aimed at
+	check(data.zero_distance > 0.0 and data.zero_distance < 40.0, "the sight of the weapon is set for %.0f m (fixed in the .tres): beyond it the player aims higher" % data.zero_distance)
+	await _let_go()
+	man.free()
+	hud.free()
 	_release([shooter] as Array[Shooter])
 	return true
 
