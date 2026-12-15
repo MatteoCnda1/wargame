@@ -84,6 +84,10 @@ var _shield_model: WeaponModel
 var _shield_id: StringName = &""
 ## Where the grip of the modelled shield is in the frame of its face centre.
 var _shield_grip_local: Vector3 = Vector3.ZERO
+## The middle of the closed left fist in the frame of the hand bone (measured on the fist of the grip pose), what the arm puts on the handle.
+var _grip_profile_fist: Vector3 = Vector3(0.0039, 0.0769, 0.0284)
+var _grip_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
+var _fists: Dictionary = {}
 ## ShieldData.hold_offset of the shield on the arm.
 var _shield_hold_offset: Vector3 = Vector3.ZERO
 var _sword_id: StringName = &""
@@ -250,7 +254,8 @@ func _build_tree(walk: float, run: float, crouch: float) -> void:
 	_machine = &"Locomotion"
 
 
-## Finger poses of the sword hand and the shield hand (a one-frame clip of the library).
+## Finger poses of the sword hand and the shield hand (a one-frame clip of the library). A near unit that holds a modelled sword or shield
+## has the fist closed on that handle (`HandPoseProfile.sword_grip` / `shield_grip`: the tips on the handle), the others keep the clip's fist.
 func _apply_grip() -> void:
 	if not _library.has_animation(HANDS_CLIP):
 		return
@@ -259,6 +264,77 @@ func _apply_grip() -> void:
 		var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
 		if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
 			_skeleton.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(i, 0.0))
+	if _lod != 0:
+		return
+	if _sword_id != &"" and not _grip_profile.sword_grip.is_empty():
+		_fist("Right").apply(_grip_profile.sword_grip, 1.0)
+	if _shield_model != null and not _grip_profile.shield_grip.is_empty():
+		_fist("Left").apply(_grip_profile.shield_grip, 1.0)
+
+
+## The fingers of the hand of `side`, set up on first use.
+func _fist(side: String) -> HandPose:
+	if not _fists.has(side):
+		var fist := HandPose.new()
+		fist.setup(_skeleton, side)
+		_fists[side] = fist
+	return _fists[side]
+
+
+## The shield hand closes on the handle of the shield model: the left arm is solved so that the middle of the fist is on the `Grip` of the
+## model and the fingers wrap the bar (the curl axis of the hand along the bar, the palm towards the face). Presentation only: the hit zones
+## were placed from the animation before this, and the shield stays where `_upright_shield` drew it (the socket does not follow the bones
+## until the next `_update_sockets`). The collar stays where the animation has it (the shoulder is where the simulation has it). Not in first person (the view holds the shield by its grip there), not for a slung or dropped shield.
+func _hold_shield_grip() -> void:
+	if _shield_model == null or _dead or _shield_slung or _lod != 0 or _fp_left > 0.001 or not _shield_node.visible:
+		return
+	var placed: Transform3D = _shield_node.global_transform
+	var grip_world: Vector3 = placed * _shield_grip_local
+	var left_hand: int = _skeleton.find_bone("LeftHand")
+	var upper: int = _skeleton.find_bone("LeftUpperArm")
+	if left_hand < 0 or upper < 0:
+		return
+	var lower: int = _skeleton.find_bone("LeftLowerArm")
+	if lower < 0:
+		return
+	var to_world: Transform3D = _skeleton.global_transform
+	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(upper).origin
+	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(lower).origin
+	var wrist0: Vector3 = to_world * _skeleton.get_bone_global_pose(left_hand).origin
+	var upper_length: float = shoulder.distance_to(elbow)
+	var lower_length: float = elbow.distance_to(wrist0)
+	var normal: Vector3 = placed.basis.z
+	var bar: Vector3 = placed.basis.x
+	var fist: Vector3 = _grip_profile_fist
+	var hint: Vector3 = (elbow - shoulder).normalized()
+	var forearm: Vector3 = (grip_world - shoulder).normalized()
+	var across: Vector3 = Vector3.RIGHT
+	var hand_basis: Basis = Basis.IDENTITY
+	# The bar behind the shield is along the x axis of the face; the hand closes on it with its x axis (the palm, z, turned towards the face, the
+	# fingers, y, along the forearm). The fist can only close round the bar when the forearm is square to it, so the elbow is put where it makes it so: of the two-bone arm
+	# reaching the wrist, the elbow lies on a circle round the line shoulder-wrist; its place is the one where elbow-wrist is square to the bar.
+	for round_number: int in 3:
+		across = bar if bar.cross(forearm).dot(normal) >= 0.0 else -bar
+		hand_basis = ArmReach.straight_hand(forearm, across, to_world.basis * _skeleton.get_bone_global_pose(left_hand).basis)
+		var wrist: Vector3 = grip_world - hand_basis * fist
+		var axis: Vector3 = wrist - shoulder
+		var reach_length: float = minf(axis.length(), upper_length + lower_length - 0.001)
+		axis = axis.normalized()
+		var along: float = (reach_length * reach_length + upper_length * upper_length - lower_length * lower_length) / (2.0 * reach_length)
+		var height: float = sqrt(maxf(upper_length * upper_length - along * along, 0.000001))
+		var square: Vector3 = across - axis * across.dot(axis)
+		var other: Vector3 = axis.cross(square)
+		if square.length_squared() > 0.000001 and other.length_squared() > 0.000001:
+			var cos_turn: float = clampf((reach_length - along) * axis.dot(across) / (height * square.length()), -1.0, 1.0)
+			var side: Vector3 = other.normalized()
+			if side.dot(hint) < 0.0:
+				side = -side
+			hint = square.normalized() * cos_turn + side * sqrt(1.0 - cos_turn * cos_turn)
+		var elbow_point: Vector3 = shoulder + axis * along + hint * height
+		forearm = (wrist - elbow_point).normalized()
+	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, true, [fist, grip_world, across])
+	_skeleton.force_update_all_bone_transforms()
+	_shield_node.global_transform = placed
 
 
 # ---------------------------------------------------------------- sockets
@@ -1285,6 +1361,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 		_place_first_person_shield()
 	_apply_shakes(state, combat)
 	_upright_shield(combat)
+	_hold_shield_grip()
 	_stabilize_eyes()
 	if _dead and _ragdoll == Ragdoll.NONE:
 		_record_body_pose()

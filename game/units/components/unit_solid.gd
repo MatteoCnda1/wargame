@@ -26,6 +26,10 @@ var half_height: float = 0.33
 var edges: PackedFloat32Array = PackedFloat32Array()
 ## Where the face centre of the shield is relative to the shield the baked blows were made with (ShieldData.hold_offset).
 var hold_offset: Vector3 = Vector3.ZERO
+## The fist on the shield, in the frame of its face (`ShieldData.grip_in_face`): where the shield arm of the soldier ends.
+var grip_in_face: Vector3 = Vector3.ZERO
+## True when the soldier holds a modelled shield by its handle (the volume of his shield arm ends at it, `grip_point`).
+var holds_handle: bool = false
 var _shield: ShieldData
 var _aim_position: Vector3 = Vector3.ZERO
 var _aim_yaw: float = 0.0
@@ -63,10 +67,14 @@ func _refresh() -> void:
 	stance = _shield.stance if has_shield and _shield.stance != null else DEFAULT_STANCE
 	edges = PackedFloat32Array()
 	hold_offset = Vector3.ZERO
+	grip_in_face = Vector3.ZERO
+	holds_handle = false
 	if has_shield:
 		half_width = maxf(_shield.width, 0.05) * 0.5
 		half_height = maxf(_shield.height, 0.05) * 0.5
 		hold_offset = _shield.hold_offset
+		grip_in_face = _shield.grip_in_face
+		holds_handle = _shield.model_id != &"" and not slung
 		edges = outline_edges(_shield.outline)
 
 
@@ -153,6 +161,11 @@ func _baked_aim(state: int) -> bool:
 		# the round one's is, shifted by the (turned) difference between the two grips.
 		_aim_position += shield_basis_offset(hold_offset, _aim_yaw, _aim_pitch)
 	return true
+
+
+## The handle of the shield in the frame of the unit (x right, y up, z forward): where the fist closes, on the solid as it stands now.
+func grip_point() -> Vector3:
+	return position + shield_basis_offset(grip_in_face, yaw_degrees, pitch_degrees)
 
 
 ## A vector given in the frame of a shield (x along its face to the right, y up its face, z out of its face) turned to the frame of the unit

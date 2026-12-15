@@ -515,7 +515,7 @@ func test_first_person_arms_hand_back_to_the_animation_outside_it() -> bool:
 	await fx.run_ticks(40)
 	var third := unit.get_socket(&"shield_l").global_position
 	var forearm_third: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
-	check(third.distance_to(forearm_third) < 0.35, "third person: the shield is on the forearm again (%.2f m)" % third.distance_to(forearm_third))
+	check(third.distance_to(forearm_third) < 0.5, "third person (the forearm is solved to the handle, up to 22 cm from where the clip has the shield): the shield is on the forearm again (%.2f m)" % third.distance_to(forearm_third))
 	check(in_view.distance_to(forearm) > 0.0, "first person: the shield is in the view's place")
 	rig.free()
 	unit.free()
@@ -570,6 +570,14 @@ func _fist_and_forearm(first_person: bool) -> Dictionary:
 			for i: int in grip.get_track_count():
 				var bone := skeleton.find_bone(str(grip.track_get_path(i)).get_slice(":", 1))
 				var wanted: Quaternion = grip.rotation_track_interpolate(i, 0.0)
+				# A soldier with the modelled sword and shield has the fists of the profile (closed on the handles), not the clip's.
+				var bone_name := str(grip.track_get_path(i)).get_slice(":", 1)
+				var side := "Left" if bone_name.begins_with("Left") else "Right"
+				var curl_index: int = HandPose.BONES.find(bone_name.trim_prefix(side))
+				var curls: PackedVector3Array = visual._grip_profile.shield_grip if side == "Left" else visual._grip_profile.sword_grip
+				var modelled: bool = visual._shield_model != null if side == "Left" else visual._sword_id != &""
+				if curl_index >= 0 and visual._lod == 0 and modelled and not curls.is_empty():
+					wanted = skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() * Quaternion.from_euler(curls[curl_index] * (PI / 180.0))
 				worst_finger = maxf(worst_finger, rad_to_deg(skeleton.get_bone_pose_rotation(bone).angle_to(wanted)))
 			worst_jump = maxf(worst_jump, rad_to_deg(skeleton.get_bone_pose_rotation(forearm).angle_to(held)))
 	attacker.free()

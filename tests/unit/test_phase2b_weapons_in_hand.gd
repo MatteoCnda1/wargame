@@ -484,3 +484,132 @@ func test_the_sword_is_gripped_by_the_hand_on_the_grip_of_the_model() -> bool:
 	check(hand.distance_to(grip) < 0.09, "the grip of the sword is at the hand (%.1f cm from the wrist)" % (hand.distance_to(grip) * 100.0))
 	unit.free()
 	return true
+
+
+## The distances (m) from the tips of the four fingers of `side` to the axis of a handle through `point` along `axis` (the thumb lies on the
+## side of the hand, it is not what closes the fist), and the farthest the tips are from the middle of the handle along it.
+func _tips_round(visual: UnitVisual, side: String, point: Vector3, axis: Vector3) -> Array[float]:
+	var distances: Array[float] = []
+	var along: float = 0.0
+	for finger: int in [HandPose.INDEX, HandPose.MIDDLE, HandPose.RING, HandPose.LITTLE]:
+		var tip: Vector3 = visual._fist(side).tip_in_world(finger)
+		var offset: Vector3 = tip - point
+		var along_axis: float = offset.dot(axis)
+		distances.append((offset - axis * along_axis).length())
+		along = maxf(along, absf(along_axis))
+	distances.append(along)
+	return distances
+
+
+func test_the_fist_closes_on_the_handle_of_the_sword() -> bool:
+	var unit := fx.spawn(_origin(), 0.0, 4710 + _lane, null, 0, _stats(STATS_ROUND))
+	var visual := unit.visual as UnitVisual
+	fx.step([unit] as Array[Unit], 5)
+	var model := visual._sword as WeaponModel
+	var grip: Node3D = model.marker(&"Grip")
+	var axis: Vector3 = grip.global_basis.y.normalized()
+	var radius: float = visual._grip_profile.grip_tip_radius
+	var tips := _tips_round(visual, "Right", grip.global_position, axis)
+	for i: int in 4:
+		check(absf(tips[i] - radius) < 0.003, "finger %d: its tip is %.1f mm from the axis of the handle, the fit has %.1f" % [i, tips[i] * 1000.0, radius * 1000.0])
+		# The handle of the model has a radius of 1.38 cm (tools/blender/wl_swords.py): the tips are on it, within a centimetre and a half.
+		check(tips[i] > 0.0138 - 0.004 and tips[i] < 0.0138 + 0.015, "finger %d is on the surface of the handle (%.1f mm from its axis)" % [i, tips[i] * 1000.0])
+	check(tips[4] < 0.06, "the four fingers are along the handle, not beside it (%.1f cm from its middle)" % (tips[4] * 100.0))
+	# The thumb and the fist as a whole: the fist is at the handle, not at the wrist.
+	var skeleton := visual.get_skeleton()
+	var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))
+	var fist: Vector3 = hand * (visual._grip_profile_fist * Vector3(-1.0, 1.0, 1.0))
+	var off_axis: Vector3 = fist - grip.global_position
+	check((off_axis - axis * off_axis.dot(axis)).length() < 0.012, "the middle of the fist is on the axis of the handle (%.1f mm)" % ((off_axis - axis * off_axis.dot(axis)).length() * 1000.0))
+	unit.free()
+	return true
+
+
+func _hold(path: String, ticks: int, blocking: bool) -> Array:
+	var controller := ScriptedController.new().block(0, true) if blocking else null
+	var unit := fx.spawn(_origin(), 0.0, 4720 + _lane, controller, 0, _stats(path))
+	fx.step([unit] as Array[Unit], ticks)
+	return [unit, unit.visual]
+
+
+func test_the_shield_hand_holds_the_grip_of_each_shield_and_the_fingers_wrap_the_bar() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		for blocking: bool in [false, true]:
+			var held := _hold(path, 90 if blocking else 30, blocking)
+			var unit := held[0] as Unit
+			var visual := held[1] as UnitVisual
+			var label := "%s %s" % [path.get_file(), "in guard" if blocking else "at rest"]
+			var grip_world: Vector3 = visual._shield_node.global_transform * visual._shield_grip_local
+			var skeleton := visual.get_skeleton()
+			var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
+			var fist: Vector3 = hand * visual._grip_profile_fist
+			check(fist.distance_to(grip_world) < 0.012, "%s: the fist is on the grip of the shield (%.1f mm)" % [label, fist.distance_to(grip_world) * 1000.0])
+			var bar: Vector3 = visual._shield_node.global_basis.x.normalized()
+			check(absf(hand.basis.x.normalized().dot(bar)) > cos(deg_to_rad(25.0)), "%s: the hand closes along the bar (%.0f degrees off)" % [label, rad_to_deg(acos(clampf(absf(hand.basis.x.normalized().dot(bar)), 0.0, 1.0)))])
+			var tips := _tips_round(visual, "Left", grip_world, bar)
+			for i: int in 4:
+				check(tips[i] < 0.017 + 0.015, "%s: finger %d is on the bar (%.1f mm from its axis)" % [label, i, tips[i] * 1000.0])
+			check(tips[4] < 0.06, "%s: the fingers lie along the bar (%.1f cm)" % [label, tips[4] * 100.0])
+			unit.free()
+	return true
+
+
+func test_the_arm_that_holds_the_shield_leaves_the_shield_where_it_was_drawn() -> bool:
+	var held := _hold(STATS_HEATER, 90, true)
+	var unit := held[0] as Unit
+	var visual := held[1] as UnitVisual
+	var before: Transform3D = visual._shield_node.global_transform
+	visual._hold_shield_grip()
+	check(visual._shield_node.global_transform.origin.distance_to(before.origin) < 0.001 and visual._shield_node.global_basis.is_equal_approx(before.basis), "closing the hand again does not move the shield")
+	unit.free()
+	return true
+
+
+func test_the_volume_of_the_shield_arm_ends_in_the_fist_that_holds_each_shield() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		for blocking: bool in [false, true]:
+			var held := _hold(path, 90 if blocking else 30, blocking)
+			var unit := held[0] as Unit
+			var visual := held[1] as UnitVisual
+			var label := "%s %s" % [path.get_file(), "in guard" if blocking else "at rest"]
+			var skeleton := visual.get_skeleton()
+			var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
+			var fist: Vector3 = unit.global_transform.affine_inverse() * (hand * visual._grip_profile_fist)
+			var end: Vector3 = (HitVolumes.volumes_of(unit)[2] as Array)[2]
+			# 6 cm: the drawn shield is up to 4.2 cm from the solid in guard (test above), and the fist is on the drawn shield.
+			check(end.distance_to(fist) < 0.06, "%s: the arm of the shield ends in the fist that is drawn (%.1f cm)" % [label, end.distance_to(fist) * 100.0])
+			var handle := unit.solid.grip_point()
+			check(end.distance_to(Vector3(handle.x, handle.y, -handle.z)) < 0.001, "%s: that end is the handle of the solid shield" % label)
+			unit.free()
+	return true
+
+
+func test_the_grip_of_the_shield_in_its_data_is_the_grip_of_its_model() -> bool:
+	for path: String in [ROUND, HEATER]:
+		var data := load(path) as ShieldData
+		var model := _model(String(data.model_id))
+		var marker := model.marker(&"Grip")
+		check(marker != null and (marker.position - data.face_in_model).distance_to(data.grip_in_face) < 0.0005, "%s: grip_in_face is the Grip marker of the model in the frame of the face (%s, marker %s)" % [path.get_file(), data.grip_in_face, (marker.position - data.face_in_model) if marker != null else Vector3.ZERO])
+		model.free()
+	return true
+
+
+func test_a_dead_soldier_drops_the_modelled_sword_and_the_shield_stays_on_him() -> bool:
+	var origin := _origin()
+	var weak := _stats(STATS_HEATER)
+	weak.max_health = 10.0
+	var victim := fx.spawn(origin, 0.0, 4800 + _lane, null, 0, weak, false)
+	var attacker := fx.spawn(origin + Vector3(0.0, 0.0, -1.2), PI, 4900 + _lane, null, 1, _stats(STATS_ROUND), false)
+	fx.step([victim, attacker] as Array[Unit], 3)
+	victim.combat.receive_hit(attacker, Unit.Zone.TORSO, origin + Vector3.UP * 1.2, (origin - attacker.global_position).normalized(), Unit.AttackKind.LIGHT, 0, attacker.equipment.weapon)
+	fx.step([victim, attacker] as Array[Unit], 30)
+	var visual := victim.visual as UnitVisual
+	check(visual._dropped.size() >= 1, "the sword leaves the hand when he dies (%d pieces)" % visual._dropped.size())
+	var piece: DroppedGear = visual._dropped[0] if visual._dropped.size() > 0 else null
+	check(piece != null and not piece.find_children("*", "WeaponModel", true, false).is_empty(), "the piece that falls is the model of the sword, not the grey one")
+	check(not visual._sword.visible, "the sword is no longer in the hand")
+	var forearm: Vector3 = visual.get_skeleton().global_transform * visual.get_skeleton().get_bone_global_pose(visual.get_skeleton().find_bone("LeftLowerArm")).origin
+	check(visual._shield_node.visible and visual._shield_node.global_position.distance_to(forearm) < 0.6, "the shield stays on the arm of the corpse (%.2f m from the forearm)" % visual._shield_node.global_position.distance_to(forearm))
+	victim.free()
+	attacker.free()
+	return true

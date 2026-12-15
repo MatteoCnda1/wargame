@@ -46,3 +46,6 @@ enum ShieldMaterial { WOOD, METAL }
 ## the pose of the round shield; the simulation adds this offset, turned with the shield, to follow the other (tools/bake_blades.gd). A test
 ## recomputes it from the `Grip` markers of the two models.
 @export var hold_offset: Vector3 = Vector3.ZERO
+## Where the fist closes on the shield, in the frame of its face (x right along the face, y up it, z out of it, m): the handle behind the face.
+## The hand of the soldier is there (`UnitVisual._hold_shield_grip`), and so is the end of the volume of his shield arm (`HitVolumes`).
+@export var grip_in_face: Vector3 = Vector3.ZERO

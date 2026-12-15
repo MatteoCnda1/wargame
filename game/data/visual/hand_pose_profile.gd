@@ -17,6 +17,16 @@ extends Resource
 ## finger, the thumb and the little finger folded and loose.
 @export var hook: PackedVector3Array = PackedVector3Array()
 
+## The fist of the sword hand (the right one) closed on the grip of the sword: the four fingers curled (the curls of the idle's grip scaled
+## finger by finger) so that their tips lie `grip_tip_radius` from the axis of the handle, whose line is the sword's
+## (`UnitVisualTuning.weapon_offset`); the thumb stays as the idle's animation has it.
+@export var sword_grip: PackedVector3Array = PackedVector3Array()
+## The fist of the shield hand (the left one) closed on the handle behind the shield: the same fit, the axis through the middle of the fist
+## (the arm is solved so that this point is on the handle, `UnitVisual._hold_shield_grip`).
+@export var shield_grip: PackedVector3Array = PackedVector3Array()
+## How far (m) from the axis of a handle the tips of the fingers of a closed fist are (the radius of the grip plus half a pad).
+@export_range(0.0, 0.05) var grip_tip_radius: float = 0.017
+
 ## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
 @export_range(0.0, 1.0) var hook_along: float = 0.8
 @export_range(0.0, 0.03) var hook_inside: float = 0.007
