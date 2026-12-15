@@ -750,6 +750,37 @@ func test_the_tab_key_toggles_the_view() -> bool:
 	return true
 
 
+func test_tab_does_nothing_while_a_menu_is_open() -> bool:
+	await _build()
+	view.live_input = true
+	view.set_process(true)
+	controller.menu_open = true
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_TAB
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	await tree.process_frame
+	check_eq(view.state, TacticalView.State.OFF, "with the pause menu open Tab does not bring the view up")
+	check(not controller.tactical_hold and not rig.suspended, "and nothing was taken from the soldier or the camera")
+	press.pressed = false
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	view.toggle()
+	check_eq(view.state, TacticalView.State.OFF, "nor does a call to toggle")
+	controller.menu_open = false
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	await tree.process_frame
+	check(view.state != TacticalView.State.OFF, "with the menu closed Tab brings it up")
+	press.pressed = false
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	await _drop()
+	return true
+
+
 func test_a_mouse_click_event_reaches_the_command() -> bool:
 	await _build()
 	view.live_input = true

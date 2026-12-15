@@ -144,6 +144,9 @@ func toggle() -> void:
 func enter() -> void:
 	if state != State.OFF or not _in_tree_ready:
 		return
+	var menu_owner := _player_controller()
+	if menu_owner != null and menu_owner.menu_open:
+		return # a menu is open (the pause menu): the key belongs to it, the view does not come up behind it
 	_from_camera = rig.camera if rig != null and rig.camera != null else get_viewport().get_camera_3d()
 	if _from_camera != null:
 		_from_pose = _from_camera.global_transform
