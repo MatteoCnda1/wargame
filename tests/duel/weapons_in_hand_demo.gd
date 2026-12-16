@@ -17,6 +17,8 @@ var _heater: Unit
 var _crowd: Array[Unit] = []
 var _victims: Array[Unit] = []
 var _results: Array[String] = []
+var _hurt: int = 0
+var _parried: int = 0
 
 
 ## Raises the shield, holds, lowers it: shows the hand on the handle from rest to guard.
@@ -70,7 +72,7 @@ func _build_back_blows() -> void:
 	var index: int = 0
 	for kind: Array in kinds:
 		for left: bool in [true, false]:
-			var at := Vector3(float(index) * 2.4 - 6.0, 0.0, 0.0)
+			var at := Vector3(float(index % 3) * 2.6 - 2.6, 0.0, -float(index / 3) * 4.0)
 			var behind := at + Vector3((-1.0 if left else 1.0) * sin(deg_to_rad(40.0)), 0.0, cos(deg_to_rad(40.0))) * 0.9
 			var victim := spawn(at, 0.0, 10 + index * 2, 1, ScriptedController.new().look(0, 0.0).block(0, true), 1.0e6, load(kind[0]) as UnitStats)
 			if not kind[1]:
@@ -84,7 +86,11 @@ func _build_back_blows() -> void:
 			var slot: int = index
 			victim.hit_received.connect(func(info: HitInfo) -> void:
 				_results.append("%s: %s %.0f" % [victim.get_meta(&"label"), "PARRIED" if info.blocked else "hit", info.damage])
-				if _results.size() > 6:
+				if info.blocked:
+					_parried += 1
+				else:
+					_hurt += 1
+				if _results.size() > 1:
 					_results.remove_at(0))
 			_victims.append(victim)
 			index += 1
@@ -134,8 +140,8 @@ func _physics_process(delta: float) -> void:
 			look_camera(at + views[(tick() / 90) % 3], at)
 			caption("shield arm: front, side, back (tick %d)" % tick())
 		"backblow":
-			look_camera(Vector3(-1.5, 2.4, 6.2), Vector3(-0.5, 1.1, 0.0))
-			caption("blows in the back of soldiers who parry: " + " | ".join(_results))
+			look_camera(Vector3(0.0, 3.0, 6.0), Vector3(0.0, 1.0, -2.0))
+			caption("blows in the back of soldiers who parry:  %d hit, %d parried   (last: %s)" % [_hurt, _parried, _results[0] if not _results.is_empty() else "-"])
 		"crowd":
 			var t: float = float(tick()) / 600.0
 			# The camera crosses the crowd low, then climbs: the weapons of the near soldiers are LOD 0, the far ones LOD 1 and 2 (visibility ranges).
