@@ -1,6 +1,6 @@
 extends Node3D
 ## Studio that sets the current mannequin beside a body glb that lives OUTSIDE the project (BODY_GLB, absolute path), at the same
-## scale, in orthographic front, side and three-quarter views, with a ruler (a mark every 0.25 m, a red one at 1.75 m).
+## scale, in orthographic front, side and three-quarter views, with a ruler (a mark every 0.25 m, a red one at 1.72 m).
 ## Dev tool, run through tools/render_offscreen.sh (never on the developer's screen), under the GPU lock:
 ##   BODY_GLB=/abs/body.glb flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tools/preview/body_stage.tscn <dir> 25 30
 ##   python3 -I tools/preview/make_sheet.py <dir> <out.jpg> --views 3 --cols 3
@@ -102,7 +102,7 @@ func _report(label: String, root: Node3D) -> void:
 	print("BODY_STAGE %s: height %.3f m, width %.3f m, depth %.3f m, y min %.3f, bones %d" % [label, box.size.y, box.size.x, box.size.z, box.position.y, bones])
 
 
-## A thin vertical bar between the two bodies, a tick every 0.25 m, the 1.75 m tick in red.
+## A thin vertical bar between the two bodies, a tick every 0.25 m, the 1.72 m tick (the project average) in red.
 func _add_ruler() -> void:
 	var white := StandardMaterial3D.new()
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -112,10 +112,10 @@ func _add_ruler() -> void:
 	red.albedo_color = Color(0.9, 0.1, 0.1)
 	var bar := MeshInstance3D.new()
 	var bar_mesh := BoxMesh.new()
-	bar_mesh.size = Vector3(0.004, 1.75, 0.004)
+	bar_mesh.size = Vector3(0.004, 1.72, 0.004)
 	bar.mesh = bar_mesh
 	bar.material_override = white
-	bar.position = Vector3(0.0, 0.875, 0.0)
+	bar.position = Vector3(0.0, 0.86, 0.0)
 	add_child(bar)
 	for i in 8:
 		var tick := MeshInstance3D.new()
@@ -130,5 +130,5 @@ func _add_ruler() -> void:
 	top_mesh.size = Vector3(0.5, 0.008, 0.008)
 	top.mesh = top_mesh
 	top.material_override = red
-	top.position = Vector3(0.0, 1.75, 0.0)
+	top.position = Vector3(0.0, 1.72, 0.0)
 	add_child(top)
