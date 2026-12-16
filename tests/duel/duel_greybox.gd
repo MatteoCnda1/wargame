@@ -31,6 +31,8 @@ const FIRST_PERSON_VIEWS: Array[String] = [
 ## manage their own rounds turn it off.
 @export var auto_respawn: bool = true
 @export_enum("easy", "normal", "hard") var ai_difficulty: int = 1
+## Both fighters without a shield: the swords parry and bind each other (docs/TECH.md 5.11, `duel_swords_player.tscn`).
+@export var sword_only: bool = false
 
 @onready var player: Unit = $Player
 @onready var dummy: Unit = $Dummy
@@ -43,10 +45,27 @@ var _dummy_spawn: Transform3D
 var _player_dead_ticks: int = 0
 var _player_spawn: Transform3D
 var _hud: DuelHud
+var _bind_hud: BindHud
 var _ai_controller: DuelAIController
 var _training_controller: UnitController
 
 var _world_labels: Array[Label3D] = []
+
+
+## A fighter without a shield, in the rules and on the screen.
+static func take_shield_off(unit: Unit) -> void:
+	unit.equipment.shield = null
+	var visual := unit.visual as UnitVisual
+	if visual != null:
+		visual.show_shield = false
+		var node := visual.get("_shield_node") as Node3D
+		if node != null:
+			node.visible = false
+
+
+## The bind HUD of the player (tests).
+func bind_hud() -> BindHud:
+	return _bind_hud
 
 
 ## The HUD (tests).
@@ -61,6 +80,9 @@ func world_labels() -> Array[Label3D]:
 
 func _ready() -> void:
 	CombatResolver.new_game() # a duel is a new game: the global tick starts again from zero
+	if sword_only:
+		for unit: Unit in [player, dummy]:
+			take_shield_off(unit)
 	_dummy_spawn = dummy.global_transform
 	_player_spawn = player.global_transform
 	rig.set_target(player)
@@ -74,6 +96,11 @@ func _ready() -> void:
 	_hud = DuelHud.new()
 	add_child(_hud)
 	_hud.setup(player, dummy, rig, not demo)
+	if not demo:
+		# What the player reads when two blades are bound: the ring of the window and the keys of the three choices.
+		_bind_hud = BindHud.new()
+		add_child(_bind_hud)
+		_bind_hud.bind(player)
 	for unit: Unit in [player, dummy]:
 		unit.hit_landed.connect(show_damage)
 	_build_landmarks()

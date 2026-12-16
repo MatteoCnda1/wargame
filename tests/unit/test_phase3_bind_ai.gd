@@ -113,6 +113,10 @@ func test_the_ai_feels_the_iron_before_it_chooses_and_the_better_fighter_is_quic
 		(setup[1] as Unit).free()
 	check(first["hard"] < first["normal"] and first["normal"] < first["easy"], "hard is quicker than normal, which is quicker than easy")
 	check(first["easy"] < rules.bind_window_ticks, "and all of them decide before the window ends")
+	# Whoever reads fastest chooses first: the slowest must still be heard, so the gap between two levels stays under the grace; and nobody decides
+	# before the iron has been read (the rules' reading time) or the choice would not be heard.
+	check(first["easy"] - first["hard"] < rules.commit_grace_ticks, "the slowest AI chooses within the grace of the quickest (%d < %d ticks)" % [first["easy"] - first["hard"], rules.commit_grace_ticks])
+	check(first["hard"] >= rules.bind_read_ticks, "no level decides before the reading time of the rules (%d)" % rules.bind_read_ticks)
 	return true
 
 

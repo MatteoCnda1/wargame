@@ -233,6 +233,22 @@ func test_the_ring_runs_to_the_latest_resolution_after_the_players_own_choice_an
 	return true
 
 
+func test_the_playable_sword_duel_has_swords_only_the_player_and_the_bind_hud() -> bool:
+	var scene := load("res://tests/duel/duel_swords_player.tscn") as PackedScene
+	var duel := scene.instantiate() as DuelGreybox
+	fx.root.add_child(duel)
+	await tree.physics_frame
+	check_eq(duel.player.equipment.shield, null, "the player has no shield")
+	check_eq(duel.dummy.equipment.shield, null, "nor the opponent")
+	check(duel.player.controller is PlayerController, "the player plays it")
+	check(duel.dummy.controller is DuelAIController, "against the duel AI")
+	check(duel.bind_hud() != null and duel.bind_hud().unit == duel.player, "the bind HUD follows the player")
+	check(duel.player.equipment.weapon != null and not duel.player.equipment.weapon.parry_segments.is_empty(), "with a sword that parries")
+	duel.queue_free()
+	await tree.process_frame
+	return true
+
+
 var _plays: Array[Dictionary] = []
 
 

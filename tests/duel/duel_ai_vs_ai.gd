@@ -36,9 +36,7 @@ func _ready() -> void:
 	_fighters = [duel.player, duel.dummy]
 	if sword_only:
 		for unit: Unit in _fighters:
-			unit.equipment.shield = null
-			(unit.visual as UnitVisual).show_shield = false
-			((unit.visual as UnitVisual).get("_shield_node") as Node3D).visible = false
+			DuelGreybox.take_shield_off(unit)
 	duel.dummy.global_transform = Transform3D(Basis(Vector3.UP, PI), SPAWN_B)
 	duel.dummy.look_yaw = PI
 	for i: int in 2:
