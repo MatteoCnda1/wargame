@@ -281,6 +281,26 @@ Les niveaux relatifs entre rôles (un pas plus discret qu'un impact, un souffle 
 
 **Limite connue** : les voix n'ont pas été étiquetées à l'oreille. Le rôle de chaque cri (effort, saut, douleur, mort) vient de la description des packs et de la durée et du timbre mesurés. À réécouter et à réaffecter dans `build_recipes()` si un son tombe dans le mauvais rôle.
 
+### 6.2 Ambiances des cartes (phase 6, lot `ambience`)
+
+Les sons de `assets/ambience/` (vent, feuillage, rivière, chants d'oiseaux, envol) sont **hors** de `assets/audio/` : `prepare_audio_assets.py` supprime tout fichier de ce dossier qu'aucune de ses recettes ne produit, et `test_phase2_audio.gd` exige que chaque WAV de `assets/audio/` serve au set d'infanterie. Même principe que 6.1 (jamais à la main), en quatre étapes :
+
+1. `python3 -I tools/fetch_audio_assets.py scratchpad/raw_assets` : en plus des sources de 6.1, télécharge neuf enregistrements OpenGameArt **CC0** (Park Ambiences : vent, rivière, oiseaux ; Storm Arwen 2022 ; wind1 ; Ambient Bird Sounds ; Crows singing ; Crow caw ; birds/crickets), SHA-256 vérifié. Aucune source Freesound : le téléchargement y demande un compte.
+2. `python3 -I tools/prepare_ambience_audio.py scratchpad/raw_assets` (numpy, scipy, ffmpeg) :
+   - **six lits en boucle**, en **Ogg Vorbis 44,1 kHz** (une ambiance longue démarre une fois, pas 150 fois par tick : le coût de démarrage de l'Ogg signalé en 6 ne compte pas ici) : `wind/body` (vent régulier), `wind/gust` (vent fort, bande médium : le souffle des rafales), `wind/hiss` (bande haute : herbe et petites feuilles), `forest/canopy` (vent dans les arbres), `river/calm` (courant profond : l'enregistrement est ralenti à 0,85 et passé en passe-bas), `river/rapids` (eau blanche). Chaque lit est découpé (60 s environ), filtré par bande, **bouclé par un fondu enchaîné de 3 s à puissance égale**, normalisé vers **−20 LUFS** sans dépasser −1 dBFS de crête vraie (la crête l'emporte : les lits sortent entre −26 et −20 LUFS) ;
+   - **chants d'oiseaux** : l'enregistrement est cherché par détection (bande 2–9 kHz, au moins 13 dB au-dessus du plancher de bruit, durée 0,22–2,6 s, espacement mini), chaque chant est nettoyé par soustraction spectrale, découpé avec 100 ms avant et 180 ms après, normalisé (−20 LUFS, crête ≤ −1 dBFS), puis **rangé par centroïde spectral** en trois groupes (`songbird_low`, `songbird_mid`, `songbird_high`) : 20 clips (6, 6, 8) ; **cris de corbeau** (cinq clips, seuil de 8 dB : la source est un gros plan bruyant) ;
+   - **claquement d'ailes** de l'envol : synthétisé (quatre graines), WAV.
+3. `python3 -I tools/build_ambience_set.py` : écrit `game/data/audio/ambience_sounds.tres` (`AmbienceSoundSet` : lits avec leur niveau de calage, espèces d'oiseaux avec portée, hauteur et affinité d'habitat). Comme `build_sound_set.py`, il ne réécrit que les listes de fichiers : les réglages à la main sont conservés.
+4. `godot --headless --path . --import`, puis **`loop=true` dans les six `.ogg.import`** des lits (l'import par défaut ne boucle pas ; sans cela le lit s'arrête au bout d'une minute) et un nouvel import.
+
+**Niveaux** : les lits sont proches de −20 LUFS dans leur fichier ; leur niveau réel est dans `AmbienceSettings` (`wind_body_db`, `canopy_db`, `river_calm_db`…), en décibels, et le calage du fichier (« trim ») est dans le set. Les volumes des groupes sont dans `game/data/audio/audio_mix.tres` (bus Ambiances −4 dB, Musique −10 dB).
+
+**Limites connues**
+- **Rien n'a été écouté** : la machine n'a pas de haut-parleur. Les clips d'oiseaux, les lits et les niveaux ont été vérifiés par spectrogramme (structures tonales des chants, empilement harmonique des corbeaux, bruit des lits) et par mesure de sonie, pas à l'oreille. Un humain doit écouter `REVUE_HUMAINE.md` avant de les croire.
+- La rivière calme et les rapides viennent du **même enregistrement** (deux passages), le feuillage et les rafales de **la même tempête** (deux passages) : à varier avec d'autres sources si on les trouve trop semblables.
+- Les groupes d'oiseaux sont classés par la hauteur du timbre seulement : on ne sait pas quelle espèce chante. Les `affinity` du `.tres` (lisière, forêt, rivière) sont des réglages d'oreille à faire.
+- Le claquement d'ailes est synthétique et régulier : provisoire, à remplacer par un enregistrement d'envol.
+
 ## 7. Registre des licences (`assets/LICENSES.md`)
 
 Une ligne par asset ou par lot :
