@@ -94,8 +94,8 @@ seulement (`~/.config/blender/5.2/extensions/`), avec le pack CC0 `makehuman_sys
    derrière `flock /tmp/wargame-gpu.lock` (d'autres agents utilisent le GPU, la file peut être longue).
    `tools/preview/body_stage.tscn` met le mannequin à côté d'un corps glb **hors du projet** (`BODY_GLB=/chemin.glb`).
 2. **Dans Blender** : seulement Cycles **CPU**, avec `DISPLAY=` vide : `scene.render.engine = 'CYCLES'`,
-   `scene.cycles.device = 'CPU'`, peu d'échantillons. **Ne jamais** lancer EEVEE ni Workbench en `-b` sur cette machine :
-   ils demandent un contexte GPU et peuvent ouvrir une fenêtre.
+   `scene.cycles.device = 'CPU'`, peu d'échantillons. **Ne pas lancer** EEVEE ni Workbench en `-b` sur cette machine (non testé, par prudence) :
+   ils demandent un contexte GPU et pourraient ouvrir une fenêtre.
 3. Jamais `bpy.ops.render.opengl` ni de capture du viewport.
 
 ## Téléchargements
