@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="AmbienceSoundSet" format=3]
+
+[ext_resource type="Script" path="res://game/audio/ambience/ambience_sound_set.gd" id="set_script"]
+[ext_resource type="Script" path="res://game/audio/ambience/bird_species.gd" id="species_script"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_00.wav" id="s1"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_01.wav" id="s2"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_02.wav" id="s3"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_03.wav" id="s4"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_04.wav" id="s5"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_05.wav" id="s6"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_00.wav" id="s7"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_01.wav" id="s8"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_02.wav" id="s9"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_03.wav" id="s10"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_04.wav" id="s11"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_05.wav" id="s12"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_00.wav" id="s13"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_01.wav" id="s14"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_02.wav" id="s15"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_03.wav" id="s16"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_04.wav" id="s17"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_05.wav" id="s18"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_06.wav" id="s19"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_07.wav" id="s20"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_00.wav" id="s21"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_01.wav" id="s22"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_02.wav" id="s23"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_03.wav" id="s24"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_04.wav" id="s25"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_00.wav" id="s26"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_01.wav" id="s27"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_02.wav" id="s28"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_03.wav" id="s29"]
+[ext_resource type="AudioStream" path="res://assets/ambience/wind/body.ogg" id="s30"]
+[ext_resource type="AudioStream" path="res://assets/ambience/wind/gust.ogg" id="s31"]
+[ext_resource type="AudioStream" path="res://assets/ambience/wind/hiss.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://assets/ambience/forest/canopy.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://assets/ambience/river/calm.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://assets/ambience/river/rapids.ogg" id="s35"]
+
+[sub_resource type="Resource" id="species_songbird_low"]
+script = ExtResource("species_script")
+species_name = &"songbird_low"
+calls = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6")])
+volume_db = -5.0
+pitch_range = Vector2(0.95, 1.05)
+affinity = Vector4(0.1, 0.8, 1.0, 0.3)
+weight = 1.0
+height_range = Vector2(3.0, 12.0)
+unit_size = 7.0
+max_distance = 140.0
+alarm = false
+
+[sub_resource type="Resource" id="species_songbird_mid"]
+script = ExtResource("species_script")
+species_name = &"songbird_mid"
+calls = Array[AudioStream]([ExtResource("s7"), ExtResource("s8"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12")])
+volume_db = -6.0
+pitch_range = Vector2(0.95, 1.05)
+affinity = Vector4(0.25, 1.0, 0.6, 0.3)
+weight = 1.3
+height_range = Vector2(3.0, 10.0)
+unit_size = 6.0
+max_distance = 125.0
+alarm = false
+
+[sub_resource type="Resource" id="species_songbird_high"]
+script = ExtResource("species_script")
+species_name = &"songbird_high"
+calls = Array[AudioStream]([ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16"), ExtResource("s17"), ExtResource("s18"), ExtResource("s19"), ExtResource("s20")])
+volume_db = -8.0
+pitch_range = Vector2(0.96, 1.04)
+affinity = Vector4(0.3, 1.0, 0.7, 0.2)
+weight = 1.1
+height_range = Vector2(2.0, 9.0)
+unit_size = 5.0
+max_distance = 100.0
+alarm = false
+
+[sub_resource type="Resource" id="species_crow"]
+script = ExtResource("species_script")
+species_name = &"crow"
+calls = Array[AudioStream]([ExtResource("s21"), ExtResource("s22"), ExtResource("s23"), ExtResource("s24"), ExtResource("s25")])
+volume_db = -3.0
+pitch_range = Vector2(0.92, 1.06)
+affinity = Vector4(0.5, 1.0, 0.4, 0.2)
+weight = 1.0
+height_range = Vector2(6.0, 14.0)
+unit_size = 9.0
+max_distance = 200.0
+alarm = true
+
+[resource]
+script = ExtResource("set_script")
+wind_body = ExtResource("s30")
+wind_gust = ExtResource("s31")
+wind_hiss = ExtResource("s32")
+canopy = ExtResource("s33")
+river_calm = ExtResource("s34")
+river_rapids = ExtResource("s35")
+wind_body_trim_db = 6.4
+wind_gust_trim_db = 1.2
+wind_hiss_trim_db = 0.0
+canopy_trim_db = 4.8
+river_calm_trim_db = 0.0
+river_rapids_trim_db = 0.0
+birds = Array[ExtResource("species_script")]([SubResource("species_songbird_low"), SubResource("species_songbird_mid"), SubResource("species_songbird_high"), SubResource("species_crow")])
+wing_clatter = Array[AudioStream]([ExtResource("s26"), ExtResource("s27"), ExtResource("s28"), ExtResource("s29")])
