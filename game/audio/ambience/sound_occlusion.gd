@@ -20,6 +20,8 @@ var rays_total: int = 0
 var rays_this_tick: int = 0
 var combat_rays_this_tick: int = 0
 var measures: int = 0
+## Of which the combat sounds' (the rest are the ambience's own sources).
+var combat_measures: int = 0
 var cache_hits: int = 0
 var denied: int = 0
 var usec: int = 0
@@ -72,6 +74,8 @@ func measure(listener: Vector3, source: Vector3, combat: bool = false) -> float:
 	var left := _ray(space, listener, source + _lateral, combat)
 	var right := _ray(space, listener, source - _lateral, combat)
 	measures += 1
+	if combat:
+		combat_measures += 1
 	usec += Time.get_ticks_usec() - started
 	return clampf(main * 0.5 + left * 0.25 + right * 0.25, 0.0, 1.0)
 
