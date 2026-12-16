@@ -42,6 +42,8 @@ extends Resource
 ## this many ticks of each other. The slowest reading of the duel AI must stay under the grace (`DuelAIDifficulty.bind_read_ticks`), or it never chooses.
 @export var bind_window_ticks: int = 36
 @export var bind_read_ticks: int = 12
+## A choice made in the first ticks of a bind is not heard: a player who hammers a button forces nothing by reflex, he has to see the iron first.
+@export var bind_choice_delay_ticks: int = 4
 @export var commit_grace_ticks: int = 12
 ## Walking speed and turning speed (degrees per second) of a fighter in a bind: the feet hold, the body pushes.
 @export_range(0.0, 1.0) var bind_move_mult: float = 0.2

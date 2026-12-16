@@ -9,6 +9,8 @@ const NONE := Bind.Choice.NONE
 const FORCE := Bind.Choice.FORCE
 const DISENGAGE := Bind.Choice.DISENGAGE
 const BREAK := Bind.Choice.BREAK
+## Later than the first ticks of a bind, in which no choice is heard.
+const CHOICE_DELAY := 6
 const CROSS_DISTANCE := 1.6
 const CROSS_SIDE := -0.3
 const CROSS_YAW := 0.6
@@ -47,6 +49,8 @@ class Pair extends RefCounted:
 	var started_a: int = 0
 	var made_a: Array[int] = []
 	var made_b: Array[int] = []
+	## The age of the bind when each choice of `a` was taken.
+	var made_age_a: Array[int] = []
 	var bound_tick: int = -1
 	var distance_when_bound: float = 0.0
 	var follow_skip_a: int = -1
@@ -62,7 +66,7 @@ class Pair extends RefCounted:
 ## Two heavy blows of the same moment cross, off the line (b 1.6 m away, 0.3 m to the side, turned 0.6 rad: the geometry in which the blades meet
 ## and nobody is hurt in the very tick): at the normal `overpower_ratio` they bind. Each then makes its choice after its delay (0: none).
 ## `stamina_a`/`stamina_b` (when given) are the stamina each has left the moment the bind is made.
-func _pair(choice_a: int, choice_b: int, delay_a: int = 2, delay_b: int = 2, ticks: int = 130, order_swapped: bool = false,
+func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: int = CHOICE_DELAY, ticks: int = 130, order_swapped: bool = false,
 		fidget: bool = false, stamina_a: float = -1.0, stamina_b: float = -1.0, id_a: int = 0, id_b: int = 0, army_b: int = 1) -> Pair:
 	var out := Pair.new()
 	var origin := _origin()
@@ -86,7 +90,9 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = 2, delay_b: int = 2, tic
 	out.a.bind_started.connect(func(_other: Unit, _point: Vector3) -> void: out.started_a += 1)
 	out.a.bind_ended.connect(func(result: int) -> void: out.ended_a.append(result))
 	out.b.bind_ended.connect(func(result: int) -> void: out.ended_b.append(result))
-	out.a.bind_choice_made.connect(func(choice: int) -> void: out.made_a.append(choice))
+	out.a.bind_choice_made.connect(func(choice: int) -> void:
+		out.made_a.append(choice)
+		out.made_age_a.append(out.a.combat.bind.age))
 	out.b.bind_choice_made.connect(func(choice: int) -> void: out.made_b.append(choice))
 	out.a.hit_received.connect(func(info: HitInfo) -> void: out.hits_a.append([out.now, info.damage_applied]))
 	out.b.hit_received.connect(func(info: HitInfo) -> void: out.hits_b.append([out.now, info.damage_applied]))
@@ -200,7 +206,7 @@ func test_the_commands_of_a_bind_travel_and_replay() -> bool:
 func test_blades_of_allies_do_not_bind_and_the_blow_stops_on_them() -> bool:
 	var foes := _pair(NONE, NONE)
 	check(foes.bound_tick >= 0, "enemies meeting here bind (control)")
-	var allies := _pair(FORCE, FORCE, 2, 2, 130, false, false, -1.0, -1.0, 0, 0, 0)
+	var allies := _pair(FORCE, FORCE, CHOICE_DELAY, CHOICE_DELAY, 130, false, false, -1.0, -1.0, 0, 0, 0)
 	check_eq(allies.bound_tick, -1, "allies do not bind")
 	check_eq(allies.started_a, 0, "no bind_started")
 	check_eq(allies.ended_a, [], "no bind to end")
@@ -262,8 +268,8 @@ func _damage_after_bind(pair: Pair, who_is_a: bool) -> float:
 func _check_winning_cell(winner_choice: int, loser_choice: int, winner_result: int, loser_result: int, skip_ticks: int, label: String,
 		winner_stamina: float = -1.0, loser_stamina: float = -1.0) -> void:
 	for winner_is_a: bool in [true, false]:
-		var pair := _pair(winner_choice, loser_choice, 2, 2, 200, false, false, winner_stamina, loser_stamina) if winner_is_a \
-				else _pair(loser_choice, winner_choice, 2, 2, 200, false, false, loser_stamina, winner_stamina)
+		var pair := _pair(winner_choice, loser_choice, CHOICE_DELAY, CHOICE_DELAY, 200, false, false, winner_stamina, loser_stamina) if winner_is_a \
+				else _pair(loser_choice, winner_choice, CHOICE_DELAY, CHOICE_DELAY, 200, false, false, loser_stamina, winner_stamina)
 		var tag := "%s (winner is %s)" % [label, "a" if winner_is_a else "b"]
 		var winner_ended: Array[int] = pair.ended_a if winner_is_a else pair.ended_b
 		var loser_ended: Array[int] = pair.ended_b if winner_is_a else pair.ended_a
@@ -284,10 +290,10 @@ func _check_winning_cell(winner_choice: int, loser_choice: int, winner_result: i
 func test_forcing_against_a_blade_that_holds_beats_it_and_the_blow_that_follows_lands() -> bool:
 	# The holder is tired and the forcer fresh: the force has the margin. (At equal power nobody wins: see the next test.)
 	_check_winning_cell(FORCE, NONE, Bind.Result.STRIKE_FORCED, Bind.Result.BEATEN, rules.force_skip_ticks, "force over a hold", 100.0, 30.0)
-	var pair := _pair(FORCE, NONE, 2, 2, 130, false, false, 100.0, 30.0)
+	var pair := _pair(FORCE, NONE, CHOICE_DELAY, CHOICE_DELAY, 130, false, false, 100.0, 30.0)
 	check_eq(pair.made_a, [FORCE], "the choice was taken")
 	check(pair.a.stamina_value < 100.0, "and the forcer paid for the force")
-	var control := _pair(NONE, NONE, 2, 2, 130, false, false, 100.0, 30.0)
+	var control := _pair(NONE, NONE, CHOICE_DELAY, CHOICE_DELAY, 130, false, false, 100.0, 30.0)
 	check(pair.b.stamina_value < control.b.stamina_value - 5.0, "the beaten paid stamina (%.1f left, %.1f if nobody had won)" % [pair.b.stamina_value, control.b.stamina_value])
 	_free(control)
 	_free(pair)
@@ -311,7 +317,7 @@ func test_holding_beats_a_disengagement_and_the_blow_that_follows_lands() -> boo
 func test_disengaging_beats_a_force_and_the_blow_that_follows_lands() -> bool:
 	_check_winning_cell(DISENGAGE, FORCE, Bind.Result.STRIKE_FAST, Bind.Result.BEATEN, rules.disengage_skip_ticks, "disengagement over a force")
 	# A strong forcer is still beaten: the disengagement does not depend on the power.
-	var pair := _pair(DISENGAGE, FORCE, 2, 2, 200, false, false, 30.0, 100.0)
+	var pair := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY, 200, false, false, 30.0, 100.0)
 	check_eq(pair.ended_a, [Bind.Result.STRIKE_FAST], "even tired, against a stronger blade")
 	check(_damage_after_bind(pair, false) > 0.0, "and the blow lands")
 	_free(pair)
@@ -386,7 +392,7 @@ func test_a_failed_force_costs_more_than_a_force() -> bool:
 
 func test_the_first_choice_is_the_only_one_and_a_late_second_one_is_not_heard() -> bool:
 	# `a` chooses disengage at once, then (the controller keeps asking) nothing else counts; b forces far too late (past the grace).
-	var pair := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks + 8)
+	var pair := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks + 8)
 	check_eq(pair.made_a, [DISENGAGE], "a fighter's choice is taken once, however many times the command repeats it")
 	check_eq(pair.made_b, [], "the late force is not even taken")
 	check_eq(pair.ended_a, [Bind.Result.BEATEN], "the resolution does not wait for the slow one: he who held, and was left, wins (a is beaten)")
@@ -396,19 +402,28 @@ func test_the_first_choice_is_the_only_one_and_a_late_second_one_is_not_heard() 
 
 
 func test_a_choice_just_inside_the_grace_is_simultaneous_and_one_tick_later_is_not() -> bool:
-	var inside := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks - 1)
+	var inside := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks - 1)
 	check_eq(inside.ended_a, [Bind.Result.STRIKE_FAST], "the force a little after the disengagement still counts (a)")
 	check_eq(inside.ended_b, [Bind.Result.BEATEN], "and is beaten by it (b)")
 	_free(inside)
-	var edge := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks)
+	var edge := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks)
 	# The two choices are `grace` ticks apart: the first one is old enough, the resolution comes before the second is heard.
 	check_eq(edge.made_b, [], "at exactly the grace he is out of time: the force is not taken")
 	check_eq(edge.ended_b, [Bind.Result.STRIKE_HELD], "and he held, so the other left a hold: he strikes")
 	_free(edge)
-	var past := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks + 1)
+	var past := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks + 1)
 	check_eq(past.made_b, [], "one tick later he is out of time: his force is not taken")
 	check_eq(past.ended_b, [Bind.Result.STRIKE_HELD], "he held")
 	_free(past)
+	return true
+
+
+func test_a_choice_in_the_first_ticks_is_not_heard_so_hammering_a_button_forces_nothing() -> bool:
+	# The controller asks for the force at every tick from the first one of the bind.
+	var pair := _pair(FORCE, NONE, 0, 0)
+	check_eq(pair.made_a, [FORCE], "the choice is taken, once")
+	check_eq(pair.made_age_a, [rules.bind_choice_delay_ticks], "at the first tick that is heard, not before")
+	_free(pair)
 	return true
 
 
@@ -427,7 +442,7 @@ func test_nothing_is_resolved_before_the_time_to_read_the_iron() -> bool:
 
 
 func test_a_choice_the_stamina_cannot_pay_is_not_taken() -> bool:
-	var pair := _pair(FORCE, NONE, 2, 2, 130, false, false, 6.0)
+	var pair := _pair(FORCE, NONE, CHOICE_DELAY, CHOICE_DELAY, 130, false, false, 6.0)
 	check_eq(pair.made_a, [], "too little stamina for it: the force is not made")
 	check_eq(pair.ended_a, [Bind.Result.PUSHED], "the window ends and they are pushed apart")
 	_free(pair)
@@ -435,7 +450,7 @@ func test_a_choice_the_stamina_cannot_pay_is_not_taken() -> bool:
 
 
 func test_the_buttons_of_a_blow_a_dodge_and_a_jump_mean_nothing_in_a_bind() -> bool:
-	var pair := _pair(NONE, NONE, 2, 2, 130, false, true)
+	var pair := _pair(NONE, NONE, CHOICE_DELAY, CHOICE_DELAY, 130, false, true)
 	var bound := 0
 	for state: int in pair.states_a:
 		if state == Unit.CombatState.BOUND:
@@ -448,7 +463,7 @@ func test_the_buttons_of_a_blow_a_dodge_and_a_jump_mean_nothing_in_a_bind() -> b
 
 func test_a_button_pressed_in_a_bind_is_not_remembered_when_it_ends() -> bool:
 	# A press of the blow (or the dodge) in a bind is not kept for later: nothing starts by itself when the window is over.
-	var pair := _pair(NONE, NONE, 2, 2, 130, false, true)
+	var pair := _pair(NONE, NONE, CHOICE_DELAY, CHOICE_DELAY, 130, false, true)
 	var last_bound := -1
 	for i: int in pair.states_a.size():
 		if pair.states_a[i] == Unit.CombatState.BOUND:
@@ -466,7 +481,7 @@ func test_a_bound_fighter_walks_at_a_fifth_of_his_pace() -> bool:
 	var bound_tick := probe.bound_tick
 	_free(probe)
 	check(bound_tick > 0, "the probe pair binds")
-	var pair := _pair(NONE, NONE, 2, 2, bound_tick + 4)
+	var pair := _pair(NONE, NONE, CHOICE_DELAY, CHOICE_DELAY, bound_tick + 4)
 	pair.ca.walk = Vector2(1.0, 0.0)
 	check_eq(pair.a.combat_state, Unit.CombatState.BOUND, "bound")
 	var units: Array[Unit] = [pair.a, pair.b]

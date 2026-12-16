@@ -197,6 +197,42 @@ func test_the_hud_shows_the_ring_and_the_keys_for_the_bind_and_goes_with_it() ->
 	return true
 
 
+func test_the_ring_runs_to_the_latest_resolution_after_the_players_own_choice_and_never_shows_the_others() -> bool:
+	var pair := _pair()
+	var a := pair[0]
+	var hud := BindHud.new()
+	fx.root.add_child(hud)
+	hud.bind(a)
+	var rules := a.combat.parry
+	var window := float(rules.bind_window_ticks)
+	var reading_dim := false
+	var before_choice := -1.0
+	var after_choice := -1.0
+	var chosen_text := ""
+	for i: int in 160:
+		fx.step(pair, 1)
+		if a.combat_state != Unit.CombatState.BOUND or a.combat.bind == null:
+			continue
+		hud._process(0.0)
+		var bind := a.combat.bind
+		if bind.age < rules.bind_read_ticks and hud._reading:
+			reading_dim = true
+		if bind.commit_a < 0 and bind.age == 7:
+			before_choice = hud.fraction_left()
+			(a.controller as BindTestController).choice = Bind.Choice.DISENGAGE
+			(a.controller as BindTestController).delay = 0
+		elif bind.commit_a >= 0 and bind.age == bind.commit_a + 2 and after_choice < 0.0:
+			after_choice = hud.fraction_left()
+			chosen_text = hud._label.text
+	check(reading_dim, "the ring is dim while the iron is being read")
+	check(before_choice > 0.5, "before the choice the ring is the window (%.2f)" % before_choice)
+	check(after_choice >= 0.0 and after_choice <= float(rules.commit_grace_ticks) / window, "after it, the ring only runs to choice + grace (%.2f)" % after_choice)
+	check(chosen_text.contains("Se dégager"), "and the text names the choice (%s)" % chosen_text)
+	hud.free()
+	_free(pair)
+	return true
+
+
 var _plays: Array[Dictionary] = []
 
 

@@ -60,9 +60,9 @@ static func cost_of(choice: int, rules: ParryRules) -> float:
 
 
 ## The choice of `unit`, made now. Only the first one of a fighter counts, and only if his stamina pays it (a choice he cannot pay is as if none
-## had been made: he may still choose another). Returns whether it was taken.
+## had been made: he may still choose another; nor is one made in the first ticks, `bind_choice_delay_ticks`). Returns whether it was taken.
 func commit(unit: Unit, choice: int, rules: ParryRules) -> bool:
-	if ended or choice <= Choice.NONE or choice > Choice.BREAK:
+	if ended or choice <= Choice.NONE or choice > Choice.BREAK or age < rules.bind_choice_delay_ticks:
 		return false
 	var is_a := unit == a
 	if (is_a and commit_a >= 0) or (not is_a and commit_b >= 0):

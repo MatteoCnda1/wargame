@@ -1,11 +1,14 @@
 class_name BindHud
 extends CanvasLayer
 ## What the fighter reads while two blades are bound (docs/TECH.md 5.11, presentation only): a thin ring round the centre of the screen
-## that empties with the window of the bind, and the three actions with the keys the player has set (never a hint of which one wins: no
-## aid). It shows on `bind_started` and goes on `bind_ended`; it reads the unit and never writes to it.
+## that empties with the time left to choose, and the three actions with the keys the player has set (never a hint of which one wins: no
+## aid). The ring is dim while the iron is still being read (nothing is resolved before `bind_read_ticks`); once the player has chosen, the ring runs
+## to the latest moment the bind can be resolved (his choice plus the grace) and the text names his choice. Nothing of the other fighter's choice
+## or timing is read. It shows on `bind_started` and goes on `bind_ended`; it reads the unit and never writes to it.
 
 const RING_RADIUS := 46.0
 const RING_COLOR := Color(1.0, 1.0, 1.0, 0.7)
+const RING_DIM := Color(1.0, 1.0, 1.0, 0.3)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.8)
 const ACTIONS: Array[StringName] = [&"bind_force", &"bind_disengage", &"bind_break"]
 const NAMES: Array[String] = ["Forcer", "Se dégager", "Rompre"]
@@ -14,6 +17,8 @@ var unit: Unit
 var _canvas: Control
 var _label: Label
 var _fraction: float = 1.0
+var _reading: bool = true
+var _chosen: int = Bind.Choice.NONE
 
 
 func _ready() -> void:
@@ -65,6 +70,8 @@ func actions_text() -> String:
 
 func _on_bind_started(_other: Unit, _point: Vector3) -> void:
 	_fraction = 1.0
+	_reading = true
+	_chosen = Bind.Choice.NONE
 	_label.text = actions_text()
 	visible = true
 	set_process(true)
@@ -76,17 +83,34 @@ func _on_bind_ended(_result: int) -> void:
 	set_process(false)
 
 
+## The fraction of the window the player still has to choose: the end of the window, or (once he has chosen) his choice plus the grace.
+func fraction_left() -> float:
+	var bind := unit.combat.bind
+	var rules := unit.combat.parry
+	var left := float(bind.ticks_left)
+	var own_commit := bind.commit_a if unit == bind.a else bind.commit_b
+	if own_commit >= 0:
+		left = minf(left, float(rules.commit_grace_ticks - (bind.age - own_commit)))
+	return clampf(left / maxf(float(rules.bind_window_ticks), 1.0), 0.0, 1.0)
+
+
 func _process(_delta: float) -> void:
 	if unit == null or not is_instance_valid(unit) or unit.combat == null or unit.combat.bind == null:
 		return
-	var window: float = maxf(float(unit.combat.parry.bind_window_ticks), 1.0)
-	var left: float = clampf(float(unit.combat.bind.ticks_left) / window, 0.0, 1.0)
-	if not is_equal_approx(left, _fraction):
+	var bind := unit.combat.bind
+	var left := fraction_left()
+	var reading := bind.age < unit.combat.parry.bind_read_ticks
+	var chosen := bind.choice_a if unit == bind.a else bind.choice_b
+	if chosen != _chosen:
+		_chosen = chosen
+		_label.text = NAMES[chosen - 1] if chosen > Bind.Choice.NONE else actions_text()
+	if not is_equal_approx(left, _fraction) or reading != _reading:
 		_fraction = left
+		_reading = reading
 		_canvas.queue_redraw()
 
 
 func _draw_ring() -> void:
 	var centre: Vector2 = _canvas.size * 0.5
 	_canvas.draw_arc(centre, RING_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * _fraction, 48, SHADOW, 5.0, true)
-	_canvas.draw_arc(centre, RING_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * _fraction, 48, RING_COLOR, 2.5, true)
+	_canvas.draw_arc(centre, RING_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * _fraction, 48, RING_DIM if _reading else RING_COLOR, 2.5, true)

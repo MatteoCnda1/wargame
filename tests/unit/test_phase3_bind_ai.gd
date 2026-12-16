@@ -204,6 +204,40 @@ func test_the_choices_of_the_ai_are_a_mix_that_follows_the_lever() -> bool:
 	return true
 
 
+func test_the_ai_guards_and_parries_with_the_sword_alone() -> bool:
+	# Without a shield the AI used to never put its guard up (docs/TECH.md 5.10, 5.11): now the sword is a guard like the shield.
+	var guarded := 0
+	var parried := 0
+	for seed_value: int in 3:
+		var controller := DuelAIController.new()
+		controller.difficulty = _difficulty("hard")
+		controller.rng_seed = 40 + seed_value
+		var attacker := DuelAttackLoopController.new()
+		attacker.period = 50
+		var tough := UnitStats.new()
+		tough.max_health = 1.0e6
+		var origin := Vector3(-300.0 + float(seed_value) * 40.0, 0.0, 0.0)
+		var ai_unit := fx.spawn(origin, 0.0, 700 + seed_value * 2, controller, 0, tough)
+		var foe := fx.spawn(origin + Vector3(0.0, 0.0, -2.0), PI, 701 + seed_value * 2, attacker, 1, tough)
+		ai_unit.equipment.shield = null
+		foe.equipment.shield = null
+		attacker.target = ai_unit
+		var units: Array[Unit] = [ai_unit, foe]
+		for tick: int in 1500:
+			fx.step(units, 1)
+			if ai_unit.combat_state == Unit.CombatState.BLOCKING:
+				guarded += 1
+			for contact: BladeContact in MeleeSweep.blade_contacts:
+				if contact.target == ai_unit or contact.attacker == ai_unit:
+					parried += 1
+		ai_unit.free()
+		foe.free()
+		CombatResolver.reset()
+	check(guarded > 100, "the AI with a sword alone puts its guard up (%d ticks)" % guarded)
+	check(parried > 0, "and its blade meets the blows (%d contacts)" % parried)
+	return true
+
+
 func test_the_controller_sends_the_choice_as_a_command_and_nothing_else() -> bool:
 	var setup := _bound(1.0, 0.35)
 	var me: Unit = setup[0]
