@@ -541,7 +541,8 @@ func _crossing(distance: float, side: float, yaw: float, hold_p: int, hold_q: in
 	p.bind_started.connect(func(_o: Unit, _pt: Vector3) -> void: bound[0] = true)
 	var units: Array[Unit] = [p, q]
 	fx.step(units, 130)
-	var out := [bound[0], snappedf(p.health_value, 0.1), snappedf(q.health_value, 0.1), snappedf(p.stamina_value, 0.1), snappedf(q.stamina_value, 0.1)]
+	# The damage taken, not the health left: another suite may have left the shared default stats with another maximum.
+	var out := [bound[0], snappedf(p.health.max_value - p.health_value, 0.1), snappedf(q.health.max_value - q.health_value, 0.1), snappedf(p.stamina_value, 0.1), snappedf(q.stamina_value, 0.1)]
 	p.free()
 	q.free()
 	CombatResolver.reset()
@@ -560,7 +561,7 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 					var straight := _crossing(distance, side, yaw, timing[0], timing[1], at_q, 10, 11)
 					var swapped := _crossing(distance, side, yaw, timing[0], timing[1], at_q, 11, 10)
 					scenarios += 1
-					if straight[1] < 100.0 or straight[2] < 100.0 or straight[0]:
+					if straight[1] > 0.0 or straight[2] > 0.0 or straight[0]:
 						with_effect += 1
 					if straight[0]:
 						binds += 1

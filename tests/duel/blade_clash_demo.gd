@@ -7,18 +7,21 @@ const SLOT_TICKS: int = 190
 const SPACING: float = 14.0
 const GAP: float = 1.6
 
-## [title, attacker blow is heavy, defender swings too, choice of the left fighter, choice of the right fighter, camera angle]
+## [title, attacker blow is heavy, defender swings too, choice of the left fighter, choice of the right fighter, camera angle, stamina the right fighter has left
+## when the blades bind (-1: untouched)]. A lone sword parry is no longer shown here: it is the first case of the lot's earlier film.
 const CASES: Array[Dictionary] = [
-	{"title": "Sword parry: a heavy blow on a lone sword (it is carried away, the blow is weakened)", "heavy": true, "both": false, "a": 0, "b": 0, "angle": 0},
-	{"title": "Two blows cross: the bind", "heavy": true, "both": true, "a": 0, "b": 0, "angle": 0},
-	{"title": "Bind: the left fighter forces", "heavy": true, "both": true, "a": 1, "b": 0, "angle": 1},
-	{"title": "Bind: the left fighter disengages", "heavy": true, "both": true, "a": 2, "b": 0, "angle": 1},
-	{"title": "Bind: both break", "heavy": true, "both": true, "a": 3, "b": 3, "angle": 1},
+	{"title": "Two blows cross: the blades bind, nobody chooses and they are pushed apart", "heavy": true, "both": true, "a": 0, "b": 0, "angle": 0, "tired": -1.0},
+	{"title": "Force beats a hold (the right fighter is tired): the left blade is carried through and the blow that follows lands", "heavy": true, "both": true, "a": 1, "b": 0, "angle": 1, "tired": 30.0},
+	{"title": "Disengaging beats a force (Durchwechseln): the left fighter slips the iron and strikes the one who pressed", "heavy": true, "both": true, "a": 2, "b": 1, "angle": 1, "tired": -1.0},
+	{"title": "Holding beats a disengagement: the right fighter slips, the left one held and strikes", "heavy": true, "both": true, "a": 0, "b": 2, "angle": 1, "tired": -1.0},
+	{"title": "Breaking is safe but gives the initiative: the right fighter steps back, the left one chains a blow", "heavy": true, "both": true, "a": 0, "b": 3, "angle": 1, "tired": -1.0},
 ]
 const CHOICE_NAMES: Array[String] = ["-", "force", "disengage", "break"]
 
 var _pair: Array = []
 var _log: Array[String] = []
+var _tired: float = -1.0
+var _tired_done: bool = false
 
 
 func _stage(slot: int) -> void:
@@ -42,15 +45,15 @@ func _stage(slot: int) -> void:
 	var a := spawn(origin, 0.0, 10 + slot * 2, 0, ca, 1000.0)
 	var b := spawn(origin + (Vector3(-0.3, 0.0, -1.4) if crossing else Vector3(0.0, 0.0, -GAP)), PI + (0.6 if crossing else 0.0), 11 + slot * 2, 1, cb, 1000.0)
 	for unit: Unit in [a, b]:
-		unit.equipment.shield = null
-		(unit.visual as UnitVisual).show_shield = false
-		((unit.visual as UnitVisual).get("_shield_node") as Node3D).visible = false
+		DuelGreybox.take_shield_off(unit)
 	_log = []
 	a.blades_met.connect(func(_o: Unit, _p: Vector3, strength: float, _us: float, _uo: float) -> void: _log.append("blades met %.2f" % strength))
 	a.bind_started.connect(func(_o: Unit, _p: Vector3) -> void: _log.append("bound"))
 	a.bind_ended.connect(func(result: int) -> void: _log.append("A: " + str(Bind.Result.keys()[result]).to_lower()))
 	b.bind_ended.connect(func(result: int) -> void: _log.append("B: " + str(Bind.Result.keys()[result]).to_lower()))
 	_pair = [a, b]
+	_tired = case["tired"]
+	_tired_done = false
 
 
 func _physics_process(delta: float) -> void:
@@ -62,6 +65,10 @@ func _physics_process(delta: float) -> void:
 	var a: Unit = _pair[0]
 	var b: Unit = _pair[1]
 	var case: Dictionary = CASES[slot]
+	if _tired >= 0.0 and not _tired_done and b.combat_state == Unit.CombatState.BOUND:
+		_tired_done = true
+		a.stamina.value = a.stamina.max_value # the left one is rested, the right one has no breath left: his blade has less power
+		b.stamina.value = _tired
 	caption("%d / %d   %s\nleft %s, right %s\n%s" % [slot + 1, CASES.size(), case["title"], CHOICE_NAMES[case["a"]], CHOICE_NAMES[case["b"]], ", ".join(_log)])
 	var centre := a.global_position.lerp(b.global_position, 0.5) + Vector3(0.0, 1.35, 0.0)
 	centre.z = a.global_position.z - GAP * 0.5
