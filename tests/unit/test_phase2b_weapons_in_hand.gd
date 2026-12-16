@@ -762,6 +762,99 @@ func test_the_shield_arm_keeps_an_elbow_outside_the_body_through_the_poses_with_
 	return true
 
 
+## What the carry through the locomotion may do, per tick and over the segment. Measured with both shields (shield centre m, angles degrees; the numbers
+## in the comment are the largest seen), the limit being about a third above: walking, running and sidestepping move the shield by the follow of the trunk
+## (4 cm and 5 degrees at most from the carry pose, the stride bobs it by 12 cm in height over a segment); an about-turn twists the trunk, the shield and
+## its elbow go with it. The clip alone swung the shield by 15 x 39 x 64 cm and 42 degrees over a walk, jumped by 21 cm in a tick sidestepping or turning
+## and flipped the elbow by 31 cm and 68 degrees in a tick; none of those fits under these limits.
+const CARRY_LIMITS := {
+	"rest": {"centre": 0.01, "yaw": 1.0, "pitch": 1.0, "elbow": 0.015, "arm": 2.0, "range": 0.04, "yaw_range": 3.0}, # 0.1 cm, 0.1, 0, 0.1 cm, 0.3
+	"walk": {"centre": 0.065, "yaw": 6.5, "pitch": 4.0, "elbow": 0.05, "arm": 9.0, "range": 0.16, "yaw_range": 14.0}, # 4.7 cm, 4.5, 2.8, 3.5 cm, 6.1; 12 cm, 9
+	"run": {"centre": 0.06, "yaw": 5.0, "pitch": 3.0, "elbow": 0.05, "arm": 8.0, "range": 0.16, "yaw_range": 14.0}, # 4.1 cm, 3.6, 1.9, 3.4 cm, 5.7; 12 cm, 9
+	"strafe": {"centre": 0.04, "yaw": 8.0, "pitch": 2.0, "elbow": 0.05, "arm": 10.0, "range": 0.14, "yaw_range": 14.0}, # 2.3 cm, 5.6, 1.2, 3.7 cm, 7.2; 9 cm, 10
+	"turn": {"centre": 0.12, "yaw": 9.0, "pitch": 7.0, "elbow": 0.11, "arm": 9.0, "range": 0.14, "yaw_range": 14.0}, # 9.3 cm, 6.6, 4.8, 8.2 cm, 7.0; 9 cm, 10
+	"stop": {"centre": 0.01, "yaw": 1.0, "pitch": 1.0, "elbow": 0.015, "arm": 2.0, "range": 0.07, "yaw_range": 5.0}, # 0.3 cm, 0.2, 0.1, 0.4 cm, 0.8; 4 cm, 3
+}
+
+
+## The shield and the elbow that holds it through rest, walk, run, strafe, about-turn and stop (tick by tick, in the frame of the unit). Returns, per
+## segment, the largest change of one tick (shield centre m, yaw and pitch degrees, elbow m, upper arm degrees), the range of the shield centre (m,
+## largest of the three axes), of its yaw (degrees), and the highest the elbow goes to the right (x, m: the shield arm is on the left, x < 0).
+func _shield_carry_poses(stats_path: String) -> Dictionary:
+	var script := ScriptedController.new().look(0, 0.0).stop(0)
+	script.move(60, Vector2(0, 1)).run(160, true).stop(270).run(270, false)
+	script.move(280, Vector2(1, 0)).move(320, Vector2(-1, 0)).stop(360)
+	script.move(370, Vector2(0, 1)).look(390, 1.5).look(430, -1.5).look(470, 0.0).stop(480)
+	var unit := fx.spawn(_origin(), 0.0, 7700 + _lane, script, 0, _stats(stats_path))
+	var visual := unit.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var segments := {"rest": [20, 58], "walk": [90, 150], "run": [180, 260], "strafe": [290, 350], "turn": [380, 460], "stop": [490, 530]}
+	var result := {}
+	for name: String in segments:
+		result[name] = {"centre": 0.0, "yaw": 0.0, "pitch": 0.0, "elbow": 0.0, "arm": 0.0, "centre_range": 0.0, "yaw_range": 0.0, "elbow_x": -9.0}
+	var low := {}
+	var high := {}
+	var yaw_low := {}
+	var yaw_high := {}
+	for name: String in segments:
+		low[name] = Vector3(9.0, 9.0, 9.0)
+		high[name] = Vector3(-9.0, -9.0, -9.0)
+		yaw_low[name] = 999.0
+		yaw_high[name] = -999.0
+	var previous := {}
+	for tick: int in 540:
+		fx.step([unit] as Array[Unit], 1)
+		var to_unit: Transform3D = unit.global_transform.affine_inverse()
+		var shield: Transform3D = to_unit * visual._shield_node.global_transform
+		var normal: Vector3 = shield.basis.z.normalized()
+		var yaw: float = rad_to_deg(atan2(-normal.x, -normal.z))
+		var pitch: float = rad_to_deg(asin(clampf(normal.y, -1.0, 1.0)))
+		var skeleton_to_unit: Transform3D = to_unit * skeleton.global_transform
+		var shoulder: Vector3 = skeleton_to_unit * skeleton.get_bone_global_pose(skeleton.find_bone("LeftUpperArm")).origin
+		var elbow: Vector3 = skeleton_to_unit * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+		var upper: Vector3 = (elbow - shoulder).normalized()
+		for name: String in segments:
+			if tick < segments[name][0] or tick > segments[name][1]:
+				continue
+			var entry: Dictionary = result[name]
+			if not previous.is_empty():
+				entry["centre"] = maxf(entry["centre"], shield.origin.distance_to(previous["centre"]))
+				entry["yaw"] = maxf(entry["yaw"], absf(wrapf(yaw - previous["yaw"], -180.0, 180.0)))
+				entry["pitch"] = maxf(entry["pitch"], absf(pitch - previous["pitch"]))
+				entry["elbow"] = maxf(entry["elbow"], elbow.distance_to(previous["elbow"]))
+				entry["arm"] = maxf(entry["arm"], rad_to_deg(upper.angle_to(previous["upper"])))
+			low[name] = (low[name] as Vector3).min(shield.origin)
+			high[name] = (high[name] as Vector3).max(shield.origin)
+			yaw_low[name] = minf(yaw_low[name], yaw)
+			yaw_high[name] = maxf(yaw_high[name], yaw)
+			entry["elbow_x"] = maxf(entry["elbow_x"], elbow.x)
+		previous = {"centre": shield.origin, "yaw": yaw, "pitch": pitch, "elbow": elbow, "upper": upper}
+	for name: String in segments:
+		var span: Vector3 = (high[name] as Vector3) - (low[name] as Vector3)
+		result[name]["centre_range"] = maxf(span.x, maxf(span.y, span.z))
+		result[name]["yaw_range"] = yaw_high[name] - yaw_low[name]
+	unit.free()
+	return result
+
+
+func test_the_shield_is_carried_steady_and_the_elbow_never_jumps_walking_running_turning_and_stopping() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var result: Dictionary = _shield_carry_poses(path)
+		for name: String in result:
+			var entry: Dictionary = result[name]
+			var label := "%s, %s" % [path.get_file(), name]
+			var limit: Dictionary = CARRY_LIMITS[name]
+			check(entry["centre"] < limit["centre"], "%s: the shield moves %.1f cm a tick at most" % [label, entry["centre"] * 100.0])
+			check(entry["yaw"] < limit["yaw"], "%s: the shield turns %.1f degrees a tick at most" % [label, entry["yaw"]])
+			check(entry["pitch"] < limit["pitch"], "%s: the shield tilts %.1f degrees a tick at most" % [label, entry["pitch"]])
+			check(entry["elbow"] < limit["elbow"], "%s: the elbow moves %.1f cm a tick at most" % [label, entry["elbow"] * 100.0])
+			check(entry["arm"] < limit["arm"], "%s: the upper arm turns %.1f degrees a tick at most" % [label, entry["arm"]])
+			check(entry["centre_range"] < limit["range"], "%s: the shield stays within %.0f cm" % [label, entry["centre_range"] * 100.0])
+			check(entry["yaw_range"] < limit["yaw_range"], "%s: the shield swings %.0f degrees at most" % [label, entry["yaw_range"]])
+			check(entry["elbow_x"] < -0.05, "%s: the elbow stays on the left of the body, never across it (%.1f cm to the right of the axis at most)" % [label, entry["elbow_x"] * 100.0])
+	return true
+
+
 ## A blow traced from behind a soldier who holds his guard up: the shield is on his arm, in front, and stops nothing that comes from behind. Returns
 ## the hits the victim received. `theta` is the angle from straight behind him (0 = in his back), `left` puts the attacker on the shield side.
 func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: float, left: bool, hold_ticks: int, lod: int = 0) -> Array[HitInfo]:
