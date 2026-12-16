@@ -29,6 +29,9 @@ var voice_cap: int = 6
 
 var _parent: Node
 var _players: Array[AudioStreamPlayer3D] = []
+## When (on the director's clock) each player is done with its clip. The pool frees a player by this clock, not by the
+## audio engine's, so that the calls do not depend on the real time the sound takes (and a test can run ten minutes at once).
+var _busy_until: Dictionary[AudioStreamPlayer3D, float] = {}
 var _next_call: float = 0.0
 var _clock: float = 0.0
 var _song: Array[BirdSpecies] = []
@@ -192,6 +195,7 @@ func _play(species: BirdSpecies, place: Vector3, listener: Vector3, variant_draw
 	player.max_distance = species.max_distance
 	player.global_position = place
 	player.play()
+	_busy_until[player] = _clock + player.stream.get_length() / maxf(player.pitch_scale, 0.1)
 	if calls.size() < max_logged:
 		calls.append({"time": _clock, "species": species.species_name, "position": place, "db": db, "bus": player.bus, "variant": index})
 	called.emit(species, place, db)
@@ -201,6 +205,9 @@ func _play(species: BirdSpecies, place: Vector3, listener: Vector3, variant_draw
 func _free_player() -> AudioStreamPlayer3D:
 	for player in _players:
 		if not player.playing:
+			return player
+		if _clock >= float(_busy_until.get(player, 0.0)):
+			player.stop()
 			return player
 	if _players.size() < voice_cap:
 		var player := AudioStreamPlayer3D.new()
@@ -270,6 +277,7 @@ func _step_flushes(now: float, listener: Vector3) -> int:
 				player.max_distance = 100.0
 				player.global_position = place
 				player.play()
+				_busy_until[player] = _clock + player.stream.get_length() / maxf(player.pitch_scale, 0.1)
 				started += 1
 		if not _alarm.is_empty():
 			var species := _alarm[mini(int(float(flush["pitch"]) * _alarm.size()), _alarm.size() - 1)]

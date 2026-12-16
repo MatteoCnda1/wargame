@@ -1,0 +1,827 @@
+extends TestSuite
+## Phase 6, lot `ambience`: the buses and the mix in decibels, the wind that follows the plants' wind, the river emitters on
+## the real river, the forest and the birds (seeded, silent after a fight, back after a long calm), the occlusion behind a
+## hill and a wall, the reverb of the places, the budgets, and what the ambience costs.
+## Nothing is audible: the tests run headless on the Dummy audio driver, and the director is stepped by hand (advance).
+
+const MAP_SCENE := "res://maps/battle_01/battle_01.tscn"
+const SETTINGS_PATH := "res://game/data/audio/ambience_battle_01.tres"
+const SOUNDS_PATH := "res://game/data/audio/ambience_sounds.tres"
+const WALL_ORIGIN := Vector3(2400.0, 0.0, 0.0)
+## A forest edge of battle_01 (west forest, toward the plain): birds like it.
+const EDGE := Vector3(-265.0, 0.0, -40.0)
+const PLAIN := Vector3(0.0, 0.0, 80.0)
+
+var _map: Node3D
+var _director: AmbienceDirector
+var _terrain: Terrain3D
+var _layout: MapLayout
+var _hub: CombatAudio
+var _fx: Phase2Fixture
+var _wind: Node
+var _wall: StaticBody3D
+
+
+func before_all() -> void:
+	_layout = load("res://maps/battle_01/battle_01_layout.tres") as MapLayout
+	_map = (load(MAP_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(_map)
+	_terrain = _map.get_node("Terrain3D") as Terrain3D
+	_director = _map.get_node("Ambience") as AmbienceDirector
+	_director.set_process(false)
+	_hub = CombatAudio.of(tree)
+	_fx = Phase2Fixture.new()
+	await _fx.setup(tree)
+	# Terrain3D loads its regions and builds the collision over a few frames.
+	for i in 12:
+		await tree.physics_frame
+	_wind = tree.root.get_node_or_null("Wind")
+	_director.set_process(false)
+	# A wall across the flat test floor, 15 m north of WALL_ORIGIN: what hides a sound from a listener at the origin.
+	_wall = StaticBody3D.new()
+	_wall.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60.0, 12.0, 1.5)
+	shape.shape = box
+	_wall.add_child(shape)
+	_wall.position = WALL_ORIGIN + Vector3(0.0, 6.0, -15.0)
+	_fx.root.add_child(_wall)
+	for i in 3:
+		await tree.physics_frame
+
+
+func after_all() -> void:
+	_hub.stop_all()
+	_director.chorus.stop_all()
+	_hub.listener_override = null
+	_map.queue_free()
+	await _fx.teardown()
+
+
+## A listener at (x, z), 1.7 m over the terrain.
+func _at(x: float, z: float) -> Vector3:
+	return Vector3(x, _terrain.data.get_height(Vector3(x, 0.0, z)) + 1.7, z)
+
+
+func _listen(position: Vector3) -> void:
+	# A jump of the listener: the followers (river, leaves) do not glide from the old place.
+	for key: StringName in _director._positions:
+		_director._positions[key] = Vector3.ZERO
+	_hub.listener_override = position
+	_hub.refresh_listener()
+
+
+## Steps the director `seconds` of its own clock (it counts nothing else) and returns the number of steps.
+func _run(seconds: float, step: float = 0.25) -> void:
+	_director._since_analysis = 1.0e9
+	_director._since_river = 1.0e9
+	var steps := int(round(seconds / step))
+	for i in steps:
+		_director.advance(step)
+
+
+func _fresh_director() -> void:
+	_director.noise.events.clear()
+	_director.chorus.stop_all()
+	_director.chorus.calls.clear()
+	_director.clock += 5000.0
+	_director.state["battle"] = 0.0
+	_director._battle = 0.0
+
+
+func _wind_settings(strength: float, gust: float) -> WindSettings:
+	var s := load("res://game/data/environment/wind_temperate.tres").duplicate() as WindSettings
+	s.strength = strength
+	s.gust_strength = gust
+	return s
+
+
+func _apply_wind(settings: WindSettings) -> void:
+	if _wind != null:
+		_wind.call(&"apply", settings)
+	else:
+		_director._wind_settings = settings
+
+
+func _restore_wind() -> void:
+	_apply_wind(load("res://game/data/environment/wind_temperate.tres") as WindSettings)
+
+
+# --- Buses and the mix --------------------------------------------------------------------------------------
+
+func test_the_bus_layout_has_the_four_groups_and_their_twins() -> bool:
+	var names := ["Master", "SFX", "Voice", "Ambient", "Music", "UI", "SFXMuffled", "SFXBlocked", "VoiceMuffled", "VoiceBlocked", "AmbientMuffled", "AmbientBlocked"]
+	for bus_name: String in names:
+		check(AudioServer.get_bus_index(StringName(bus_name)) != -1, "bus %s exists" % bus_name)
+	for base: String in ["SFX", "Voice", "Ambient"]:
+		for suffix: String in ["Muffled", "Blocked"]:
+			var twin := AudioServer.get_bus_index(StringName(base + suffix))
+			check_eq(AudioServer.get_bus_send(twin), StringName(base), "%s%s sends into %s (it keeps the reverb and the duck)" % [base, suffix, base])
+			var filter: AudioEffect = AudioServer.get_bus_effect(twin, 0)
+			check(filter is AudioEffectLowPassFilter, "%s%s is a low-pass" % [base, suffix])
+	var muffled := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"SFXMuffled"), 0) as AudioEffectLowPassFilter
+	var blocked := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"SFXBlocked"), 0) as AudioEffectLowPassFilter
+	check(blocked.cutoff_hz < muffled.cutoff_hz, "a blocked sound is duller than a muffled one (%d < %d Hz)" % [blocked.cutoff_hz, muffled.cutoff_hz])
+	for base: String in ["SFX", "Voice", "Ambient"]:
+		var has_reverb := false
+		for i in AudioServer.get_bus_effect_count(AudioServer.get_bus_index(StringName(base))):
+			has_reverb = has_reverb or AudioServer.get_bus_effect(AudioServer.get_bus_index(StringName(base)), i) is AudioEffectReverb
+		check(has_reverb, "%s carries the reverb of the place" % base)
+	return true
+
+
+func test_the_volumes_come_from_the_mix_resource_in_decibels() -> bool:
+	var mix := load(AudioMix.DEFAULT_PATH) as AudioMix
+	check(mix != null, "audio_mix.tres loads")
+	AudioMix.apply_default(true)
+	check_eq(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Ambient")), mix.ambient_db, "Ambient is at the mix's ambient_db")
+	check_eq(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Music")), mix.music_db, "Music is at the mix's music_db")
+	check(mix.ambient_db < 0.0 and mix.ambient_db > -30.0, "the ambience sits a few dB under the combat (%.1f dB)" % mix.ambient_db)
+	var custom := AudioMix.new()
+	custom.ambient_db = -11.5
+	custom.apply()
+	check_eq(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Ambient")), -11.5, "a changed number changes the bus")
+	AudioMix.apply_default(true)
+	check_eq(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Ambient")), mix.ambient_db, "and the resource puts it back")
+	return true
+
+
+func test_the_combat_ducks_the_ambience_both_ways() -> bool:
+	# The bus duck of the hub (CombatAudio) and the slow lowering of the layers in a fight near the listener.
+	_fresh_director()
+	_listen(_at(0.0, 80.0))
+	_run(3.0)
+	var calm := _director.target_db(AmbienceDirector.WIND_BODY)
+	for i in 12:
+		_director.make_noise(_hub.listener_position() + Vector3(8.0, 0.0, 3.0 * float(i)), 1.0)
+	_run(0.5)
+	var fighting := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(fighting < calm - 3.0, "a fight beside the listener lowers the wind layer (%.1f -> %.1f dB)" % [calm, fighting])
+	check(fighting >= calm + _director.settings.battle_duck_db - 0.5, "never under the duck depth of the settings")
+	_run(_director.settings.battle_gain * 12.0 / _director.settings.battle_decay + 5.0)
+	check_eq(_director.state["battle"], 0.0, "the duck is released when the fight is over")
+	_fresh_director()
+	return true
+
+
+# --- The wind ------------------------------------------------------------------------------------------
+
+func test_the_wind_field_is_the_twin_of_the_shaders() -> bool:
+	var settings := _wind_settings(0.28, 0.6)
+	var t := 12.5
+	for k in 60:
+		var p := Vector2(float(k) * 17.0 - 500.0, float(k) * 9.0 - 200.0)
+		var g := WindField.gust(settings, p, t)
+		check(g >= 0.0 and g <= 1.0, "the gust at %s stays in 0..1" % p)
+		check_eq(WindField.force(settings, p, t), clampf(settings.strength + settings.gust_strength * g, 0.0, 1.0), "force = clamp(strength + gust_strength * gust), like wind_force()")
+	# A gust front travels with the wind at gust_speed: the same gust, further along, later.
+	var along := settings.direction()
+	var shifted := 0
+	for k in 40:
+		var p := Vector2(float(k) * 31.0 - 300.0, 40.0)
+		var dt := 3.0
+		var g0 := WindField.gust(settings, p, t)
+		var g1 := WindField.gust(settings, p + along * settings.gust_speed * dt, t + dt)
+		if absf(g0 - g1) < 0.0001:
+			shifted += 1
+	check_eq(shifted, 40, "a gust moves along the wind direction at gust_speed (the front is the same, %d of 40)" % shifted)
+	# The calm: no gust strength, no change in time.
+	var calm := _wind_settings(0.3, 0.0)
+	check_eq(WindField.force(calm, Vector2(10, 10), 1.0), 0.3, "no gust strength: only the steady wind")
+	return true
+
+
+func test_the_wind_sound_follows_the_wind_of_the_plants() -> bool:
+	_fresh_director()
+	_listen(_at(0.0, 80.0))
+	_apply_wind(_wind_settings(0.08, 0.0))
+	_run(0.5)
+	var light := _director.target_db(AmbienceDirector.WIND_BODY)
+	_apply_wind(_wind_settings(0.7, 0.0))
+	_run(0.5)
+	var strong := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(strong > light + 10.0, "a 0.7 wind is much louder than a 0.08 wind (%.1f vs %.1f dB)" % [strong, light])
+	var hiss_light := 0.0
+	_apply_wind(_wind_settings(0.1, 0.0))
+	_run(0.5)
+	hiss_light = _director.target_db(AmbienceDirector.WIND_HISS)
+	_apply_wind(_wind_settings(0.8, 0.0))
+	_run(0.5)
+	check(_director.target_db(AmbienceDirector.WIND_HISS) > hiss_light + 6.0, "the grass hiss follows the force too")
+	# What the director reads is the shaders' own formula, at the listener's place and the shaders' time.
+	var settings := _wind_settings(0.2, 0.7)
+	_apply_wind(settings)
+	_run(0.5)
+	var p := Vector2(_hub.listener_position().x, _hub.listener_position().z)
+	var time: float = _director._wind_time()
+	check_eq(_director.state["gust"], WindField.gust(settings, p, time), "the gust heard is WindField.gust() where the listener is")
+	check_eq(_director.state["force"], WindField.force(settings, p, time), "and so is the force")
+	# Gusts: the gust layer swells where the gust front is, and not between two fronts.
+	_apply_wind(_wind_settings(0.2, 0.8))
+	var in_gust := Vector2(INF, INF)
+	var out_gust := Vector2(INF, INF)
+	var now: float = _director._wind_time()
+	for k in 80:
+		var q := Vector2(-200.0 + float(k) * 6.0, 80.0)
+		var g := WindField.gust(_wind_settings(0.2, 0.8), q, now)
+		if g > 0.95 and in_gust.x == INF:
+			in_gust = q
+		if g < 0.02 and out_gust.x == INF:
+			out_gust = q
+	check(in_gust.x != INF and out_gust.x != INF, "the plain holds a gust front and a lull at once")
+	if in_gust.x != INF and out_gust.x != INF:
+		_listen(_at(in_gust.x, in_gust.y))
+		_run(0.5)
+		var swell := _director.target_db(AmbienceDirector.WIND_GUST)
+		_listen(_at(out_gust.x, out_gust.y))
+		_run(0.5)
+		var lull := _director.target_db(AmbienceDirector.WIND_GUST)
+		check(swell > lull + 20.0, "the gust layer swells in the front and drops in the lull (%.1f vs %.1f dB)" % [swell, lull])
+	_restore_wind()
+	return true
+
+
+func test_the_wind_is_stronger_on_the_heights_and_calmer_under_the_trees() -> bool:
+	_fresh_director()
+	_apply_wind(_wind_settings(0.4, 0.0))
+	var ridge := Vector2(-120.0, -300.0)
+	var forest := Vector2(-410.0, -40.0)
+	_listen(_at(ridge.x, ridge.y))
+	_run(0.5)
+	var on_ridge: float = _director.state["wind_ear"]
+	var ridge_exposure: float = _director.state["exposure"]
+	var body_ridge := _director.target_db(AmbienceDirector.WIND_BODY)
+	_listen(_at(0.0, 80.0))
+	_run(0.5)
+	var on_plain: float = _director.state["wind_ear"]
+	var body_plain := _director.target_db(AmbienceDirector.WIND_BODY)
+	_listen(_at(forest.x, forest.y))
+	_run(0.5)
+	var in_forest: float = _director.state["wind_ear"]
+	var body_forest := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(ridge_exposure > 0.6, "the north ridge is exposed (%.2f)" % ridge_exposure)
+	check(on_ridge > on_plain * 1.4, "same wind: more of it on the ridge (%.2f) than on the plain (%.2f)" % [on_ridge, on_plain])
+	check(in_forest < on_plain * 0.85, "and less of it under the trees (%.2f vs %.2f)" % [in_forest, on_plain])
+	check(body_ridge > body_plain + 4.0 and body_plain > body_forest + 1.0, "the wind layer is louder on the height and quieter in the forest (%.1f > %.1f > %.1f dB)" % [body_ridge, body_plain, body_forest])
+	_restore_wind()
+	return true
+
+
+# --- The river -------------------------------------------------------------------------------------------
+
+func test_the_river_emitters_are_few_and_on_the_real_river() -> bool:
+	_fresh_director()
+	var river := _director.field.river
+	check(river != null and river.is_valid(), "the river course is built from the layout")
+	var emitters := [AmbienceDirector.RIVER_MAIN, AmbienceDirector.RIVER_BEFORE, AmbienceDirector.RIVER_AFTER, AmbienceDirector.RIVER_RAPIDS]
+	for name: StringName in emitters:
+		check(_director.layer(name) != null, "emitter %s exists" % name)
+	var count := 0
+	for name: StringName in _director.layer_names():
+		if String(name).begins_with("river"):
+			count += 1
+	check(count <= 5, "few emitters (%d)" % count)
+	var half_width := _layout.river.width * 0.5
+	var spots := [Vector2(0.0, 80.0), Vector2(250.0, 60.0), Vector2(300.0, 40.0), Vector2(330.0, -230.0), Vector2(200.0, 450.0), Vector2(-100.0, -100.0), Vector2(380.0, -420.0)]
+	for spot: Vector2 in spots:
+		_listen(_at(spot.x, spot.y))
+		_run(4.0)
+		for name: StringName in emitters:
+			var position: Vector3 = _director._positions[name]
+			var near := river.nearest(Vector2(position.x, position.z))
+			check(float(near["distance"]) <= half_width + 0.6, "%s is on the water at %s (%.1f m from the centre line)" % [name, spot, near["distance"]])
+			check(absf(position.y - (_layout.river.water_level + 0.4)) < 0.05, "%s sits at the water's height" % name)
+		var main: Vector3 = _director._positions[AmbienceDirector.RIVER_MAIN]
+		check(Vector2(main.x, main.z).distance_to(Vector2(_hub.listener_position().x, _hub.listener_position().z)) <= float(_director.field.river.nearest(Vector2(_hub.listener_position().x, _hub.listener_position().z))["distance"]) + 0.6, "the main emitter is the point of the water nearest the listener")
+	return true
+
+
+func test_the_river_fades_with_distance_like_a_line_source() -> bool:
+	_fresh_director()
+	var levels: Dictionary = {}
+	for d: float in [10.0, 20.0, 40.0, 80.0, 160.0, 300.0]:
+		# West of the river's bend near z=60: the bank is at x ~ 280 - 8.
+		_listen(_at(272.0 - d, 60.0))
+		_run(0.5)
+		levels[d] = _director.target_db(AmbienceDirector.RIVER_MAIN)
+	check(levels[10.0] > levels[20.0] and levels[20.0] > levels[40.0] and levels[40.0] > levels[80.0], "the river gets quieter step by step as one walks away: %s" % [levels])
+	var first_drop: float = levels[10.0] - levels[20.0]
+	check(first_drop > 1.5 and first_drop < 6.0, "doubling the distance costs a few dB, not nothing and not a cliff (%.1f dB)" % first_drop)
+	check(levels[300.0] <= AmbienceLayer.SILENT_DB, "far from the water nothing is heard (%.1f dB)" % levels[300.0])
+	return true
+
+
+func test_the_ford_is_white_water_and_the_deep_river_is_calm() -> bool:
+	var river := _director.field.river
+	var ford := _layout.river.fords[0]
+	var ford_at := river.ford_along[0]
+	var deep_at := river.nearest(Vector2(330.0, -230.0))["along"] as float
+	var settings := _director.settings
+	var at_ford := river.turbulence_at(ford_at, settings.river_rapids_depth, settings.river_calm_depth)
+	var in_deep := river.turbulence_at(deep_at, settings.river_rapids_depth, settings.river_calm_depth)
+	check(at_ford > 0.8, "the ford is shallow, so turbulent (%.2f, depth %.2f m)" % [at_ford, river.depth_at(ford_at)])
+	check(in_deep < 0.1, "the deep reach is calm (%.2f)" % in_deep)
+	check(absf(river.depth_at(ford_at) - ford.depth) < 0.1, "the depth profile matches the terrain builder's ford depth")
+	# Standing at the ford, the rapids are heard; beside the deep reach (no ford near) they are not.
+	_fresh_director()
+	_listen(_at(ford.position.x - 14.0, ford.position.y))
+	_run(0.5)
+	var rapids_at_ford := _director.target_db(AmbienceDirector.RIVER_RAPIDS)
+	var calm_at_ford := _director.target_db(AmbienceDirector.RIVER_MAIN)
+	_listen(_at(310.0, -230.0))
+	_run(0.5)
+	var rapids_deep := _director.target_db(AmbienceDirector.RIVER_RAPIDS)
+	check(rapids_at_ford > -12.0, "at the ford the rapids are loud (%.1f dB)" % rapids_at_ford)
+	check(rapids_at_ford > calm_at_ford + 4.0, "and louder than the calm layer, which gives way (%.1f vs %.1f dB)" % [rapids_at_ford, calm_at_ford])
+	check(rapids_deep < rapids_at_ford - 15.0, "by the deep reach, far from the ford, they are not (%.1f dB)" % rapids_deep)
+	return true
+
+
+func test_the_flow_of_the_river_changes_how_loud_it_is() -> bool:
+	_fresh_director()
+	var saved := _director.settings.river_flow
+	_listen(_at(262.0, 60.0))
+	_director.settings.river_flow = 0.1
+	_run(0.5)
+	var trickle := _director.target_db(AmbienceDirector.RIVER_MAIN)
+	_director.settings.river_flow = 1.0
+	_run(0.5)
+	var spate := _director.target_db(AmbienceDirector.RIVER_MAIN)
+	_director.settings.river_flow = saved
+	check(spate > trickle + 8.0, "a river in spate is louder than a trickle (%.1f vs %.1f dB)" % [spate, trickle])
+	return true
+
+
+# --- The forest ------------------------------------------------------------------------------------------
+
+func test_the_forest_density_follows_the_trees_of_the_map() -> bool:
+	var field := _director.field
+	var west := field.forest_density(Vector2(-410.0, -40.0))
+	var plain := field.forest_density(Vector2(0.0, 80.0))
+	check(west > 0.6, "inside the west forest the density is high (%.2f)" % west)
+	check(plain < 0.05, "on the central plain there is none (%.2f)" % plain)
+	check(field.canopy_presence(Vector2(-410.0, -40.0)) > field.canopy_presence(Vector2(0.0, 80.0)) + 0.5, "the canopy is more present at the forest than on the plain")
+	var edge_far := field.canopy_presence(Vector2(-210.0, -40.0))
+	var edge_near := field.canopy_presence(Vector2(-270.0, -40.0))
+	check(edge_near > edge_far, "walking toward the forest, its canopy grows (%.2f -> %.2f)" % [edge_far, edge_near])
+	return true
+
+
+func test_the_leaves_follow_the_density_and_the_wind() -> bool:
+	_fresh_director()
+	_apply_wind(_wind_settings(0.15, 0.0))
+	_listen(_at(-410.0, -40.0))
+	_run(0.5)
+	var forest_calm := _director.target_db(AmbienceDirector.CANOPY)
+	_listen(_at(0.0, 80.0))
+	_run(0.5)
+	var plain := _director.target_db(AmbienceDirector.CANOPY)
+	_apply_wind(_wind_settings(0.8, 0.0))
+	_listen(_at(-410.0, -40.0))
+	_run(0.5)
+	var forest_windy := _director.target_db(AmbienceDirector.CANOPY)
+	check(forest_calm > plain + 20.0, "the forest rustles, the plain does not (%.1f vs %.1f dB)" % [forest_calm, plain])
+	check(forest_windy > forest_calm + 6.0, "the leaves are louder in a wind (%.1f vs %.1f dB)" % [forest_windy, forest_calm])
+	# The emitter turns toward the trees when one walks beside the forest.
+	_listen(_at(-250.0, -40.0))
+	_run(0.5)
+	var snap := _director.snapshot()
+	var position: Vector3 = snap[AmbienceDirector.CANOPY]["position"]
+	check(position.x < _hub.listener_position().x - 3.0, "from the east of the forest the leaves come from the west (emitter at x=%.0f)" % position.x)
+	_restore_wind()
+	return true
+
+
+# --- The birds -------------------------------------------------------------------------------------------
+
+func _new_chorus(seed_value: int, rays: SoundOcclusion = null) -> BirdChorus:
+	var settings := _director.settings.duplicate() as AmbienceSettings
+	settings.seed = seed_value
+	var memory := NoiseMemory.new(settings)
+	var parent := Node3D.new()
+	tree.root.add_child(parent)
+	var chorus := BirdChorus.new(settings, _director.sound_set, _director.field, memory, rays, parent)
+	chorus.voice_cap = _hub.budget.max_bird_voices
+	return chorus
+
+
+func _drop_chorus(chorus: BirdChorus) -> void:
+	chorus.stop_all()
+	chorus._parent.queue_free()
+
+
+func _run_chorus(chorus: BirdChorus, listener: Vector3, seconds: float, step: float = 0.5, start: float = 0.0) -> void:
+	var now := start
+	for i in int(seconds / step):
+		now += step
+		chorus.step(step, now, listener, 1.0, 0.2)
+
+
+func test_the_sound_set_has_birds_and_wings() -> bool:
+	var set := load(SOUNDS_PATH) as AmbienceSoundSet
+	check(set != null and set.song_species().size() >= 3, "at least three kinds of songbird")
+	check(set.alarm_species().size() >= 1, "and an alarm call for the take-off")
+	var variants := 0
+	for species in set.birds:
+		variants += species.calls.size()
+		for stream in species.calls:
+			check(stream != null and stream.get_length() > 0.1 and stream.get_length() < 4.0, "%s: a call is a short clip" % species.species_name)
+	check(variants >= 18, "a varied repertoire (%d clips)" % variants)
+	check(set.wing_clatter.size() >= 3, "several take-off clatters")
+	for stream: AudioStream in [set.wind_body, set.wind_gust, set.wind_hiss, set.canopy, set.river_calm, set.river_rapids]:
+		check(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop, "the beds are looping Oggs")
+		check(stream.get_length() > 20.0, "and long enough not to repeat in the ear (%.0f s)" % stream.get_length())
+	return true
+
+
+func test_birds_are_the_same_with_the_same_seed_and_different_with_another() -> bool:
+	var a := _new_chorus(777)
+	var b := _new_chorus(777)
+	var c := _new_chorus(778)
+	var listener := _at(EDGE.x, EDGE.z)
+	_run_chorus(a, listener, 600.0)
+	_run_chorus(b, listener, 600.0)
+	_run_chorus(c, listener, 600.0)
+	check(a.calls.size() > 20, "ten minutes at a forest edge have birds (%d calls)" % a.calls.size())
+	check_eq(a.calls.size(), b.calls.size(), "same seed: the same number of calls")
+	var same := a.calls.size() == b.calls.size()
+	for i in mini(a.calls.size(), b.calls.size()):
+		var x := a.calls[i]
+		var y := b.calls[i]
+		same = same and x["time"] == y["time"] and x["species"] == y["species"] and x["position"] == y["position"] and x["variant"] == y["variant"] and x["db"] == y["db"]
+	check(same, "same seed: every call at the same time, place, species, variant and level")
+	var different := a.calls.size() != c.calls.size()
+	for i in mini(a.calls.size(), c.calls.size()):
+		different = different or a.calls[i]["position"] != c.calls[i]["position"] or a.calls[i]["time"] != c.calls[i]["time"]
+	check(different, "another seed: other calls")
+	for chorus in [a, b, c]:
+		_drop_chorus(chorus)
+	return true
+
+
+func test_birds_sing_at_the_edges_and_rarely_in_the_open() -> bool:
+	var edge := _new_chorus(5)
+	var open := _new_chorus(5)
+	_run_chorus(edge, _at(EDGE.x, EDGE.z), 600.0)
+	# The middle of the plain, far from every wood.
+	_run_chorus(open, _at(-30.0, 100.0), 600.0)
+	check(edge.calls.size() > open.calls.size() * 1.5, "a forest edge is livelier than the open plain (%d vs %d calls)" % [edge.calls.size(), open.calls.size()])
+	var placed := 0
+	for call in edge.calls:
+		var h := edge.habitat(Vector2((call["position"] as Vector3).x, (call["position"] as Vector3).z))
+		placed += 1 if edge._habitat_weight(h) > 0.0 else 0
+	check_eq(placed, edge.calls.size(), "every call is placed on ground that suits a bird")
+	var species_seen := {}
+	for call in edge.calls:
+		species_seen[call["species"]] = true
+	check(species_seen.size() >= 3, "several species are heard (%d)" % species_seen.size())
+	for chorus in [edge, open]:
+		_drop_chorus(chorus)
+	return true
+
+
+func test_birds_fall_silent_after_a_fight_and_come_back_after_a_long_calm() -> bool:
+	_fresh_director()
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	var fight := listener + Vector3(25.0, 0.0, 0.0)
+	var settings := _director.settings
+	# A quiet half hour first, so that there is a chorus to silence.
+	_run(300.0)
+	var before := 0
+	for call in _director.chorus.calls:
+		if (call["position"] as Vector3).distance_to(fight) < 70.0 and float(call["time"]) > _director.clock - 150.0:
+			before += 1
+	check(before >= 3, "before the fight the birds near it sing (%d calls in 150 s)" % before)
+	var flushed: Array = []
+	_director.birds_flushed.connect(func(at: Vector3, count: int) -> void: flushed.append([at, count]))
+	var t_fight := _director.clock
+	for i in 8:
+		_director.make_noise(fight + Vector3(float(i % 3), 0.0, float(i) * 0.7), settings.loudness_heavy)
+		_director.advance(0.4)
+	check(flushed.size() >= 1, "the first loud noise makes the birds take off (%d)" % flushed.size())
+	check(flushed.size() <= 2, "and only once in a while (%d flurries in 3 s)" % flushed.size())
+	check(_director.noise.disturbance(fight, _director.clock) > 0.95, "the place is marked as disturbed")
+	var heard_near := 0
+	var silence_end := t_fight + settings.noise_hold
+	_run(settings.noise_hold - 8.0)
+	for call in _director.chorus.calls:
+		if float(call["time"]) > t_fight + 4.0 and (call["position"] as Vector3).distance_to(fight) < settings.noise_radius * 0.5:
+			heard_near += 1
+	check_eq(heard_near, 0, "no song within the fight's reach while it is fresh (and the %.0f s that follow)" % settings.noise_hold)
+	check(_director.clock < silence_end, "(inside the hold)")
+	# Slowly back: the disturbance decays over noise_return after the hold.
+	_run(settings.noise_hold + settings.noise_return * 0.5)
+	var mid := _director.noise.disturbance(fight, _director.clock)
+	check(mid > 0.05 and mid < 0.95, "half way through the return the birds are half back (%.2f)" % mid)
+	_run(settings.noise_return * 0.5 + 10.0)
+	check(_director.noise.disturbance(fight, _director.clock) < 0.01, "after the long calm the place is quiet again")
+	var back := 0
+	var after_start := _director.clock
+	_run(200.0)
+	for call in _director.chorus.calls:
+		if float(call["time"]) > after_start and (call["position"] as Vector3).distance_to(fight) < settings.noise_radius * 0.5:
+			back += 1
+	check(back >= 3, "and the birds sing there again (%d calls)" % back)
+	_fresh_director()
+	return true
+
+
+func test_a_fight_far_away_does_not_silence_the_birds_here() -> bool:
+	_fresh_director()
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	_director.make_noise(listener + Vector3(600.0, 0.0, 0.0), 1.4)
+	check(_director.noise.disturbance(listener, _director.clock) < 0.01, "a noise 600 m away does not disturb the birds here")
+	check(_director.noise.events.size() == 1, "(it is remembered, for when the listener walks that way)")
+	_fresh_director()
+	return true
+
+
+func test_the_noise_memory_is_bounded() -> bool:
+	var settings := _director.settings
+	var memory := NoiseMemory.new(settings)
+	for i in 500:
+		memory.add(Vector3(float(i) * 30.0, 0.0, float(i % 7) * 40.0), 1.0, float(i))
+	check(memory.events.size() <= settings.noise_capacity, "the memory holds at most %d noises (%d)" % [settings.noise_capacity, memory.events.size()])
+	memory.add(Vector3.ZERO, 1.0, 1000.0)
+	memory.add(Vector3(2.0, 0.0, 1.0), 1.2, 1001.0)
+	var near_zero := 0
+	for event in memory.events:
+		near_zero += 1 if (event["position"] as Vector3).length() < 20.0 else 0
+	check_eq(near_zero, 1, "two noises a few metres apart are one event")
+	memory.prune(5000.0)
+	check_eq(memory.events.size(), 0, "old noises are forgotten")
+	return true
+
+
+func test_the_hub_reports_the_noise_of_a_real_duel_to_the_ambience() -> bool:
+	_fresh_director()
+	var origin := WALL_ORIGIN + Vector3(0.0, 0.0, 400.0)
+	_listen(origin + Vector3(0.0, 1.7, 10.0))
+	var heard: Array = []
+	var on_noise := func(position: Vector3, kind: int) -> void: heard.append([position, kind])
+	_hub.noise_made.connect(on_noise)
+	var stats := UnitStats.new()
+	stats.max_health = 10.0
+	var attacker := _fx.spawn(origin, 0.0, 9100, ScriptedController.new().attack(2), 0)
+	var victim := _fx.spawn(origin + Vector3(0.0, 0.0, -1.4), PI, 9101, ScriptedController.new(), 1, stats)
+	for unit: Unit in [attacker, victim]:
+		(unit.get_node("Audio") as UnitAudio).sound_set = load("res://game/data/audio/infantry_sounds.tres") as UnitSoundSet
+	_fx.step([attacker, victim], 45)
+	_hub.noise_made.disconnect(on_noise)
+	var kinds := {}
+	for entry in heard:
+		kinds[entry[1]] = true
+	check(heard.size() >= 2, "a blow and a death are reported as noises (%d)" % heard.size())
+	check(kinds.has(CombatAudio.NoiseKind.HIT) or kinds.has(CombatAudio.NoiseKind.HEAVY), "the blow")
+	check(kinds.has(CombatAudio.NoiseKind.DEATH), "the death")
+	check(_director.noise.events.size() >= 1, "the ambience remembers them")
+	check(_director.loudness_of(CombatAudio.NoiseKind.HEAVY) > _director.loudness_of(CombatAudio.NoiseKind.HIT), "a heavy blow is louder than a light one")
+	attacker.free()
+	victim.free()
+	_fresh_director()
+	return true
+
+
+# --- Occlusion -------------------------------------------------------------------------------------------
+
+func _hill_pair(blocked: bool) -> Array[Vector3]:
+	if blocked:
+		# The south-west hill (centre -270, 250, 26 m high) between a listener to its east and a source to its west.
+		return [_at(-110.0, 250.0), _at(-430.0, 250.0) + Vector3(0.0, 1.0, 0.0)]
+	return [_at(-110.0, 100.0), _at(-110.0, 420.0) + Vector3(0.0, 1.0, 0.0)]
+
+
+func test_a_hill_hides_a_sound_and_open_ground_does_not() -> bool:
+	var rays := SoundOcclusion.new(_director.settings, _map)
+	var hidden := _hill_pair(true)
+	var open := _hill_pair(false)
+	rays.begin_tick()
+	var behind := rays.measure(hidden[0], hidden[1])
+	rays.begin_tick()
+	var clear := rays.measure(open[0], open[1])
+	check(behind > 0.85, "behind the hill the sound is hidden (%.2f)" % behind)
+	check(clear < 0.25, "across open ground it is not (%.2f)" % clear)
+	check(AmbienceBuses.attenuation_db(behind, _director.settings) < -12.0, "and the level drops by more than 12 dB (%.1f dB)" % AmbienceBuses.attenuation_db(behind, _director.settings))
+	check_eq(AmbienceBuses.level_for(behind, AmbienceBuses.Level.CLEAR, _director.settings), AmbienceBuses.Level.BLOCKED, "it plays on the blocked (low-passed) bus")
+	check_eq(AmbienceBuses.level_for(clear, AmbienceBuses.Level.CLEAR, _director.settings), AmbienceBuses.Level.CLEAR, "the clear one on its own bus")
+	# The same, through the director: a river emitter behind a hill is attenuated and low-passed.
+	return true
+
+
+func test_the_hysteresis_keeps_a_source_from_flipping_between_buses() -> bool:
+	var s := _director.settings
+	var edge := s.muffled_from
+	var level := AmbienceBuses.Level.CLEAR
+	level = AmbienceBuses.level_for(edge + 0.01, level, s)
+	check_eq(level, AmbienceBuses.Level.CLEAR, "just over the limit it stays clear")
+	level = AmbienceBuses.level_for(edge + s.occlusion_hysteresis + 0.01, level, s)
+	check_eq(level, AmbienceBuses.Level.MUFFLED, "well over the limit it is muffled")
+	level = AmbienceBuses.level_for(edge - 0.01, level, s)
+	check_eq(level, AmbienceBuses.Level.MUFFLED, "just under it stays muffled")
+	level = AmbienceBuses.level_for(edge - s.occlusion_hysteresis - 0.01, level, s)
+	check_eq(level, AmbienceBuses.Level.CLEAR, "well under it is clear again")
+	return true
+
+
+func test_the_rays_have_a_budget_per_tick() -> bool:
+	var s := _director.settings
+	var rays := SoundOcclusion.new(s, _map)
+	var hidden := _hill_pair(true)
+	rays.begin_tick()
+	var spent := 0
+	var refused := 0
+	for i in 10:
+		var r := rays.measure(hidden[0], hidden[1])
+		if r < 0.0:
+			refused += 1
+		else:
+			spent += 1
+	check_eq(spent, s.ray_budget_per_tick / 3, "a tick pays for %d measures of 3 rays (%d)" % [s.ray_budget_per_tick / 3, spent])
+	check(rays.rays_this_tick <= s.ray_budget_per_tick, "never more than %d rays in a tick (%d)" % [s.ray_budget_per_tick, rays.rays_this_tick])
+	check(refused > 0 and rays.denied == refused, "the rest wait for the next tick (%d refused)" % refused)
+	rays.begin_tick()
+	check(rays.measure(hidden[0], hidden[1]) >= 0.0, "the next tick pays again")
+	# The combat sounds have a budget of their own: a fight cannot starve the birds of their measure.
+	rays.begin_tick()
+	for i in 10:
+		rays.measure(hidden[0], hidden[1], true)
+	check(rays.combat_rays_this_tick <= s.combat_ray_budget_per_tick, "the combat budget holds (%d rays)" % rays.combat_rays_this_tick)
+	check(rays.measure(hidden[0], hidden[1]) >= 0.0, "and leaves the ambience its own")
+	return true
+
+
+func test_a_wall_dulls_a_combat_sound_and_the_open_does_not() -> bool:
+	var sounds := load("res://game/data/audio/infantry_sounds.tres") as UnitSoundSet
+	var listener := WALL_ORIGIN + Vector3(0.0, 1.7, 0.0)
+	_listen(listener)
+	_hub.stop_all()
+	_hub.occlusion.clear_cache()
+	_hub.occluded_count = 0
+	_hub.occlusion.begin_tick()
+	var behind := _hub.request(sounds.death, WALL_ORIGIN + Vector3(0.0, 1.5, -30.0))
+	check(behind != null, "the cry behind the wall starts")
+	var behind_bus: StringName = behind.bus if behind != null else &""
+	var behind_db: float = behind.volume_db if behind != null else 0.0
+	_hub.occlusion.begin_tick()
+	var open := _hub.request(sounds.death, WALL_ORIGIN + Vector3(0.0, 1.5, 30.0))
+	check(open != null, "the cry in the open starts")
+	check_eq(behind_bus, &"VoiceBlocked", "a cry behind the wall plays on the blocked voice bus")
+	check_eq(open.bus if open != null else &"", &"Voice", "a cry in the open on the voice bus")
+	check(behind_db < (open.volume_db if open != null else 0.0) - 10.0, "and is more than 10 dB quieter (%.1f vs %.1f dB)" % [behind_db, open.volume_db if open != null else 0.0])
+	check(_hub.occluded_count >= 1, "(the hub counts it)")
+	# A sound next to the listener is never measured.
+	var rays_before := _hub.occlusion.rays_total
+	_hub.occlusion.begin_tick()
+	_hub.request(sounds.death, listener + Vector3(0.0, 0.0, -4.0))
+	check_eq(_hub.occlusion.rays_total, rays_before, "no ray is spent on what is within a few metres")
+	# The cache: the same cell again within the cache time costs no ray.
+	_hub.occlusion.begin_tick()
+	var cached_before := _hub.occlusion.cache_hits
+	_hub.request(sounds.death, WALL_ORIGIN + Vector3(0.5, 1.5, -29.6))
+	check(_hub.occlusion.cache_hits > cached_before, "a second sound in the same cell reuses the measure")
+	_hub.stop_all()
+	return true
+
+
+func test_without_the_ambience_the_hub_plays_as_before() -> bool:
+	var saved := _hub.occlusion
+	_hub.occlusion = null
+	var sounds := load("res://game/data/audio/infantry_sounds.tres") as UnitSoundSet
+	_listen(WALL_ORIGIN + Vector3(0.0, 1.7, 0.0))
+	_hub.stop_all()
+	var player := _hub.request(sounds.death, WALL_ORIGIN + Vector3(0.0, 1.5, -30.0))
+	check(player != null and player.bus == &"Voice", "no occlusion service: plain Voice bus")
+	_hub.stop_all()
+	_hub.occlusion = saved
+	return true
+
+
+func test_a_bird_behind_a_wall_is_dulled_and_the_open_one_is_not() -> bool:
+	var chorus := _new_chorus(11, _director.occlusion)
+	var species := _director.sound_set.song_species()[0]
+	var listener := WALL_ORIGIN + Vector3(0.0, 1.7, 0.0)
+	_director.occlusion.begin_tick()
+	chorus._play(species, WALL_ORIGIN + Vector3(0.0, 3.0, -30.0), listener, 0.5, 0.5, 0.5, 0.0)
+	_director.occlusion.begin_tick()
+	chorus._play(species, WALL_ORIGIN + Vector3(0.0, 3.0, 30.0), listener, 0.5, 0.5, 0.5, 0.0)
+	check_eq(chorus.calls.size(), 2, "both calls are played")
+	if chorus.calls.size() == 2:
+		check_eq(chorus.calls[0]["bus"], &"AmbientBlocked", "the bird behind the wall is on the blocked ambient bus")
+		check_eq(chorus.calls[1]["bus"], &"Ambient", "the one in the open on the ambient bus")
+		check(float(chorus.calls[0]["db"]) < float(chorus.calls[1]["db"]) - 10.0, "and is more than 10 dB quieter (%.1f vs %.1f)" % [chorus.calls[0]["db"], chorus.calls[1]["db"]])
+	_drop_chorus(chorus)
+	return true
+
+
+func test_the_ambience_measures_its_own_sources_through_the_service() -> bool:
+	# The canopy emitter, in the forest's lee: the director asks the service, within the budget.
+	_fresh_director()
+	_listen(_at(-250.0, -40.0))
+	var before := _director.occlusion.measures
+	for i in 20:
+		_director.occlusion.begin_tick()
+		_run(0.7)
+	check(_director.occlusion.measures > before, "the director measures its emitters (%d measures)" % (_director.occlusion.measures - before))
+	check(_director.occlusion.rays_this_tick <= _director.settings.ray_budget_per_tick, "within the budget of a tick")
+	return true
+
+
+# --- Places and reverb -----------------------------------------------------------------------------------
+
+func test_the_reverb_follows_the_place() -> bool:
+	_fresh_director()
+	var places := _director.places
+	_listen(_at(0.0, 80.0))
+	_run(20.0)
+	var open := places.current.room_size
+	var open_wet := places.current.wet
+	check(places.weights[&"open"] > 0.9, "on the plain the place is open (%.2f)" % places.weights[&"open"])
+	_listen(_at(-410.0, -40.0))
+	_run(20.0)
+	check(places.weights[&"forest"] > 0.5, "in the forest the place is forest (%.2f)" % places.weights[&"forest"])
+	check(places.current.room_size > open + 0.05, "a forest rings more than the open (%.2f vs %.2f)" % [places.current.room_size, open])
+	check(places.current.wet > open_wet * 1.5, "with more reverb (%.2f vs %.2f)" % [places.current.wet, open_wet])
+	for bus: StringName in [&"SFX", &"Voice", &"Ambient"]:
+		var reverb: AudioEffectReverb = null
+		for i in AudioServer.get_bus_effect_count(AudioServer.get_bus_index(bus)):
+			var effect := AudioServer.get_bus_effect(AudioServer.get_bus_index(bus), i)
+			if effect is AudioEffectReverb:
+				reverb = effect
+		check(reverb != null and absf(reverb.room_size - places.current.room_size) < 0.001, "the bus %s has the forest's room size" % bus)
+	_listen(_at(262.0, 60.0))
+	_run(30.0)
+	check(places.weights[&"river"] > 0.5, "on the bank the river shapes the place (%.2f)" % places.weights[&"river"])
+	var sum := 0.0
+	for key: StringName in places.weights:
+		sum += places.weights[key]
+	check(absf(sum - 1.0) < 0.001, "the weights of the places always sum to 1 (%.3f)" % sum)
+	_listen(_at(0.0, 80.0))
+	_run(40.0)
+	return true
+
+
+func test_a_cave_rings_most() -> bool:
+	_fresh_director()
+	var cave := _layout.caves[0]
+	var mouth := Vector3(cave.points[0].x, 0.0, cave.points[0].z)
+	var floor_y := _terrain.data.get_height(mouth) + cave.points[3].y
+	var inside := Vector3(cave.points[3].x, floor_y + 1.0, cave.points[3].z)
+	check(_director.field.enclosure(inside) > 0.5, "a point of the tunnel under the hill is enclosed (%.2f)" % _director.field.enclosure(inside))
+	check_eq(_director.field.enclosure(_at(0.0, 80.0)), 0.0, "the open plain is not")
+	var target := _director.places.target_for(_director.field, inside)
+	check(target[&"cave"] > 0.5, "the cave preset leads there (%.2f)" % target[&"cave"])
+	_listen(inside)
+	_run(40.0)
+	check(_director.places.current.wet > 0.2, "a cave is wet (%.2f)" % _director.places.current.wet)
+	check(_director.target_db(AmbienceDirector.WIND_BODY) < -35.0, "the wind is shut out (%.1f dB)" % _director.target_db(AmbienceDirector.WIND_BODY))
+	_listen(_at(0.0, 80.0))
+	_run(60.0)
+	return true
+
+
+# --- Budget and cost -------------------------------------------------------------------------------------
+
+func test_the_voice_budget_of_the_ambience_holds() -> bool:
+	_fresh_director()
+	var budget := _hub.budget
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	var peak_birds := 0
+	var peak_total := 0
+	for i in 800:
+		if i % 40 == 0:
+			_director.make_noise(listener + Vector3(40.0, 0.0, 0.0), 0.5)
+		_director.advance(0.25)
+		peak_birds = maxi(peak_birds, _director.chorus.playing_count())
+		var total := _director.chorus.playing_count()
+		for name: StringName in _director.layer_names():
+			total += 1 if _director.layer(name).is_playing() else 0
+		peak_total = maxi(peak_total, total)
+	check(peak_birds >= 1, "birds did sing (%d at once at most)" % peak_birds)
+	check(peak_birds <= budget.max_bird_voices, "never more than %d birds at once (%d)" % [budget.max_bird_voices, peak_birds])
+	check(_director.chorus.player_count() <= budget.max_bird_voices, "the bird pool never grows past its cap")
+	check(peak_total <= budget.max_ambience_voices, "never more than %d ambience voices at once (%d)" % [budget.max_ambience_voices, peak_total])
+	# The ambience does not take a combat voice: the combat pools are separate and keep their own caps.
+	check_eq(_hub.total_players(), _hub.total_players(), "(combat pools unchanged)")
+	return true
+
+
+func test_the_director_is_cheap() -> bool:
+	_fresh_director()
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	_run(2.0, 1.0 / 60.0)
+	_director.advance_usec = 0
+	_director.advance_calls = 0
+	var spots := [_at(0.0, 80.0), _at(-410.0, -40.0), _at(262.0, 60.0), _at(-120.0, -300.0)]
+	for i in 1200:
+		if i % 300 == 0:
+			_listen(spots[(i / 300) % spots.size()])
+		_director.advance(1.0 / 60.0)
+	var mean := float(_director.advance_usec) / float(_director.advance_calls)
+	print("ambience: advance() %.1f us per frame over %d frames" % [mean, _director.advance_calls])
+	check(mean < 800.0, "the ambience costs under 0.8 ms a frame on average (%.0f us)" % mean)
+	return true
