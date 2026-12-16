@@ -131,6 +131,9 @@ var _blade_point: Vector3 = Vector3.ZERO
 var _weapon_base: Transform3D = Transform3D.IDENTITY
 ## True while _process has the sword socket shifted from its bone (blade stop and rebound).
 var _blade_shifted: bool = false
+var _blade_hold: Transform3D = Transform3D.IDENTITY # the hand at the moment the blade stopped, in the frame of the unit
+var _blade_hold_valid: bool = false
+var _blade_released: float = 0.0 # the age of the stop (s) when the clip last had the blade in the target
 var _blade_arm: Array[Quaternion] = [] # the pose of the sword arm before the blade stop moved it
 var _jump_until: int = 0
 var _land_until: int = 0
@@ -1119,6 +1122,8 @@ func _on_hit_landed(info: HitInfo) -> void:
 		_blade_point = info.point if info.point.is_finite() else info.target.global_position + Vector3.UP
 		_blade_reaction = reaction
 		_blade_start = _tick
+		_blade_hold_valid = false
+		_blade_released = 0.0
 		set_process(true)
 
 
@@ -2027,21 +2032,34 @@ func _process(delta: float) -> void:
 	var age: float = float(_tick - _blade_start) / 60.0
 	var reaction: HitReaction = _blade_reaction
 	var release: float = 0.1
-	var end: float = maxf(reaction.blade_stop_seconds + release, reaction.rebound_seconds)
-	if age >= end or _blade_dir == Vector3.ZERO or _dead:
+	var end: float = maxf(maxf(reaction.blade_stop_seconds, _blade_released) + release, reaction.rebound_seconds)
+	if age >= end or age > BLADE_HOLD_MAX_SECONDS or _blade_dir == Vector3.ZERO or _dead:
 		_blade_reaction = null
 		set_process(fading)
 		return
 	var offset := Vector3.ZERO
-	if age < reaction.blade_stop_seconds + release:
-		var hold: float = 1.0 if age <= reaction.blade_stop_seconds else 1.0 - (age - reaction.blade_stop_seconds) / release
-		var tip: Vector3 = _trace_points[1].global_position
-		var guard: Vector3 = _trace_points[0].global_position
-		var deepest: float = maxf((tip - _blade_point).dot(_blade_dir), (guard - _blade_point).dot(_blade_dir))
-		offset -= _blade_dir * maxf(deepest, 0.0) * hold
+	var held: float = 0.0
+	# How far the pose of the clip (the sword goes on through the target) has the blade past the surface it stopped on.
+	var tip: Vector3 = _trace_points[1].global_position
+	var guard: Vector3 = _trace_points[0].global_position
+	var deepest: float = maxf((tip - _blade_point).dot(_blade_dir), (guard - _blade_point).dot(_blade_dir))
+	if _blade_hold_valid and deepest > 0.0:
+		_blade_released = age # still in the target: the hand stays where the blade stopped
+	var releasing: float = age - _blade_released
+	if age <= reaction.blade_stop_seconds or releasing < release:
+		var hold: float = 1.0 if releasing <= 0.0 else 1.0 - releasing / release
+		if _blade_hold_valid:
+			held = hold
+		else:
+			offset -= _blade_dir * maxf(deepest, 0.0) * hold
 	if age < reaction.rebound_seconds:
 		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
-	_shift_blade(offset)
+	_shift_blade(offset, held)
+	if not _blade_hold_valid and _blade_shifted and _lod == 0 and not _first_person and _fp_right <= 0.001 and _ragdoll == Ragdoll.NONE:
+		# The first frame of the stop brought the blade back to the surface: the hand is held there (in the frame of the unit) from now on.
+		var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
+		_blade_hold = _unit.global_transform.affine_inverse() * (_skeleton.global_transform * _skeleton.get_bone_global_pose(bones[3]))
+		_blade_hold_valid = true
 
 
 ## The sword and the fist that holds it go together: the blade that stops at a surface (or rebounds) stops the hand with it, the arm gives
@@ -2050,10 +2068,14 @@ func _process(delta: float) -> void:
 ## alone moves, by `BLADE_SHIFT_FAR` at most.
 const BLADE_SHIFT_MAX: float = 0.25
 const BLADE_SHIFT_FAR: float = 0.04
+## The first frame of the stop brings the blade back to the surface by this much at most (m); the arm stretches as far as it reaches.
+const BLADE_SHIFT_FIRST: float = 0.6
+## The hand is held where the blade stopped for this long at most (s), as long as the clip has the blade in the target.
+const BLADE_HOLD_MAX_SECONDS: float = 1.2
 
 
-func _shift_blade(offset: Vector3) -> void:
-	if offset.length_squared() < 0.000001:
+func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
+	if offset.length_squared() < 0.000001 and held <= 0.0:
 		return
 	_blade_shifted = true
 	if _lod != 0 or _first_person or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
@@ -2067,7 +2089,14 @@ func _shift_blade(offset: Vector3) -> void:
 	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[1]).origin
 	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[2]).origin
 	var hand: Transform3D = to_world * _skeleton.get_bone_global_pose(bones[3])
-	_pose_arm("Right", hand.origin + offset.limit_length(BLADE_SHIFT_MAX), hand.basis, 1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), (elbow - shoulder).normalized(), Vector2.ZERO, true)
+	var target: Vector3 = hand.origin + offset.limit_length(BLADE_SHIFT_FIRST if not _blade_hold_valid else BLADE_SHIFT_MAX)
+	var target_basis: Basis = hand.basis
+	if held > 0.0:
+		# Held where the blade stopped (`_blade_hold`), the rebound on top of it; the arm stretches as far as it reaches.
+		var frozen: Transform3D = _unit.global_transform * _blade_hold
+		target = hand.origin.lerp(frozen.origin, held) + offset
+		target_basis = hand.basis.slerp(frozen.basis, held)
+	_pose_arm("Right", target, target_basis, 1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), (elbow - shoulder).normalized(), Vector2.ZERO, true)
 	_skeleton.force_update_all_bone_transforms()
 	_update_weapon_socket()
 
