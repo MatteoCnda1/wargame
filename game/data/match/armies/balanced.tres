@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Resource" path="res://game/data/combat/mail.tres" id="1_eyp2g"]
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="2_g5a5a"]
+[ext_resource type="Resource" path="res://game/data/combat/gambeson.tres" id="3_d7igw"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="4_06ore"]
+
+[sub_resource type="Resource" id="Resource_2ccwj"]
+script = ExtResource("2_g5a5a")
+id = &"captain"
+display_name = "Capitaine"
+armor = ExtResource("1_eyp2g")
+
+[sub_resource type="Resource" id="Resource_na2w4"]
+script = ExtResource("2_g5a5a")
+id = &"swordsman"
+display_name = "Épéiste"
+weight = 5
+armor = ExtResource("3_d7igw")
+
+[sub_resource type="Resource" id="Resource_affu7"]
+script = ExtResource("2_g5a5a")
+id = &"archer"
+display_name = "Archer"
+weight = 2
+weapon_slot = 1
+armor = ExtResource("3_d7igw")
+
+[sub_resource type="Resource" id="Resource_o3jmb"]
+script = ExtResource("2_g5a5a")
+id = &"crossbowman"
+display_name = "Arbalétrier"
+weapon_slot = 2
+armor = ExtResource("3_d7igw")
+
+[resource]
+script = ExtResource("4_06ore")
+id = &"balanced"
+display_name = "Armée équilibrée"
+description = "Surtout des épéistes au gambison, quelques archers et un arbalétrier pour dix. Le choix par défaut."
+roles = Array[ExtResource("2_g5a5a")]([SubResource("Resource_na2w4"), SubResource("Resource_affu7"), SubResource("Resource_o3jmb")])
+commander = SubResource("Resource_2ccwj")

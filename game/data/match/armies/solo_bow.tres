@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Resource" path="res://game/data/combat/gambeson.tres" id="1_30u2r"]
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="2_bidwk"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="3_si51h"]
+
+[sub_resource type="Resource" id="Resource_o1pas"]
+script = ExtResource("2_bidwk")
+id = &"lone_solo_bow"
+display_name = "Archer"
+weapon_slot = 1
+armor = ExtResource("1_30u2r")
+
+[resource]
+script = ExtResource("3_si51h")
+id = &"solo_bow"
+display_name = "Archer"
+description = "Arc long, gambison."
+commander = SubResource("Resource_o1pas")

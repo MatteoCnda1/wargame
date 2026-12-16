@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Resource" path="res://game/data/combat/gambeson.tres" id="1_i68gg"]
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="2_d8nmg"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="3_b4hj3"]
+
+[sub_resource type="Resource" id="Resource_44stv"]
+script = ExtResource("2_d8nmg")
+id = &"lone_solo_crossbow"
+display_name = "Arbalétrier"
+weapon_slot = 2
+armor = ExtResource("1_i68gg")
+
+[resource]
+script = ExtResource("3_b4hj3")
+id = &"solo_crossbow"
+display_name = "Arbalétrier"
+description = "Arbalète, gambison."
+commander = SubResource("Resource_44stv")

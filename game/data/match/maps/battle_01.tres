@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MapData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/map_data.gd" id="1_miyo0"]
+
+[resource]
+script = ExtResource("1_miyo0")
+id = &"battle_01"
+display_name = "Vallée du gué"
+description = "La carte de 1 × 1 km : plaine centrale, rivière et gué, collines, forêts et grottes. Les armées se font face au centre de la plaine."
+available = true
+scene_path = "res://maps/battle_01/battle_01.tscn"
+field_centre = Vector2(-20, 80)
+start_distance = 44.0
+flat_ground_y = nan
