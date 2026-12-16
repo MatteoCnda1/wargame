@@ -676,6 +676,9 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 	var worst := 0.0
 	var reaction_frames := 0
 	var hand_moved := 0.0
+	var deepest := 0.0
+	var step_max := 0.0
+	var last_hand := Vector3.ZERO
 	var dropped := false
 	for i: int in 420:
 		fx.step([attacker, victim] as Array[Unit], 1)
@@ -687,12 +690,18 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 			rest = gap
 		worst = maxf(worst, absf(gap - rest))
 		if visual._blade_reaction != null:
+			if reaction_frames > 0:
+				step_max = maxf(step_max, hand.distance_to(last_hand))
 			reaction_frames += 1
 			hand_moved = maxf(hand_moved, hand.distance_to(clean_hand))
+			var tip: Vector3 = visual._trace_points[1].global_position
+			var guard_end: Vector3 = visual._trace_points[0].global_position
+			deepest = maxf(deepest, maxf((tip - visual._blade_point).dot(visual._blade_dir), (guard_end - visual._blade_point).dot(visual._blade_dir)))
+		last_hand = hand
 		dropped = dropped or not visual._dropped.is_empty() or not visual._sword.visible
 	attacker.free()
 	victim.free()
-	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped}
+	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped, "deepest": deepest, "step": step_max}
 
 
 func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death() -> bool:
@@ -704,7 +713,11 @@ func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death
 					var result: Dictionary = _sword_in_hand(attacker_stats, victim_stats, blocking, hold_ticks)
 					check(result["frames"] > 0, "%s: the blade stop is drawn (%d frames)" % [label, result["frames"]])
 					check(result["worst"] < 0.01, "%s: the grip stays in the fist (%.1f cm off)" % [label, result["worst"] * 100.0])
-					check(result["moved"] < 0.30, "%s: the hand gives by %.1f cm at most" % [label, result["moved"] * 100.0])
+					# The hand stops with the blade: the clip goes on through the target (a metre of it for a heavy blow), the arm does not. The blade is back at
+					# the surface within what the arm reaches in the first frame (12.7 cm past it at most, 88 to 116 cm before: the hand gave by 25 cm only).
+					check(result["deepest"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most" % [label, result["deepest"] * 100.0])
+					check(result["step"] < 0.36, "%s: the hand never jumps by more than a blow's stride (%.1f cm in a frame)" % [label, result["step"] * 100.0])
+					check(result["moved"] < 1.25, "%s: the hand is held by %.0f cm against the clip at most (the arm's reach)" % [label, result["moved"] * 100.0])
 					check(not result["dropped"], "%s: the sword was not dropped" % label)
 	return true
 
