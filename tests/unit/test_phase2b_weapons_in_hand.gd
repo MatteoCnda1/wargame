@@ -705,3 +705,56 @@ func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death
 					check(result["moved"] < 0.30, "%s: the hand gives by %.1f cm at most" % [label, result["moved"] * 100.0])
 					check(not result["dropped"], "%s: the sword was not dropped" % label)
 	return true
+
+
+## The arm that holds the shield, through the poses: the elbow where an arm has it (below the shoulder, not folded into the body or tucked inside
+## the shoulder line, the arm not bent shut). The animation had the elbow 11 cm inside the shoulder line at the back of the trunk, which hid
+## the upper arm behind the shoulder when seen from the front. Left is -x, back is +z in the frame of the unit.
+func _shield_arm_poses(stats_path: String) -> Dictionary:
+	var origin := _origin()
+	var script := ScriptedController.new().look(0, 0.0).stop(0)
+	script.move(60, Vector2(0, 1)).run(120, true).stop(200).run(200, false)
+	script.crouch(240, true).stop(240).crouch(300, false)
+	script.block(330, true).block(400, false)
+	script.attack(430, 45)
+	var unit := fx.spawn(origin, 0.0, 7500 + _lane, script, 0, _stats(stats_path))
+	var visual := unit.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var to_unit: Transform3D = unit.global_transform.affine_inverse() * skeleton.global_transform
+	var profile := load("res://game/data/visual/body_clearance_profile.tres") as BodyClearanceProfile
+	var poses := {"rest": [30, 58], "walk": [90, 118], "run": [150, 190], "crouch": [280, 296], "guard": [370, 396], "heavy blow": [440, 520]}
+	var result := {}
+	for name: String in poses:
+		result[name] = {"inboard": -9.0, "below": 9.0, "flex": 999.0, "penetration": 0.0}
+	for tick: int in 530:
+		fx.step([unit] as Array[Unit], 1)
+		for name: String in poses:
+			if tick < poses[name][0] or tick > poses[name][1]:
+				continue
+			var shoulder: Vector3 = to_unit * skeleton.get_bone_global_pose(skeleton.find_bone("LeftUpperArm")).origin
+			var elbow: Vector3 = to_unit * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+			var hand: Vector3 = to_unit * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand")).origin
+			var entry: Dictionary = result[name]
+			entry["inboard"] = maxf(entry["inboard"], elbow.x - shoulder.x) # > 0: the elbow is nearer the middle of the body than the shoulder
+			entry["below"] = minf(entry["below"], shoulder.y - elbow.y)
+			entry["flex"] = minf(entry["flex"], rad_to_deg((elbow - shoulder).normalized().angle_to(elbow - hand)))
+			var worst: Dictionary = BodyClearance.worst(skeleton, profile)
+			for bone: String in worst:
+				if bone.begins_with("Left"):
+					entry["penetration"] = maxf(entry["penetration"], worst[bone])
+	unit.free()
+	return result
+
+
+func test_the_shield_arm_keeps_an_elbow_outside_the_body_through_the_poses_with_each_shield() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var result: Dictionary = _shield_arm_poses(path)
+		for name: String in result:
+			var entry: Dictionary = result[name]
+			var label := "%s, %s" % [path.get_file(), name]
+			check(entry["penetration"] < 0.015, "%s: the arm is not in the body (%.1f cm)" % [label, entry["penetration"] * 100.0])
+			check(entry["flex"] > 45.0, "%s: the arm is not bent shut (%.0f degrees at the elbow)" % [label, entry["flex"]])
+			check(entry["below"] > -0.05, "%s: the elbow is not above the shoulder (%.1f cm below it)" % [label, entry["below"] * 100.0])
+			if name == "rest" or name == "guard" or name == "crouch":
+				check(entry["inboard"] < 0.05, "%s: the elbow is not inside the shoulder line (%.1f cm)" % [label, entry["inboard"] * 100.0])
+	return true
