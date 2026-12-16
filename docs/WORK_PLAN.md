@@ -43,26 +43,19 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (2) : `weapons-in-hand` (visuel), `blade-clash` (sim)
+**En cours ou en relecture** (5) : `weapons-in-hand` (visuel), `blender-tools` (assets), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
 
-**Prêts à démarrer, zone libre** (12), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (5), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
-| `blender-tools` Blender 5.x, MPFB2 et le skill Blender | assets | S | 15 |
-| `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
-| `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
-| `menus` Menus et déroulement d'une partie, écran de fin, navigation à la manette | ui | M | 6 |
-| `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
-| `ambience` Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | audio | M | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
-| `music` Musique adaptative (calme, tension, combat), sous licence libre | audio | M | 4 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
 | `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (13) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `vfx` (visuel, 4), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
+**Prêts, mais leur zone est occupée** (17) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `siege-models` (assets, 14), `sketchfab-import` (assets, 10), `loot` (sim, 8), `ai-tools-n4` (assets, 4), `music` (audio, 4), `vfx` (visuel, 4), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -80,7 +73,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes (fusionné le 14/12/2026 ; sortie rapide du shader des armes à mesurer au lot `weapons-in-hand`) | 2b | `ranged` | visuel | S | fait |
 | `archer-stance` | Archer de profil, selon le tir au grand arc de guerre : buste tourné quand l'arc est levé, encochage l'arc baissé, ancrage à l'oreille ou à la mâchoire ; bras qui ne traversent plus le corps (test de non-traversée, remarque du développeur du 14/12/2026) ; torsion calculée dans la simulation, bouclier porté et zones de coup qui suivent le buste (décidé le 14/12/2026) | 2b | `ranged` | sim, visuel | M | fait |
 | `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade`, `archer-stance` | visuel | M | en cours |
-| `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | à faire |
+| `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | en cours |
 | `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | fait |
 | `duel-ai-retune` | Réétalonner l'IA de duel après les lames cuites : la part de coups défendus mesure aujourd'hui le temps passé en garde (51 / 59 / 56 % en facile / normal / difficile au lieu de 13 / 24 / 40 %) ; recaler `guard_stance_*`, `preferred_distance`, la réaction, et rétablir des écarts stricts entre difficultés (relecture de `baked-blades` du 15/12/2026) | 3 | `baked-blades` | sim | S | à faire |
@@ -137,11 +130,11 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `terrain-analysis` | Lecture du terrain : hauteurs, couverts, gués, lignes de vue (cartes d'influence), conçue avec son premier client, le commandant | 5b | `squads` | ia | M | à faire |
 | `morale` | Moral et déroute, version simple | 5b | `morale-hooks`, `commander-v0` | ia | M | à faire |
 | `strategic-ai` | IA stratégique : fixer et déborder, revers, tenaille, réserve, armes combinées, ruses | 5b | `commander-v0`, `terrain-analysis`, `ranged-squads`, `morale`, `battle-v0` | ia | L | à faire |
-| `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | 6 | — | audio | M | à faire |
+| `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | 6 | — | audio | M | en cours |
 | `music` | Musique adaptative (calme, tension, combat), sous licence libre | 6 | — | audio | M | à faire |
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
-| `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | à faire |
+| `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | en cours |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
 | `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | fait |
