@@ -45,7 +45,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 <!-- ready:start -->
 **En cours ou en relecture** (4) : `weapons-in-hand` (visuel), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
 
-**Prêts à démarrer, zone libre** (15), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (16), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
@@ -62,6 +62,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
 | `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
 | `pbr-textures-pack` Matériaux CC0 choisis dans ambientCG, Poly Haven, cgbookcase et 3DTextures.me (cuir, bois, tissu, fer, pierre), importés avec leurs lignes au registre ; ShareTextures refusé, car ses conditions interdisent la redistribution (recherche du 16/12/2026) | assets | S | 1 |
+| `ranged-line-of-fire` L'IA de tir regarde sa ligne de tir : trouvé par `menus` le 17/12/2026, sur `battle_01` les deux commandants étaient tués d'un trait à la tête dans la première seconde par leur propre arbalétrier posté derrière eux (`RangedAIController` ne voit pas les amis sur la trajectoire) ; tireurs mis sur les ailes en attendant ; l'arbalète ne tire pas à travers un ami, l'arc peut tirer en cloche par-dessus les rangs comme les archers en arrière d'une ligne (pratique historique), sinon il se déplace ou attend ; test : aucun trait ne touche un ami sur `battle_01` | ia | S | 1 |
 | `unit-churn-crash` Godot avorte (`SIGABRT`, sans message) après environ 5 500 unités créées puis libérées dans un même processus, déjà avant `blade-clash` (contre-relecture du 16/12/2026) : trouver la fuite ou la ressource épuisée (RID, nœuds orphelins, physique, C++) ; une longue partie avec beaucoup de morts et de renforts y arriverait ; test de charge | outils | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
@@ -95,6 +96,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `win-trace-parity` | Le duel à l'épée diverge entre Linux et Windows (n4 `751510f6…`, Linux `6ff8e050…` ; déjà sur la base : `32ed549c…` contre `e776bc54…`, premier écart au tick 42, un ulp sur z) : trouver l'opération en cause et la faire passer par `EngineMath` ou le C++, test de parité sur n4 ; indispensable au multijoueur (relecture de `weapons-in-hand` du 16/12/2026) | 3 | `weapons-in-hand` | sim | M | à faire |
 | `weapons-gpu-bench` | Refaire le banc GPU des armes : celui du portable était limité par le processeur (150 soldats au LOD 0, GPU à 17–26 %) ; simulation figée ou vraie répartition des niveaux de détail, mesure sur n4 ; isoler le surcoût du bouclier visible sur le portable ; sur n4 les modèles coûtent +0,05 à +0,09 ms et le fondu `ALPHA` rien (relecture de `weapons-in-hand` du 16/12/2026) | 3 | `weapons-in-hand` | outils | S | à faire |
 | `unit-churn-crash` | Godot avorte (`SIGABRT`, sans message) après environ 5 500 unités créées puis libérées dans un même processus, déjà avant `blade-clash` (contre-relecture du 16/12/2026) : trouver la fuite ou la ressource épuisée (RID, nœuds orphelins, physique, C++) ; une longue partie avec beaucoup de morts et de renforts y arriverait ; test de charge | 3 | — | outils | S | à faire |
+| `ranged-line-of-fire` | L'IA de tir regarde sa ligne de tir : trouvé par `menus` le 17/12/2026, sur `battle_01` les deux commandants étaient tués d'un trait à la tête dans la première seconde par leur propre arbalétrier posté derrière eux (`RangedAIController` ne voit pas les amis sur la trajectoire) ; tireurs mis sur les ailes en attendant ; l'arbalète ne tire pas à travers un ami, l'arc peut tirer en cloche par-dessus les rangs comme les archers en arrière d'une ligne (pratique historique), sinon il se déplace ou attend ; test : aucun trait ne touche un ami sur `battle_01` | 3 | `ranged` | ia | S | à faire |
 | `sword-blows` | Coups variés choisis par la direction de la souris au clic (décision du développeur du 15/12/2026, GDD §4 ; avancé de la version 3) : taillades par le haut, horizontale et remontante des deux côtés (*Oberhau*, *Mittelhau*, *Unterhau*), estoc aux défauts de l'armure, puis feinte, coups de bouclier et de pommeau ; le clic ne règle que la force ; un `BakedBlow` par coup ; pas d'indicateur de direction ; l'IA choisit ses coups selon la difficulté ; à confirmer au départ : parade directionnelle et manette ; lié à `carried-shield-zones` (contourner le bouclier) et `duel-ai-retune` | 3 | `blade-clash`, `weapons-in-hand` | sim, visuel | L | à faire |
 | `on2-costs` | Coûts en O(n²) : `_threat_near` (grille des attaquants, −1,3 ms par tick à 150), `stamina_changed` (une fois par pas) (3.3) ; fusionné le 14/12/2026 dans `cc3d7e5` | 3 | `ranged` | sim, visuel | S | fait |
 | `tick-budget` | Budget par tick : décision espacée, animation au LOD, solveur de contacts (3.2) | 3 | `baked-blades`, `on2-costs` | sim | L | à faire |
@@ -157,7 +159,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `music` | Musique adaptative (calme, tension, combat), sous licence libre | 6 | `acestep-trial` | audio | M | à faire |
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
-| `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | en cours |
+| `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | relecture |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
 | `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | fait |
