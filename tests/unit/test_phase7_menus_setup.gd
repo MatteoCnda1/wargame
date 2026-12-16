@@ -1,0 +1,163 @@
+extends TestSuite
+## The match settings and the data behind the menus (docs/TECH.md 5.12): the catalog is consistent, a setup survives a round
+## trip through a dictionary, a bad one is refused with a reason, the seed is mixed the same way every time, and the placement
+## of the armies is a pure function of the setup.
+
+
+func _catalog() -> MatchCatalog:
+	return MatchCatalog.current()
+
+
+func test_catalog_is_consistent() -> bool:
+	var catalog := _catalog()
+	check(catalog != null, "the catalog loads")
+	check(not catalog.modes.is_empty() and not catalog.maps.is_empty() and not catalog.army_templates.is_empty(), "it lists modes, maps and armies")
+	var seen: Dictionary = {}
+	for mode: ModeData in catalog.modes:
+		check(not seen.has(mode.id), "mode id '%s' is unique" % mode.id)
+		seen[mode.id] = true
+		check(not mode.display_name.is_empty(), "mode '%s' has a name" % mode.id)
+		if not mode.available:
+			check(not mode.coming_soon.is_empty(), "unavailable mode '%s' says what it waits for" % mode.id)
+			continue
+		check(mode.army_sizes.has(mode.default_army_size), "mode '%s': the default size is offered" % mode.id)
+		check(mode.durations_seconds.has(mode.default_duration_seconds), "mode '%s': the default duration is offered" % mode.id)
+		check(not mode.player_template_ids.is_empty() and not mode.enemy_template_ids.is_empty(), "mode '%s' offers armies" % mode.id)
+		for template_id: StringName in mode.player_template_ids + mode.enemy_template_ids:
+			check(catalog.army_template(template_id) != null, "mode '%s': template '%s' exists" % [mode.id, template_id])
+		check(not catalog.maps_for(mode).is_empty(), "mode '%s' has a map" % mode.id)
+		for map: MapData in catalog.maps_for(mode):
+			check(map.available == false or ResourceLoader.exists(map.scene_path), "map '%s' has its scene" % map.id)
+	seen.clear()
+	for map: MapData in catalog.maps:
+		check(not seen.has(map.id), "map id '%s' is unique" % map.id)
+		seen[map.id] = true
+	for template: ArmyTemplate in catalog.army_templates:
+		check(template.commander_role() != null, "template '%s' has a commander" % template.id)
+		if template.roles.is_empty():
+			continue # a one-soldier army (the duel's): the commander only
+		for total: int in [1, 2, 6, 25, 75]:
+			var counts := template.role_counts(total)
+			var sum: int = 0
+			for count: int in counts:
+				sum += count
+			check_eq(sum, total - 1, "template '%s': %d soldiers are a commander and %d others" % [template.id, total, total - 1])
+	for difficulty: DifficultyData in catalog.difficulties:
+		check(not difficulty.display_name.is_empty(), "difficulty '%s' has a name" % difficulty.id)
+	check(not catalog.tips.is_empty(), "there are loading tips")
+	check(catalog.difficulty(catalog.default_difficulty_id) != null, "the default difficulty exists")
+	return true
+
+
+func test_default_setups_are_valid_and_round_trip() -> bool:
+	var catalog := _catalog()
+	for mode: ModeData in catalog.modes:
+		if not mode.available:
+			continue
+		var setup := catalog.default_setup(mode.id, 123)
+		check_eq(setup.validate(catalog).size(), 0, "the default setup of '%s' can be launched" % mode.id)
+		var back := MatchSetup.from_dict(setup.to_dict())
+		check_eq(back.to_dict(), setup.to_dict(), "'%s': a setup survives a trip through a dictionary" % mode.id)
+		check_eq(setup.copy().to_dict(), setup.to_dict(), "'%s': a copy is the same setup" % mode.id)
+		check(setup.local_army() != null and setup.local_army().is_human(), "'%s': the local player has an army" % mode.id)
+		check_eq(setup.rng_seed, 123, "'%s': the seed is the one asked for" % mode.id)
+	return true
+
+
+func test_a_bad_setup_says_why() -> bool:
+	var catalog := _catalog()
+	var good := catalog.default_setup(&"battle", 5)
+	var tests := {
+		"unknown mode": func(s: MatchSetup) -> void: s.mode_id = &"nope",
+		"unavailable mode": func(s: MatchSetup) -> void: s.mode_id = &"siege",
+		"unavailable map": func(s: MatchSetup) -> void: s.map_id = &"generated",
+		"unknown map": func(s: MatchSetup) -> void: s.map_id = &"nope",
+		"unknown difficulty": func(s: MatchSetup) -> void: s.difficulty_id = &"nope",
+		"seed too big": func(s: MatchSetup) -> void: s.rng_seed = MatchSetup.MAX_SEED + 1,
+		"negative seed": func(s: MatchSetup) -> void: s.rng_seed = -1,
+		"no army": func(s: MatchSetup) -> void: s.armies.clear(),
+		"too many armies": func(s: MatchSetup) -> void: s.armies.append(ArmySetup.make(7, 0, &"balanced", 6)),
+		"army twice": func(s: MatchSetup) -> void: s.armies[1].army_id = s.armies[0].army_id,
+		"unknown template": func(s: MatchSetup) -> void: s.armies[0].template_id = &"nope",
+		"empty army": func(s: MatchSetup) -> void: s.armies[0].size = 0,
+		"army too large": func(s: MatchSetup) -> void: s.armies[0].size = 100000,
+		"negative duration": func(s: MatchSetup) -> void: s.duration_seconds = -1,
+	}
+	check_eq(good.validate(catalog).size(), 0, "the reference setup is valid")
+	for label: String in tests:
+		var broken := good.copy()
+		(tests[label] as Callable).call(broken)
+		check(broken.validate(catalog).size() > 0, "%s is refused" % label)
+	return true
+
+
+func test_seeds_are_mixed_the_same_way_and_differ() -> bool:
+	var setup := _catalog().default_setup(&"battle", 777)
+	var again := setup.copy()
+	var seen: Dictionary = {}
+	for army_id: int in [0, 1, 2]:
+		for index: int in 40:
+			var value := setup.seed_for(army_id, index)
+			check_eq(value, again.seed_for(army_id, index), "seed_for is a function of the setup")
+			check(value >= 0, "a seed is not negative")
+			seen[value] = true
+	check(seen.size() > 110, "the seeds of 120 soldiers are (nearly all) different: %d" % seen.size())
+	again.rng_seed = 778
+	check(again.seed_for(1, 3) != setup.seed_for(1, 3), "another match seed gives other soldier seeds")
+	check(setup.seed_for(1, 3, 1) != setup.seed_for(1, 3, 0), "the salt separates uses of the same soldier's seed")
+	return true
+
+
+func test_the_plan_is_pure_and_places_everyone() -> bool:
+	var catalog := _catalog()
+	for map_id: StringName in [&"battle_01", &"training_ground"]:
+		var setup := catalog.default_setup(&"battle", 31)
+		setup.map_id = map_id
+		var first := MatchPlan.build(setup, catalog)
+		var second := MatchPlan.build(setup.copy(), catalog)
+		check_eq(first.size(), setup.total_soldiers(), "%s: everybody is placed" % map_id)
+		check_eq(first.size(), second.size(), "%s: same count twice" % map_id)
+		var ids: Dictionary = {}
+		var humans: int = 0
+		var commanders: Dictionary = {}
+		var same: bool = true
+		for i: int in first.size():
+			var soldier := first[i]
+			ids[soldier.unit_id] = true
+			if soldier.is_player:
+				humans += 1
+			if soldier.is_commander:
+				commanders[soldier.army_id] = true
+			if soldier.to_array() != second[i].to_array():
+				same = false
+		check(same, "%s: the same setup places the same soldiers" % map_id)
+		check_eq(ids.size(), first.size(), "%s: unit ids are unique" % map_id)
+		check_eq(humans, 1, "%s: exactly one player's soldier" % map_id)
+		check_eq(commanders.size(), setup.armies.size(), "%s: one commander per army" % map_id)
+		# Armies face each other: the two commanders are about `start_distance` apart, and nobody overlaps.
+		var map := catalog.map(map_id)
+		var positions: Array[Vector2] = []
+		for soldier: PlannedSoldier in first:
+			positions.append(soldier.position)
+		var min_gap: float = INF
+		for i: int in positions.size():
+			for j: int in range(i + 1, positions.size()):
+				min_gap = minf(min_gap, positions[i].distance_to(positions[j]))
+		check(min_gap >= minf(map.spacing.x, map.spacing.y) * 0.9, "%s: soldiers do not overlap (gap %.2f m)" % [map_id, min_gap])
+	var other := catalog.default_setup(&"battle", 31)
+	other.rng_seed = 32
+	var a := MatchPlan.build(catalog.default_setup(&"battle", 31), catalog)
+	var b := MatchPlan.build(other, catalog)
+	check_eq(a[0].position, b[0].position, "the seed does not move the soldiers")
+	check(a[0].ai_seed != b[0].ai_seed, "but it changes their AI seeds")
+	return true
+
+
+func test_command_carries_the_setup() -> bool:
+	var setup := _catalog().default_setup(&"training_duel", 9)
+	var command := MatchCommand.start(1, setup)
+	var back := MatchCommand.from_dict(command.to_dict())
+	check_eq(back.kind, MatchCommand.Kind.START, "kind survives")
+	check_eq(back.player_id, 1, "the player who gave it survives")
+	check_eq(back.setup.to_dict(), setup.to_dict(), "and the setup, seed included")
+	return true

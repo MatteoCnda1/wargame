@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Wargame"
 config/description="Realistic medieval army battles."
-run/main_scene="res://tests/sandbox/sandbox.tscn"
+run/main_scene="res://game/ui/menus/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://assets/icon.svg"
 
