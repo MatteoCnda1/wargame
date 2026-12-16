@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MenuSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/ui/menus/menu_settings.gd" id="1_menu"]
+
+[resource]
+script = ExtResource("1_menu")
+reference_size = Vector2i(1920, 1080)
+safe_margin = 0.05
+loading_min_seconds = 0.8
+spawn_batch = 6
+map_settle_frames = 10
+end_delay_seconds = 2.0
+takeover_delay_seconds = 1.6
+message_seconds = 3.0
+hover_grabs_focus = true

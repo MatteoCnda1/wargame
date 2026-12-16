@@ -1,0 +1,58 @@
+class_name MatchCommand
+extends RefCounted
+## What a player asks of the match as a whole: start it, start it again, leave it. Like `UnitCommand` and `TacticalCommand`
+## it is plain data carrying a `player_id`, so that the host of a network game can receive it from any player and
+## apply it for everybody (docs/TECH.md 2.7 and 5.11). The menus never start a match any other way: they build a
+## command and hand it to the game flow.
+
+enum Kind {
+	## Start `setup` (which has been validated against the catalog).
+	START,
+	## Start the match that was running again, with the same setup.
+	RESTART,
+	## Leave the match for the main menu.
+	ABANDON,
+}
+
+var kind: Kind = Kind.START
+var player_id: int = 1
+var setup: MatchSetup
+## The tick of the running match when it was given, 0 when none runs.
+var tick: int = 0
+
+
+static func start(by_player: int, match_setup: MatchSetup) -> MatchCommand:
+	var cmd := MatchCommand.new()
+	cmd.kind = Kind.START
+	cmd.player_id = by_player
+	cmd.setup = match_setup
+	return cmd
+
+
+static func restart(by_player: int) -> MatchCommand:
+	var cmd := MatchCommand.new()
+	cmd.kind = Kind.RESTART
+	cmd.player_id = by_player
+	return cmd
+
+
+static func abandon(by_player: int) -> MatchCommand:
+	var cmd := MatchCommand.new()
+	cmd.kind = Kind.ABANDON
+	cmd.player_id = by_player
+	return cmd
+
+
+func to_dict() -> Dictionary:
+	return {"kind": int(kind), "player_id": player_id, "tick": tick, "setup": setup.to_dict() if setup != null else {}}
+
+
+static func from_dict(data: Dictionary) -> MatchCommand:
+	var cmd := MatchCommand.new()
+	cmd.kind = int(data.get("kind", 0)) as Kind
+	cmd.player_id = int(data.get("player_id", 1))
+	cmd.tick = int(data.get("tick", 0))
+	var raw: Dictionary = data.get("setup", {}) as Dictionary
+	if not raw.is_empty():
+		cmd.setup = MatchSetup.from_dict(raw)
+	return cmd
