@@ -530,10 +530,10 @@ func test_the_same_bind_whatever_the_order_the_units_tick_in() -> bool:
 	return true
 
 
-## Two blows cross (heavy against light, many places): returns what happened to the physical fighter P and Q, whichever ids they carry.
+## Two blows cross (light or heavy, many places and timings): returns what happened to the physical fighter P and Q, whichever ids they carry.
 func _crossing(distance: float, side: float, yaw: float, hold_p: int, hold_q: int, at_q: int, id_p: int, id_q: int) -> Array:
 	var origin := _origin()
-	var p := fx.spawn(origin, 0.0, id_p, ScriptedController.new().attack(30, hold_p), 0)
+	var p := fx.spawn(origin, 0.0, id_p, ScriptedController.new().attack(60, hold_p), 0)
 	var q := fx.spawn(origin + Vector3(side, 0.0, -distance), PI + yaw, id_q, ScriptedController.new().look(0, PI + yaw).attack(at_q, hold_q), 1)
 	p.equipment.shield = null
 	q.equipment.shield = null
@@ -553,10 +553,12 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 	var scenarios := 0
 	var with_effect := 0
 	var binds := 0
-	for distance: float in [1.2, 1.6, 2.0]:
-		for side: float in [-0.3, 0.0, 0.3]:
-			for yaw: float in [-0.6, 0.0, 0.6]:
-				for timing: Array in [[1, 1, 30], [40, 40, 30], [40, 1, 62], [1, 40, -2]]:
+	# [hold of P, hold of Q, tick at which Q strikes]: P strikes at tick 60 (a heavy blow is 32 ticks longer to land than a light one).
+	var timings: Array = [[1, 1, 60], [1, 1, 58], [40, 40, 60], [40, 1, 92], [1, 40, 28], [1, 40, 26], [1, 40, 30]]
+	for distance: float in [1.4, 2.0]:
+		for side: float in [-0.3, 0.6]:
+			for yaw: float in [-0.3, 0.0, 0.3]:
+				for timing: Array in timings:
 					var at_q: int = timing[2]
 					var straight := _crossing(distance, side, yaw, timing[0], timing[1], at_q, 10, 11)
 					var swapped := _crossing(distance, side, yaw, timing[0], timing[1], at_q, 11, 10)
@@ -566,7 +568,7 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 					if straight[0]:
 						binds += 1
 					check_eq(swapped, straight, "d %.1f side %.1f yaw %.1f blows %s: the same with the ids swapped" % [distance, side, yaw, timing])
-	check(with_effect > scenarios / 3, "the sample means something: %d of %d scenarios have an effect" % [with_effect, scenarios])
+	check(with_effect > scenarios / 2, "the sample means something: %d of %d scenarios have an effect" % [with_effect, scenarios])
 	check(binds >= 3, "and has binds in it (%d)" % binds)
 	return true
 

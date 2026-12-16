@@ -194,6 +194,10 @@ static func pending_count() -> int:
 
 
 static func _before(a: PendingHit, b: PendingHit) -> bool:
+	# The meetings of blades first, then the blows on bodies: whether a bind forms must not depend on whose blow on a body (or whose unit id) comes first
+	# in the same round (a fighter hit in the very round his blade met the other is bound, and the hit that follows frees him).
+	if (a.clash != null) != (b.clash != null):
+		return a.clash != null
 	if a.attacker.unit_id != b.attacker.unit_id:
 		return a.attacker.unit_id < b.attacker.unit_id
 	if a.target.unit_id != b.target.unit_id:
