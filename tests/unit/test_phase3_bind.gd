@@ -610,9 +610,11 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 
 
 func test_two_blows_that_cross_meet_once_whatever_the_outcome() -> bool:
-	# One meeting per pair and per round, however it ends (bind, one carried away): a pair found from both of its units would be judged twice.
+	# One meeting per pair and per round, and one per pair and per swing, however it ends (bind, one carried away): a pair found from both of its units
+	# would be judged twice, and blades that stay over each other would meet again at every tick.
 	var seen_outcomes := {}
 	var duplicates := 0
+	var met_again := 0
 	var contacts_total := 0
 	for distance: float in [1.6, 2.0]:
 		for side: float in [-0.6, -0.3, 0.3, 0.6]:
@@ -624,17 +626,22 @@ func test_two_blows_that_cross_meet_once_whatever_the_outcome() -> bool:
 					p.equipment.shield = null
 					q.equipment.shield = null
 					var units: Array[Unit] = [p, q]
+					var in_scenario := 0
 					for tick: int in 130:
 						fx.step(units, 1)
 						if MeleeSweep.blade_contacts.size() > 1:
 							duplicates += 1
 						for contact: BladeContact in MeleeSweep.blade_contacts:
 							contacts_total += 1
+							in_scenario += 1
 							seen_outcomes[contact.outcome] = true
+					if in_scenario > 1:
+						met_again += 1
 					p.free()
 					q.free()
 					CombatResolver.reset()
 	check_eq(duplicates, 0, "never two contacts for the same pair in a round")
+	check_eq(met_again, 0, "and the same two blows meet only once in all their swing")
 	check(contacts_total > 10, "the sample has meetings in it (%d)" % contacts_total)
 	check(seen_outcomes.has(ParryJudge.Outcome.OVERPOWER) and seen_outcomes.has(ParryJudge.Outcome.BIND), "and both a carried-away blade and a bind")
 	return true
