@@ -37,12 +37,15 @@ blender5 -b --factory-startup --python-exit-code 1 --python tools/blender/<scrip
 
 | Commande | Version | Pour quoi |
 |---|---|---|
-| `blender` | 4.3.2 (paquet système) | les armes de la phase 2b : il reproduit les `.glb` **à l'octet** |
+| `blender` | 4.3.2 (paquet système) | les **seize armes existantes** (phase 2b) : il reproduit les `.glb` **à l'octet** |
 | `blender5` | 5.2.6 LTS (`~/.local/opt/blender-5.2.6/`) | tout le nouveau : MPFB2, armures, engins de siège, arbres |
 
-`tools/build_weapons.sh` lit la variable `BLENDER` (défaut : `blender`). Régénérer les armes avec `blender5` change les
-`.glb` (ordre des nœuds, normales à 0,03°, rugosité par défaut) sans changer les maillages importés par Godot : voir
-§3.4 avant de les recommitter, et **ne jamais mélanger** les deux versions dans un même lot d'armes.
+**Décision du développeur (16/12/2026) : la 4.3 pour les armes existantes, la 5.2 pour tout le neuf.**
+`tools/build_weapons.sh` lit la variable `BLENDER` (défaut : `blender`, la 4.3). Avec `blender5` les `.glb` changent (ordre des
+nœuds, rugosité par défaut du matériau, `meshes[].weights` de l'arc et de l'arbalète) alors que les maillages, les normales
+et les couleurs cuites sont identiques : voir §3.4. **Ne jamais mélanger** les deux versions dans un même lot d'armes ; une
+arme ne passe en 5.2 que si les seize passent ensemble (et alors `sk.value = 0.0` dans `wl_lib.make_object`).
+Après `tools/build_weapons.sh`, `git status` doit rester propre.
 
 ## `wl_lib.py` et la cuisson
 
@@ -67,7 +70,7 @@ des volumes). Donc :
   (`generator`), donc changer de Blender change au moins cette ligne ;
 - vérifier : lancer deux fois dans deux dossiers (`--out`), puis `cmp`. Pour mesurer ce qu'un changement de version a
   modifié : `python3 -I tools/blender/compare_glb.py <dossier A> <dossier B>` (positions, normales, couleurs de sommet,
-  UV, nœuds, matériaux).
+  UV, cibles de forme, `weights`, nœuds, matériaux).
 
 ## MPFB2 en script
 
@@ -81,11 +84,13 @@ seulement (`~/.config/blender/5.2/extensions/`), avec le pack CC0 `makehuman_sys
   `TargetService.reapply_macro_details`, `HumanService.add_builtin_rig(basemesh, "game_engine")`,
   `HumanService.set_character_skin(mhmat, basemesh, skin_type="GAMEENGINE")`, `HumanService.add_mhclo_asset(...)`,
   `ExportService.bake_modifiers_remove_helpers`, `TargetService.bake_targets`.
-- La taille se **résout** (dichotomie sur le curseur `height`, mesure sur le maillage évalué) : le curseur n'est pas en
-  mètres. Les curseurs de macro valent 0..1 ; l'âge est non linéaire (0,5 = 25 ans).
+- La taille se **résout** (dichotomie sur le curseur `height`, mesure sur le maillage évalué, puis échelle résiduelle de
+  moins de 0,5 %) : le curseur n'est pas en mètres et avance par paliers. Taille du projet : 1,72 m en moyenne, ±6 cm.
+  Le script refuse un Blender < 5 (utiliser `blender5`). Les curseurs de macro valent 0..1 ; l'âge est linéaire par moitié (0 = 1 an, 0,5 = 25 ans, 1 = 90 ans).
 - Le matériau `GAMEENGINE` lie une carte d'alpha blanche : la débrancher pour un glTF `OPAQUE` (fait dans le script).
 - Licences : ne prendre que des assets **CC0, CC-BY ou NC marqué** ; lire `license` dans le `.json` du pack, une ligne
   par asset dans `assets/LICENSES.md` quand un fichier entre dans le dépôt.
+- Carrure : muscle 0,65–0,75 pour un homme d'armes ou un archer (0,55 donne un civil mince).
 - Le glTF du corps ne va **pas** dans le dépôt tant que le lot `mpfb2-body` ne l'a pas décidé.
 
 ## Rendus sans fenêtre
