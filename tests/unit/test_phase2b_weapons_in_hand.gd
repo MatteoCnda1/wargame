@@ -855,6 +855,51 @@ func test_the_shield_is_carried_steady_and_the_elbow_never_jumps_walking_running
 	return true
 
 
+## How far the shield drawn is from the solid of the simulation (centre, m) and the arm volume from the fist that holds it (m), tick by tick, in every
+## state of the soldier: what protects is what is drawn.
+func _drawn_against_solid(stats_path: String) -> Dictionary:
+	var script := ScriptedController.new().look(0, 0.0).stop(0)
+	script.move(30, Vector2(0, 1)).run(100, true).sprint(160, true).sprint(220, false).run(220, false).move(230, Vector2(0, -1)).stop(290)
+	script.move(300, Vector2(1, 0)).move(340, Vector2(-1, 0)).stop(380)
+	script.crouch(390, true).stop(390).move(420, Vector2(0, 1)).stop(470).crouch(480, false)
+	script.block(520, true).move(560, Vector2(0, 1)).stop(600).block(620, false)
+	script.dodge(660)
+	var unit := fx.spawn(_origin(), 0.0, 7800 + _lane, script, 0, _stats(stats_path))
+	var visual := unit.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var segments := {"rest": [5, 29], "walk": [50, 99], "run": [110, 159], "sprint": [170, 219], "back": [240, 289], "strafe": [310, 379],
+		"crouch": [400, 419], "crouchwalk": [430, 469], "guard": [535, 559], "guardwalk": [570, 599], "dodge": [661, 700]}
+	var result := {}
+	for name: String in segments:
+		result[name] = {"shield": 0.0, "volume": 0.0}
+	for tick: int in 710:
+		fx.step([unit] as Array[Unit], 1)
+		var in_unit: Vector3 = unit.global_transform.affine_inverse() * visual._shield_node.global_position
+		var shield_gap: float = unit.solid.position.distance_to(Vector3(in_unit.x, in_unit.y, -in_unit.z))
+		var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
+		var fist: Vector3 = unit.global_transform.affine_inverse() * (hand * visual._grip_profile_fist)
+		var arm: Vector3 = ((HitVolumes.volumes_of(unit)[2]) as Array)[2]
+		var volume_gap: float = Vector3(arm.x, arm.y, -arm.z).distance_to(Vector3(fist.x, fist.y, -fist.z))
+		for name: String in segments:
+			if tick >= segments[name][0] and tick <= segments[name][1]:
+				result[name]["shield"] = maxf(result[name]["shield"], shield_gap)
+				result[name]["volume"] = maxf(result[name]["volume"], volume_gap)
+	unit.free()
+	return result
+
+
+func test_in_every_state_the_shield_drawn_is_where_the_solid_is_and_the_arm_volume_ends_at_the_fist() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var result: Dictionary = _drawn_against_solid(path)
+		for name: String in result:
+			# Measured at most 1.0 cm at rest, 3.9 cm in guard, 9.2 cm moving (the follow of the trunk is 4 cm and 5 degrees at most, 5 degrees at the arm's length
+			# of the shield is 4 cm more; the clip alone left it 17 to 50 cm from the solid walking and running, 43 cm dodging).
+			var limit: float = 0.03 if name == "rest" else (0.06 if name == "guard" else 0.11)
+			check(result[name]["shield"] < limit, "%s, %s: the shield drawn is %.1f cm from the solid" % [path.get_file(), name, result[name]["shield"] * 100.0])
+			check(result[name]["volume"] < limit, "%s, %s: the arm volume ends %.1f cm from the fist" % [path.get_file(), name, result[name]["volume"] * 100.0])
+	return true
+
+
 ## A blow traced from behind a soldier who holds his guard up: the shield is on his arm, in front, and stops nothing that comes from behind. Returns
 ## the hits the victim received. `theta` is the angle from straight behind him (0 = in his back), `left` puts the attacker on the shield side.
 func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: float, left: bool, hold_ticks: int, lod: int = 0) -> Array[HitInfo]:
