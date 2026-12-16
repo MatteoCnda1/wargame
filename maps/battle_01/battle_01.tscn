@@ -378,6 +378,10 @@
 [ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_5_7.res" id="376_qgcm0"]
 [ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_6_7.res" id="377_t73t8"]
 [ext_resource type="NavigationMesh" path="res://maps/battle_01/generated/nav_7_7.res" id="378_1eorv"]
+[ext_resource type="Script" path="res://game/audio/ambience/ambience_director.gd" id="ambience_script"]
+[ext_resource type="Resource" path="res://maps/battle_01/battle_01_layout.tres" id="ambience_layout"]
+[ext_resource type="Resource" path="res://game/data/audio/ambience_battle_01.tres" id="ambience_settings"]
+[ext_resource type="Resource" path="res://game/data/audio/ambience_sounds.tres" id="ambience_sounds"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_6qwxm"]
 size = Vector3(0.46, 3.4513495, 0.46)
@@ -1238,6 +1242,12 @@ blade_lean_max = 0.4
 [node name="TreeCollision" type="Node3D" parent="." unique_id=1456058999]
 script = ExtResource("121_m06u3")
 data = ExtResource("122_s7qg7")
+
+[node name="Ambience" type="Node" parent="." unique_id=1771552345]
+script = ExtResource("ambience_script")
+settings = ExtResource("ambience_settings")
+sound_set = ExtResource("ambience_sounds")
+layout = ExtResource("ambience_layout")
 
 [node name="Navigation" type="Node3D" parent="." unique_id=1000085965]
 

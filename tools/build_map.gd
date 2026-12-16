@@ -291,6 +291,15 @@ func _save_scene(builder: TerrainBuilder, scatter: VegetationScatter, map_dir: S
 	trees.owner = world
 	nav_baker.set_trunks(scatter.colliders)
 
+	# The ambience of the map (wind, river, leaves, birds, occlusion): it reads the layout, the trunks and the terrain.
+	var ambience := AmbienceDirector.new()
+	ambience.name = "Ambience"
+	ambience.layout = layout
+	ambience.settings = load("res://game/data/audio/ambience_battle_01.tres") as AmbienceSettings
+	ambience.sound_set = load("res://game/data/audio/ambience_sounds.tres") as AmbienceSoundSet
+	world.add_child(ambience)
+	ambience.owner = world
+
 	# The terrain loads its data only inside the tree.
 	root.add_child(world)
 	await process_frame
