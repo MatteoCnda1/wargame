@@ -545,7 +545,9 @@ func test_the_shield_hand_holds_the_grip_of_each_shield_and_the_fingers_wrap_the
 			var fist: Vector3 = hand * visual._grip_profile_fist
 			check(fist.distance_to(grip_world) < 0.012, "%s: the fist is on the grip of the shield (%.1f mm)" % [label, fist.distance_to(grip_world) * 1000.0])
 			var bar: Vector3 = visual._shield_node.global_basis.x.normalized()
-			check(absf(hand.basis.x.normalized().dot(bar)) > cos(deg_to_rad(25.0)), "%s: the hand closes along the bar (%.0f degrees off)" % [label, rad_to_deg(acos(clampf(absf(hand.basis.x.normalized().dot(bar)), 0.0, 1.0)))])
+			var off: float = rad_to_deg(acos(clampf(absf(hand.basis.x.normalized().dot(bar)), 0.0, 1.0)))
+			# the wrist gives `grip_skew_degrees` at most; the elbow is solved to a tolerance of a fraction of a degree on top
+			check(off < visual._grip_profile.grip_skew_degrees + 0.5, "%s: the hand closes along the bar (%.2f degrees off)" % [label, off])
 			var tips := _tips_round(visual, "Left", grip_world, bar)
 			for i: int in 4:
 				check(tips[i] < 0.017 + 0.015, "%s: finger %d is on the bar (%.1f mm from its axis)" % [label, i, tips[i] * 1000.0])
