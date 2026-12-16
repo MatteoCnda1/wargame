@@ -429,11 +429,11 @@ func _to_title() -> void:
 func _make_backdrop() -> Control:
 	var root := Control.new()
 	root.name = "Backdrop"
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	var base := ColorRect.new()
 	base.color = Color("0d0b08")
-	base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(base)
 	var gradient := Gradient.new()
@@ -450,7 +450,7 @@ func _make_backdrop() -> Control:
 	glow.texture = texture
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(glow)
 	return root

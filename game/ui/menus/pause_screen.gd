@@ -19,12 +19,12 @@ func _build() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scrim := Panel.new()
 	scrim.theme_type_variation = GameTheme.SCRIM_PANEL
-	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP # no click reaches the match underneath
 	add_child(scrim)
 	move_child(scrim, 0)
 	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame().add_child(centre)
 	var panel := PanelContainer.new()

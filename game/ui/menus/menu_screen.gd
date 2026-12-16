@@ -21,10 +21,10 @@ func _ready() -> void:
 	settings = MenuSettings.current()
 	catalog = MatchCatalog.current()
 	theme = GameTheme.current()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame = MarginContainer.new()
-	_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_frame)
 	resized.connect(_update_margins)

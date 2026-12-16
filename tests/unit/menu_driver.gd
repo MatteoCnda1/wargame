@@ -90,7 +90,9 @@ static func unreachable(screen: MenuScreen, viewport_node: Viewport, scene_tree:
 	var all := screen.focusable_controls()
 	var seen: Dictionary = {}
 	var start := driver.focus_owner()
-	var frontier: Array[Control] = [start] if start != null else []
+	var frontier: Array[Control] = []
+	if start != null:
+		frontier.append(start)
 	# Breadth first over the real focus graph: from each reached control press each direction and see where the focus lands.
 	var guard: int = 0
 	while not frontier.is_empty() and guard < 400:
