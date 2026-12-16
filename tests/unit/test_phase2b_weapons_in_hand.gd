@@ -678,6 +678,7 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 	var hand_moved := 0.0
 	var deepest := 0.0
 	var step_max := 0.0
+	var repeat := 0.0
 	var last_hand := Vector3.ZERO
 	var dropped := false
 	for i: int in 420:
@@ -685,6 +686,11 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 		var clean_hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
 		visual._process(1.0 / 60.0) # the frame is drawn: the blade stop and the rebound over the pose of the tick
 		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+		if visual._blade_reaction != null:
+			# A second frame in the same tick (a display faster than the simulation) draws the same pose: the arm is put back before it is shifted again.
+			visual._process(1.0 / 60.0)
+			var again: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+			repeat = maxf(repeat, again.distance_to(hand))
 		var gap: float = hand.distance_to((visual._sword.get_node("Grip") as Node3D).global_position)
 		if rest < 0.0:
 			rest = gap
@@ -701,7 +707,7 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 		dropped = dropped or not visual._dropped.is_empty() or not visual._sword.visible
 	attacker.free()
 	victim.free()
-	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped, "deepest": deepest, "step": step_max}
+	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped, "deepest": deepest, "step": step_max, "repeat": repeat}
 
 
 func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death() -> bool:
@@ -717,6 +723,7 @@ func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death
 					# the surface within what the arm reaches in the first frame (12.7 cm past it at most, 88 to 116 cm before: the hand gave by 25 cm only).
 					check(result["deepest"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most" % [label, result["deepest"] * 100.0])
 					check(result["step"] < 0.36, "%s: the hand never jumps by more than a blow's stride (%.1f cm in a frame)" % [label, result["step"] * 100.0])
+					check(result["repeat"] < 0.002, "%s: a second frame in the same tick draws the same hand (%.1f mm apart)" % [label, result["repeat"] * 1000.0])
 					check(result["moved"] < 1.25, "%s: the hand is held by %.0f cm against the clip at most (the arm's reach)" % [label, result["moved"] * 100.0])
 					check(not result["dropped"], "%s: the sword was not dropped" % label)
 	return true
