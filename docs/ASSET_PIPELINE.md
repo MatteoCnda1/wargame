@@ -1,6 +1,6 @@
 # Wargame — Pipeline d'assets
 
-> Version 0.1 — 11/12/2026. Règle de base : **aucun asset payant**. Tout est généré par IA ou récupéré sous licence libre, et **chaque asset est inscrit dans `assets/LICENSES.md`**. Le jeu est pour un usage perso, mais ce registre évite de tout refaire si un jour on le publie.
+> Version 0.1 — 11/12/2026. Règle de base : **aucun asset payant**. Tout est généré par IA ou récupéré sous licence libre, et **chaque asset est inscrit dans `assets/LICENSES.md`**. Le jeu est pour un usage perso, mais ce registre évite de tout refaire si un jour on le publie. **Licences non commerciales (NC) permises depuis le 16/12/2026**, audio compris (le jeu n'est pas vendu) : chaque asset NC est marqué « NC » dans le registre, pour être remplacé si le jeu était un jour vendu.
 
 ## 1. Rôle des machines
 
@@ -54,7 +54,7 @@ Une image générée n'est qu'une couleur de base. Il faut produire les autres m
 ### 3.1 Personnages
 
 - **Base humaine réaliste unique** : **MPFB2**, le plugin MakeHuman pour Blender (gratuit). On l'utilise pour tous les soldats : même squelette, donc animations partagées. Des variations du visage et du corps évitent l'effet clones.
-- **Licence MakeHuman** : le logiciel est sous licence libre (AGPL pour l'application, GPL pour MPFB2), mais les modèles qu'il exporte sont **CC0** : on peut les mettre dans le jeu sans contrainte. L'application MakeHuman seule (export FBX/glTF) convient aussi si MPFB2 pose problème. **Attention aux assets de la communauté** (vêtements, peaux, cheveux) : leur licence varie (CC0, CC-BY, parfois non commerciale). On ne garde que CC0 et CC-BY, et chacun a sa ligne dans `assets/LICENSES.md`.
+- **Licence MakeHuman** : le logiciel est sous licence libre (AGPL pour l'application, GPL pour MPFB2), mais les modèles qu'il exporte sont **CC0** : on peut les mettre dans le jeu sans contrainte. L'application MakeHuman seule (export FBX/glTF) convient aussi si MPFB2 pose problème. **Attention aux assets de la communauté** (vêtements, peaux, cheveux) : leur licence varie (CC0, CC-BY, parfois non commerciale). On préfère CC0 et CC-BY ; le NC est admis depuis le 16/12/2026, marqué « NC ». Chacun a sa ligne dans `assets/LICENSES.md`.
 - **Vêtements et armures** : concept dans Forge → modèle 3D par TRELLIS.2 → ajustement sur le corps dans Blender (shrinkwrap, transfert des poids de peau). **C'est l'étape la plus longue du pipeline**, à rôder en phase 4 sur un seul soldat avant de produire en série.
 - **Variantes par armée** : la couleur du tabard et du bouclier et le blason sont des paramètres de matériau, pas des modèles différents.
 
@@ -245,12 +245,12 @@ Sources : Oakeshott, *Records of the Medieval Sword* (1991) ; Royal Armouries (�
 
 | Source | Licence | Usage |
 |---|---|---|
-| Freesound | CC0 ou CC-BY (attribution). **Éviter CC-BY-NC.** | Effets sonores et ambiances |
+| Freesound | CC0 ou CC-BY (attribution) de préférence ; CC-BY-NC admis depuis le 16/12/2026, marqué « NC » | Effets sonores et ambiances |
 | Sonniss, *GameAudioGDC Bundle* (gratuit, chaque année) | Libre de droits | Gros volume d'effets sonores de qualité pro |
 | OpenGameArt | CC0 ou CC-BY | Musiques et effets |
 
 - **Formats** : `.wav` mono 16 bits (44,1 kHz) pour tous les effets courts. **Pas d'Ogg pour un effet joué souvent** : démarrer une lecture Ogg Vorbis coûte environ 300 µs de CPU dans Godot (mesuré), contre moins de 1 µs pour un WAV, et 150 soldats lancent plusieurs sons par tick. `.ogg` seulement pour la musique et les ambiances longues.
-- **Licences admises** : CC0 de préférence, CC-BY avec attribution exacte dans `assets/LICENSES.md`. **Refusés** : toute licence NC, le payant, une licence floue (« libre d'usage » sans texte). Sur Freesound, on vérifie la licence **de chaque fichier** et on évite le téléchargement qui demande un compte ; sur OpenGameArt, une page à double licence (par exemple OGA-BY ou CC0) est utilisée sous CC0.
+- **Licences admises** : CC0 de préférence, CC-BY avec attribution exacte dans `assets/LICENSES.md`, et **NC depuis le 16/12/2026** (décision du développeur : le jeu n'est pas vendu), avec l'attribution exacte et la mention « NC » dans le registre. **Refusés** : le payant, une licence ND pour un fichier qu'on retouche (découpe, mixage, normalisation), une licence floue (« libre d'usage » sans texte). Sur Freesound, on vérifie la licence **de chaque fichier** et on évite le téléchargement qui demande un compte ; sur OpenGameArt, une page à double licence (par exemple OGA-BY ou CC0) est utilisée sous CC0.
 
 - **Placeholders** dès la phase 2, vraie passe audio en phase 6.
 

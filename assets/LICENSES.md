@@ -2,6 +2,8 @@
 
 Chaque asset ou lot d'assets ajouté au dépôt a sa ligne ici (voir `docs/ASSET_PIPELINE.md` §7).
 
+Les licences non commerciales (NC) sont admises depuis le 16/12/2026 (le jeu n'est pas vendu). Leur colonne « Licence » porte la mention **NC** : ces assets seraient à remplacer si le jeu était un jour vendu.
+
 ## Assets
 
 | Fichier(s) | Source / outil | Modèle IA (le cas échéant) | Licence | Attribution requise |
