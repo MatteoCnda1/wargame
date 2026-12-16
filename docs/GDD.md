@@ -334,3 +334,4 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Faveur : plafonds, crédit posthume, flèches | Comme codé : fenêtres de 60 s, flèche tardive d'un mort non payée, flèches hors engagement, fuite et combat long | — |
 | Faveur : seuils | Les seuils dépendent du **nombre de combattants** et du **mode de jeu** ; à régler par mode et par effectif (voir TECH §5.7) | Une seule échelle pour tous les modes |
 | Arc et arbalète : mire fixe | Gardée : la flèche croise le réticule à 28 m (arc) et 32 m (arbalète), `zero_distance` ; au-delà ou en deçà, le joueur compense lui-même (décision du 16/12/2026) | Trajectoire brute depuis l'axe, sans réglage de l'arme |
+| Taille des soldats | 1,72 m en moyenne (squelettes de la fosse de Towton, 1461), environ ±6 cm d'un soldat à l'autre, tirés par graine ; peaux variées (pack MakeHuman CC0 `skins02`) (décision du 16/12/2026) | Une seule taille (1,75 m du corps MPFB2, ou 1,83 m du mannequin) |
