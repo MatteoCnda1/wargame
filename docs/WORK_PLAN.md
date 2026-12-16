@@ -43,21 +43,28 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (5) : `weapons-in-hand` (visuel), `blender-tools` (assets), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
+**En cours ou en relecture** (4) : `weapons-in-hand` (visuel), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
 
-**Prêts à démarrer, zone libre** (7), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (14), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
+| `mpfb2-body` Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) ; taille de base 1,72 m, environ ±6 cm par soldat tirés par graine, peaux variées avec le pack CC0 `skins02` (décisions du 16/12/2026, GDD §14) ; à reprendre de la relecture de `blender-tools` : carrure d'homme d'armes (muscle 0,65 à 0,75), longueur du bras à vérifier sur le maillage, niveaux de détail et atlas (34 000 triangles, six matériaux) | assets | M | 14 |
+| `siege-models` Engins de siège modélisés par script : bélier, échelles, tour, trébuchet, mantelet | assets | M | 14 |
 | `museum-refs` Références des musées en accès ouvert (Met API v1.1, Cleveland, Rijksmuseum, Smithsonian ; CC0 vérifié objet par objet) : script qui cherche armes, armures, casques et boucliers de 1300 à 1500, tableau et planches d'images hors dépôt ; des références seulement, car il n'existe presque aucun scan 3D de la période (recherche du 16/12/2026) | outils | S | 13 |
+| `sketchfab-import` Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | assets | M | 10 |
+| `freemocap-trial` Essai de capture de mouvement à la maison avec FreeMoCap (AGPL, outil hors dépôt), avec le développeur : 2 à 3 caméras à 60 images/s, gestes d'escrime rapides ; mesurer tremblements, glissement des pieds et mains cachées ; il n'y a pas d'export BVH, donc les points 3D seront reciblés par notre script | outils | S | 5 |
+| `ai-tools-n4` Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | assets | M | 4 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
+| `eztree-trial` Essai d'EZ-Tree (MIT, écorces CC0) : arbres avec niveaux de détail exportés en GLB par Chromium sans fenêtre, mesurés au bench, comparés à MTree | assets | S | 3 |
 | `photogrammetry-n4` Photogrammétrie avec Meshroom 2025.1 (MPL-2.0, CUDA) sans interface sur le PC fixe ; protocole de prise de vue au téléphone avec Open Camera (exposition, balance des blancs et mise au point verrouillées) ; objets mats seulement : écorce, souches, cuir, bois | outils | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
 | `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
+| `pbr-textures-pack` Matériaux CC0 choisis dans ambientCG, Poly Haven, cgbookcase et 3DTextures.me (cuir, bois, tissu, fer, pierre), importés avec leurs lignes au registre ; ShareTextures refusé, car ses conditions interdisent la redistribution (recherche du 16/12/2026) | assets | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (19) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `siege-models` (assets, 14), `sketchfab-import` (assets, 10), `loot` (sim, 8), `acestep-trial` (audio, 5), `ai-tools-n4` (assets, 4), `vfx` (visuel, 4), `eztree-trial` (assets, 3), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `pbr-textures-pack` (assets, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
+**Prêts, mais leur zone est occupée** (14) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `loot` (sim, 8), `acestep-trial` (audio, 5), `vfx` (visuel, 4), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -75,8 +82,8 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `aim-shield-fade` | Bouclier porté dans le dos transparent quand le joueur vise à l'épaule (décidé le 14/12/2026 : il cachait le quart bas-gauche de l'écran), aussi pour les shaders des armes réalistes (fusionné le 14/12/2026 ; sortie rapide du shader des armes à mesurer au lot `weapons-in-hand`) | 2b | `ranged` | visuel | S | fait |
 | `archer-stance` | Archer de profil, selon le tir au grand arc de guerre : buste tourné quand l'arc est levé, encochage l'arc baissé, ancrage à l'oreille ou à la mâchoire ; bras qui ne traversent plus le corps (test de non-traversée, remarque du développeur du 14/12/2026) ; torsion calculée dans la simulation, bouclier porté et zones de coup qui suivent le buste (décidé le 14/12/2026) | 2b | `ranged` | sim, visuel | M | fait |
 | `weapons-in-hand` | Épée et bouclier réalistes sur le mannequin, écu ou rondache au choix (collision et garde suivent le bouclier) (2b, étape 2) | 2b | `weapon-models`, `ranged`, `shield-choice`, `aim-shield-fade`, `archer-stance` | visuel | M | en cours |
-| `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | relecture |
-| `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) ; taille de base 1,72 m, environ ±6 cm par soldat tirés par graine, peaux variées avec le pack CC0 `skins02` (décisions du 16/12/2026, GDD §14) | 2b | `blender-tools` | assets | M | à faire |
+| `blender-tools` | Blender 5.x, MPFB2 et le skill Blender | 4 | — | assets | S | fait |
+| `mpfb2-body` | Corps MPFB2 seul sur le squelette actuel, animations rejouées (2b, étape 4) ; taille de base 1,72 m, environ ±6 cm par soldat tirés par graine, peaux variées avec le pack CC0 `skins02` (décisions du 16/12/2026, GDD §14) ; à reprendre de la relecture de `blender-tools` : carrure d'homme d'armes (muscle 0,65 à 0,75), longueur du bras à vérifier sur le maillage, niveaux de détail et atlas (34 000 triangles, six matériaux) | 2b | `blender-tools` | assets | M | à faire |
 | `baked-blades` | Trajectoires de lame cuites, indépendantes du niveau de détail, et mêlée sur les zones de coup de simulation créées pour les projectiles en 2b (3.1) | 3 | `ranged` | sim | M | fait |
 | `duel-ai-retune` | Réétalonner l'IA de duel après les lames cuites : la part de coups défendus mesure aujourd'hui le temps passé en garde (51 / 59 / 56 % en facile / normal / difficile au lieu de 13 / 24 / 40 %) ; recaler `guard_stance_*`, `preferred_distance`, la réaction, et rétablir des écarts stricts entre difficultés (relecture de `baked-blades` du 15/12/2026) | 3 | `baked-blades` | sim | S | à faire |
 | `blade-clash` | Parade à l'arme et lames liées (décision du développeur du 15/12/2026, GDD §4) : toute arme pare (épée contre épée, hampe, fer), contact lame contre lame balayé sur les lames cuites ; **lié** avec choix du joueur (forcer, se dégager, rompre), levier fort contre faible, force du coup, endurance ; IA selon la difficulté ; un coup s'arrête au premier obstacle (bouclier, arme, corps) au lieu de continuer sur la cible voisine ; étincelles et son par signaux | 3 | `baked-blades` | sim | L | relecture |
