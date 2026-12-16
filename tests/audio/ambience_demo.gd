@@ -12,11 +12,12 @@ extends Node3D
 ##           ends and they come back. For the video. The silence and the return are shortened for the film (see FILM_*).
 ##
 ## Film, off screen, nothing played (see tools/render_video.sh):
-##   tools/render_video.sh res://tests/audio/ambience_tour.tscn 2160 <dir> ambience_tour 30
-##   tools/render_video.sh res://tests/audio/ambience_fight.tscn 1800 <dir> ambience_fight 30
+##   tools/render_video.sh res://tests/audio/ambience_tour.tscn 1680 <dir> ambience_tour 24   (70 s)
+##   tools/render_video.sh res://tests/audio/ambience_fight.tscn 1440 <dir> ambience_fight 24 (60 s)
 ## Audio only, headless on the Dummy audio driver, in real time (an AudioEffectRecord on the Master bus writes the final
 ## mix: nothing plays on the speakers). The clip is one shot of the tour (plain_calm, plain_wind, ridge_wind, river_walk,
-## river_ford, forest_still, forest_walk) or the melee behind the ridge (shadow_on, shadow_off):
+## river_ford, forest_still, forest_walk) or the melee behind the ridge (shadow_on, shadow_off); the fight film is recorded
+## whole (60 s) with `-- --mode fight` and no clip:
 ##   AMBIENCE_RECORD=/path/out.wav godot --headless --audio-driver Dummy --path . res://tests/audio/ambience_tour.tscn -- --clip river_ford
 
 @export var map_scene: PackedScene
@@ -29,9 +30,9 @@ extends Node3D
 const WIND_CALM := Vector2(0.08, 0.2)
 const WIND_MAP := Vector2(0.28, 0.6)
 const WIND_STORM := Vector2(0.7, 0.85)
-## Film-only: the birds come back 8 + 20 s after the fight (the game: 35 + 110 s), and sing more often.
-const FILM_NOISE_HOLD: float = 8.0
-const FILM_NOISE_RETURN: float = 20.0
+## Film-only: the birds come back 6 + 14 s after the fight (the game: 35 + 110 s), and sing more often.
+const FILM_NOISE_HOLD: float = 6.0
+const FILM_NOISE_RETURN: float = 14.0
 const FILM_BIRD_RATE: float = 34.0
 
 ## Places for the keys 1 to 7: [name, x, z, yaw in degrees (0 = looking north, -z)].
@@ -47,15 +48,15 @@ const PLACES := [
 
 ## The tour: [from x, from z, to x, to z, seconds, caption, wind strength, wind gust]. Looks where it walks (or east when still).
 const TOUR := {
-	"plain_calm": [0.0, 80.0, 0.0, 80.0, 12.0, "Open field, calm air: a faint wind, no river, no leaves", 0.08, 0.2, 0.0],
+	"plain_calm": [0.0, 80.0, 0.0, 80.0, 8.0, "Open field, calm air: a faint wind, no river, no leaves", 0.08, 0.2, 0.0],
 	"plain_map": [0.0, 80.0, 0.0, 80.0, 12.0, "Open field, the wind of the map", 0.28, 0.6, 0.0],
 	"river_bank": [262.0, -120.0, 262.0, -120.0, 12.0, "On the river bank, 10 m from the water", 0.28, 0.6, -90.0],
-	"plain_wind": [0.0, 80.0, 0.0, 80.0, 12.0, "Same place, the wind rises: the body of the wind and the gusts follow it", 0.7, 0.85, 0.0],
-	"ridge_wind": [-110.0, -330.0, -120.0, -300.0, 10.0, "On the ridge: the same wind is much stronger on an exposed height", 0.7, 0.85, 180.0],
-	"river_walk": [190.0, 52.0, 262.0, 46.0, 18.0, "Walking to the river: it grows with the distance, the ford (white water) comes in", 0.28, 0.6, -90.0],
-	"river_ford": [262.0, 46.0, 272.0, 40.0, 10.0, "At the ford: shallow white water, louder and brighter than the deep reach", 0.28, 0.6, -90.0],
+	"plain_wind": [0.0, 80.0, 0.0, 80.0, 8.0, "Same place, the wind rises: the body of the wind and the gusts follow it", 0.7, 0.85, 0.0],
+	"ridge_wind": [-110.0, -330.0, -120.0, -300.0, 8.0, "On the ridge: the same wind is much stronger on an exposed height", 0.7, 0.85, 180.0],
+	"river_walk": [190.0, 52.0, 262.0, 46.0, 14.0, "Walking to the river: it grows with the distance, the ford (white water) comes in", 0.28, 0.6, -90.0],
+	"river_ford": [262.0, 46.0, 272.0, 40.0, 8.0, "At the ford: shallow white water, louder and brighter than the deep reach", 0.28, 0.6, -90.0],
 	"forest_still": [-340.0, -40.0, -340.0, -40.0, 14.0, "In the forest, standing still: leaves, a little wind, birds", 0.28, 0.6, 90.0],
-	"forest_walk": [-205.0, -40.0, -330.0, -40.0, 30.0, "Into the forest: leaves rustle with the trees and the wind, the wind itself drops, birds sing", 0.28, 0.6, 90.0],
+	"forest_walk": [-205.0, -40.0, -330.0, -40.0, 24.0, "Into the forest: leaves rustle with the trees and the wind, the wind itself drops, birds sing", 0.28, 0.6, 90.0],
 }
 const TOUR_ORDER := ["plain_calm", "plain_wind", "ridge_wind", "river_walk", "river_ford", "forest_walk"]
 ## The same fight seen from the shadow of a relief, and in the clear: [listener x, z, fight x, z].
@@ -139,11 +140,11 @@ func _ready() -> void:
 			pass
 	_ready_done = true
 	_record_path = OS.get_environment("AMBIENCE_RECORD")
-	if _record_path != "" and _clip != "":
+	if _record_path != "" and (_clip != "" or mode == "fight"):
 		_record = AudioEffectRecord.new()
 		AudioServer.add_bus_effect(0, _record)
 		_record.set_recording_active(true)
-		_record_seconds = 16.0 if _clip.begins_with("shadow") else float((TOUR[_clip] as Array)[4])
+		_record_seconds = 60.0 if mode == "fight" else (16.0 if _clip.begins_with("shadow") else float((TOUR[_clip] as Array)[4]))
 
 
 func _build_hud() -> void:
@@ -155,8 +156,8 @@ func _build_hud() -> void:
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_caption.add_theme_constant_override("outline_size", 8)
 	layer.add_child(_caption)
-	_label.position = Vector2(24.0, 640.0)
-	_label.add_theme_font_size_override("font_size", 16)
+	_label.position = Vector2(24.0, get_viewport().get_visible_rect().size.y - 110.0)
+	_label.add_theme_font_size_override("font_size", 19)
 	_label.add_theme_color_override("font_color", Color(1, 1, 0.85))
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_label.add_theme_constant_override("outline_size", 6)
@@ -217,6 +218,10 @@ func _process(delta: float) -> void:
 			played += int(counters["played"])
 		print("combat sounds played %d, dulled by the relief %d, noises %d, occlusion measures %d (%d combat), bird calls %d" % [
 			played, _hub.occluded_count, _director.noise.events.size(), _occlusion_service.measures, _occlusion_service.combat_measures, _director.chorus.calls.size()])
+		var times := PackedStringArray()
+		for call in _director.chorus.calls:
+			times.append("%.0f" % (float(call["time"]) - _director.clock + _time))
+		print("bird calls at (s): ", ", ".join(times), " | fight %.0f s .. %.0f s" % [_fight_started_at, _fight_ended_at])
 		_stop_fight()
 		_director.chorus.stop_all()
 		_hub.stop_all()
@@ -363,17 +368,17 @@ func _shadow() -> void:
 func _fight() -> void:
 	_place(-255.0, -40.0, 90.0 + 25.0 * sin(_time * 0.05))
 	var t := _time
-	if t < 16.0:
+	if t < 14.0:
 		_caption.text = "Forest edge: the birds sing"
-	elif t < 30.0:
+	elif t < 24.0:
 		_caption.text = "A melee starts 30 m away: the birds take off and fall silent"
-	elif t < 38.0:
+	elif t < 31.0:
 		_caption.text = "The fight is over: silence"
 	else:
-		_caption.text = "A long calm: the birds come back"
-	if t >= 16.0 and not _fight_active and _fight_started_at < 0.0:
+		_caption.text = "A long calm (shortened for the film): the birds come back"
+	if t >= 14.0 and not _fight_active and _fight_started_at < 0.0:
 		_start_fight(Vector3(-228.0, 0.0, -40.0))
-	if t >= 30.0 and _fight_active:
+	if t >= 24.0 and _fight_active:
 		_stop_fight()
 
 
