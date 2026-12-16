@@ -640,6 +640,91 @@ func test_two_blows_that_cross_meet_once_whatever_the_outcome() -> bool:
 	return true
 
 
+## Two fighters 1.6 m apart (a heavy blow of `a`; `b` strikes too or holds a sword guard); a wall between them if `walled`. Returns the blade meetings
+## (contacts) and whether they bound.
+func _meeting(b_strikes: bool, walled: bool) -> Dictionary:
+	var origin := _origin()
+	var wall: StaticBody3D = null
+	if walled:
+		wall = StaticBody3D.new()
+		wall.collision_layer = 1
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(6.0, 3.0, 0.1)
+		shape.shape = box
+		wall.add_child(shape)
+		wall.position = origin + Vector3(0.0, 1.5, -0.3)
+		fx.root.add_child(wall)
+		await tree.physics_frame
+		await tree.physics_frame
+	var ca := BindTestController.new()
+	ca.attack_at = 2
+	ca.hold = 40
+	var cb := BindTestController.new()
+	cb.look_yaw = PI + (CROSS_YAW if b_strikes else 0.0)
+	if b_strikes:
+		cb.attack_at = 2
+		cb.hold = 40
+	else:
+		cb.guard = true
+	var a := fx.spawn(origin, 0.0, 10, ca, 0)
+	var b := fx.spawn(origin + (Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE) if b_strikes else Vector3(0.0, 0.0, -CROSS_DISTANCE)), PI + (CROSS_YAW if b_strikes else 0.0), 11, cb, 1)
+	a.equipment.shield = null
+	b.equipment.shield = null
+	var out := {"contacts": 0, "bound": false}
+	a.bind_started.connect(func(_o: Unit, _p: Vector3) -> void: out["bound"] = true)
+	var units: Array[Unit] = [a, b]
+	for tick: int in 80:
+		fx.step(units, 1)
+		out["contacts"] += MeleeSweep.blade_contacts.size()
+	a.free()
+	b.free()
+	if wall != null:
+		wall.free()
+	CombatResolver.reset()
+	return out
+
+
+func test_a_wall_between_two_blades_that_cross_or_a_blade_and_a_guard_stops_the_meeting() -> bool:
+	var open_cross: Dictionary = await _meeting(true, false)
+	check(open_cross["bound"] and open_cross["contacts"] > 0, "control: two crossing blows with nothing between them bind (%s)" % [open_cross])
+	var walled_cross: Dictionary = await _meeting(true, true)
+	check(not walled_cross["bound"] and walled_cross["contacts"] == 0, "a wall between them: the blades do not meet through it (%s)" % [walled_cross])
+	var open_guard: Dictionary = await _meeting(false, false)
+	check(open_guard["contacts"] > 0, "control: a blow on a sword guard meets it (%s)" % [open_guard])
+	var walled_guard: Dictionary = await _meeting(false, true)
+	check(walled_guard["contacts"] == 0 and not walled_guard["bound"], "a wall between the blow and the guard: no meeting (%s)" % [walled_guard])
+	return true
+
+
+func test_a_blow_on_the_blade_of_an_ally_stops_there_and_hurts_nobody() -> bool:
+	# `b` holds a sword guard in the line of the blow of `a`, both of the same army: the blade stops the blow, nothing binds, nobody pays or is hurt.
+	var origin := _origin()
+	var ca := BindTestController.new()
+	ca.attack_at = 2
+	ca.hold = 40
+	var cb := BindTestController.new()
+	cb.guard = true
+	cb.look_yaw = PI
+	var a := fx.spawn(origin, 0.0, 10, ca, 0)
+	var b := fx.spawn(origin + Vector3(0.0, 0.0, -CROSS_DISTANCE), PI, 11, cb, 0)
+	a.equipment.shield = null
+	b.equipment.shield = null
+	var bound := [false]
+	a.bind_started.connect(func(_o: Unit, _p: Vector3) -> void: bound[0] = true)
+	var units: Array[Unit] = [a, b]
+	var hurt := 0.0
+	for tick: int in 90:
+		fx.step(units, 1)
+		hurt = maxf(hurt, (a.health.max_value - a.health_value) + (b.health.max_value - b.health_value))
+	check(not bound[0], "no bind between allies")
+	check_eq(hurt, 0.0, "and the blow was stopped on the allied blade, not carried through to the body")
+	a.free()
+	b.free()
+	CombatResolver.reset()
+	return true
+
+
 func test_a_death_frees_the_bind() -> bool:
 	var origin := _origin()
 	var ca := BindTestController.new()
