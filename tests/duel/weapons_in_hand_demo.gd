@@ -4,6 +4,7 @@ extends DemoStage
 ##   WIH_CASE=crowd 150 soldiers (both shields), the three levels of detail by distance, the camera flying over them;
 ##   WIH_CASE=hands two soldiers standing, one with each shield, the camera close on the fists (guard and rest).
 ##   WIH_CASE=arm   one soldier (WIH_SHIELD=heater|round) through every pose (rest, walk, run, crouch, guard, blows, dodge, jump), the camera on the shield arm;
+##   WIH_CASE=backblow six soldiers who hold their guard up (ecu, rondache, sword alone; the attacker on the shield side and on the sword side), hit in the back;
 ##   WIH_CASE=back the two kinds of shield slung on the back (a bow in the hands).
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/weapons_in_hand_demo.tscn <frames> <dir> <name> 30 4
 
@@ -14,6 +15,8 @@ var _case: String = "duel"
 var _round: Unit
 var _heater: Unit
 var _crowd: Array[Unit] = []
+var _victims: Array[Unit] = []
+var _results: Array[String] = []
 
 
 ## Raises the shield, holds, lowers it: shows the hand on the handle from rest to guard.
@@ -47,6 +50,8 @@ func _ready() -> void:
 			script.move(1000, Vector2(1, 0)).move(1040, Vector2(-1, 0)).move(1080, Vector2(0, -1)).stop(1120)
 			var path: String = HEATER_STATS if OS.get_environment("WIH_SHIELD") != "round" else ROUND_STATS
 			_round = spawn(Vector3.ZERO, 0.0, 1, 0, script, 1.0e6, load(path) as UnitStats)
+		"backblow":
+			_build_back_blows()
 		"crowd":
 			_build_crowd()
 
@@ -56,6 +61,33 @@ func _spawn_duelist(at: Vector3, yaw: float, id: int, army: int, stats_path: Str
 	ai.difficulty = load("res://game/data/ai/duel_ai_hard.tres") as DuelAIDifficulty
 	ai.rng_seed = seed_value
 	return spawn(at, yaw, id, army, ai, 1.0e6, load(stats_path) as UnitStats)
+
+
+## Six pairs: the victim faces -z with his guard up, the attacker is behind him, 40 degrees off his back, on his left (shield side) or his right
+## (sword side), and strikes again and again, light and heavy.
+func _build_back_blows() -> void:
+	var kinds: Array = [[HEATER_STATS, true, "ecu"], [ROUND_STATS, true, "rondache"], [ROUND_STATS, false, "sword alone"]]
+	var index: int = 0
+	for kind: Array in kinds:
+		for left: bool in [true, false]:
+			var at := Vector3(float(index) * 2.4 - 6.0, 0.0, 0.0)
+			var behind := at + Vector3((-1.0 if left else 1.0) * sin(deg_to_rad(40.0)), 0.0, cos(deg_to_rad(40.0))) * 0.9
+			var victim := spawn(at, 0.0, 10 + index * 2, 1, ScriptedController.new().look(0, 0.0).block(0, true), 1.0e6, load(kind[0]) as UnitStats)
+			if not kind[1]:
+				victim.equipment.shield = null
+			var script := ScriptedController.new().look(0, 0.0)
+			for k: int in 6:
+				script.attack(30 + k * 110, 1 if k % 2 == 0 else 40)
+			var attacker := spawn(behind, yaw_towards(behind, at), 11 + index * 2, 0, script, 1.0e6, load(ROUND_STATS) as UnitStats)
+			attacker.set_meta(&"label", "%s, %s" % [kind[2], "shield side" if left else "sword side"])
+			victim.set_meta(&"label", attacker.get_meta(&"label"))
+			var slot: int = index
+			victim.hit_received.connect(func(info: HitInfo) -> void:
+				_results.append("%s: %s %.0f" % [victim.get_meta(&"label"), "PARRIED" if info.blocked else "hit", info.damage])
+				if _results.size() > 6:
+					_results.remove_at(0))
+			_victims.append(victim)
+			index += 1
 
 
 func _build_crowd() -> void:
@@ -101,6 +133,9 @@ func _physics_process(delta: float) -> void:
 			var views: Array[Vector3] = [Vector3(-1.3, 0.35, -1.7), Vector3(-2.0, 0.25, 0.0), Vector3(-1.2, 0.3, 1.8)]
 			look_camera(at + views[(tick() / 90) % 3], at)
 			caption("shield arm: front, side, back (tick %d)" % tick())
+		"backblow":
+			look_camera(Vector3(-1.5, 2.4, 6.2), Vector3(-0.5, 1.1, 0.0))
+			caption("blows in the back of soldiers who parry: " + " | ".join(_results))
 		"crowd":
 			var t: float = float(tick()) / 600.0
 			# The camera crosses the crowd low, then climbs: the weapons of the near soldiers are LOD 0, the far ones LOD 1 and 2 (visibility ranges).
