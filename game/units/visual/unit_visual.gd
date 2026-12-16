@@ -456,7 +456,7 @@ func _upright_shield(combat: int = Unit.CombatState.IDLE, step: bool = false) ->
 	# solid of the simulation has it (the carry stance), moved with the trunk by what the stride adds to it (`_carried_shield_pose`).
 	var carried: float = _step_carry_weight(combat) if step else _carry_weight
 	if carried > 0.0 and _unit != null and _unit.solid != null:
-		placed = placed.interpolate_with(_carried_shield_pose(step, combat == Unit.CombatState.IDLE), carried * carried * (3.0 - 2.0 * carried))
+		placed = placed.interpolate_with(_carried_shield_pose(step, _is_carrying(combat)), carried * carried * (3.0 - 2.0 * carried))
 	_shield_node.global_transform = placed
 
 
@@ -473,8 +473,13 @@ const CARRY_FOLLOW_DEGREES: float = 5.0
 const CARRY_MEAN_SECONDS: float = 0.3
 
 
+## The states in which the simulation has the shield in its carry stance (`UnitSolid._aim`: idle, walking, dodging, staggered; crouched it is lower).
+static func _is_carrying(combat: int) -> bool:
+	return combat == Unit.CombatState.IDLE or combat == Unit.CombatState.DODGING or combat == Unit.CombatState.STAGGERED
+
+
 func _step_carry_weight(combat: int) -> float:
-	var wanted: float = 1.0 if combat == Unit.CombatState.IDLE else 0.0
+	var wanted: float = 1.0 if _is_carrying(combat) else 0.0
 	var seconds: float = CARRY_RISE_SECONDS if wanted > _carry_weight else CARRY_FALL_SECONDS
 	_carry_weight = move_toward(_carry_weight, wanted, _evaluated_delta / seconds)
 	return _carry_weight
