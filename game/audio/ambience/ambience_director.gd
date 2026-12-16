@@ -103,6 +103,7 @@ func _ready() -> void:
 	noise = NoiseMemory.new(settings)
 	places = AmbiencePlaces.new(settings)
 	chorus = BirdChorus.new(settings, sound_set, field, noise, occlusion, _sources)
+	chorus.voice_cap = mini(hub.budget.max_bird_voices, maxi(hub.budget.max_ambience_voices - 8, 0))
 	_build_layers()
 	hub.occlusion = occlusion
 	hub.noise_made.connect(_on_noise)

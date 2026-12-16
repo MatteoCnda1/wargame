@@ -14,7 +14,7 @@ extends Resource
 ## A tree counts for the canopy when its trunk is at least this tall (m): stumps and bushes make no leaf noise.
 @export var canopy_min_height: float = 4.0
 ## Trees per cell that make a full forest (density 1).
-@export var trees_per_cell_full: float = 4.0
+@export var trees_per_cell_full: float = 2.0
 ## Blur radius (m) of the density heard from under the trees, and of the canopy heard from a distance.
 @export var forest_blur: float = 14.0
 @export var canopy_blur: float = 48.0
@@ -93,8 +93,6 @@ extends Resource
 @export var bird_edge_weight: float = 1.0
 @export var bird_forest_weight: float = 0.55
 @export var bird_river_weight: float = 0.3
-## Players of the bird pool: the cap of simultaneous calls.
-@export var bird_max_voices: int = 6
 ## Calls per minute fall to this share while the wind is at force 1 (birds sing less in a gale) and in a downpour.
 @export var bird_wind_quiet: float = 0.5
 

@@ -24,10 +24,11 @@ var rng := RandomNumberGenerator.new()
 ## Every call started: {time, species, position, db, bus}.
 var calls: Array[Dictionary] = []
 var max_logged: int = 512
+## Players the pool may hold (AudioBudget.max_bird_voices): the cap of simultaneous calls.
+var voice_cap: int = 6
 
 var _parent: Node
 var _players: Array[AudioStreamPlayer3D] = []
-var _bus_levels: Dictionary[int, int] = {}
 var _next_call: float = 0.0
 var _clock: float = 0.0
 var _song: Array[BirdSpecies] = []
@@ -201,7 +202,7 @@ func _free_player() -> AudioStreamPlayer3D:
 	for player in _players:
 		if not player.playing:
 			return player
-	if _players.size() < settings.bird_max_voices:
+	if _players.size() < voice_cap:
 		var player := AudioStreamPlayer3D.new()
 		player.name = "Bird%d" % _players.size()
 		player.max_polyphony = 1
