@@ -33,7 +33,7 @@ extends Resource
 
 ## Where the elbow of the shield arm goes, as a direction from the line shoulder-wrist, in the frame of the soldier (x right, y up, z back): behind, outside
 ## and a little down. The arm keeps the elbow as near to it as the grip allows.
-@export var shield_elbow_pole: Vector3 = Vector3(-0.55, -0.25, 0.8)
+@export var shield_elbow_pole: Vector3 = Vector3(-0.35, -0.85, 0.4)
 
 ## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
 @export_range(0.0, 1.0) var hook_along: float = 0.8
