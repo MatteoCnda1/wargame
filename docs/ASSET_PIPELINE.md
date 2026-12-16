@@ -89,7 +89,35 @@ Une image générée n'est qu'une couleur de base. Il faut produire les autres m
 
 ### 3.4 Blender
 
-Blender 4.3.2 est installé sur le portable. Le skill `cc-blender-skill`, qui permet à Claude de piloter Blender, vise Blender 5.x : il faudra mettre Blender à jour avant de l'utiliser (phase 4).
+**Toujours en arrière-plan, jamais de fenêtre** : `-b --factory-startup --python-exit-code 1` (mode d'emploi court : compétence `.claude/skills/blender/SKILL.md`).
+
+| Commande | Version | Installation | Rôle |
+|---|---|---|---|
+| `blender` | 4.3.2 | paquet du système (`/usr/bin/blender`) | **armes de la phase 2b** : il reproduit les `.glb` à l'octet (vérifié le 16/12/2026 : les seize armes sont identiques aux fichiers du dépôt) |
+| `blender5` | **5.2.6 LTS** | `~/.local/opt/blender-5.2.6/`, lien `~/.local/bin/blender5` | tout le nouveau : MPFB2, armures, engins de siège, arbres |
+
+**Blender 5.2.6.** C'est la LTS de la série 5 (sortie le 14/07/2026, supportée jusqu'en 07/2028 ; la 5.3 est la version courante de décembre 2026, la prochaine LTS serait la 5.5). Archive `blender-5.2.6-linux-x64.tar.xz`, SHA-256 `cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e` (identique à `blender-5.2.6.sha256` publié sur download.blender.org ; la somme vient du même serveur que l'archive, elle protège d'un fichier corrompu, pas d'un serveur piraté). Installation sans droits : `tar -xf` dans `~/.local/opt/`, renommer en `blender-5.2.6`, `ln -sfn ~/.local/opt/blender-5.2.6/blender ~/.local/bin/blender5`. Ne touche pas au paquet système.
+
+**Quel Blender pour les armes.** `tools/build_weapons.sh` lit la variable `BLENDER` (défaut `blender`, la 4.3). Mesure du 16/12/2026, les seize armes reconstruites avec la 5.2.6 (`BLENDER=blender5`, dans une copie jetable) :
+
+- **identique** : sommets, indices, UV, **couleurs de sommet cuites** (occlusion, usure, saleté : écart 0), triangles par niveau, tailles, volumes, catalogue JSON ;
+- **différent dans le `.glb`** : le champ `generator` (4.3.47 → 5.2.42), l'ordre des nœuds (les `-convcolonly` et les repères `Grip`, `TraceGuard`… changent de place), la rugosité par défaut des matériaux du glb (0,4 → 0,5, sans effet : le constructeur de scènes les remplace par les matériaux partagés), les normales (écart maximal 0,03°), la taille du fichier (−32 à −104 octets) ;
+- **côté Godot** : les `.res` des trois LOD sont **identiques**, les `.tscn` ne diffèrent que par l'ordre des enfants de `Collision` et des marqueurs, les tests `phase2b` passent (3 468 réussis, 0 échec), et le rendu de la rangée d'armes (mannequin, seize armes) est identique à l'œil et au pixel près : écart moyen 0,011 sur 255, 0,003 % des pixels au-delà de 8 (bruit du GPU et du JPEG) ;
+- la 5.2 est reproductible avec elle-même (deux exécutions, mêmes octets).
+
+**Règle.** Les armes du dépôt restent celles de la 4.3 tant que le développeur n'a pas décidé de passer à la 5.2 : un changement de version ne se mélange pas dans un lot (un `.glb` régénéré à moitié par chaque version rendrait le diff illisible). Un nouveau modèle par script (engins de siège, armures) se fait avec `blender5`. `tools/blender/compare_glb.py <dossier A> <dossier B>` mesure ce qu'un changement de version a modifié.
+
+**MPFB2.** Extension « MPFB » 2.0.18 de extensions.blender.org (Blender ≥ 4.2), installée pour la 5.2 seulement :
+
+1. `blender5 -b --offline-mode --factory-startup --command extension install-file -r user_default --enable add-on-mpfb-v2.0.18.zip` (archive SHA-256 `c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad`, celle de l'index de l'extension) ; elle se range dans `~/.config/blender/5.2/extensions/user_default/mpfb/`.
+2. Pack d'assets système `makehuman_system_assets_cc0.zip` (280 Mo, SHA-256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`, calculée le 16/12/2026, MakeHuman ne publie pas de somme), décompressé dans `~/.config/blender/5.2/extensions/.user/user_default/mpfb/data/` (c'est ce que fait le bouton « install asset pack »). Contenu : 94 assets, tous marqués `CC0`, auteur « makehuman_system » (peaux, yeux, sourcils, cils, dents, langue, cheveux, vêtements d'exemple, proxys).
+3. Script : `tools/blender/mpfb_body.py` (corps masculin adulte, squelette `game_engine`, hauteur résolue, peau, yeux, sourcils, cils, dents, langue ; export glTF). Il active l'extension avec `addon_utils.enable("bl_ext.user_default.mpfb", default_set=True, persistent=False)`.
+4. Commande : `blender5 -b --factory-startup --python-exit-code 1 --python tools/blender/mpfb_body.py -- --out <dossier>/mpfb_body_male.glb [--height 1.75 --age 30 --skin young_caucasian_male ...]`. Le glTF reste **hors du dépôt** jusqu'au lot `mpfb2-body`.
+5. Rendu de comparaison avec le mannequin : `BODY_GLB=<glb> flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tools/preview/body_stage.tscn <dossier> 25 30`, puis `tools/preview/make_sheet.py`.
+
+**Licences MPFB2** (vérifiées le 16/12/2026 sur [`LICENSE.md` du dépôt MPFB](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md), `blender_manifest.toml` de l'extension et le [catalogue des packs](https://static.makehumancommunity.org/assets/assetpacks.html)) : code de l'extension **GPL-3.0 ou plus** (c'est l'outil, il n'entre pas dans le jeu) ; assets livrés dans l'extension (maillage de base `base.obj`, cibles, textures, rigs, poses) **CC0 1.0** (l'en-tête de `base.obj` le dit : publié en CC0 en septembre 2020) ; **sorties** (fichiers exportés, rendus, scripts qui pilotent MPFB) : l'équipe de MakeHuman ne revendique rien (§D de `LICENSE.md`) ; pack d'assets système : 94 assets CC0. Les autres packs sont CC0 **ou CC-BY** selon l'asset (le catalogue les sépare en deux listes) : lire `license` dans le `.json` du pack avant d'en installer un, et ne garder que CC0, CC-BY ou NC marqué.
+
+**Skill `cc-blender-skill`** (RobLe3, MIT, [dépôt](https://github.com/RobLe3/cc-blender-skill), v1.4.0) : **refusé** le 16/12/2026. Il fait piloter à Claude un Blender **déjà ouvert** par un add-on MCP à socket (port 9876) et un processus MCP séparé ; il règle le viewport en « Material Preview » pour que l'utilisateur voie, utilise les captures du viewport, et son document de couverture écarte le Blender sans fenêtre (« Headless Blender + subprocess ❌ »). Il exige donc une interface Blender ouverte. À la place : la compétence de projet `.claude/skills/blender/SKILL.md`.
 
 ### 3.5 Rendus de qualité : la boucle dream-loop
 
