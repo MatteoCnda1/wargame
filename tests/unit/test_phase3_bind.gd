@@ -18,6 +18,8 @@ const CROSS_YAW := 0.6
 var fx: Phase2Fixture
 var rules: ParryRules
 var _lane: int = 0
+## The armour `a` wears in the next pairs (null: none).
+var _armor_a: ArmorData = null
 
 
 func before_all() -> void:
@@ -87,6 +89,7 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: i
 	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, id_b if id_b > 0 else 11 + _lane * 2, out.cb, army_b)
 	out.a.equipment.shield = null
 	out.b.equipment.shield = null
+	out.a.equipment.armor = _armor_a
 	out.a.bind_started.connect(func(_other: Unit, _point: Vector3) -> void: out.started_a += 1)
 	out.a.bind_ended.connect(func(result: int) -> void: out.ended_a.append(result))
 	out.b.bind_ended.connect(func(result: int) -> void: out.ended_b.append(result))
@@ -377,6 +380,39 @@ func test_a_choice_costs_stamina_and_the_cost_follows_the_equipment() -> bool:
 		check(spent > 0.5 * Bind.cost_of(choice, rules), "choice %d has a cost (%.1f)" % [choice, spent])
 		_free(with_choice)
 		_free(without)
+	return true
+
+
+func test_the_cost_of_a_choice_follows_the_armour_worn() -> bool:
+	# Two breaks cost nothing else than the break itself; the armour that tires (stamina_cost_mult) makes it dearer.
+	var spent: Array[float] = []
+	for armor_path: String in ["", "res://game/data/combat/plate_full.tres"]:
+		_armor_a = load(armor_path) as ArmorData if armor_path != "" else null
+		var with_break := _pair(BREAK, BREAK, CHOICE_DELAY, CHOICE_DELAY, 64, false, false, 100.0, 100.0)
+		var without := _pair(NONE, NONE, CHOICE_DELAY, CHOICE_DELAY, 64, false, false, 100.0, 100.0)
+		spent.append(without.a.stamina_value - with_break.a.stamina_value)
+		_free(with_break)
+		_free(without)
+	_armor_a = null
+	var mult := (load("res://game/data/combat/plate_full.tres") as ArmorData).stamina_cost_mult
+	check(mult > 1.1, "the full plate tires (x%.2f)" % mult)
+	check(absf(spent[0] - rules.break_stamina) < 1.0, "a break costs its rule bare (%.1f of %.1f)" % [spent[0], rules.break_stamina])
+	check(absf(spent[1] - rules.break_stamina * mult) < 1.0, "and the armour's multiplier more in plate (%.1f of %.1f)" % [spent[1], rules.break_stamina * mult])
+	return true
+
+
+func test_a_force_met_with_a_choice_made_early_is_resolved_early() -> bool:
+	# Both have chosen: the bind is resolved at once (after the reading time), not after the grace that waits for a slow second choice.
+	var pair := _pair(BREAK, BREAK, CHOICE_DELAY, CHOICE_DELAY + 1)
+	var ended_at := -1
+	for i: int in range(pair.bound_tick + 1, pair.states_a.size()):
+		if pair.states_a[i] != Unit.CombatState.BOUND:
+			ended_at = i - pair.bound_tick
+			break
+	check(ended_at > 0, "it ended")
+	check(ended_at <= rules.bind_read_ticks + 3, "two early choices end it right after the reading time (%d ticks, reading %d)" % [ended_at, rules.bind_read_ticks])
+	check(ended_at < CHOICE_DELAY + rules.commit_grace_ticks, "well before the grace of the first one would have ended it (%d)" % (CHOICE_DELAY + rules.commit_grace_ticks))
+	_free(pair)
 	return true
 
 
