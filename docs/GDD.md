@@ -79,7 +79,12 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 - **Parade à l'arme et lames liées** (décidé le 15/12/2026, lot `blade-clash`) : toute arme pare, épée contre épée comme hampe ou fer d'une autre arme, et pas seulement le bouclier. Quand deux lames se rencontrent (deux coups qui se croisent, ou un coup arrêté par l'arme de l'autre), elles restent **liées** un court instant (le *lié* des escrimes médiévales, *Anbinden* chez Liechtenauer). **Le joueur choisit la suite** : forcer pour écarter la lame adverse et frapper, se dégager pour frapper une autre ouverture (plus rapide, plus risqué) ou rompre ; le **levier** compte (le fort de sa lame sur le faible de l'autre), ainsi que la force du coup et l'endurance. L'IA choisit selon sa difficulté. Aucune aide : c'est la maîtrise du joueur.
 
-**Plus tard (version 3)** : combat directionnel, avec 4 directions d'attaque et de parade.
+- **Coups variés, choisis par la direction de la souris** (décidé le 15/12/2026, lot `sword-blows` ; avancé de la version 3). Au moment du clic, la direction du mouvement de la souris (du stick à la manette) choisit le coup ; le clic bref ou maintenu ne règle que sa force (léger ou chargé). Répertoire visé, d'après les maîtres allemands et italiens :
+  - les **taillades** des deux côtés : par le haut (*Oberhau*), à l'horizontale (*Mittelhau*) et en remontant (*Unterhau*) ;
+  - l'**estoc** (*Stich*), qui vise les défauts de l'armure ;
+  - plus tard, la **feinte**, puis les coups de bouclier et de pommeau.
+
+  Il n'y a pas d'indicateur de direction : le joueur lit le geste de l'adversaire. Chaque coup a sa trajectoire de lame cuite, et l'IA choisit ses coups selon sa difficulté. Restent à confirmer au début du lot : la parade directionnelle (garde placée par la direction de la souris) et la disposition à la manette. Le développeur peut retirer des groupes de coups.
 
 ### 4.2 Distance
 
@@ -308,7 +313,7 @@ Pas de progression entre les parties pour l'instant : chaque partie se joue jusq
 
 ## 13. Hors périmètre pour l'instant
 
-Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, le jour/nuit et la météo, le combat directionnel, les builds Windows et consoles, la personnalisation poussée.
+Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, le jour/nuit et la météo, les builds Windows et consoles, la personnalisation poussée.
 
 ## 14. Choix par défaut (validés le 11/12/2026)
 
@@ -328,3 +333,4 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Faveur : « gagner un combat » | Tuer. Un système d'**assistance** viendra plus tard (suite à prévoir, non codé) | Récompenser aussi la mise en fuite |
 | Faveur : plafonds, crédit posthume, flèches | Comme codé : fenêtres de 60 s, flèche tardive d'un mort non payée, flèches hors engagement, fuite et combat long | — |
 | Faveur : seuils | Les seuils dépendent du **nombre de combattants** et du **mode de jeu** ; à régler par mode et par effectif (voir TECH §5.7) | Une seule échelle pour tous les modes |
+| Arc et arbalète : mire fixe | Gardée : la flèche croise le réticule à 28 m (arc) et 32 m (arbalète), `zero_distance` ; au-delà ou en deçà, le joueur compense lui-même (décision du 16/12/2026) | Trajectoire brute depuis l'axe, sans réglage de l'arme |
