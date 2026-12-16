@@ -152,7 +152,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `terrain-analysis` | Lecture du terrain : hauteurs, couverts, gués, lignes de vue (cartes d'influence), conçue avec son premier client, le commandant | 5b | `squads` | ia | M | à faire |
 | `morale` | Moral et déroute, version simple | 5b | `morale-hooks`, `commander-v0` | ia | M | à faire |
 | `strategic-ai` | IA stratégique : fixer et déborder, revers, tenaille, réserve, armes combinées, ruses | 5b | `commander-v0`, `terrain-analysis`, `ranged-squads`, `morale`, `battle-v0` | ia | L | à faire |
-| `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | 6 | — | audio | M | en cours |
+| `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | 6 | — | audio | M | relecture |
 | `acestep-trial` | Essai d'ACE-Step 1.5 (MIT, code et poids) sur le PC fixe, en serveur sans interface : musiques calme, tension et combat, comparées à des enregistrements libres de musique médiévale, avant le lot `music` | 6 | — | audio | S | à faire |
 | `music` | Musique adaptative (calme, tension, combat), sous licence libre | 6 | `acestep-trial` | audio | M | à faire |
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
