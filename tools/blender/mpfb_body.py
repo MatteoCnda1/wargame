@@ -1,15 +1,17 @@
 """Builds an adult male body with MPFB2 (the MakeHuman plugin for Blender) and exports it as a glTF binary.
 
     blender5 -b --factory-startup --python-exit-code 1 --python tools/blender/mpfb_body.py -- --out <dir>/mpfb_body_male.glb \
-        [--height 1.75] [--age 30] [--muscle 0.55] [--weight 0.45] [--skin young_caucasian_male]  [--eyes low-poly] \
+        [--height 1.72] [--age 30] [--muscle 0.55] [--weight 0.45] [--skin young_caucasian_male] [--eyes low-poly] \
         [--no-face-parts] [--rig game_engine] [--blend <file.blend>] [--report <file.json>]
 
-Needs Blender 5.x with the MPFB extension (bl_ext.user_default.mpfb, 2.0.x) and the CC0 pack "makehuman_system_assets" in the
+Needs Blender 5.x (`blender5`; the system 4.3 is refused) with the MPFB extension (bl_ext.user_default.mpfb, 2.0.x) and the CC0 pack "makehuman_system_assets" in the
 extension's user data (docs/ASSET_PIPELINE.md 3.4). Nothing is random: the same arguments give the same body.
 
 The body is built once and the shape is final before anything is fitted on it: the macro sliders (gender, age, muscle, weight,
-proportions, height, race) are set, the height slider is solved so that the body is `--height` metres tall (the feet on the
-floor, the helper geometry hidden), then the skin, the eyes and the face parts are fitted. The rig is the MPFB "game_engine"
+proportions, height, race) are set, the height slider is bisected to its nearest step (MPFB applies the slider in steps: the
+height is flat over ranges of the slider, then jumps by a few millimetres), and the small remaining error is removed by a
+uniform scale of the body (under 0.5 %), so that the body is `--height` metres tall to the millimetre (the feet on the floor,
+the helper geometry hidden); then the skin, the eyes and the face parts are fitted. The rig is the MPFB "game_engine"
 skeleton (53 bones, Unreal-like names: pelvis, spine_01..03, neck_01, head, clavicle_l, upperarm_l, lowerarm_l, hand_l,
 thigh_l, calf_l, foot_l, ball_l, the three phalanges of each finger). The export bakes the shape keys and the helper mask, so the
 glTF holds plain meshes, one armature and the skin weights; the skin material is MPFB's "GAMEENGINE" one (images + Principled).
@@ -23,7 +25,6 @@ import sys
 
 import addon_utils
 import bpy
-from mathutils import Vector
 
 ADDON = "bl_ext.user_default.mpfb"
 
@@ -32,8 +33,8 @@ def parse_args() -> argparse.Namespace:
 	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 	parser = argparse.ArgumentParser(prog="mpfb_body.py")
 	parser.add_argument("--out", required=True, help="glb to write")
-	parser.add_argument("--height", type=float, default=1.75, help="body height in metres (soles to the top of the skull)")
-	parser.add_argument("--age", type=float, default=30.0, help="age in years (MakeHuman: 1 to 90, 25 is the young adult)")
+	parser.add_argument("--height", type=float, default=1.72, help="body height in metres (soles to the top of the skull); the project average is 1.72, +-0.06 per soldier")
+	parser.add_argument("--age", type=float, default=30.0, help="age in years (1 to 90; 25 is the middle of the slider)")
 	parser.add_argument("--muscle", type=float, default=0.55, help="macro slider 0..1 (0.5 is average)")
 	parser.add_argument("--weight", type=float, default=0.45, help="macro slider 0..1 (0.5 is average)")
 	parser.add_argument("--proportions", type=float, default=0.5, help="macro slider 0..1 (0.5 is average, 1 is idealised)")
@@ -47,9 +48,13 @@ def parse_args() -> argparse.Namespace:
 
 
 def enable_mpfb() -> None:
+	if bpy.app.version < (5, 0, 0):
+		raise SystemExit(f"Blender {bpy.app.version_string} is too old: MPFB is installed for Blender 5.x only, run this with `blender5`")
 	addon_utils.enable(ADDON, default_set=True, persistent=False)
 	if ADDON not in sys.modules:
 		raise SystemExit("MPFB is not installed or not enabled: " + ADDON)
+	if not mpfb_version().startswith("2.0."):
+		raise SystemExit(f"MPFB {mpfb_version()} was not tried with this script (written for 2.0.x): check it before going on")
 
 
 def mpfb_version() -> str:
@@ -59,12 +64,12 @@ def mpfb_version() -> str:
 
 
 def age_to_macro(years: float) -> float:
-	# MakeHuman: slider 0 -> 1 year, 0.1875 -> 11, 0.5 -> 25, 1.0 -> 90 (linear between these points).
-	points = [(0.0, 1.0), (0.1875, 11.0), (0.5, 25.0), (1.0, 90.0)]
-	for (a0, y0), (a1, y1) in zip(points, points[1:]):
-		if y0 <= years <= y1:
-			return a0 + (years - y0) / (y1 - y0) * (a1 - a0)
-	raise SystemExit(f"age {years} out of range")
+	# MakeHuman (human.py, getAgeYears): two linear halves, slider 0 -> 1 year, 0.5 -> 25 years, 1.0 -> 90 years.
+	if not 1.0 <= years <= 90.0:
+		raise SystemExit(f"age {years} out of range (1 to 90)")
+	if years <= 25.0:
+		return (years - 1.0) / (2.0 * (25.0 - 1.0))
+	return 0.5 + (years - 25.0) / (2.0 * (90.0 - 25.0))
 
 
 def z_extent(obj: bpy.types.Object) -> tuple[float, float]:
@@ -100,20 +105,29 @@ def asset_path(asset_dir: str, name: str, extension: str) -> str:
 	return path
 
 
-def build(args: argparse.Namespace) -> dict:
+def check_rig(name: str) -> None:
+	from bl_ext.user_default.mpfb.services.locationservice import LocationService
+	folder = os.path.join(LocationService.get_mpfb_data("rigs"), "standard")
+	known = sorted(f[len("rig."):-len(".json")] for f in os.listdir(folder) if f.startswith("rig.") and f.endswith(".json"))
+	if name not in known:
+		raise SystemExit(f"unknown rig '{name}'; the standard rigs of MPFB are: {', '.join(known)}")
+
+
+def build(args: argparse.Namespace) -> tuple:
 	from bl_ext.user_default.mpfb.services.humanservice import HumanService
 	from bl_ext.user_default.mpfb.services.targetservice import TargetService
 	from bl_ext.user_default.mpfb.services.exportservice import ExportService
 	from bl_ext.user_default.mpfb.services.assetservice import AssetService
 	AssetService.update_all_asset_lists()
 
+	check_rig(args.rig)
 	macros = TargetService.get_default_macro_info_dict()
 	macros.update({"gender": 1.0, "age": age_to_macro(args.age), "muscle": args.muscle, "weight": args.weight,
 			"proportions": args.proportions, "height": 0.5, "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0}})
 	basemesh = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True,
 			scale=0.1, macro_detail_dict=macros)
 
-	# The height grows with the slider (a kink at 0.5, so no secant step): bisection to 0.2 mm.
+	# The height grows with the slider but in steps (MPFB skips tiny weights) and with a kink at 0.5: bisection, then a scale.
 	from bl_ext.user_default.mpfb.entities.objectproperties import HumanObjectProperties
 
 	def height_at(slider: float) -> float:
@@ -135,11 +149,16 @@ def build(args: argparse.Namespace) -> dict:
 			low = slider
 		else:
 			high = slider
-	final_height = height_at(slider)
+	slider_height = height_at(slider)
 
-	# The sole must stay on the floor after the height change.
+	# The slider has steps of a few millimetres: a uniform scale (under 0.5 %) brings the body to the exact height, then the
+	# sole is put back on the floor.
+	basemesh.scale = (args.height / slider_height,) * 3
+	bpy.context.view_layer.update()
 	basemesh.location.z -= z_extent(basemesh)[0]
 	bpy.context.view_layer.update()
+	low_z, high_z = z_extent(basemesh)
+	final_height = high_z - low_z
 	bpy.ops.object.select_all(action="DESELECT")
 	basemesh.select_set(True)
 	bpy.context.view_layer.objects.active = basemesh
@@ -173,11 +192,13 @@ def build(args: argparse.Namespace) -> dict:
 	armature.name = armature.data.name = "MpfbSkeleton"
 	for obj in parts:
 		obj.name = "Mpfb" + obj.name.split(".")[-1].capitalize()
+	for obj in [basemesh] + parts:
+		obj.data.name = obj.name
 
 	report = {
 		"blender": bpy.app.version_string,
 		"mpfb": mpfb_version(),
-		"height_slider": slider, "height_m": final_height, "age_years": args.age, "skin": args.skin, "rig": args.rig,
+		"height_slider": slider, "height_at_slider_m": slider_height, "height_m": final_height, "age_years": args.age, "skin": args.skin, "rig": args.rig,
 		"bones": [b.name for b in armature.data.bones],
 		"meshes": {obj.name: {"vertices": len(obj.data.vertices), "triangles": sum(len(p.vertices) - 2 for p in obj.data.polygons),
 				"materials": [m.name for m in obj.data.materials if m]} for obj in [basemesh] + parts},
@@ -200,6 +221,9 @@ def main() -> None:
 	enable_mpfb()
 	bpy.ops.wm.read_factory_settings(use_empty=True)
 	report, basemesh, armature, parts = build(args)
+	for path in (args.blend, args.report):
+		if path:
+			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 	if args.blend:
 		bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.blend), copy=True)
 	export(args, basemesh, armature, parts)

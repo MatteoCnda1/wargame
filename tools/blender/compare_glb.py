@@ -2,9 +2,13 @@
 
     python3 -I tools/blender/compare_glb.py <a.glb|folder> <b.glb|folder>
 
-Per mesh primitive it reports the vertex and index counts and the largest absolute difference of positions, normals,
-vertex colours (the baked wear) and UVs; then whether the node tree, the materials and the extras are identical.
-Stdlib plus numpy only. Exit code 0 always: this measures, it does not judge.
+Per mesh primitive it reports the vertex and index counts and the largest absolute difference of positions, vertex colours
+(the baked wear) and UVs, the largest angle between normals (atan2 of the cross and dot products, exact near 0), and the
+largest absolute difference for every other attribute and every morph target (shape key; sparse and empty accessors included). Per mesh it compares `weights` and `extras`;
+per file the nodes (by name: the order and the content are reported apart), the materials, the images and the samplers.
+Files present in one folder only are listed. Stdlib plus numpy only.
+
+Exit code: 0 when something was compared, 2 when nothing was (no common file); it measures, it does not judge differences.
 """
 import json
 import struct
@@ -14,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 COMPONENT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
-WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
 
 
 def load(path: Path) -> tuple[dict, bytes]:
@@ -34,29 +38,45 @@ def load(path: Path) -> tuple[dict, bytes]:
 	return doc, blob
 
 
+def _read(doc: dict, blob: bytes, view_index: int, byte_offset: int, dtype: np.dtype, count: int, width: int) -> np.ndarray:
+	view = doc["bufferViews"][view_index]
+	stride = view.get("byteStride") or dtype.itemsize * width
+	start = view.get("byteOffset", 0) + byte_offset
+	return np.ndarray(shape=(count, width), dtype=dtype, buffer=blob, offset=start, strides=(stride, dtype.itemsize))
+
+
 def accessor(doc: dict, blob: bytes, index: int) -> np.ndarray:
+	"""An accessor as float64 (count, width). No bufferView means zeros; a `sparse` block overrides the listed rows."""
 	acc = doc["accessors"][index]
-	view = doc["bufferViews"][acc["bufferView"]]
 	dtype = np.dtype(COMPONENT[acc["componentType"]])
 	width = WIDTH[acc["type"]]
-	stride = view.get("byteStride") or dtype.itemsize * width
-	start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
 	count = acc["count"]
-	raw = np.frombuffer(blob, dtype=np.uint8, count=(count - 1) * stride + dtype.itemsize * width, offset=start)
-	rows = [np.frombuffer(raw[i * stride:i * stride + dtype.itemsize * width].tobytes(), dtype=dtype) for i in range(count)]
-	out = np.array(rows).reshape(count, width).astype(np.float64)
+	if "bufferView" in acc:
+		out = _read(doc, blob, acc["bufferView"], acc.get("byteOffset", 0), dtype, count, width).astype(np.float64)
+	else:
+		out = np.zeros((count, width), dtype=np.float64)
+	sparse = acc.get("sparse")
+	if sparse:
+		idx = sparse["indices"]
+		rows = _read(doc, blob, idx["bufferView"], idx.get("byteOffset", 0), np.dtype(COMPONENT[idx["componentType"]]), sparse["count"], 1)[:, 0]
+		values = sparse["values"]
+		out[rows.astype(np.int64)] = _read(doc, blob, values["bufferView"], values.get("byteOffset", 0), dtype, sparse["count"], width)
 	if acc.get("normalized"):
 		out /= np.iinfo(dtype).max
 	return out
 
 
 def primitives(doc: dict, blob: bytes) -> dict[str, dict[str, np.ndarray]]:
+	"""Per primitive "<mesh>#<n>": the attributes, INDICES, and the morph targets as "target<k>:<attribute>"."""
 	result = {}
 	for mesh in doc.get("meshes", []):
 		for number, prim in enumerate(mesh["primitives"]):
 			entry = {name: accessor(doc, blob, index) for name, index in prim["attributes"].items()}
 			if "indices" in prim:
 				entry["INDICES"] = accessor(doc, blob, prim["indices"])
+			for k, target in enumerate(prim.get("targets", [])):
+				for name, index in target.items():
+					entry[f"target{k}:{name}"] = accessor(doc, blob, index)
 			result[f"{mesh.get('name', '?')}#{number}"] = entry
 	return result
 
@@ -68,15 +88,42 @@ def worst(a: np.ndarray, b: np.ndarray) -> str:
 
 
 def normal_angle(a: np.ndarray, b: np.ndarray) -> str:
+	"""Largest angle between matching vectors, atan2(|a x b|, a . b): exact for tiny angles (arccos of a dot near 1 is not)."""
 	if a.shape != b.shape:
-		return "-"
-	dots = np.clip((a * b).sum(axis=1), -1.0, 1.0)
-	return f"{np.degrees(np.arccos(dots)).max():.3f} deg"
+		return "shape differs"
+	if not a.size:
+		return "0.000 deg"
+	cross = np.linalg.norm(np.cross(a, b), axis=1)
+	dots = (a * b).sum(axis=1)
+	return f"{np.degrees(np.arctan2(cross, dots)).max():.3f} deg"
 
 
-def strip(doc: dict) -> dict:
-	keep = {key: doc.get(key) for key in ("scene", "scenes", "nodes", "materials", "textures", "images", "samplers")}
-	return keep
+def normalised_nodes(doc: dict) -> dict[str, dict]:
+	"""Nodes keyed by name, with the indices (mesh, children, skin) replaced by names, so that the order does not matter."""
+	nodes = doc.get("nodes", [])
+	meshes = doc.get("meshes", [])
+	out = {}
+	for node in nodes:
+		entry = {k: v for k, v in node.items() if k not in ("mesh", "children", "skin", "name")}
+		if "mesh" in node:
+			entry["mesh"] = meshes[node["mesh"]].get("name", "?")
+		if "children" in node:
+			entry["children"] = sorted(nodes[c].get("name", "?") for c in node["children"])
+		if "skin" in node:
+			entry["skin"] = "yes"
+		out[node.get("name", "?")] = entry
+	return out
+
+
+def compare_mesh_fields(doc_a: dict, doc_b: dict) -> list[str]:
+	lines = []
+	by_name_a = {m.get("name", "?"): m for m in doc_a.get("meshes", [])}
+	by_name_b = {m.get("name", "?"): m for m in doc_b.get("meshes", [])}
+	for name in sorted(by_name_a.keys() & by_name_b.keys()):
+		for field in ("weights", "extras"):
+			if by_name_a[name].get(field) != by_name_b[name].get(field):
+				lines.append(f"   mesh {name}: {field} {by_name_a[name].get(field)} -> {by_name_b[name].get(field)}")
+	return lines
 
 
 def compare(path_a: Path, path_b: Path) -> None:
@@ -89,36 +136,57 @@ def compare(path_a: Path, path_b: Path) -> None:
 		print(f"   primitives differ: {sorted(set(prims_a) ^ set(prims_b))}")
 	for key in sorted(prims_a.keys() & prims_b.keys()):
 		a, b = prims_a[key], prims_b[key]
-		parts = [f"verts {len(a['POSITION'])}/{len(b['POSITION'])}"]
-		parts.append(f"idx {len(a.get('INDICES', []))}/{len(b.get('INDICES', []))}")
-		for name in ("POSITION", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"):
-			if name in a or name in b:
-				parts.append(f"{name} {worst(a[name], b[name]) if name in a and name in b else 'missing'}")
-		if "NORMAL" in a and "NORMAL" in b:
-			parts.append(f"NORMAL max angle {normal_angle(a['NORMAL'], b['NORMAL'])}")
-		if "INDICES" in a and "INDICES" in b and a["INDICES"].shape == b["INDICES"].shape:
-			parts.append("indices " + ("same" if np.array_equal(a["INDICES"], b["INDICES"]) else "DIFFER"))
+		parts = [f"verts {len(a['POSITION'])}/{len(b['POSITION'])}", f"idx {len(a.get('INDICES', []))}/{len(b.get('INDICES', []))}"]
+		for name in sorted(set(a) | set(b)):
+			if name == "INDICES":
+				if name in a and name in b and a[name].shape == b[name].shape:
+					parts.append("indices " + ("same" if np.array_equal(a[name], b[name]) else "DIFFER"))
+			elif name not in a or name not in b:
+				parts.append(f"{name} only in {'A' if name in a else 'B'}")
+			elif name == "NORMAL":
+				parts.append(f"NORMAL max angle {normal_angle(a[name], b[name])} (abs {worst(a[name], b[name])})")
+			else:
+				parts.append(f"{name} {worst(a[name], b[name])}")
 		print(f"   {key}: " + "; ".join(parts))
-	same = strip(doc_a) == strip(doc_b)
-	print(f"   nodes/materials/images: {'identical' if same else 'DIFFER'}")
-	if not same:
-		for key, value in strip(doc_a).items():
-			if value != strip(doc_b)[key]:
-				print(f"     {key} differs")
+	for line in compare_mesh_fields(doc_a, doc_b):
+		print(line)
+	nodes_a, nodes_b = normalised_nodes(doc_a), normalised_nodes(doc_b)
+	names_a = [n.get("name", "?") for n in doc_a.get("nodes", [])]
+	names_b = [n.get("name", "?") for n in doc_b.get("nodes", [])]
+	if nodes_a != nodes_b:
+		print(f"   nodes: CONTENT differs ({sorted(k for k in nodes_a.keys() | nodes_b.keys() if nodes_a.get(k) != nodes_b.get(k))})")
+	elif names_a != names_b:
+		print("   nodes: same content, different ORDER")
+	else:
+		print("   nodes: identical")
+	for key in ("materials", "textures", "images", "samplers", "skins", "scenes"):
+		if doc_a.get(key) != doc_b.get(key):
+			print(f"   {key}: differ")
 
 
-def main() -> None:
+def main() -> int:
 	if len(sys.argv) != 3:
 		raise SystemExit(__doc__)
 	a, b = Path(sys.argv[1]), Path(sys.argv[2])
+	compared = 0
 	if a.is_dir():
-		for path in sorted(a.glob("*/*.glb")):
-			other = b / path.parent.name / path.name
-			if other.exists():
-				compare(path, other)
+		files_a = {p.relative_to(a) for p in a.glob("*/*.glb")}
+		files_b = {p.relative_to(b) for p in b.glob("*/*.glb")}
+		for name in sorted(files_a - files_b):
+			print(f"only in A: {name}")
+		for name in sorted(files_b - files_a):
+			print(f"only in B: {name}")
+		for name in sorted(files_a & files_b):
+			compare(a / name, b / name)
+			compared += 1
 	else:
 		compare(a, b)
+		compared = 1
+	if compared == 0:
+		print("nothing compared: no .glb in common", file=sys.stderr)
+		return 2
+	return 0
 
 
 if __name__ == "__main__":
-	main()
+	sys.exit(main())
