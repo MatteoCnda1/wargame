@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="AmbienceSettings" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://game/audio/ambience/ambience_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://game/audio/ambience/reverb_preset.gd" id="2_preset"]
+
+[sub_resource type="Resource" id="reverb_open"]
+script = ExtResource("2_preset")
+room_size = 0.14
+damping = 0.75
+spread = 1.0
+wet = 0.04
+dry = 1.0
+hipass = 0.1
+predelay_ms = 110.0
+predelay_feedback = 0.25
+
+[sub_resource type="Resource" id="reverb_forest"]
+script = ExtResource("2_preset")
+room_size = 0.34
+damping = 0.88
+spread = 1.0
+wet = 0.13
+dry = 1.0
+hipass = 0.15
+predelay_ms = 40.0
+predelay_feedback = 0.3
+
+[sub_resource type="Resource" id="reverb_river"]
+script = ExtResource("2_preset")
+room_size = 0.28
+damping = 0.45
+spread = 1.0
+wet = 0.08
+dry = 1.0
+hipass = 0.2
+predelay_ms = 70.0
+predelay_feedback = 0.3
+
+[sub_resource type="Resource" id="reverb_cave"]
+script = ExtResource("2_preset")
+room_size = 0.88
+damping = 0.3
+spread = 1.0
+wet = 0.34
+dry = 0.85
+hipass = 0.05
+predelay_ms = 25.0
+predelay_feedback = 0.45
+
+[resource]
+script = ExtResource("1_settings")
+reverb_open = SubResource("reverb_open")
+reverb_forest = SubResource("reverb_forest")
+reverb_river = SubResource("reverb_river")
+reverb_cave = SubResource("reverb_cave")

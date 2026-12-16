@@ -27,6 +27,18 @@ const BUDGET_SETTING: StringName = &"wargame/audio/budget"
 @export var ranged_sounds: RangedSoundSet = preload("res://game/data/audio/ranged_sounds.tres")
 ## Emitted for every sound actually started (tests and debug overlays listen to it).
 signal played(role: SoundRole, position: Vector3, volume_db: float, pitch: float, local: bool)
+## A loud noise of the fight, at a position, heard or not (the sound itself may be too far to be played): the birds of the
+## ambience listen to it (AmbienceDirector). `kind` is a NoiseKind. Presentation only.
+signal noise_made(position: Vector3, kind: int)
+
+## What made the noise: the ambience maps each kind to a loudness (AmbienceSettings.loudness_*).
+enum NoiseKind { HIT, HEAVY, DEATH, SHOT, CLASH }
+
+## The ambience's ray service, set by AmbienceDirector. With it, a sound hidden by the relief or a wall is attenuated and
+## low-passed (a muffled or blocked twin of its bus). Null: no occlusion, the sound plays as before.
+var occlusion: SoundOcclusion = null
+## Sounds played behind something, since the start (for the benches).
+var occluded_count: int = 0
 
 ## Tests and tools without a camera set the listener here; the current Camera3D wins otherwise.
 var listener_override: Variant = null:
@@ -81,11 +93,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	if AudioServer.get_bus_index(BUS_SFX) == -1:
-		# `--script` runs do not load the project's default layout.
-		var layout := load(ProjectSettings.get_setting(&"audio/buses/default_bus_layout", "res://default_bus_layout.tres")) as AudioBusLayout
-		if layout != null:
-			AudioServer.set_bus_layout(layout)
+	# `--script` runs do not load the project's default layout.
+	AmbienceBuses.ensure_layout()
+	AudioMix.apply_default()
 	for bus: StringName in [BUS_AMBIENT, BUS_MUSIC]:
 		var index := AudioServer.get_bus_index(bus)
 		if index == -1:
@@ -121,6 +131,11 @@ func _on_projectile_impact(contact: ProjectileSystem.Contact, _info: HitInfo) ->
 			var plate := contact.unit != null and contact.unit.equipment.armor != null \
 					and contact.unit.equipment.armor.resistance(Unit.DamageType.PIERCE, contact.zone) >= 0.4
 			request(ranged_sounds.hit_metal if plate else ranged_sounds.hit_body, contact.point, 0.0, 1.0, false, 0.0, null)
+
+
+## Tells the ambience that something loud happened at `position` (a blade hit, a death, a shot, a clash).
+func report_noise(position: Vector3, kind: int) -> void:
+	noise_made.emit(position, kind)
 
 
 func listener_position() -> Vector3:
@@ -216,9 +231,19 @@ func _request(role: SoundRole, position: Vector3, volume_db: float, pitch: float
 		victim.stop()
 		counters["stolen"] += 1
 		player = victim
+	var base_bus: StringName = BUS_VOICE if category == SoundRole.Category.VOICE else BUS_SFX
+	var occlusion_db := 0.0
+	if occlusion != null:
+		var hidden := occlusion.combat(listener_position(), position, _now_msec())
+		if hidden > 0.0:
+			var level := AmbienceBuses.level_for(hidden, AmbienceBuses.Level.CLEAR, occlusion.settings)
+			base_bus = AmbienceBuses.bus_for(base_bus, level)
+			occlusion_db = AmbienceBuses.attenuation_db(hidden, occlusion.settings)
+			if level != AmbienceBuses.Level.CLEAR:
+				occluded_count += 1
 	player.stream = role.stream
-	player.bus = BUS_VOICE if category == SoundRole.Category.VOICE else BUS_SFX
-	player.volume_db = role.volume_db + volume_db
+	player.bus = base_bus
+	player.volume_db = role.volume_db + volume_db + occlusion_db
 	player.pitch_scale = maxf(0.05, pitch)
 	player.max_distance = role.max_distance
 	player.unit_size = role.unit_size

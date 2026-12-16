@@ -181,6 +181,7 @@ func _on_projectile_loosed(_index: int, tension: float, muzzle: Vector3, velocit
 	var local := is_local()
 	var data := unit.equipment.active_ranged()
 	hub.stop_owned(self, SoundRole.Category.FOLEY)
+	hub.report_noise(muzzle, CombatAudio.NoiseKind.SHOT)
 	var shot := ranged_sounds.crossbow_shot if data != null and data.is_crossbow() else ranged_sounds.loose_snap
 	_play(shot, muzzle + Vector3(0.0, ranged_sounds.loose_height_offset, 0.0), ranged_sounds.local_loose_db if local else 0.0, lerpf(0.94, 1.04, clampf(tension, 0.0, 1.0)), local)
 	if velocity.length() >= ranged_sounds.whistle_min_speed and is_inside_tree():
@@ -250,6 +251,7 @@ func _on_hit_landed(info: HitInfo) -> void:
 	var heavy := info.attack_kind == Unit.AttackKind.HEAVY or info.lethal
 	if info.target != null and hub.listener_position().distance_to(info.point) <= hub.budget.duck_range:
 		hub.duck(hub.budget.duck_db_heavy if heavy else hub.budget.duck_db_hit)
+	hub.report_noise(info.point, CombatAudio.NoiseKind.HEAVY if heavy else CombatAudio.NoiseKind.HIT)
 	_end(started)
 
 
@@ -287,6 +289,7 @@ func _on_shield_clashed(other: Unit, point: Vector3, strength: float) -> void:
 	var volume: float = lerpf(sound_set.clash_min_db, sound_set.clash_max_db, clampf(strength, 0.0, 1.0))
 	var local := is_local() or (other.controller != null and other.controller.is_local_player())
 	_play(sound_set.block_role(shield), point, volume, sound_set.clash_pitch, local)
+	hub.report_noise(point, CombatAudio.NoiseKind.CLASH)
 	_end(started)
 
 
@@ -328,6 +331,7 @@ func _on_died(_info: HitInfo) -> void:
 	_set_breathing(false)
 	# A dying unit stops whatever it was saying (its breath, a pain cry) before the death cry.
 	hub.stop_owned(self, SoundRole.Category.VOICE)
+	hub.report_noise(unit.global_position, CombatAudio.NoiseKind.DEATH)
 	var local := is_local()
 	_play(sound_set.death, _head(), sound_set.local_voice_db if local else 0.0, 1.0, local, sound_set.death_priority_bonus)
 	_death_serial += 1

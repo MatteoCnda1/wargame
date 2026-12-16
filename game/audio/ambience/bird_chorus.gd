@@ -1,0 +1,286 @@
+class_name BirdChorus
+extends RefCounted
+## The birds of the ambience: single calls placed in 3D around the listener, drawn with a seed.
+##
+## A call happens at the pace of a Poisson process (`bird_calls_per_minute`, fewer in a gale, none in a cave). Where: a few
+## candidate places on a ring around the listener, the habitat picks one (forest edges are the liveliest, open ground the
+## quietest); the species suits the habitat there. A place near a recent noise of the fight is silent (NoiseMemory), and
+## comes back slowly. A pool of AudioStreamPlayer3D bounds the voices.
+##
+## Reproducible: every random choice comes from one RandomNumberGenerator seeded with `settings.seed`, and the time is the
+## `now` the caller gives (not the wall clock), so the same seed, listener and noises give the same calls. The log of the
+## calls (`calls`) is what the tests compare.
+## Presentation only: it reads the map and the noises, it never touches the simulation.
+
+signal called(species: BirdSpecies, position: Vector3, volume_db: float)
+
+var settings: AmbienceSettings
+var sound_set: AmbienceSoundSet
+var field: AmbienceField
+var noise: NoiseMemory
+var occlusion: SoundOcclusion
+var rng := RandomNumberGenerator.new()
+
+## Every call started: {time, species, position, db, bus}.
+var calls: Array[Dictionary] = []
+var max_logged: int = 512
+
+var _parent: Node
+var _players: Array[AudioStreamPlayer3D] = []
+var _bus_levels: Dictionary[int, int] = {}
+var _next_call: float = 0.0
+var _clock: float = 0.0
+var _song: Array[BirdSpecies] = []
+var _alarm: Array[BirdSpecies] = []
+var _flushes: Array[Dictionary] = []
+var _last_flush: float = -1.0e9
+var _total_weight: float = 0.0
+
+
+func _init(ambience: AmbienceSettings, sounds: AmbienceSoundSet, map_field: AmbienceField, memory: NoiseMemory, rays: SoundOcclusion, parent: Node) -> void:
+	settings = ambience
+	sound_set = sounds
+	field = map_field
+	noise = memory
+	occlusion = rays
+	_parent = parent
+	rng.seed = settings.seed
+	_song = sound_set.song_species() if sound_set != null else ([] as Array[BirdSpecies])
+	_alarm = sound_set.alarm_species() if sound_set != null else ([] as Array[BirdSpecies])
+	_next_call = _draw_interval(1.0)
+
+
+func playing_count() -> int:
+	var count := 0
+	for player in _players:
+		if player.playing:
+			count += 1
+	return count
+
+
+func player_count() -> int:
+	return _players.size()
+
+
+## Silences the birds within `radius` of a loud noise (they fall silent, frightened).
+func silence_near(position: Vector3, radius: float) -> void:
+	for player in _players:
+		if player.playing and player.global_position.distance_to(position) <= radius:
+			player.stop()
+
+
+## Advances by `delta` seconds, at `now` on the director's clock. `activity` (0..1) is what the place allows: a cave,
+## a gale or a fight nearby lower it. Returns the number of calls started in this step.
+func step(delta: float, now: float, listener: Vector3, activity: float, wind_force: float) -> int:
+	_clock = now
+	var started := 0
+	var rate_scale := activity * lerpf(1.0, settings.bird_wind_quiet, clampf(wind_force * wind_force, 0.0, 1.0))
+	_next_call -= delta
+	if _next_call <= 0.0:
+		if _song.size() > 0 and rate_scale > 0.001 and _try_call(listener):
+			started += 1
+		_next_call = _draw_interval(maxf(rate_scale, 0.05))
+	started += _step_flushes(now, listener)
+	return started
+
+
+func _draw_interval(rate_scale: float) -> float:
+	var mean := 60.0 / maxf(settings.bird_calls_per_minute, 0.01) / maxf(rate_scale, 0.01)
+	return -log(maxf(rng.randf(), 0.0001)) * mean
+
+
+## Habitat weight (0..1) of a place for the song of birds, and the share of each habitat: open, edge, forest, river.
+func habitat(p: Vector2) -> Vector4:
+	var under := field.forest_density(p)
+	var open := 1.0 - smoothstep(0.05, 0.3, under)
+	var edge := maxf(0.0, 1.0 - absf(under - 0.35) / 0.3)
+	var forest := smoothstep(0.45, 0.8, under)
+	var river := 0.0
+	if field.river != null and field.river.is_valid():
+		river = 1.0 - smoothstep(8.0, 45.0, float(field.river.nearest(p)["distance"]))
+	return Vector4(open, edge, forest, river)
+
+
+func _habitat_weight(h: Vector4) -> float:
+	return clampf(h.x * settings.bird_open_weight + h.y * settings.bird_edge_weight + h.z * settings.bird_forest_weight + h.w * settings.bird_river_weight, 0.0, 1.0)
+
+
+## The candidate places of a call are always drawn (the same number of random values whatever happens next).
+func _try_call(listener: Vector3) -> bool:
+	var best := Vector3.ZERO
+	var best_weight := -1.0
+	var best_h := Vector4.ZERO
+	var total := 0.0
+	var candidates: Array[Vector3] = []
+	var weights: Array[float] = []
+	var habitats: Array[Vector4] = []
+	for i in settings.bird_candidates:
+		var angle := rng.randf() * TAU
+		var radius := lerpf(settings.bird_min_distance, settings.bird_max_distance, sqrt(rng.randf()))
+		var p := Vector2(listener.x, listener.z) + Vector2(cos(angle), sin(angle)) * radius
+		var h := habitat(p)
+		var ground := float(field.height_fn.call(p))
+		var place := Vector3(p.x, ground, p.y)
+		var w := _habitat_weight(h) * pow(1.0 - noise.disturbance(place, _clock), 2.0)
+		candidates.append(place)
+		weights.append(w)
+		habitats.append(h)
+		total += w
+	var pick := rng.randf() * maxf(total, 0.0001)
+	var accept := rng.randf()
+	var species_draw := rng.randf()
+	var variant_draw := rng.randf()
+	var pitch_draw := rng.randf()
+	var db_draw := rng.randf()
+	var height_draw := rng.randf()
+	if total <= 0.02:
+		return false
+	var acc := 0.0
+	for i in candidates.size():
+		acc += weights[i]
+		if pick <= acc:
+			best = candidates[i]
+			best_weight = weights[i]
+			best_h = habitats[i]
+			break
+	if best_weight < 0.0 or accept > minf(1.0, best_weight * 1.4):
+		return false
+	var species := _pick_species(_song, best_h, species_draw)
+	if species == null:
+		return false
+	var place := best + Vector3(0.0, lerpf(species.height_range.x, species.height_range.y, height_draw), 0.0)
+	return _play(species, place, listener, variant_draw, pitch_draw, db_draw, 0.0)
+
+
+func _pick_species(list: Array[BirdSpecies], h: Vector4, draw: float) -> BirdSpecies:
+	var total := 0.0
+	var scores: Array[float] = []
+	for species in list:
+		var fit := species.affinity.x * h.x + species.affinity.y * h.y + species.affinity.z * h.z + species.affinity.w * h.w
+		var score := maxf(fit, 0.02) * species.weight
+		scores.append(score)
+		total += score
+	var pick := draw * total
+	var acc := 0.0
+	for i in list.size():
+		acc += scores[i]
+		if pick <= acc:
+			return list[i]
+	return list[list.size() - 1] if not list.is_empty() else null
+
+
+## Starts one call. `delay` (s) is used by the take-off cues, which do not play at once.
+func _play(species: BirdSpecies, place: Vector3, listener: Vector3, variant_draw: float, pitch_draw: float, db_draw: float, extra_db: float) -> bool:
+	var distance := listener.distance_to(place)
+	if distance > species.max_distance or species.calls.is_empty():
+		return false
+	var player := _free_player()
+	if player == null:
+		return false
+	var index := mini(int(variant_draw * species.calls.size()), species.calls.size() - 1)
+	var occ := 0.0
+	if occlusion != null and distance >= settings.occlusion_min_distance:
+		occ = maxf(occlusion.measure(listener, place), 0.0)
+	var level := AmbienceBuses.level_for(occ, AmbienceBuses.Level.CLEAR, settings)
+	var db := species.volume_db + extra_db + lerpf(-2.0, 1.0, db_draw) + AmbienceBuses.attenuation_db(occ, settings)
+	player.stream = species.calls[index]
+	player.bus = AmbienceBuses.bus_for(AmbienceBuses.AMBIENT, level)
+	player.volume_db = db
+	player.pitch_scale = lerpf(species.pitch_range.x, species.pitch_range.y, pitch_draw)
+	player.unit_size = species.unit_size
+	player.max_distance = species.max_distance
+	player.global_position = place
+	player.play()
+	if calls.size() < max_logged:
+		calls.append({"time": _clock, "species": species.species_name, "position": place, "db": db, "bus": player.bus, "variant": index})
+	called.emit(species, place, db)
+	return true
+
+
+func _free_player() -> AudioStreamPlayer3D:
+	for player in _players:
+		if not player.playing:
+			return player
+	if _players.size() < settings.bird_max_voices:
+		var player := AudioStreamPlayer3D.new()
+		player.name = "Bird%d" % _players.size()
+		player.max_polyphony = 1
+		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		player.attenuation_filter_cutoff_hz = 7000.0
+		player.attenuation_filter_db = -8.0
+		_parent.add_child(player)
+		_players.append(player)
+		return player
+	return null
+
+
+# --- Take-off -----------------------------------------------------------------------------------------
+
+## A loud noise at `position`: birds near it are silent from now on. If the place was calm and the noise loud, the
+## birds take off: a clatter of wings and alarm calls, close to the noise. Returns the number of birds that took off.
+func noise_made(position: Vector3, loudness: float, now: float, listener: Vector3) -> int:
+	var was_calm := noise.disturbance(position, now) < 0.2
+	silence_near(position, settings.noise_radius * loudness * 0.5)
+	if loudness < settings.flush_min_loudness or not was_calm:
+		return 0
+	if listener.distance_to(position) > settings.flush_listener_range:
+		return 0
+	if now - _last_flush < settings.flush_cooldown:
+		return 0
+	_last_flush = now
+	var count := settings.flush_calls.x + rng.randi() % (settings.flush_calls.y - settings.flush_calls.x + 1)
+	for i in count:
+		var angle := rng.randf() * TAU
+		var radius := rng.randf_range(8.0, 40.0)
+		var p := Vector2(position.x, position.z) + Vector2(cos(angle), sin(angle)) * radius
+		var h := habitat(p)
+		var ground := float(field.height_fn.call(p))
+		# Birds that rise from a tree or a bush: only where there is something to rise from.
+		if h.y + h.z + h.w < 0.15:
+			rng.randf()
+			rng.randf()
+			rng.randf()
+			continue
+		_flushes.append({
+			"at": now + rng.randf_range(0.0, 0.5) + 0.12 * float(i),
+			"place": Vector3(p.x, ground + rng.randf_range(2.0, 9.0), p.y),
+			"draw": rng.randf(), "pitch": rng.randf(),
+		})
+	return count
+
+
+func _step_flushes(now: float, listener: Vector3) -> int:
+	var started := 0
+	for i in range(_flushes.size() - 1, -1, -1):
+		var flush := _flushes[i]
+		if now < float(flush["at"]):
+			continue
+		_flushes.remove_at(i)
+		var place: Vector3 = flush["place"]
+		if sound_set != null and not sound_set.wing_clatter.is_empty() and listener.distance_to(place) <= 90.0:
+			var player := _free_player()
+			if player != null:
+				var index := mini(int(float(flush["draw"]) * sound_set.wing_clatter.size()), sound_set.wing_clatter.size() - 1)
+				player.stream = sound_set.wing_clatter[index]
+				player.bus = AmbienceBuses.AMBIENT
+				player.volume_db = sound_set.wing_clatter_db
+				player.pitch_scale = lerpf(0.9, 1.1, float(flush["pitch"]))
+				player.unit_size = 6.0
+				player.max_distance = 100.0
+				player.global_position = place
+				player.play()
+				started += 1
+		if not _alarm.is_empty():
+			var species := _alarm[mini(int(float(flush["pitch"]) * _alarm.size()), _alarm.size() - 1)]
+			if _play(species, place + Vector3(0.0, 2.0, 0.0), listener, float(flush["draw"]), float(flush["pitch"]), float(flush["draw"]), 0.0):
+				started += 1
+	return started
+
+
+func pending_flushes() -> int:
+	return _flushes.size()
+
+
+func stop_all() -> void:
+	for player in _players:
+		player.stop()

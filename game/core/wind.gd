@@ -9,10 +9,17 @@ signal settings_changed(settings: WindSettings)
 const DEFAULT_SETTINGS := "res://game/data/environment/wind_temperate.tres"
 
 var settings: WindSettings
+## Seconds the plants' shaders have been running (their TIME): the sound of the wind (AmbienceDirector) reads the same
+## gust at the same moment. It adds up the frame deltas, like the rendering server does.
+var shader_time: float = 0.0
 
 
 func _enter_tree() -> void:
 	apply(load(DEFAULT_SETTINGS) as WindSettings)
+
+
+func _process(delta: float) -> void:
+	shader_time += delta
 
 
 ## Uses `new_settings` from now on, for every plant.

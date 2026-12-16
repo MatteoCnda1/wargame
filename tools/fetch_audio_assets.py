@@ -8,7 +8,7 @@ Everything lands in <raw_dir>/audio/<source id>/ ; the archives stay in <raw_dir
 Each download is checked against its SHA-256: a mismatch stops the script, because the source
 changed and its licence must be read again before anything is kept.
 
-Only CC0 sources are listed here. Every source has a line in assets/LICENSES.md.
+Every source is CC0 or CC-BY (or NC, marked as such in the registry) and has a line in assets/LICENSES.md.
 Continue with tools/prepare_audio_assets.py (needs ffmpeg, numpy, scipy, and 7z for .7z archives).
 
 Requests carry the generic User-Agent "asset-fetch/1.0" and no personal data.
@@ -107,6 +107,52 @@ SOURCES: dict[str, dict] = {
         "kind": "file", "url": OGA + "Jump%203.wav", "name": "jump_landing_3.wav",
         "page": "https://opengameart.org/content/jump-landing",
         "sha256": "ad900417a3c91c030acf369f60dfb9a8ea50830f66e23b9bed627f7658b08d5d",
+    },
+    # --- Ambience of the maps (lot `ambience`, docs/ASSET_PIPELINE.md 6.2). All CC0, checked page by page on 16/12/2026. ---
+    "oga_park_birds": {
+        "kind": "file", "url": OGA + "park_ambience_birds.wav", "name": "park_ambience_birds.wav",
+        "page": "https://opengameart.org/content/park-ambiences",
+        "sha256": "dc1a5ac34b89cab7f8f261b53a23da7c1c5e3cc895aae4cb6fb4a1a04001b2af",
+    },
+    "oga_park_river": {
+        "kind": "file", "url": OGA + "park_ambience_river.wav", "name": "park_ambience_river.wav",
+        "page": "https://opengameart.org/content/park-ambiences",
+        "sha256": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf",
+    },
+    "oga_park_wind": {
+        "kind": "file", "url": OGA + "park_ambience_wind.wav", "name": "park_ambience_wind.wav",
+        "page": "https://opengameart.org/content/park-ambiences",
+        "sha256": "5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a",
+    },
+    "oga_storm_arwen": {
+        "kind": "file", "url": OGA + "storm_arwen_2022.flac", "name": "storm_arwen_2022.flac",
+        "page": "https://opengameart.org/content/storm-arwen-2022",
+        "sha256": "ca24175b6ee7e180d64f393988d07c7d48e89714072cd1ffde6af768bbbab1df",
+    },
+    "oga_wind_synth": {
+        "kind": "file", "url": OGA + "wind1.wav", "name": "wind1.wav",
+        "page": "https://opengameart.org/content/wind1",
+        "sha256": "a2856f794fbf77e05f8241dc4adeade7f62fa21c3c9dc49f7725b6c6218060c3",
+    },
+    "oga_ambient_birds": {
+        "kind": "file", "url": OGA + "birds-isaiah658_0.ogg", "name": "birds-isaiah658_0.ogg",
+        "page": "https://opengameart.org/content/ambient-bird-sounds",
+        "sha256": "359e4e3f9da9d75aac64cede511c7e3ef8b461f9d9f8c230f8f80e44c4b3e35f",
+    },
+    "oga_crows": {
+        "kind": "file", "url": OGA + "Crows.ogg", "name": "Crows.ogg",
+        "page": "https://opengameart.org/content/crows-singing",
+        "sha256": "c2ac86edfe858402a5440488ad8bfa17921e2f4831b58facb544a928f20c3cad",
+    },
+    "oga_crow_caw": {
+        "kind": "file", "url": OGA + "crow_caw.wav", "name": "crow_caw.wav",
+        "page": "https://opengameart.org/content/crow-caw",
+        "sha256": "bba22883209b435905471d057160f1badae59b89a62e9a8b3199d7e327b17339",
+    },
+    "oga_birds_crickets": {
+        "kind": "zip", "url": OGA + "birdsCrickets.zip",
+        "page": "https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds",
+        "sha256": "9f815b60c16f9ef8052d4c6f5bd86c4f0ce56541b05400347f7032cd06947523",
     },
 }
 
