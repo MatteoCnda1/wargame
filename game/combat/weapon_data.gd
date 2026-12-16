@@ -152,3 +152,13 @@ func _at_int(values: PackedInt32Array, index: int, fallback: int) -> int:
 	if values.is_empty():
 		return fallback
 	return values[clampi(index, 0, values.size() - 1)]
+
+
+## Where a parry segment starts and ends along the baked axis of the weapon (from its origin, the hand): for the blade, the guard and the tip of this
+## weapon, so that the parry follows the blade when its length changes; otherwise the distances of the segment.
+func segment_from(segment: ParrySegment) -> float:
+	return grip_length if segment.follows_blade else segment.from_distance
+
+
+func segment_to(segment: ParrySegment) -> float:
+	return grip_length + blade_length if segment.follows_blade else segment.to_distance

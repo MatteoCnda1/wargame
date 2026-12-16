@@ -163,18 +163,33 @@ func test_the_breath_of_the_fighter_decides_it() -> bool:
 	return true
 
 
+func _powers(contact: BladeContact, attacker: float, target: float) -> void:
+	contact.power_attacker = attacker
+	contact.power_target = target
+	contact.ratio = attacker / target
+
+
 func test_the_judge_for_two_blows_that_cross() -> bool:
 	var rules := load(RULES_PATH) as ParryRules
 	var contact := BladeContact.new()
 	contact.crossing = true
-	contact.ratio = 1.0
+	_powers(contact, 1.0, 1.0)
 	check_eq(ParryJudge.outcome(contact, rules), ParryJudge.Outcome.BIND, "equal blows lock")
-	contact.ratio = rules.overpower_ratio * 1.01
+	_powers(contact, rules.overpower_ratio * 1.01, 1.0)
 	check_eq(ParryJudge.outcome(contact, rules), ParryJudge.Outcome.OVERPOWER, "the one that is much stronger carries the other away")
-	contact.ratio = 1.0 / rules.overpower_ratio * 0.99
+	_powers(contact, 1.0, rules.overpower_ratio * 1.01)
 	check_eq(ParryJudge.outcome(contact, rules), ParryJudge.Outcome.BEATEN, "the one that is much weaker is beaten")
 	contact.crossing = false
 	check_eq(ParryJudge.outcome(contact, rules), ParryJudge.Outcome.BIND, "a guard is never 'beaten' by being too strong: it holds")
+	# The pair read the other way round gives the mirror of the answer, at every ratio, and nothing at the very edge is decided by the way it is read.
+	contact.crossing = true
+	for power: float in [0.3, 0.9, 1.0, 1.59, 1.6, 1.61, 3.0, 7.7]:
+		_powers(contact, power, 1.0)
+		var straight := ParryJudge.outcome(contact, rules)
+		_powers(contact, 1.0, power)
+		var swapped := ParryJudge.outcome(contact, rules)
+		var mirror := {ParryJudge.Outcome.BIND: ParryJudge.Outcome.BIND, ParryJudge.Outcome.OVERPOWER: ParryJudge.Outcome.BEATEN, ParryJudge.Outcome.BEATEN: ParryJudge.Outcome.OVERPOWER}
+		check_eq(swapped, mirror[straight], "the pair read the other way round gives the mirror (power %.2f)" % power)
 	return true
 
 
@@ -183,7 +198,7 @@ func test_a_weak_blow_on_a_guard_never_beats_the_guard_even_far_below_the_ratio(
 	var rules := load(RULES_PATH) as ParryRules
 	var contact := BladeContact.new()
 	contact.crossing = false
-	contact.ratio = 0.01
+	_powers(contact, 0.01, 1.0)
 	check_eq(ParryJudge.outcome(contact, rules), ParryJudge.Outcome.BIND, "held")
 	return true
 

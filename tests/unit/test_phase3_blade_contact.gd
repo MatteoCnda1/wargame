@@ -89,8 +89,13 @@ func test_the_sword_parries_with_the_whole_blade_and_the_format_holds_other_weap
 	var sword := _sword()
 	check_eq(sword.parry_segments.size(), 1, "the arming sword has one part that stops a blade")
 	var segment := sword.parry_segments[0]
-	check(absf(segment.from_distance - sword.grip_length) < 0.0001, "the blade starts at the guard (%.3f)" % segment.from_distance)
-	check(absf(segment.to_distance - (sword.grip_length + sword.blade_length)) < 0.0001, "and ends at the tip (%.3f)" % segment.to_distance)
+	check(segment.follows_blade, "the parry of the sword is its blade, not numbers written twice")
+	check(absf(sword.segment_from(segment) - sword.grip_length) < 0.0001, "the blade starts at the guard (%.3f)" % sword.segment_from(segment))
+	check(absf(sword.segment_to(segment) - (sword.grip_length + sword.blade_length)) < 0.0001, "and ends at the tip (%.3f)" % sword.segment_to(segment))
+	# A shorter blade (the one of the lot `weapons-in-hand`) takes its parry with it.
+	sword.grip_length = 0.142
+	sword.blade_length = 0.823
+	check(absf(sword.segment_from(segment) - 0.142) < 0.0001 and absf(sword.segment_to(segment) - 0.965) < 0.0001, "the parry follows a blade that changes length")
 	check(segment.edged, "a sword blade cuts")
 	# A polearm is a list of segments: a shaft that parries without cutting, an iron that does both.
 	var polearm := WeaponData.new()

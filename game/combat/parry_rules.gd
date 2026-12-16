@@ -37,26 +37,44 @@ extends Resource
 @export var beaten_ticks: int = 22
 
 @export_group("The bind (docs/TECH.md 5.11)")
-## How long the bind lasts when nobody chooses (ticks: 24 = 0.4 s), and how long after the first choice the other may still decide: the two
-## choices of a bind are simultaneous when they come within this many ticks of each other.
-@export var bind_window_ticks: int = 24
-@export var commit_grace_ticks: int = 4
+## How long the bind lasts when nobody decides (ticks: 36 = 0.6 s), how long nothing at all is resolved (the time to read the iron: 12 = 0.2 s, even if
+## both have chosen), and how long after the first choice the other may still decide: the choices of a bind are simultaneous when they come within
+## this many ticks of each other. The slowest reading of the duel AI must stay under the grace (`DuelAIDifficulty.bind_read_ticks`), or it never chooses.
+@export var bind_window_ticks: int = 36
+@export var bind_read_ticks: int = 12
+@export var commit_grace_ticks: int = 12
 ## Walking speed and turning speed (degrees per second) of a fighter in a bind: the feet hold, the body pushes.
 @export_range(0.0, 1.0) var bind_move_mult: float = 0.2
 @export var bind_turn_degrees: float = 120.0
 ## To force against a blade that holds still, the power must beat it by this factor; two forcing blades within this share of the stronger one lock again.
 @export var force_margin: float = 1.15
 @export_range(0.0, 1.0) var tie_band: float = 0.1
-## The blow that follows a won force or a disengagement starts that many ticks into its preparation (a bind that is won is a blow in advance).
+## What each fighter gets for its choice against the choice of the other (docs/TECH.md 5.11): 16 entries, row = own choice, column = the other's, in the order
+## of `Bind.Choice` (hold = nobody chose, force, disengage, break); the value is a `Bind.Result`, or -1 when the power decides (forcing against a hold,
+## two forces). The cycle of the fencers: force beats hold, hold beats disengage, disengage beats force; breaking is safe and gives the initiative.
+## The matrix is symmetric by construction: the result of one is the entry of the other read the other way round (`Bind.results`).
+@export var bind_table: PackedInt32Array = PackedInt32Array([
+	1, -1, 7, 8,
+	-1, -1, 5, 8,
+	5, 4, 4, 8,
+	6, 6, 6, 6,
+])
+## The blow that follows a won bind starts that many ticks into its preparation (a bind that is won is a blow in advance): after a won force, a won
+## hold, a disengagement, and the initiative a break gives to the other.
 @export var force_skip_ticks: int = 5
+@export var hold_skip_ticks: int = 6
 @export var disengage_skip_ticks: int = 8
-## Stamina each choice costs when it is made, and what a force that fails (the other held) or one that is beaten costs on top.
+@export var initiative_skip_ticks: int = 4
+## Stamina each choice costs when it is made, and what a force that fails (the other held) or one that is beaten costs on top. Breaking costs
+## the most of the three: stepping back out of the iron is safe, and it gives the other the blow.
 @export var force_stamina: float = 8.0
 @export var disengage_stamina: float = 10.0
-@export var break_stamina: float = 6.0
+@export var break_stamina: float = 14.0
 @export var failed_force_stamina: float = 10.0
 @export var beaten_stamina: float = 12.0
-## Pushes (m/s): the two that are pushed apart, a tie of two forces, the step back of a break.
+## Pushes (m/s): the two that are pushed apart, a tie of two forces, the step back of a break, and what the beaten one is moved (nothing that takes it out of
+## reach of the blow he has given: a choice that wins must be able to hit).
 @export var push_apart_shove: float = 2.4
 @export var tie_shove: float = 3.4
 @export var break_shove: float = 3.2
+@export var beaten_shove: float = 0.0

@@ -5,6 +5,10 @@ extends Resource
 ## segment `u` goes from 0 (the end nearest the hand: the strong, the *forte* of Fiore) to 1 (the far end: the weak, the *debole*).
 
 @export var segment_name: StringName = &"blade"
+## `follows_blade`: the segment is the blade itself, from the guard (`grip_length`) to the tip (`grip_length + blade_length`) of the weapon that carries
+## it: the distances below are then not read (a blade that changes length cannot leave its parry behind). Read the ends through `WeaponData.segment_from`
+## and `segment_to`, never these two directly.
+@export var follows_blade: bool = false
 @export var from_distance: float = 0.2
 @export var to_distance: float = 1.1
 ## Half thickness for a contact (m): two blades touch when the distance between their lines is under the sum of their radii.
@@ -18,10 +22,6 @@ extends Resource
 ## The leverage at the strong end and at the weak end (the middle goes smoothly from one to the other).
 @export var lever_strong: float = 1.0
 @export var lever_weak: float = 0.35
-
-
-func length() -> float:
-	return to_distance - from_distance
 
 
 ## The leverage of the point `u` (0 to 1) of the segment.

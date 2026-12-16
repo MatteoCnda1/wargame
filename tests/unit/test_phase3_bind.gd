@@ -9,11 +9,13 @@ const NONE := Bind.Choice.NONE
 const FORCE := Bind.Choice.FORCE
 const DISENGAGE := Bind.Choice.DISENGAGE
 const BREAK := Bind.Choice.BREAK
+const CROSS_DISTANCE := 1.6
+const CROSS_SIDE := -0.3
+const CROSS_YAW := 0.6
 
 var fx: Phase2Fixture
 var rules: ParryRules
 var _lane: int = 0
-var _saved_overpower: float = 0.0
 
 
 func before_all() -> void:
@@ -21,20 +23,16 @@ func before_all() -> void:
 	await fx.setup(tree)
 	Unit.report_setup_errors = false
 	rules = load(RULES_PATH) as ParryRules
-	# A heavy blow on a light guard would carry the parry away: for the bind the blades must hold, so the limit is lifted (restored after).
-	_saved_overpower = rules.overpower_ratio
-	rules.overpower_ratio = 1000.0
 
 
 func after_all() -> void:
-	rules.overpower_ratio = _saved_overpower
 	Unit.report_setup_errors = true
 	await fx.teardown()
 
 
 func _origin() -> Vector3:
 	_lane += 1
-	return Vector3(-1000.0 + float(_lane) * 20.0, 0.0, 0.0)
+	return Vector3(-1000.0 + float(_lane % 100) * 20.0, 0.0, 0.0) # stays on the floor (6000 m wide)
 
 
 class Pair extends RefCounted:
@@ -55,11 +53,17 @@ class Pair extends RefCounted:
 	var follow_skip_b: int = -1
 	var health_a_min: float = 100.0
 	var health_b_min: float = 100.0
+	## The hits each one took after the bind began: [tick, damage].
+	var hits_a: Array = []
+	var hits_b: Array = []
+	var now: int = 0
 
 
-## A heavy blow of `a` meets the sword guard of `b` 1.6 m away: they bind. Each then makes its choice after its delay (0: none).
+## Two heavy blows of the same moment cross, off the line (b 1.6 m away, 0.3 m to the side, turned 0.6 rad: the geometry in which the blades meet
+## and nobody is hurt in the very tick): at the normal `overpower_ratio` they bind. Each then makes its choice after its delay (0: none).
+## `stamina_a`/`stamina_b` (when given) are the stamina each has left the moment the bind is made.
 func _pair(choice_a: int, choice_b: int, delay_a: int = 2, delay_b: int = 2, ticks: int = 130, order_swapped: bool = false,
-		fidget: bool = false, stamina_a: float = -1.0, stamina_b: float = -1.0) -> Pair:
+		fidget: bool = false, stamina_a: float = -1.0, stamina_b: float = -1.0, id_a: int = 0, id_b: int = 0, army_b: int = 1) -> Pair:
 	var out := Pair.new()
 	var origin := _origin()
 	out.ca = BindTestController.new()
@@ -69,29 +73,30 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = 2, delay_b: int = 2, tic
 	out.ca.delay = delay_a
 	out.ca.fidget = fidget
 	out.cb = BindTestController.new()
-	out.cb.guard = true
+	out.cb.attack_at = 2
+	out.cb.hold = 40
 	out.cb.choice = choice_b
 	out.cb.delay = delay_b
-	out.cb.look_yaw = PI
+	out.cb.look_yaw = PI + CROSS_YAW
 	out.cb.fidget = fidget
-	out.a = fx.spawn(origin, 0.0, 10 + _lane * 2, out.ca, 0)
-	out.b = fx.spawn(origin + Vector3(0.0, 0.0, -1.6), PI, 11 + _lane * 2, out.cb, 1)
+	out.a = fx.spawn(origin, 0.0, id_a if id_a > 0 else 10 + _lane * 2, out.ca, 0)
+	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, id_b if id_b > 0 else 11 + _lane * 2, out.cb, army_b)
+	out.a.equipment.shield = null
 	out.b.equipment.shield = null
-	if stamina_a >= 0.0:
-		out.a.stamina.consume(out.a.stamina.value - stamina_a)
-	if stamina_b >= 0.0:
-		out.b.stamina.consume(out.b.stamina.value - stamina_b)
 	out.a.bind_started.connect(func(_other: Unit, _point: Vector3) -> void: out.started_a += 1)
 	out.a.bind_ended.connect(func(result: int) -> void: out.ended_a.append(result))
 	out.b.bind_ended.connect(func(result: int) -> void: out.ended_b.append(result))
 	out.a.bind_choice_made.connect(func(choice: int) -> void: out.made_a.append(choice))
 	out.b.bind_choice_made.connect(func(choice: int) -> void: out.made_b.append(choice))
+	out.a.hit_received.connect(func(info: HitInfo) -> void: out.hits_a.append([out.now, info.damage_applied]))
+	out.b.hit_received.connect(func(info: HitInfo) -> void: out.hits_b.append([out.now, info.damage_applied]))
 	var units: Array[Unit] = [out.a, out.b]
 	if order_swapped:
 		units = [out.b, out.a]
 	var was_winding_a := false
 	var was_winding_b := false
 	for i: int in ticks:
+		out.now = i
 		fx.step(units, 1)
 		out.states_a.append(out.a.combat_state)
 		out.states_b.append(out.b.combat_state)
@@ -100,6 +105,11 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = 2, delay_b: int = 2, tic
 		if out.bound_tick < 0 and out.a.combat_state == Unit.CombatState.BOUND and out.b.combat_state == Unit.CombatState.BOUND:
 			out.bound_tick = i
 			out.distance_when_bound = out.a.global_position.distance_to(out.b.global_position)
+			# Tired at the moment of the bind (the blows before it need their stamina): the power of the blade falls with it.
+			if stamina_a >= 0.0:
+				out.a.stamina.value = stamina_a
+			if stamina_b >= 0.0:
+				out.b.stamina.value = stamina_b
 		# The first tick of a blow that a bind gave: how far into its preparation it already is.
 		if out.bound_tick >= 0 and out.follow_skip_a < 0 and out.a.combat_state == Unit.CombatState.WINDUP and not was_winding_a and i > out.bound_tick:
 			out.follow_skip_a = out.a.combat.state_ticks
@@ -117,7 +127,7 @@ func _free(pair: Pair) -> void:
 
 # --- The matrix ---------------------------------------------------------------------------------------------------------------------
 
-func test_the_whole_matrix_of_the_choices_says_what_the_design_says_and_is_symmetric() -> bool:
+func test_the_whole_matrix_of_the_choices_is_the_historical_cycle_and_is_symmetric() -> bool:
 	var r := Bind.Result
 	# The first fighter is 3 times stronger than the second, far over the margin.
 	var want := {
@@ -125,17 +135,19 @@ func test_the_whole_matrix_of_the_choices_says_what_the_design_says_and_is_symme
 		[FORCE, NONE]: [r.STRIKE_FORCED, r.BEATEN],
 		[NONE, FORCE]: [r.PUSHED, r.PUSHED],
 		[FORCE, FORCE]: [r.STRIKE_FORCED, r.BEATEN],
-		[FORCE, DISENGAGE]: [r.STRIKE_FORCED, r.BEATEN],
-		[DISENGAGE, FORCE]: [r.BEATEN, r.STRIKE_FORCED],
-		[FORCE, BREAK]: [r.STAND, r.RETREAT],
-		[BREAK, FORCE]: [r.RETREAT, r.STAND],
-		[DISENGAGE, NONE]: [r.STRIKE_FAST, r.STAND],
-		[NONE, DISENGAGE]: [r.STAND, r.STRIKE_FAST],
+		# Disengaging beats a force (Durchwechseln), a hold beats a disengagement, a force beats a hold.
+		[FORCE, DISENGAGE]: [r.BEATEN, r.STRIKE_FAST],
+		[DISENGAGE, FORCE]: [r.STRIKE_FAST, r.BEATEN],
+		[DISENGAGE, NONE]: [r.BEATEN, r.STRIKE_HELD],
+		[NONE, DISENGAGE]: [r.STRIKE_HELD, r.BEATEN],
 		[DISENGAGE, DISENGAGE]: [r.STRIKE_FAST, r.STRIKE_FAST],
-		[DISENGAGE, BREAK]: [r.STRIKE_FAST, r.RETREAT],
-		[BREAK, DISENGAGE]: [r.RETREAT, r.STRIKE_FAST],
-		[BREAK, NONE]: [r.RETREAT, r.STAND],
-		[NONE, BREAK]: [r.STAND, r.RETREAT],
+		# Breaking is safe, and gives the initiative to whoever did not break.
+		[FORCE, BREAK]: [r.STRIKE_INITIATIVE, r.RETREAT],
+		[BREAK, FORCE]: [r.RETREAT, r.STRIKE_INITIATIVE],
+		[DISENGAGE, BREAK]: [r.STRIKE_INITIATIVE, r.RETREAT],
+		[BREAK, DISENGAGE]: [r.RETREAT, r.STRIKE_INITIATIVE],
+		[BREAK, NONE]: [r.RETREAT, r.STRIKE_INITIATIVE],
+		[NONE, BREAK]: [r.STRIKE_INITIATIVE, r.RETREAT],
 		[BREAK, BREAK]: [r.RETREAT, r.RETREAT],
 	}
 	check_eq(want.size(), 16, "all sixteen pairs of choices")
@@ -148,6 +160,10 @@ func test_the_whole_matrix_of_the_choices_says_what_the_design_says_and_is_symme
 				var straight := Bind.results(one, two, powers[0], powers[1], rules)
 				var swapped := Bind.results(two, one, powers[1], powers[0], rules)
 				check(straight[0] == swapped[1] and straight[1] == swapped[0], "symmetric for %d, %d, %s" % [one, two, powers])
+	# Each choice beats one and loses to one (the cycle): force > hold > disengage > force.
+	check(Bind.results(FORCE, NONE, 3.0, 1.0, rules)[0] == r.STRIKE_FORCED, "force beats hold")
+	check(Bind.results(NONE, DISENGAGE, 1.0, 3.0, rules)[0] == r.STRIKE_HELD, "hold beats disengage, even weaker")
+	check(Bind.results(DISENGAGE, FORCE, 1.0, 3.0, rules)[0] == r.STRIKE_FAST, "disengage beats force, even weaker")
 	return true
 
 
@@ -181,6 +197,24 @@ func test_the_commands_of_a_bind_travel_and_replay() -> bool:
 
 # --- The bind ------------------------------------------------------------------------------------------------------------------------
 
+func test_blades_of_allies_do_not_bind_and_the_blow_stops_on_them() -> bool:
+	var foes := _pair(NONE, NONE)
+	check(foes.bound_tick >= 0, "enemies meeting here bind (control)")
+	var allies := _pair(FORCE, FORCE, 2, 2, 130, false, false, -1.0, -1.0, 0, 0, 0)
+	check_eq(allies.bound_tick, -1, "allies do not bind")
+	check_eq(allies.started_a, 0, "no bind_started")
+	check_eq(allies.ended_a, [], "no bind to end")
+	check(allies.health_a_min >= 100.0 and allies.health_b_min >= 100.0, "and nobody is hurt by an allied blade")
+	check_eq(CombatResolver.bind_count(), 0, "nothing in the resolver")
+	check(allies.hits_a.is_empty() and allies.hits_b.is_empty(), "no hit received")
+	check(not allies.states_a.has(Unit.CombatState.BOUND) and not allies.states_b.has(Unit.CombatState.BOUND), "no unit was ever bound")
+	check_eq(allies.made_a, [], "and no choice was ever taken, so none was paid")
+	check(allies.a.stamina_value >= foes.a.stamina_value, "the allied crossing costs no parry stamina (%.1f against %.1f)" % [allies.a.stamina_value, foes.a.stamina_value])
+	_free(foes)
+	_free(allies)
+	return true
+
+
 func test_two_blades_that_meet_bind_both_fighters_and_nothing_else_happens() -> bool:
 	var pair := _pair(NONE, NONE)
 	check(pair.bound_tick >= 0, "both fighters are bound")
@@ -202,59 +236,116 @@ func test_with_no_choice_the_window_ends_and_they_are_pushed_apart() -> bool:
 	check_eq(pair.ended_b, [Bind.Result.PUSHED], "(b)")
 	var apart := pair.a.global_position.distance_to(pair.b.global_position)
 	check(apart > pair.distance_when_bound + 0.3, "and further apart than they were (%.2f m after %.2f m)" % [apart, pair.distance_when_bound])
-	check(not pair.states_a.has(Unit.CombatState.WINDUP) or pair.states_a.find(Unit.CombatState.WINDUP) < pair.states_a.find(Unit.CombatState.BOUND), "and nobody strikes")
+	var struck := 0
+	for i: int in range(pair.bound_tick + 1, pair.states_a.size()):
+		for state: int in [pair.states_a[i], pair.states_b[i]]:
+			if state == Unit.CombatState.WINDUP or state == Unit.CombatState.ACTIVE or state == Unit.CombatState.STAGGERED:
+				struck += 1
+	check_eq(struck, 0, "and nobody strikes or is staggered after it began")
+	check(pair.health_a_min >= 100.0 and pair.health_b_min >= 100.0, "nobody is hurt")
 	check_eq(CombatResolver.bind_count(), 0, "the bind is gone")
 	_free(pair)
 	return true
 
 
-func test_forcing_against_a_blade_that_holds_beats_it_and_strikes_first() -> bool:
-	var pair := _pair(FORCE, NONE)
+## What the bind gave to the winner: the damage the beaten took AFTER the bind ended (the blow that follows really lands), and none for the winner.
+func _damage_after_bind(pair: Pair, who_is_a: bool) -> float:
+	var total := 0.0
+	for hit: Array in (pair.hits_a if who_is_a else pair.hits_b):
+		if int(hit[0]) > pair.bound_tick:
+			total += float(hit[1])
+	return total
+
+
+## One winning cell of the matrix, played both ways round (the winner is `a`, then `b`): the results, the stagger of the beaten, the blow that
+## starts ahead and, above all, that this blow HITS the beaten (every choice must be able to win, damage included).
+func _check_winning_cell(winner_choice: int, loser_choice: int, winner_result: int, loser_result: int, skip_ticks: int, label: String,
+		winner_stamina: float = -1.0, loser_stamina: float = -1.0) -> void:
+	for winner_is_a: bool in [true, false]:
+		var pair := _pair(winner_choice, loser_choice, 2, 2, 200, false, false, winner_stamina, loser_stamina) if winner_is_a \
+				else _pair(loser_choice, winner_choice, 2, 2, 200, false, false, loser_stamina, winner_stamina)
+		var tag := "%s (winner is %s)" % [label, "a" if winner_is_a else "b"]
+		var winner_ended: Array[int] = pair.ended_a if winner_is_a else pair.ended_b
+		var loser_ended: Array[int] = pair.ended_b if winner_is_a else pair.ended_a
+		var loser_states: Array[int] = pair.states_b if winner_is_a else pair.states_a
+		var winner_skip := pair.follow_skip_a if winner_is_a else pair.follow_skip_b
+		check_eq(winner_ended, [winner_result], "%s: result of the winner" % tag)
+		check_eq(loser_ended, [loser_result], "%s: result of the loser" % tag)
+		if loser_result == Bind.Result.BEATEN:
+			check(loser_states.has(Unit.CombatState.STAGGERED), "%s: the beaten is staggered" % tag)
+		check_eq(winner_skip, skip_ticks, "%s: the blow of the winner starts %d ticks into its preparation" % [tag, skip_ticks])
+		var loser_damage := _damage_after_bind(pair, not winner_is_a)
+		var winner_damage := _damage_after_bind(pair, winner_is_a)
+		check(loser_damage > 0.0, "%s: the follow-up blow HITS the loser (%.1f damage)" % [tag, loser_damage])
+		check_eq(winner_damage, 0.0, "%s: and the winner takes nothing" % tag)
+		_free(pair)
+
+
+func test_forcing_against_a_blade_that_holds_beats_it_and_the_blow_that_follows_lands() -> bool:
+	# The holder is tired and the forcer fresh: the force has the margin. (At equal power nobody wins: see the next test.)
+	_check_winning_cell(FORCE, NONE, Bind.Result.STRIKE_FORCED, Bind.Result.BEATEN, rules.force_skip_ticks, "force over a hold", 100.0, 30.0)
+	var pair := _pair(FORCE, NONE, 2, 2, 130, false, false, 100.0, 30.0)
 	check_eq(pair.made_a, [FORCE], "the choice was taken")
-	check_eq(pair.ended_a, [Bind.Result.STRIKE_FORCED], "the forcer wins the bind")
-	check_eq(pair.ended_b, [Bind.Result.BEATEN], "the other blade is beaten aside")
-	check(pair.states_b.has(Unit.CombatState.STAGGERED), "he is staggered")
-	check_eq(pair.follow_skip_a, rules.force_skip_ticks, "and the next blow of the winner starts %d ticks into its preparation" % rules.force_skip_ticks)
-	check(pair.b.stamina_value < 100.0 - rules.beaten_stamina + 5.0, "he paid stamina (%.1f left)" % pair.b.stamina_value)
 	check(pair.a.stamina_value < 100.0, "and the forcer paid for the force")
+	var control := _pair(NONE, NONE, 2, 2, 130, false, false, 100.0, 30.0)
+	check(pair.b.stamina_value < control.b.stamina_value - 5.0, "the beaten paid stamina (%.1f left, %.1f if nobody had won)" % [pair.b.stamina_value, control.b.stamina_value])
+	_free(control)
 	_free(pair)
 	return true
 
 
-func test_disengaging_is_faster_and_the_other_blade_no_longer_stops_the_blow() -> bool:
-	var pair := _pair(DISENGAGE, NONE)
-	check_eq(pair.ended_a, [Bind.Result.STRIKE_FAST], "the one who disengages")
-	check_eq(pair.ended_b, [Bind.Result.STAND], "the other is simply free")
-	check_eq(pair.follow_skip_a, rules.disengage_skip_ticks, "the blow starts %d ticks in (more than a force: %d)" % [rules.disengage_skip_ticks, rules.force_skip_ticks])
-	check(rules.disengage_skip_ticks > rules.force_skip_ticks, "faster than forcing, by the data")
-	check_eq(pair.a.combat.blade_ignore_id, pair.b.get_instance_id() if pair.a.combat.blade_ignore_id != 0 else 0, "the blade of the other is ignored by that blow")
-	check(not pair.states_b.has(Unit.CombatState.STAGGERED) or pair.states_b.find(Unit.CombatState.STAGGERED) > pair.states_b.find(Unit.CombatState.BOUND) + 40, "and he is not beaten")
+func test_a_force_against_an_equal_hold_wins_nothing() -> bool:
+	var pair := _pair(FORCE, NONE)
+	check_eq(pair.ended_a, [Bind.Result.PUSHED], "same power: nobody beats the other (a)")
+	check_eq(pair.ended_b, [Bind.Result.PUSHED], "(b)")
+	check(pair.a.stamina_value < 100.0, "but the force was paid")
 	_free(pair)
 	return true
 
 
-func test_breaking_steps_back_and_nobody_is_punished() -> bool:
+func test_holding_beats_a_disengagement_and_the_blow_that_follows_lands() -> bool:
+	_check_winning_cell(NONE, DISENGAGE, Bind.Result.STRIKE_HELD, Bind.Result.BEATEN, rules.hold_skip_ticks, "hold over a disengagement")
+	return true
+
+
+func test_disengaging_beats_a_force_and_the_blow_that_follows_lands() -> bool:
+	_check_winning_cell(DISENGAGE, FORCE, Bind.Result.STRIKE_FAST, Bind.Result.BEATEN, rules.disengage_skip_ticks, "disengagement over a force")
+	# A strong forcer is still beaten: the disengagement does not depend on the power.
+	var pair := _pair(DISENGAGE, FORCE, 2, 2, 200, false, false, 30.0, 100.0)
+	check_eq(pair.ended_a, [Bind.Result.STRIKE_FAST], "even tired, against a stronger blade")
+	check(_damage_after_bind(pair, false) > 0.0, "and the blow lands")
+	_free(pair)
+	return true
+
+
+func test_the_blade_of_the_other_no_longer_stops_the_blow_that_follows_a_disengagement() -> bool:
+	var pair := _pair(DISENGAGE, FORCE)
+	check_eq(pair.a.combat.blade_ignore_id, pair.b.get_instance_id(), "the blow of the winner ignores the blade it just left")
+	check_eq(pair.b.combat.blade_ignore_id, 0, "and the other has no such thing")
+	_free(pair)
+	return true
+
+
+func test_breaking_steps_back_and_gives_the_initiative_to_the_other() -> bool:
 	var pair := _pair(BREAK, NONE)
-	check_eq(pair.ended_a, [Bind.Result.RETREAT], "the one who breaks")
-	check_eq(pair.ended_b, [Bind.Result.STAND], "the other stands")
+	check_eq(pair.ended_a, [Bind.Result.RETREAT], "the one who breaks steps back")
+	check_eq(pair.ended_b, [Bind.Result.STRIKE_INITIATIVE], "the other has the initiative")
 	var apart := pair.a.global_position.distance_to(pair.b.global_position)
 	check(apart > pair.distance_when_bound + 0.3, "the distance grows (%.2f m from %.2f m)" % [apart, pair.distance_when_bound])
 	check(not pair.states_a.has(Unit.CombatState.STAGGERED) and not pair.states_b.has(Unit.CombatState.STAGGERED), "nobody is staggered")
-	check_eq(pair.follow_skip_a, -1, "and nobody strikes")
+	check_eq(pair.follow_skip_b, rules.initiative_skip_ticks, "the other chains a blow %d ticks ahead" % rules.initiative_skip_ticks)
+	check_eq(pair.follow_skip_a, -1, "and the one who broke does not strike")
+	check(rules.break_stamina > 6.0, "breaking costs more than the 6 it once did (%.0f)" % rules.break_stamina)
 	_free(pair)
 	return true
 
 
-func test_the_crossings_a_disengagement_met_by_a_force_is_punished() -> bool:
-	var punished := _pair(DISENGAGE, FORCE)
-	check_eq(punished.ended_a, [Bind.Result.BEATEN], "he who disengaged while the other forced is beaten")
-	check_eq(punished.ended_b, [Bind.Result.STRIKE_FORCED], "and the forcer strikes")
-	check(punished.states_a.has(Unit.CombatState.STAGGERED), "staggered")
-	_free(punished)
-	var other_way := _pair(FORCE, DISENGAGE)
-	check_eq(other_way.ended_a, [Bind.Result.STRIKE_FORCED], "the same the other way round (a forces)")
-	check_eq(other_way.ended_b, [Bind.Result.BEATEN], "(b disengaged)")
-	_free(other_way)
+func test_a_break_met_by_a_force_or_a_disengagement_gives_the_initiative_too() -> bool:
+	for other: int in [FORCE, DISENGAGE]:
+		var pair := _pair(BREAK, other)
+		check_eq(pair.ended_a, [Bind.Result.RETREAT], "break against %d: steps back" % other)
+		check_eq(pair.ended_b, [Bind.Result.STRIKE_INITIATIVE], "and the other has the initiative")
+		_free(pair)
 	return true
 
 
@@ -272,26 +363,72 @@ func test_two_disengagements_trade_blows_and_two_breaks_part_them() -> bool:
 	return true
 
 
+func test_a_choice_costs_stamina_and_the_cost_follows_the_equipment() -> bool:
+	for choice: int in [FORCE, DISENGAGE, BREAK]:
+		var with_choice := _pair(choice, NONE)
+		var without := _pair(NONE, NONE)
+		var spent := without.a.stamina_value - with_choice.a.stamina_value
+		check(spent > 0.5 * Bind.cost_of(choice, rules), "choice %d has a cost (%.1f)" % [choice, spent])
+		_free(with_choice)
+		_free(without)
+	return true
+
+
+func test_a_failed_force_costs_more_than_a_force() -> bool:
+	var pair := _pair(FORCE, NONE)
+	var plain := _pair(NONE, NONE)
+	var extra := plain.a.stamina_value - pair.a.stamina_value
+	check(extra >= rules.force_stamina + rules.failed_force_stamina - 1.0, "a force that wins nothing paid the surcharge too (%.1f)" % extra)
+	_free(pair)
+	_free(plain)
+	return true
+
+
 func test_the_first_choice_is_the_only_one_and_a_late_second_one_is_not_heard() -> bool:
-	# `a` chooses force at once, then (the controller keeps asking) nothing else counts; b chooses far too late (past the grace).
-	var pair := _pair(FORCE, FORCE, 2, 20)
-	check_eq(pair.made_a, [FORCE], "a fighter's choice is taken once, however many times the command repeats it")
-	check_eq(pair.ended_a, [Bind.Result.STRIKE_FORCED], "the resolution does not wait for the slow one: he is out of time")
-	check_eq(pair.ended_b, [Bind.Result.BEATEN], "and his late force is not heard")
+	# `a` chooses disengage at once, then (the controller keeps asking) nothing else counts; b forces far too late (past the grace).
+	var pair := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks + 8)
+	check_eq(pair.made_a, [DISENGAGE], "a fighter's choice is taken once, however many times the command repeats it")
+	check_eq(pair.made_b, [], "the late force is not even taken")
+	check_eq(pair.ended_a, [Bind.Result.BEATEN], "the resolution does not wait for the slow one: he who held, and was left, wins (a is beaten)")
+	check_eq(pair.ended_b, [Bind.Result.STRIKE_HELD], "he held, and the other left the iron: his blow follows (b)")
 	_free(pair)
 	return true
 
 
-func test_two_choices_within_the_grace_are_simultaneous() -> bool:
-	var pair := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks - 1)
-	check_eq(pair.ended_a, [Bind.Result.BEATEN], "b's force, a few ticks after a's disengagement, still catches it")
+func test_a_choice_just_inside_the_grace_is_simultaneous_and_one_tick_later_is_not() -> bool:
+	var inside := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks - 1)
+	check_eq(inside.ended_a, [Bind.Result.STRIKE_FAST], "the force a little after the disengagement still counts (a)")
+	check_eq(inside.ended_b, [Bind.Result.BEATEN], "and is beaten by it (b)")
+	_free(inside)
+	var edge := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks)
+	# The two choices are `grace` ticks apart: the first one is old enough, the resolution comes before the second is heard.
+	check_eq(edge.made_b, [], "at exactly the grace he is out of time: the force is not taken")
+	check_eq(edge.ended_b, [Bind.Result.STRIKE_HELD], "and he held, so the other left a hold: he strikes")
+	_free(edge)
+	var past := _pair(DISENGAGE, FORCE, 2, 2 + rules.commit_grace_ticks + 1)
+	check_eq(past.made_b, [], "one tick later he is out of time: his force is not taken")
+	check_eq(past.ended_b, [Bind.Result.STRIKE_HELD], "he held")
+	_free(past)
+	return true
+
+
+func test_nothing_is_resolved_before_the_time_to_read_the_iron() -> bool:
+	var pair := _pair(FORCE, FORCE, 0, 0, 200, false, false, -1.0, -1.0)
+	var first_bound: int = pair.bound_tick
+	var ended_at := -1
+	for i: int in pair.states_a.size():
+		if i > first_bound and pair.states_a[i] != Unit.CombatState.BOUND:
+			ended_at = i
+			break
+	check(first_bound > 0 and ended_at > 0, "the pair bound and was freed")
+	check(ended_at - first_bound >= rules.bind_read_ticks, "even two instant choices wait for the reading time (%d ticks, minimum %d)" % [ended_at - first_bound, rules.bind_read_ticks])
 	_free(pair)
 	return true
 
 
 func test_a_choice_the_stamina_cannot_pay_is_not_taken() -> bool:
-	var pair := _pair(FORCE, NONE, 2, 2, 130, false, false, 30.0)
-	check_eq(pair.made_a, [], "too little stamina for it (the blow left a few points): the force is not made")
+	var pair := _pair(FORCE, NONE, 2, 2, 130, false, false, 6.0)
+	check_eq(pair.made_a, [], "too little stamina for it: the force is not made")
 	check_eq(pair.ended_a, [Bind.Result.PUSHED], "the window ends and they are pushed apart")
 	_free(pair)
 	return true
@@ -378,16 +515,58 @@ func test_the_same_bind_whatever_the_order_the_units_tick_in() -> bool:
 	return true
 
 
+## Two blows cross (heavy against light, many places): returns what happened to the physical fighter P and Q, whichever ids they carry.
+func _crossing(distance: float, side: float, yaw: float, hold_p: int, hold_q: int, at_q: int, id_p: int, id_q: int) -> Array:
+	var origin := _origin()
+	var p := fx.spawn(origin, 0.0, id_p, ScriptedController.new().attack(30, hold_p), 0)
+	var q := fx.spawn(origin + Vector3(side, 0.0, -distance), PI + yaw, id_q, ScriptedController.new().look(0, PI + yaw).attack(at_q, hold_q), 1)
+	p.equipment.shield = null
+	q.equipment.shield = null
+	var bound := [false]
+	p.bind_started.connect(func(_o: Unit, _pt: Vector3) -> void: bound[0] = true)
+	var units: Array[Unit] = [p, q]
+	fx.step(units, 130)
+	var out := [bound[0], snappedf(p.health_value, 0.1), snappedf(q.health_value, 0.1), snappedf(p.stamina_value, 0.1), snappedf(q.stamina_value, 0.1)]
+	p.free()
+	q.free()
+	CombatResolver.reset()
+	return out
+
+
+func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_carry() -> bool:
+	var scenarios := 0
+	var with_effect := 0
+	var binds := 0
+	for distance: float in [1.2, 1.6, 2.0]:
+		for side: float in [-0.3, 0.0, 0.3]:
+			for yaw: float in [-0.6, 0.0, 0.6]:
+				for timing: Array in [[1, 1, 30], [40, 40, 30], [40, 1, 62], [1, 40, -2]]:
+					var at_q: int = timing[2]
+					var straight := _crossing(distance, side, yaw, timing[0], timing[1], at_q, 10, 11)
+					var swapped := _crossing(distance, side, yaw, timing[0], timing[1], at_q, 11, 10)
+					scenarios += 1
+					if straight[1] < 100.0 or straight[2] < 100.0 or straight[0]:
+						with_effect += 1
+					if straight[0]:
+						binds += 1
+					check_eq(swapped, straight, "d %.1f side %.1f yaw %.1f blows %s: the same with the ids swapped" % [distance, side, yaw, timing])
+	check(with_effect > scenarios / 3, "the sample means something: %d of %d scenarios have an effect" % [with_effect, scenarios])
+	check(binds >= 3, "and has binds in it (%d)" % binds)
+	return true
+
+
 func test_a_death_frees_the_bind() -> bool:
 	var origin := _origin()
 	var ca := BindTestController.new()
 	ca.attack_at = 2
 	ca.hold = 40
 	var cb := BindTestController.new()
-	cb.guard = true
-	cb.look_yaw = PI
+	cb.attack_at = 2
+	cb.hold = 40
+	cb.look_yaw = PI + CROSS_YAW
 	var a := fx.spawn(origin, 0.0, 10 + _lane * 2, ca, 0)
-	var b := fx.spawn(origin + Vector3(0.0, 0.0, -1.6), PI, 11 + _lane * 2, cb, 1)
+	var b := fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, 11 + _lane * 2, cb, 1)
+	a.equipment.shield = null
 	b.equipment.shield = null
 	var units: Array[Unit] = [a, b]
 	var ticks := 0

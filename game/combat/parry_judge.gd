@@ -32,9 +32,11 @@ static func fill(contact: BladeContact, rules: ParryRules) -> void:
 	contact.ratio = contact.power_attacker / maxf(contact.power_target, 0.0001)
 
 
+## Who carries whom away. A blade against a guard: the blow's power over the guard's, past the ratio. Two blows that cross: the stronger of the two, past
+## the ratio, whichever of the two was looked at first (the comparison is made by product, so that the pair read the other way round gives the same).
 static func outcome(contact: BladeContact, rules: ParryRules) -> int:
-	if contact.ratio > rules.overpower_ratio:
+	if contact.power_attacker > contact.power_target * rules.overpower_ratio:
 		return Outcome.OVERPOWER
-	if contact.crossing and contact.ratio < 1.0 / rules.overpower_ratio:
+	if contact.crossing and contact.power_target > contact.power_attacker * rules.overpower_ratio:
 		return Outcome.BEATEN
 	return Outcome.BIND

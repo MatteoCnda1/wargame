@@ -147,12 +147,60 @@ func test_a_choice_the_stamina_cannot_pay_is_not_made() -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var choice := DuelBind.new().choose(me, rng, cfg)
-	check_eq(choice, Bind.Choice.BREAK, "too tired to force: it breaks, which costs the least")
+	check_eq(choice, Bind.Choice.NONE, "too tired to force: it holds, which costs nothing")
 	me.stamina.consume(me.stamina.value)
 	var none := DuelBind.new().choose(me, rng, cfg)
 	check_eq(none, Bind.Choice.NONE, "and with nothing left, it does nothing")
 	(setup[0] as Unit).free()
 	(setup[1] as Unit).free()
+	return true
+
+
+func test_a_decision_to_hold_is_made_once_and_does_not_draw_again() -> bool:
+	# Holding is a choice: the generator is not asked again every tick of the bind (it used to re-roll as long as the answer was "nothing").
+	var setup := _bound(1.0, 1.0)
+	var me: Unit = setup[0]
+	me.combat.state_ticks = 99
+	me.stamina.consume(me.stamina.value) # nothing to pay a force with: it holds
+	var cfg := _difficulty("normal").duplicate() as DuelAIDifficulty
+	cfg.bind_mistake = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var ai := DuelBind.new()
+	check_eq(ai.choose(me, rng, cfg), Bind.Choice.NONE, "it holds")
+	var state := rng.state
+	for i: int in 10:
+		ai.choose(me, rng, cfg)
+	check_eq(rng.state, state, "and no more random number is drawn for this bind")
+	(setup[0] as Unit).free()
+	(setup[1] as Unit).free()
+	return true
+
+
+func test_the_choices_of_the_ai_are_a_mix_that_follows_the_lever() -> bool:
+	# Over many binds with the same lever, the stronger leans on force, the weaker on breaking or slipping, the middle on holding.
+	var counts := {}
+	for case_name: String in ["strong", "weak", "even"]:
+		var mine := 3.0 if case_name == "strong" else (0.3 if case_name == "weak" else 1.0)
+		var setup := _bound(mine, 1.0)
+		var me: Unit = setup[0]
+		me.combat.state_ticks = 99
+		var cfg := _difficulty("hard").duplicate() as DuelAIDifficulty
+		cfg.bind_mistake = 0.0
+		cfg.bind_read_error = 0.0
+		var tally := [0, 0, 0, 0]
+		for seed_value: int in 200:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value
+			tally[DuelBind.new().choose(me, rng, cfg)] += 1
+		counts[case_name] = tally
+		(setup[0] as Unit).free()
+		(setup[1] as Unit).free()
+	check(counts["strong"][Bind.Choice.FORCE] > 100, "the strong forces most of the time %s" % [counts["strong"]])
+	check(counts["strong"][Bind.Choice.FORCE] > 190, "(only a mistake takes it off the force; none is set here)")
+	check(counts["weak"][Bind.Choice.BREAK] > 100, "the weak mostly breaks %s" % [counts["weak"]])
+	check(counts["even"][Bind.Choice.NONE] > 100, "the even matched hold %s" % [counts["even"]])
+	check(counts["even"][Bind.Choice.DISENGAGE] > 0, "and sometimes slip, by taste")
 	return true
 
 

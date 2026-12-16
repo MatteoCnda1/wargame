@@ -7,8 +7,7 @@
 [sub_resource type="Resource" id="Resource_blade"]
 script = ExtResource("3")
 segment_name = &"blade"
-from_distance = 0.2
-to_distance = 1.1
+follows_blade = true
 radius = 0.025
 edged = true
 strong_until = 0.33

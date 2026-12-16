@@ -7,8 +7,11 @@ extends RefCounted
 
 enum Choice { NONE, FORCE, DISENGAGE, BREAK }
 ## What becomes of one fighter when the bind ends. STRIKE_*: the blow that follows starts ahead in its preparation and the other blade is no
-## longer in its way; BEATEN: staggered; RETREAT: a step back; PUSHED(_HARD): shoved apart; STAND: free, nothing else.
-enum Result { STAND, PUSHED, PUSHED_HARD, STRIKE_FORCED, STRIKE_FAST, BEATEN, RETREAT }
+## longer in its way (FORCED: a won force; FAST: a disengagement; HELD: a hold that the other left; INITIATIVE: the other broke the bind); BEATEN:
+## staggered, where the blow he has given finds him; RETREAT: a step back; PUSHED(_HARD): shoved apart; STAND: free, nothing else.
+enum Result { STAND, PUSHED, PUSHED_HARD, STRIKE_FORCED, STRIKE_FAST, BEATEN, RETREAT, STRIKE_HELD, STRIKE_INITIATIVE }
+## In `ParryRules.bind_table`: the power of the two blades decides.
+const CONTEST := -1
 
 ## `a` is the one with the smaller `unit_id`: the order of everything that is done to the two.
 var a: Unit
@@ -64,10 +67,10 @@ func commit(unit: Unit, choice: int, rules: ParryRules) -> bool:
 	var is_a := unit == a
 	if (is_a and commit_a >= 0) or (not is_a and commit_b >= 0):
 		return false
-	var cost := cost_of(choice, rules)
+	var cost := cost_of(choice, rules) * unit.equipment.stamina_cost_mult()
 	if unit.stamina.value < cost:
 		return false
-	unit.stamina.consume(cost * unit.equipment.stamina_cost_mult())
+	unit.stamina.consume(cost)
 	if is_a:
 		choice_a = choice
 		commit_a = age
@@ -78,54 +81,41 @@ func commit(unit: Unit, choice: int, rules: ParryRules) -> bool:
 	return true
 
 
-## Whether the bind is to be resolved now: both have chosen, or the first choice is old enough, or the window is over.
+## Whether the bind is to be resolved now: the window is over, or (after the time to read the iron) both have chosen or the first choice is old enough.
 func ready(rules: ParryRules) -> bool:
 	if ticks_left <= 0:
 		return true
+	if age < rules.bind_read_ticks:
+		return false
 	if commit_a >= 0 and commit_b >= 0:
 		return true
 	var first := commit_a if commit_b < 0 else (commit_b if commit_a < 0 else mini(commit_a, commit_b))
 	return first >= 0 and age - first >= rules.commit_grace_ticks
 
 
-## [result of a, result of b] for the choices and the powers: the whole matrix of the bind (docs/TECH.md 5.11). Symmetric.
+## [result of a, result of b] for the choices and the powers: the whole matrix of the bind (docs/TECH.md 5.11), read from `ParryRules.bind_table`.
+## Symmetric by construction: the result of one is the entry of the other read the other way round.
 static func results(choice_one: int, choice_two: int, power_one: float, power_two: float, rules: ParryRules) -> Array[int]:
-	if choice_one > choice_two:
-		var swapped := results(choice_two, choice_one, power_two, power_one, rules)
-		return [swapped[1], swapped[0]]
-	# From here choice_one <= choice_two.
-	match choice_one:
-		Choice.NONE:
-			match choice_two:
-				Choice.NONE:
-					return [Result.PUSHED, Result.PUSHED]
-				Choice.FORCE:
-					pass # handled below by the swap of roles
-				Choice.DISENGAGE:
-					return [Result.STAND, Result.STRIKE_FAST]
-				_:
-					return [Result.STAND, Result.RETREAT]
-		Choice.FORCE:
-			match choice_two:
-				Choice.FORCE:
-					if absf(power_one - power_two) <= rules.tie_band * maxf(power_one, power_two):
-						return [Result.PUSHED_HARD, Result.PUSHED_HARD]
-					if power_one > power_two:
-						return [Result.STRIKE_FORCED, Result.BEATEN]
-					return [Result.BEATEN, Result.STRIKE_FORCED]
-				Choice.DISENGAGE:
-					return [Result.STRIKE_FORCED, Result.BEATEN]
-				_:
-					return [Result.STAND, Result.RETREAT]
-		Choice.DISENGAGE:
-			match choice_two:
-				Choice.DISENGAGE:
-					return [Result.STRIKE_FAST, Result.STRIKE_FAST]
-				_:
-					return [Result.STRIKE_FAST, Result.RETREAT]
-		_:
-			return [Result.RETREAT, Result.RETREAT]
-	# NONE against FORCE: the one who forces wins if his power beats the other's by the margin.
-	if power_two >= power_one * rules.force_margin:
+	var table := rules.bind_table
+	var first := table[choice_one * 4 + choice_two]
+	var second := table[choice_two * 4 + choice_one]
+	if first == CONTEST or second == CONTEST:
+		return _contest(choice_one, choice_two, power_one, power_two, rules)
+	return [first, second]
+
+
+## The cells where the power decides: a force against a hold (it wins by the margin, else nothing happens), two forces (the stronger wins, a tie locks).
+static func _contest(choice_one: int, choice_two: int, power_one: float, power_two: float, rules: ParryRules) -> Array[int]:
+	if choice_one == Choice.FORCE and choice_two == Choice.FORCE:
+		if absf(power_one - power_two) <= rules.tie_band * maxf(power_one, power_two):
+			return [Result.PUSHED_HARD, Result.PUSHED_HARD]
+		if power_one > power_two:
+			return [Result.STRIKE_FORCED, Result.BEATEN]
+		return [Result.BEATEN, Result.STRIKE_FORCED]
+	# A force against a hold (either way round).
+	if choice_one == Choice.FORCE:
+		if power_one >= power_two * rules.force_margin:
+			return [Result.STRIKE_FORCED, Result.BEATEN]
+	elif power_two >= power_one * rules.force_margin:
 		return [Result.BEATEN, Result.STRIKE_FORCED]
 	return [Result.PUSHED, Result.PUSHED]

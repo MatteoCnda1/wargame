@@ -82,6 +82,7 @@ func reset() -> void:
 	bind = null
 	blade_ignore_id = 0
 	_follow_skip = 0
+	_follow_ignore = 0
 	unit.combat_state_changed.emit(state)
 
 
@@ -485,8 +486,9 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 	return info
 
 
-## Two blades met (docs/TECH.md 5.11), found by the sweep of `contact.attacker` against the blade of this unit (in guard, or striking too).
-## Called in the resolution of the round, in a stable order, so nothing here depends on who ticked first.
+## Two blades met (docs/TECH.md 5.11): a blow against the blade this unit holds in guard, or two blows that cross (the pair was decided once, in the
+## detection, `MeleeSweep._cross_pairs`). Called on `contact.target` in the resolution of the round, in a stable order, so nothing here depends on
+## who ticked first; for two blows that cross both fighters are given the same treatment, whichever of them is the `attacker` of the contact.
 func receive_blade_clash(contact: BladeContact) -> void:
 	var attacker := contact.attacker
 	if state == Unit.CombatState.DEAD or attacker == null or not is_instance_valid(attacker):
@@ -494,30 +496,23 @@ func receive_blade_clash(contact: BladeContact) -> void:
 	var strength := clampf(contact.relative_speed / maxf(parry.strength_reference_speed, 0.001), 0.0, 3.0)
 	match contact.outcome:
 		ParryJudge.Outcome.OVERPOWER:
-			# The one who parries is carried away: it pays, is shoved, and with no stamina left is staggered. If it was striking too, that blow is over.
+			# The blade that strikes carries the other away: it pays, is shoved, and with no stamina left is staggered. A blow that was struck is over.
 			_beaten(contact, ParryJudge.force_of(attacker, true), parry.overpower_shove, attacker)
-			if contact.crossing:
-				blow_spent = true
 		ParryJudge.Outcome.BEATEN:
-			# The attacker is the weaker of two blows that cross: its blow is over, it pays and is staggered.
-			attacker.combat.blow_spent = true
+			# The weaker of two blows that cross is beaten: its blow is over, it pays and is staggered.
 			attacker.combat._beaten(contact, ParryJudge.force_of(unit, true), parry.overpower_shove, unit)
 		_:
-			_parry_holds(contact)
+			_parry_pays(contact.lever_target, ParryJudge.force_of(attacker, true))
+			if contact.crossing:
+				attacker.combat._parry_pays(contact.lever_attacker, ParryJudge.force_of(unit, true)) # both blades bear the lever
 			_start_bind(contact)
 	unit.blades_met.emit(attacker, contact.point, strength, contact.u_target, contact.u_attacker)
 	attacker.blades_met.emit(unit, contact.point, strength, contact.u_attacker, contact.u_target)
 
 
-## The parry holds: the blow is stopped. A guard pays by the lever (a blow on its weak costs more); the blades then bind (`_start_bind`).
-func _parry_holds(contact: BladeContact) -> void:
-	var attacker := contact.attacker
-	var force := ParryJudge.force_of(attacker, true)
-	var heavy := attacker.combat.attack_kind == Unit.AttackKind.HEAVY
-	attacker.combat.blow_spent = true
-	if contact.crossing:
-		blow_spent = true # two blows that cross stop each other
-	var cost := parry.parry_stamina_cost * force * (2.0 - contact.lever_target)
+## A parry that holds: the guard pays by the lever (a blow on its weak costs more), by the force of the blow it bears; a guard with no stamina left breaks.
+func _parry_pays(lever: float, force: float) -> void:
+	var cost := parry.parry_stamina_cost * force * (2.0 - lever)
 	unit.stamina.consume(cost * unit.equipment.stamina_cost_mult())
 	if unit.stamina.value <= 0.0:
 		_stagger(rules.block_break_stagger_ticks)
@@ -559,6 +554,8 @@ func _start_bind(contact: BladeContact) -> void:
 func leave_bind(result: int, with: Unit) -> void:
 	var was := bind
 	bind = null
+	_follow_skip = 0 # nothing of an earlier bind is kept for this one
+	_follow_ignore = 0
 	if state == Unit.CombatState.DEAD:
 		return
 	match result:
@@ -574,9 +571,15 @@ func leave_bind(result: int, with: Unit) -> void:
 		Bind.Result.STRIKE_FAST:
 			_follow_skip = parry.disengage_skip_ticks
 			_follow_ignore = with.get_instance_id()
+		Bind.Result.STRIKE_HELD:
+			_follow_skip = parry.hold_skip_ticks
+			_follow_ignore = with.get_instance_id()
+		Bind.Result.STRIKE_INITIATIVE:
+			_follow_skip = parry.initiative_skip_ticks
+			_follow_ignore = with.get_instance_id()
 		Bind.Result.BEATEN:
 			unit.stamina.consume(parry.beaten_stamina * unit.equipment.stamina_cost_mult())
-			_shove_line(unit, with, parry.push_apart_shove)
+			_shove_line(unit, with, parry.beaten_shove)
 			_stagger(parry.beaten_ticks)
 	if result != Bind.Result.BEATEN and _reaction != Unit.CombatState.STAGGERED:
 		_reaction = Unit.CombatState.IDLE
@@ -776,7 +779,9 @@ func kill(info: HitInfo = null) -> void:
 ## follows. A death without a blow (`kill()`) emits health_changed, combat_state_changed(DEAD), died(null).
 func _die(info: HitInfo) -> void:
 	_reaction = -1
-	bind = null
+	if bind != null:
+		bind = null
+		unit.bind_ended.emit(Bind.Result.STAND) # the sparks, the HUD and the arm hold nothing of a bind that a death freed
 	_clear_combo()
 	_pending_attack_age = -1
 	_pending_dodge_age = -1
