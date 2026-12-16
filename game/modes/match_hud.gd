@@ -66,6 +66,7 @@ func setup(match_setup: MatchSetup, catalog: MatchCatalog, rules: MatchRules) ->
 	centre.theme_type_variation = GameTheme.HUD_PANEL
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centre.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	centre.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	layout.add_child(centre)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
@@ -98,6 +99,7 @@ func setup(match_setup: MatchSetup, catalog: MatchCatalog, rules: MatchRules) ->
 	right.theme_type_variation = GameTheme.HUD_PANEL
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	layout.add_child(right)
 	_favor = Label.new()
 	_favor.theme_type_variation = GameTheme.HUD_LABEL
@@ -107,6 +109,7 @@ func setup(match_setup: MatchSetup, catalog: MatchCatalog, rules: MatchRules) ->
 	_message.theme_type_variation = GameTheme.HEADING_LABEL
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_message.position.y = 150.0
 	_message.modulate.a = 0.0
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE

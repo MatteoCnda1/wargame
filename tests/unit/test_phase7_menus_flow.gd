@@ -255,3 +255,27 @@ func test_player_takes_another_soldier_when_his_falls() -> bool:
 	check(session.rules.result == null, "the match goes on")
 	return true
 
+
+
+## The real map, through the real loading: the soldiers stand on the terrain, and the first seconds of the battle cost no
+## soldier a blow from his own army (the armies' shooters used to stand behind their commander and shoot him in the head).
+func test_real_map_battle_has_no_friendly_fire_at_the_start() -> bool:
+	await _new_flow()
+	var setup := MatchCatalog.current().default_setup(&"battle", 4242)
+	for entry: ArmySetup in setup.armies:
+		entry.size = 12
+	_flow.execute(MatchCommand.start(1, setup))
+	check(await _wait_state(GameFlow.State.PLAYING, 120.0), "the real map loads and the match starts")
+	if _flow.state != GameFlow.State.PLAYING:
+		return true
+	var friendly: Array[String] = []
+	for unit: Unit in _flow.session.soldiers:
+		unit.hit_received.connect(func(info: HitInfo) -> void:
+			if info.friendly:
+				friendly.append("%d by %d at tick %d" % [unit.unit_id, info.attacker.unit_id if info.attacker != null else -1, _flow.session.rules.elapsed_ticks]))
+	for i: int in 300:
+		await tree.physics_frame
+	check_eq(friendly, [], "no friendly hit in the first five seconds")
+	var local := _flow.session.local_unit
+	check(local != null and local.health.value > 50.0, "the player's soldier is whole")
+	return true

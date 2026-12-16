@@ -161,3 +161,36 @@ func test_command_carries_the_setup() -> bool:
 	check_eq(back.player_id, 1, "the player who gave it survives")
 	check_eq(back.setup.to_dict(), setup.to_dict(), "and the setup, seed included")
 	return true
+
+
+## The shooters fire a flat line at the nearest enemy: nobody of their army may stand in front of them, in their lane.
+func test_nobody_stands_in_front_of_a_shooter() -> bool:
+	var catalog := _catalog()
+	for template_id: StringName in [&"balanced", &"archers", &"heavy"]:
+		for size: int in [6, 12, 25, 50, 75]:
+			var setup := catalog.default_setup(&"battle", 5)
+			for entry: ArmySetup in setup.armies:
+				entry.template_id = template_id
+				entry.size = size
+			var map := catalog.map(setup.map_id)
+			var plan := MatchPlan.build(setup, catalog)
+			var blocked: int = 0
+			for shooter: PlannedSoldier in plan:
+				if shooter.role.weapon_slot == Unit.WeaponSlot.SWORD:
+					continue
+				# The enemy is straight ahead: the armies face each other along one axis (the commander stands on it).
+				var commander: PlannedSoldier = null
+				for candidate: PlannedSoldier in plan:
+					if candidate.army_id == shooter.army_id and candidate.is_commander:
+						commander = candidate
+				var forward := (map.field_centre - commander.position).normalized()
+				for friend: PlannedSoldier in plan:
+					if friend == shooter or friend.army_id != shooter.army_id:
+						continue
+					var offset := friend.position - shooter.position
+					var ahead := offset.dot(forward)
+					var aside := absf(offset.cross(forward))
+					if ahead > 0.0 and ahead < 40.0 and aside < 0.8:
+						blocked += 1
+			check_eq(blocked, 0, "%s of %d: no friend in a shooter's lane" % [template_id, size])
+	return true
