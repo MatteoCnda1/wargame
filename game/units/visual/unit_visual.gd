@@ -361,7 +361,7 @@ func _hold_shield_grip() -> void:
 	_elbow_turn_known = true
 	# One pass: the hand basis and the elbow are worked out above (the fist is then where the wrist is put plus the hand's own offset), the solve
 	# only turns the elbow out of the trunk and the head if it has to (`clear_of_body`).
-	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, true)
+	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, false)
 	_skeleton.force_update_all_bone_transforms()
 	_shield_node.global_transform = placed
 
