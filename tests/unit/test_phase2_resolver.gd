@@ -14,7 +14,6 @@ var _spot: int = 0
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
-	fx.grey_shield = true # these tests look at the materials of the grey shield; the modelled ones are in test_phase2b_weapons_in_hand.gd
 	await fx.setup(tree)
 	# Several tests here keep two runs of the same duel alive at once, with the same unit ids on
 	# purpose (the order must not depend on the scene tree): the duplicate-id error is silent.

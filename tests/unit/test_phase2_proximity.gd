@@ -9,7 +9,6 @@ var fx: Phase2Fixture
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
-	fx.grey_shield = true # these tests look at the materials of the grey shield; the modelled ones are in test_phase2b_weapons_in_hand.gd
 	await fx.setup(tree)
 
 
