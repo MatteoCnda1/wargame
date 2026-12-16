@@ -1,6 +1,6 @@
 extends SceneTree
 ## Writes the shipped match data (game/data/match/): the modes, the maps, the army templates and the difficulties
-## the menus list, and the catalog that holds them (docs/TECH.md 5.11). It is how the files were made; once they
+## the menus list, and the catalog that holds them (docs/TECH.md 5.12). It is how the files were made; once they
 ## exist they are edited by hand like any other `.tres`, and running this again overwrites them.
 ##   godot --headless --path . --script res://tools/write_match_data.gd
 

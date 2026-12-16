@@ -17,7 +17,7 @@ extends Resource
 ## Direction the armies face each other along, in degrees around the vertical axis (0 = armies on the z axis).
 @export var axis_degrees: float = 0.0
 ## Distance between the first lines of two armies at the start. The AI sees a target within its `sight_range`, so it
-## stays inside it (docs/TECH.md 5.11).
+## stays inside it (docs/TECH.md 5.12).
 @export var start_distance: float = 40.0
 ## Space between two soldiers in a rank (x) and between two ranks (z), in metres.
 @export var spacing: Vector2 = Vector2(2.0, 2.2)

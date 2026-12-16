@@ -1,6 +1,6 @@
 class_name MatchSession
 extends Node
-## One match, from the armies on the field to the result (docs/TECH.md 5.11). It is the "match layer": it builds the map and
+## One match, from the armies on the field to the result (docs/TECH.md 5.12). It is the "match layer": it builds the map and
 ## the soldiers from a `MatchSetup`, gives the human his soldier, his camera, his HUD and the tactical view, hands him
 ## another soldier when his falls (GDD 3), and tells when the match is over. It does not change `Unit` nor the combat
 ## resolver: it only uses their public interface (the spawner, `set_controller`, the signals).

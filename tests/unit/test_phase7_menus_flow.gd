@@ -1,0 +1,257 @@
+extends TestSuite
+## The flow of the game without a window (docs/TECH.md 5.12): title, mode, settings, loading, a small match on the flat map,
+## the pause menu, the forced end, the end screen, the rematch and the way back to the menu, all driven with the events of a
+## gamepad. Also the mouse (free in the menus, captured while a soldier is played), what a command may start, and that a match
+## leaves nothing behind.
+
+var _settings: MenuSettings
+var _saved_end_delay: float = 0.0
+var _saved_takeover: float = 0.0
+var _flow: GameFlow
+var _driver: MenuDriver
+
+
+func before_all() -> void:
+	_settings = MenuSettings.current()
+	_saved_end_delay = _settings.end_delay_seconds
+	_saved_takeover = _settings.takeover_delay_seconds
+	_settings.end_delay_seconds = 0.1
+	_settings.takeover_delay_seconds = 0.2
+
+
+func after_all() -> void:
+	_settings.end_delay_seconds = _saved_end_delay
+	_settings.takeover_delay_seconds = _saved_takeover
+	await _free_flow()
+
+
+func _new_flow() -> void:
+	await _free_flow()
+	_flow = GameFlow.new()
+	_flow.real_exit = false
+	_flow.loading_min_override = 0.0
+	tree.root.add_child(_flow)
+	_driver = MenuDriver.new(tree.root, tree)
+	await tree.process_frame
+
+
+func _free_flow() -> void:
+	if _flow != null and is_instance_valid(_flow):
+		tree.paused = false
+		tree.root.remove_child(_flow)
+		_flow.free()
+		await tree.process_frame
+	_flow = null
+
+
+func _small_setup(mode_id: StringName = &"battle", soldiers: int = 3) -> MatchSetup:
+	var catalog := MatchCatalog.current()
+	var setup := catalog.default_setup(mode_id, 4242)
+	setup.map_id = &"training_ground"
+	for entry: ArmySetup in setup.armies:
+		entry.size = soldiers
+	return setup
+
+
+func _wait_state(state: GameFlow.State, seconds: float = 30.0) -> bool:
+	return await wait_until(func() -> bool: return _flow.state == state, seconds)
+
+
+func test_title_screen_has_focus_and_a_free_mouse() -> bool:
+	await _new_flow()
+	check_eq(_flow.state, GameFlow.State.TITLE, "the game starts on the title screen")
+	check(_driver.focus_owner() == _flow.title_screen.play_button, "the first button has the focus")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_VISIBLE, "the mouse is free in the menus")
+	check(tree.root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS, "the interface scaling is applied to the window")
+	check(_flow.title_screen.options_button.theme_type_variation == GameTheme.UNAVAILABLE_BUTTON, "options are shown greyed (phase 9)")
+	return true
+
+
+func test_gamepad_walks_title_modes_and_back() -> bool:
+	await _new_flow()
+	await _driver.pad(MenuDriver.JOY_A)
+	check_eq(_flow.state, GameFlow.State.MODE, "A on Jouer opens the modes")
+	var buttons: Dictionary = _flow.mode_screen.buttons
+	check(_driver.focus_owner() == buttons[&"battle"], "the first mode has the focus")
+	check(await _driver.walk_to(buttons[&"siege"] as Control, MenuDriver.JOY_DOWN), "the focus reaches the last mode, greyed or not")
+	var siege := buttons[&"siege"] as Button
+	check(siege.theme_type_variation == GameTheme.UNAVAILABLE_BUTTON, "an unavailable mode is greyed")
+	check(siege.text.contains("à venir"), "and says so")
+	await _driver.pad(MenuDriver.JOY_A)
+	check_eq(_flow.state, GameFlow.State.MODE, "A on a mode that is not made does not leave the screen")
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.TITLE, "B goes back to the title")
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.TITLE, "B on the title screen does nothing")
+	return true
+
+
+func test_settings_screen_follows_the_mode_and_the_launch_is_a_command() -> bool:
+	await _new_flow()
+	await _driver.pad(MenuDriver.JOY_A)
+	await _driver.pad(MenuDriver.JOY_A) # first mode: the battle
+	check_eq(_flow.state, GameFlow.State.SETUP, "the settings of the battle")
+	var setup_screen := _flow.setup_screen
+	check(setup_screen.rows.has("size") and setup_screen.rows.has("duration") and setup_screen.rows.has("map"), "the battle offers size, duration and map")
+	var map_row := setup_screen.rows["map"] as OptionSelector
+	await _driver.walk_to(map_row, MenuDriver.JOY_DOWN)
+	check(_driver.focus_owner() == map_row, "the focus is on the map row")
+	var start_index := map_row.index
+	await _driver.pad(MenuDriver.JOY_RIGHT)
+	check(map_row.index != start_index, "right changes the value")
+	check_eq(setup_screen.draft.map_id, MatchCatalog.current().maps_for(MatchCatalog.current().mode(&"battle"))[map_row.index].id, "the draft follows the row")
+	# The generated map is listed greyed and cannot be launched.
+	var catalog := MatchCatalog.current()
+	var maps := catalog.maps_for(catalog.mode(&"battle"))
+	var generated_index: int = -1
+	for i: int in maps.size():
+		if maps[i].id == &"generated":
+			generated_index = i
+	map_row.index = generated_index
+	map_row.changed.emit(generated_index)
+	check(not setup_screen.is_launchable(), "a map that is not made cannot be launched")
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.MODE, "B goes back from the settings")
+	# The training duel has its own rows: no size, one map.
+	await _driver.walk_to(_flow.mode_screen.buttons[&"training_duel"] as Control, MenuDriver.JOY_DOWN)
+	await _driver.pad(MenuDriver.JOY_A)
+	check_eq(_flow.state, GameFlow.State.SETUP, "the settings of the training duel")
+	check(not setup_screen.rows.has("size"), "a duel has no size to choose")
+	check(setup_screen.rows.has("enemy"), "but an opponent to choose")
+	return true
+
+
+func test_a_command_with_a_bad_setup_is_refused() -> bool:
+	await _new_flow()
+	var refusals: Array[String] = []
+	_flow.command_rejected.connect(func(reason: String) -> void: refusals.append(reason))
+	var bad := _small_setup()
+	bad.map_id = &"generated"
+	check(not _flow.execute(MatchCommand.start(1, bad)), "an unavailable map is refused")
+	var worse := _small_setup()
+	worse.armies.clear()
+	check(not _flow.execute(MatchCommand.start(1, worse)), "a match with no army is refused")
+	check(not _flow.execute(MatchCommand.restart(1)), "no restart before a first match")
+	check_eq(refusals.size(), 3, "each refusal says why")
+	check_eq(_flow.state, GameFlow.State.TITLE, "and nothing started")
+	return true
+
+
+func test_a_small_match_from_loading_to_the_end_screen_and_the_way_back() -> bool:
+	await _new_flow()
+	check(_flow.execute(MatchCommand.start(1, _small_setup())), "the command is accepted")
+	check_eq(_flow.state, GameFlow.State.LOADING, "the loading screen comes first")
+	check(_flow.loading_screen.visible, "and is shown")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_VISIBLE, "the mouse is free while loading")
+	check(await _wait_state(GameFlow.State.PLAYING), "the match starts")
+	var session := _flow.session
+	check_eq(session.soldiers.size(), 6, "three soldiers a side")
+	check(session.has_player() and session.local_unit.controller is PlayerController, "the human plays the commander")
+	check_eq(session.local_unit.player_id, 1, "with his player id")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_CAPTURED, "the mouse is captured while a soldier is played")
+	check(not _flow.menu_layer.visible, "no menu over the match")
+	for i: int in 20:
+		await tree.physics_frame
+	check(session.rules.elapsed_ticks > 0, "the match ticks")
+	# Pause and resume with the keyboard, then with the gamepad.
+	await _driver.key(KEY_ESCAPE)
+	check_eq(_flow.state, GameFlow.State.PAUSED, "Esc opens the pause menu")
+	check(tree.paused, "the match is stopped")
+	check(_flow.pause_screen.visible and _driver.focus_owner() == _flow.pause_screen.resume_button, "the pause menu has the focus on Reprendre")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_VISIBLE, "the mouse is free in the pause menu")
+	var frozen := session.rules.elapsed_ticks
+	for i: int in 10:
+		await tree.process_frame
+	check_eq(session.rules.elapsed_ticks, frozen, "nothing ticks while paused")
+	await _driver.pad(MenuDriver.JOY_START)
+	check_eq(_flow.state, GameFlow.State.PLAYING, "the Menu button resumes")
+	check(not tree.paused, "the match runs again")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_CAPTURED, "the mouse is captured again")
+	await _driver.key(KEY_ESCAPE)
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.PLAYING, "B resumes too")
+	# The end.
+	session.rules.force_end(0)
+	check(await _wait_state(GameFlow.State.ENDED), "the end screen comes")
+	check(_flow.end_screen.visible and _driver.focus_owner() == _flow.end_screen.rematch_button, "with the focus on Revanche")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_VISIBLE, "the mouse is free on the end screen")
+	check(tree.paused, "the match is frozen behind it")
+	# A rematch starts the same setup again.
+	var first_seed := _flow.last_setup.rng_seed
+	await _driver.pad(MenuDriver.JOY_A)
+	check(await _wait_state(GameFlow.State.PLAYING), "the rematch starts a new match")
+	check(_flow.session != session, "a new session")
+	check_eq(_flow.last_setup.rng_seed, first_seed, "with the same seed")
+	check_eq(_flow.session.soldiers.size(), 6, "and the same armies")
+	# Leave by the pause menu.
+	await _driver.key(KEY_ESCAPE)
+	await _driver.walk_to(_flow.pause_screen.menu_button, MenuDriver.JOY_DOWN)
+	await _driver.pad(MenuDriver.JOY_A)
+	await tree.process_frame
+	check_eq(_flow.state, GameFlow.State.TITLE, "Quitter vers le menu goes to the title screen")
+	check(_flow.session == null and not tree.paused, "nothing of the match is left, the game runs")
+	check_eq(_flow.world.get_child_count(), 0, "the world is empty")
+	check_eq(GameMouse.requested, Input.MOUSE_MODE_VISIBLE, "and the mouse is free")
+	check(_driver.focus_owner() == _flow.title_screen.play_button, "the title has the focus")
+	return true
+
+
+func test_end_screen_leads_to_the_settings_and_to_the_menu() -> bool:
+	await _new_flow()
+	_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 2)))
+	check(await _wait_state(GameFlow.State.PLAYING), "the match starts")
+	_flow.session.rules.force_end(1)
+	check(await _wait_state(GameFlow.State.ENDED), "the end screen comes")
+	check_eq(_flow.end_screen.rematch_button.theme_type_variation, GameTheme.PRIMARY_BUTTON, "Revanche is the main action")
+	await _driver.walk_to(_flow.end_screen.settings_button, MenuDriver.JOY_RIGHT)
+	await _driver.pad(MenuDriver.JOY_A)
+	await tree.process_frame
+	check_eq(_flow.state, GameFlow.State.SETUP, "Modifier les réglages goes to the settings")
+	check_eq(_flow.setup_screen.draft.map_id, &"training_ground", "with the settings of the match just played")
+	check_eq(_flow.setup_screen.draft.rng_seed, 4242, "and its seed")
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.MODE, "B goes back to the modes")
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.TITLE, "and to the title")
+	return true
+
+
+func test_giving_up_while_loading_goes_back_to_the_settings() -> bool:
+	await _new_flow()
+	await _driver.pad(MenuDriver.JOY_A)
+	await _driver.pad(MenuDriver.JOY_A)
+	check_eq(_flow.state, GameFlow.State.SETUP, "on the settings")
+	_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 30)))
+	check_eq(_flow.state, GameFlow.State.LOADING, "loading")
+	check(_driver.focus_owner() == _flow.loading_screen.cancel_button, "the loading screen has a focus too")
+	await _driver.pad(MenuDriver.JOY_B)
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(_flow.state, GameFlow.State.SETUP, "B cancels the loading")
+	for i: int in 30:
+		await tree.process_frame
+	check(_flow.session == null, "the session being made was dropped")
+	check_eq(_flow.world.get_child_count(), 0, "nothing of it stays in the world")
+	return true
+
+
+func test_player_takes_another_soldier_when_his_falls() -> bool:
+	await _new_flow()
+	var setup := _small_setup(&"battle", 4)
+	_flow.execute(MatchCommand.start(1, setup))
+	check(await _wait_state(GameFlow.State.PLAYING), "the match starts")
+	var session := _flow.session
+	var first := session.local_unit
+	var changes: Array[Unit] = []
+	session.player_unit_changed.connect(func(unit: Unit) -> void: changes.append(unit))
+	# The player's soldier dies: after the delay he plays another one of his army.
+	first.combat.kill()
+	var took := await wait_until(func() -> bool: return session.local_unit != first, 10.0)
+	check(took, "the player takes another soldier")
+	check(session.local_unit.army_id == first.army_id and not session.local_unit.is_dead, "of his army, alive")
+	check(session.local_unit.controller is PlayerController and not first.controller is PlayerController, "the controller followed")
+	check_eq(session.rig.target, session.local_unit, "so did the camera")
+	check_eq(changes.size(), 1, "announced once")
+	check(session.rules.result == null, "the match goes on")
+	return true
+

@@ -1,6 +1,6 @@
 class_name GameFlow
 extends Node
-## The flow of the game, from the title screen to the end screen and back (docs/TECH.md 5.11), and the scene the game starts with
+## The flow of the game, from the title screen to the end screen and back (docs/TECH.md 5.12), and the scene the game starts with
 ## (game/ui/menus/main.tscn). It owns the menu screens, the pause and end overlays, and the match session, and it is the only
 ## place that starts or stops a match: every start goes through a `MatchCommand`.
 ##
@@ -57,7 +57,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS # the flow outlives the pause it causes
 	catalog = MatchCatalog.current()
 	settings = MenuSettings.current()
+	UiInput.ensure()
 	UiScaling.apply(get_window(), settings)
+	tree_exiting.connect(_on_tree_exiting)
 	world = Node.new()
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE # the match stops when the tree is paused, the menus do not
@@ -89,10 +91,15 @@ func _ready() -> void:
 	_set_state(State.TITLE)
 
 
-func _exit_tree() -> void:
-	if get_tree() != null and get_tree().paused:
-		get_tree().paused = false
-	UiScaling.reset(get_window())
+## The children have already left the tree here (they exit before their parent's signal), and some of them listen to the
+## window's size: the scale goes back to plain pixels once they are gone, on the next idle step.
+func _on_tree_exiting() -> void:
+	var tree := get_tree()
+	if tree != null and tree.paused:
+		tree.paused = false
+	var window := get_window()
+	if window != null:
+		UiScaling.reset.call_deferred(window)
 
 
 func _add_screen(screen: MenuScreen, layer: CanvasLayer) -> MenuScreen:

@@ -1,6 +1,6 @@
 class_name MatchRules
 extends Node
-## The rules of a match that do not depend on its mode (docs/TECH.md 5.11): it watches the soldiers it is given, keeps
+## The rules of a match that do not depend on its mode (docs/TECH.md 5.12): it watches the soldiers it is given, keeps
 ## the account of the dead, the kills and the Favor tiers per army, and says when the match is over, once, with
 ## `match_ended(result)`. It is a node of the match layer: it lives beside the units, not in `Unit` nor in the combat
 ## resolver, and it never writes to a unit: it only listens to the signals `died` and `favor_tier_reached`.
