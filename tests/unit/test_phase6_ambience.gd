@@ -765,6 +765,8 @@ func test_the_reverb_follows_the_place() -> bool:
 
 func test_a_cave_rings_most() -> bool:
 	_fresh_director()
+	# A steady wind: the gust at the moment of the test (the shader's clock) must not decide.
+	_apply_wind(_wind_settings(0.5, 0.0))
 	var cave := _layout.caves[0]
 	var mouth := Vector3(cave.points[0].x, 0.0, cave.points[0].z)
 	var floor_y := _terrain.data.get_height(mouth) + cave.points[3].y
@@ -776,9 +778,12 @@ func test_a_cave_rings_most() -> bool:
 	_listen(inside)
 	_run(40.0)
 	check(_director.places.current.wet > 0.2, "a cave is wet (%.2f)" % _director.places.current.wet)
-	check(_director.target_db(AmbienceDirector.WIND_BODY) < -35.0, "the wind is shut out (%.1f dB)" % _director.target_db(AmbienceDirector.WIND_BODY))
+	var shut := _director.target_db(AmbienceDirector.WIND_BODY)
 	_listen(_at(0.0, 80.0))
 	_run(60.0)
+	var open_air := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(shut < open_air - 20.0, "the wind is shut out of the cave (%.1f dB inside, %.1f in the open)" % [shut, open_air])
+	_restore_wind()
 	return true
 
 
