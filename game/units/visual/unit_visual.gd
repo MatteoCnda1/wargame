@@ -153,6 +153,13 @@ var _in_pitch: float = 0.0
 ## view pose has taken over from the animation.
 var _fp_right: float = 0.0
 var _fp_left: float = 0.0
+var _carry_weight: float = 1.0 # see `_step_carry_weight`
+var _chest_mean: Transform3D = Transform3D.IDENTITY # the trunk in the frame of the unit, averaged over `CARRY_MEAN_SECONDS`
+var _chest_mean_valid: bool = false
+var _carry_base: Transform3D = Transform3D.IDENTITY # the carried pose of the shield in the frame of the unit, as the solid had it when the soldier last only carried it
+var _carry_base_valid: bool = false
+var _elbow_turn_known: bool = false # false until the first turn is solved (it then starts from the solved one, not from 0)
+var _elbow_turn: float = 0.0 # the turn of the elbow of the shield arm of the tick before (`_hold_shield_grip`)
 var _fp_block: float = 0.0
 var _fp_shield: Transform3D = Transform3D.IDENTITY
 var _in_progress: float = 0.0
@@ -310,12 +317,14 @@ func _hold_shield_grip() -> void:
 	var fist: Vector3 = _grip_profile_fist
 	# Where the elbow of a shield arm goes: behind, outside and a little down, in the frame of the soldier (x right, y up, z back). The animation has it
 	# behind and inside, at the back of the trunk (the shield was strapped on the forearm), which hid the upper arm behind the shoulder.
-	var clip_pole: Vector3 = (global_basis * _grip_profile.shield_elbow_pole).normalized()
+	var carry_blend: float = _carry_weight * _carry_weight * (3.0 - 2.0 * _carry_weight)
+	var clip_pole: Vector3 = (global_basis * _grip_profile.shield_elbow_pole_raised.lerp(_grip_profile.shield_elbow_pole, carry_blend)).normalized()
 	var hint: Vector3 = clip_pole
 	var forearm: Vector3 = (grip_world - shoulder).normalized()
 	var across: Vector3 = Vector3.RIGHT
 	var hand_basis: Basis = Basis.IDENTITY
 	var skew: float = sin(deg_to_rad(_grip_profile.grip_skew_degrees))
+	var last_turn: float = _elbow_turn
 	# The bar behind the shield is along the x axis of the face; the hand closes on it with its x axis (the palm, z, turned towards the face, the
 	# fingers, y, along the forearm). The fist closes round the bar when the forearm is square to it (the wrist gives `grip_skew_degrees` at most):
 	# of the two-bone arm reaching the wrist, the elbow lies on a circle round the line shoulder-wrist, and it is put on the point of that circle
@@ -336,9 +345,17 @@ func _hold_shield_grip() -> void:
 		toward = toward.normalized()
 		var sideways: Vector3 = axis.cross(toward)
 		var turn: float = ArmReach.elbow_turn(wrist - shoulder - axis * along, toward, sideways, height, bar, lower_length, skew)
+		# The elbow turns continuously: from one evaluation to the next it moves by at most `ELBOW_TURN_DEGREES_PER_SECOND` (the nearest
+		# place of the circle can jump to the other side of it when the target moves, and the arm must not follow the jump).
+		var most: float = deg_to_rad(ELBOW_TURN_DEGREES_PER_SECOND) * _evaluated_delta
+		if _elbow_turn_known:
+			turn = _elbow_turn + clampf(wrapf(turn - _elbow_turn, -PI, PI), -most, most)
+		last_turn = turn
 		hint = toward * cos(turn) + sideways * sin(turn)
 		var elbow_point: Vector3 = shoulder + axis * along + hint * height
 		forearm = (wrist - elbow_point).normalized()
+	_elbow_turn = last_turn
+	_elbow_turn_known = true
 	# One pass: the hand basis and the elbow are worked out above (the fist is then where the wrist is put plus the hand's own offset), the solve
 	# only turns the elbow out of the trunk and the head if it has to (`clear_of_body`).
 	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, true)
@@ -402,7 +419,7 @@ func _update_sockets(elapsed: float = Unit.TICK_DELTA) -> void:
 ## shield of the simulation (UnitSolid, ProjectileSystem.shield_frame: the up of the face is the up of the world tilted by the pitch). Its centre is
 ## the centre of the round shield held by the same hand, moved by `hold_offset` (the other grip) turned with the face, the sum the simulation
 ## makes from the baked blows. The grey disc is round: left as it is.
-func _upright_shield(combat: int = Unit.CombatState.IDLE) -> void:
+func _upright_shield(combat: int = Unit.CombatState.IDLE, step: bool = false) -> void:
 	if _shield_model == null or _dead or _shield_slung:
 		return
 	var socket: Transform3D = _shield_socket.global_transform
@@ -433,7 +450,70 @@ func _upright_shield(combat: int = Unit.CombatState.IDLE) -> void:
 		return
 	across = across.normalized()
 	var upright := Basis(across, normal.cross(across), normal)
-	_shield_node.global_transform = Transform3D(upright, socket.origin + upright * _shield_hold_offset)
+	var placed := Transform3D(upright, socket.origin + upright * _shield_hold_offset)
+	# Walking, running, turning, standing: the shield is carried, not swung. The clip swings the forearm with the stride (the shield swept arcs of
+	# 40 cm and 40 degrees and jumped 20 cm in a turn), a man who carries a shield holds it steady against his left flank: it is drawn where the
+	# solid of the simulation has it (the carry stance), moved with the trunk by what the stride adds to it (`_carried_shield_pose`).
+	var carried: float = _step_carry_weight(combat) if step else _carry_weight
+	if carried > 0.0 and _unit != null and _unit.solid != null:
+		placed = placed.interpolate_with(_carried_shield_pose(step, combat == Unit.CombatState.IDLE), carried * carried * (3.0 - 2.0 * carried))
+	_shield_node.global_transform = placed
+
+
+## How much of the shield is drawn as carried (1) rather than as the clip has it (0): it rises in `CARRY_RISE_SECONDS` once the soldier is only
+## carrying it (no blow, guard, dodge or stagger) and falls in `CARRY_FALL_SECONDS` when he does something with it.
+## The most the elbow of the shield arm turns about the line shoulder-wrist (degrees a second).
+const ELBOW_TURN_DEGREES_PER_SECOND: float = 540.0
+const CARRY_RISE_SECONDS: float = 0.25
+const CARRY_FALL_SECONDS: float = 0.0334
+## What the stride adds to the carried shield: the trunk moves the shield by at most this (m) and this (degrees) from its mean pose (a time
+## constant of `CARRY_MEAN_SECONDS`), so the shield bobs with the step by a few centimetres and degrees, never in an arc.
+const CARRY_FOLLOW_METRES: float = 0.04
+const CARRY_FOLLOW_DEGREES: float = 5.0
+const CARRY_MEAN_SECONDS: float = 0.3
+
+
+func _step_carry_weight(combat: int) -> float:
+	var wanted: float = 1.0 if combat == Unit.CombatState.IDLE else 0.0
+	var seconds: float = CARRY_RISE_SECONDS if wanted > _carry_weight else CARRY_FALL_SECONDS
+	_carry_weight = move_toward(_carry_weight, wanted, _evaluated_delta / seconds)
+	return _carry_weight
+
+
+## The shield of the carry stance of the solid (the face centre and the way the face looks, in the frame of the unit), moved by what the trunk
+## does at the rhythm of the stride: the trunk (UpperChest) against its own mean pose, high-passed and limited.
+func _carried_shield_pose(step: bool, idle: bool) -> Transform3D:
+	if (idle and step) or not _carry_base_valid:
+		# Only while he carries it (not in a blow, where the solid heads for the baked pose of the animation: the bake would feed itself).
+		var frame: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		ProjectileSystem.shield_frame(_unit.solid, frame)
+		var normal: Vector3 = frame[3].normalized()
+		var across: Vector3 = Vector3.UP.cross(normal).normalized()
+		_carry_base = Transform3D(Basis(across, normal.cross(across), normal), frame[0])
+		_carry_base_valid = true
+	var in_unit: Transform3D = _carry_base
+	var unit_frame: Transform3D = _unit.global_transform
+	var chest: int = _skeleton.find_bone("UpperChest")
+	if chest >= 0:
+		var now: Transform3D = unit_frame.affine_inverse() * _skeleton.global_transform * _skeleton.get_bone_global_pose(chest)
+		if not _chest_mean_valid:
+			_chest_mean = now
+			_chest_mean_valid = true
+		if step:
+			var keep: float = 1.0 - exp(-_evaluated_delta / CARRY_MEAN_SECONDS)
+			_chest_mean = Transform3D(_chest_mean.basis.get_rotation_quaternion().slerp(now.basis.get_rotation_quaternion(), keep), _chest_mean.origin.lerp(now.origin, keep))
+		var move: Vector3 = (now.origin - _chest_mean.origin).limit_length(CARRY_FOLLOW_METRES)
+		var turn: Quaternion = now.basis.get_rotation_quaternion() * _chest_mean.basis.get_rotation_quaternion().inverse()
+		turn = turn.normalized()
+		if turn.w < 0.0:
+			turn = -turn # the short way round
+		var angle: float = turn.get_angle()
+		if angle > 0.0001:
+			var limited: float = minf(angle, deg_to_rad(CARRY_FOLLOW_DEGREES))
+			turn = Quaternion(turn.get_axis().normalized(), limited)
+		var rotation := Basis(turn)
+		in_unit = Transform3D(rotation * in_unit.basis, _chest_mean.origin + rotation * (in_unit.origin - _chest_mean.origin) + move)
+	return unit_frame * in_unit
 
 
 func _place_socket(socket_name: StringName) -> void:
@@ -1374,7 +1454,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	if view_active:
 		_place_first_person_shield()
 	_apply_shakes(state, combat)
-	_upright_shield(combat)
+	_upright_shield(combat, true)
 	_hold_shield_grip()
 	_stabilize_eyes()
 	if _dead and _ragdoll == Ragdoll.NONE:

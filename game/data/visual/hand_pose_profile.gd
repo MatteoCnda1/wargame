@@ -32,8 +32,12 @@ extends Resource
 @export_range(0.0, 60.0) var grip_skew_degrees: float = 25.0
 
 ## Where the elbow of the shield arm goes, as a direction from the line shoulder-wrist, in the frame of the soldier (x right, y up, z back): behind, outside
-## and a little down. The arm keeps the elbow as near to it as the grip allows.
-@export var shield_elbow_pole: Vector3 = Vector3(-0.35, -0.85, 0.4)
+## and a little down. The arm keeps the elbow as near to it as the grip allows. This one is for the shield carried at the flank: the wrist is then
+## almost in line with it (the shoulder-wrist line points down and forward), a pole near to that line would tip the elbow from one side to the other.
+@export var shield_elbow_pole: Vector3 = Vector3(-0.22, -0.45, 0.86)
+## The same for the shield in action (blow, guard, dodge, stagger): the wrist is up in front, the elbow goes outside and down. The carried pole
+## fades into it as the shield leaves the flank (`UnitVisual._step_carry_weight`).
+@export var shield_elbow_pole_raised: Vector3 = Vector3(-0.35, -0.85, 0.4)
 
 ## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
 @export_range(0.0, 1.0) var hook_along: float = 0.8
