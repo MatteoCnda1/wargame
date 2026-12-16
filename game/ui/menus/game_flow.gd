@@ -98,8 +98,8 @@ func _on_tree_exiting() -> void:
 	if tree != null and tree.paused:
 		tree.paused = false
 	var window := get_window()
-	if window != null:
-		UiScaling.reset.call_deferred(window)
+	if tree != null and window != null:
+		tree.process_frame.connect(UiScaling.reset.bind(window), CONNECT_ONE_SHOT)
 
 
 func _add_screen(screen: MenuScreen, layer: CanvasLayer) -> MenuScreen:
