@@ -289,3 +289,19 @@ Une ligne par asset ou par lot :
 |---|---|---|---|---|
 | `assets/textures/ground/mud_01/*` | ambientCG | — | CC0 | Non |
 | `assets/models/weapons/sword_01.glb` | Forge → TRELLIS.2 → Blender | SDXL (nom du checkpoint), TRELLIS.2 | Selon le checkpoint ; MIT | Non |
+
+## 8. Sources vérifiées le 16/12/2026
+
+Recherche faite sur les pages officielles, pour les pistes d'assets du développeur. Le rapport complet, avec liens et dates, est hors dépôt : `scratchpad/reports/2026-12-16/pistes_assets/LICENCES.md`.
+
+| Source | Licence lue | Verdict | Lot |
+|---|---|---|---|
+| Bandai Namco Research Motion Dataset (jeux 1 et 2, BVH) | CC BY-NC 4.0 (le fichier `LICENSE` de chaque jeu ; les README disent à tort « All Rights Reserved ») | Admis, mention NC ; reciblage permis avec attribution et mention de la modification | `bandai-locomotion` |
+| FreeMoCap | AGPL-3.0 (outil, hors dépôt) | Admis comme outil ; nos captures sont à nous | `freemocap-trial`, `fencing-capture` |
+| Met, Cleveland, Rijksmuseum, Smithsonian Open Access | CC0, à vérifier **objet par objet** (certains objets 3D de Cleveland sont « Copyrighted ») | Admis pour les références ; presque aucun scan 3D du XIVe–XVe siècle | `museum-refs` |
+| Meshroom 2025.1 (AliceVision), Open Camera | MPL-2.0, GPL-3.0+ (outils) | Admis ; les scans de nos objets sont à nous | `photogrammetry-n4` |
+| ambientCG, Poly Haven, cgbookcase, 3DTextures.me | CC0 | Admis | `pbr-textures-pack` |
+| ShareTextures | « CC0 » contredit par des conditions qui interdisent la redistribution | **Refusé** (dépôt public) | — |
+| EZ-Tree | MIT (code), écorces CC0 d'ambientCG ; origine des feuilles à vérifier | Admis | `eztree-trial` |
+| ACE-Step 1.5 | MIT (code et poids) ; composants annexes à vérifier | Admis, ligne « généré par IA » au registre | `acestep-trial` |
+

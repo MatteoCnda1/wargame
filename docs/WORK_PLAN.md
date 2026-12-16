@@ -45,17 +45,19 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 <!-- ready:start -->
 **En cours ou en relecture** (5) : `weapons-in-hand` (visuel), `blender-tools` (assets), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
 
-**Prêts à démarrer, zone libre** (5), du plus prioritaire (chemin critique) au moins prioritaire :
+**Prêts à démarrer, zone libre** (7), du plus prioritaire (chemin critique) au moins prioritaire :
 
 | Lot | Zone | Taille | Priorité |
 |---|---|---|---|
+| `museum-refs` Références des musées en accès ouvert (Met API v1.1, Cleveland, Rijksmuseum, Smithsonian ; CC0 vérifié objet par objet) : script qui cherche armes, armures, casques et boucliers de 1300 à 1500, tableau et planches d'images hors dépôt ; des références seulement, car il n'existe presque aucun scan 3D de la période (recherche du 16/12/2026) | outils | S | 13 |
 | `day-night-weather` Jour et nuit, météo (pluie, brouillard, boue) | carte | M | 4 |
+| `photogrammetry-n4` Photogrammétrie avec Meshroom 2025.1 (MPL-2.0, CUDA) sans interface sur le PC fixe ; protocole de prise de vue au téléphone avec Open Camera (exposition, balance des blancs et mise au point verrouillées) ; objets mats seulement : écorce, souches, cuir, bois | outils | M | 2 |
 | `trenches` Fossés et tranchées : terrain, collision et navmesh modifiés en jeu | carte | M | 2 |
 | `voxel-trial` Essai godot_voxel pour la sape, dans un volume isolé | outils | M | 2 |
 | `full-tres` Toutes les valeurs d'équilibrage écrites dans les `.tres` (3.7) | outils | S | 1 |
 | `windows-build` Build Windows (export) | outils | S | 1 |
 
-**Prêts, mais leur zone est occupée** (17) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `siege-models` (assets, 14), `sketchfab-import` (assets, 10), `loot` (sim, 8), `ai-tools-n4` (assets, 4), `music` (audio, 4), `vfx` (visuel, 4), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
+**Prêts, mais leur zone est occupée** (19) : `tick-budget` (sim, 26), `unit-scene` (sim, 24), `destruction` (sim, 16), `siege-models` (assets, 14), `sketchfab-import` (assets, 10), `loot` (sim, 8), `acestep-trial` (audio, 5), `ai-tools-n4` (assets, 4), `vfx` (visuel, 4), `eztree-trial` (assets, 3), `armor-damage` (sim, 2), `carried-shield-zones` (sim, 2), `war-bow-anchor` (sim, visuel, 2), `aim-camera-high` (visuel, 1), `duel-ai-retune` (sim, 1), `limb-zones` (sim, 1), `pbr-textures-pack` (assets, 1), `physics-interp` (visuel, 1), `ragdoll-settle` (visuel, 1)
 
 **Décisions attendues** : aucune
 <!-- ready:end -->
@@ -112,12 +114,20 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `ai-tools-n4` | Forge, ComfyUI avec CHORD, TRELLIS.2 sur le PC fixe (12 Go) | 4 | — | assets | M | à faire |
 | `sketchfab-choice` | Choisir les modèles Sketchfab à garder : casques (bassinet, chapel de fer, salade), gambison, maille, armure de chevalier, tente, charrette, tonneaux, palissade ; les armes restent les nôtres (tranché le 14/12) | 4 | — | toi | S | fait |
 | `sketchfab-import` | Intégrer les 10 modèles Sketchfab retenus : échelle, allègement, LOD, licences, crédits | 4 | `sketchfab-choice` | assets | M | à faire |
-| `better-trees` | Arbres de meilleure qualité (MTree, feuilles scannées) | 1b | `blender-tools` | assets | M | à faire |
+| `museum-refs` | Références des musées en accès ouvert (Met API v1.1, Cleveland, Rijksmuseum, Smithsonian ; CC0 vérifié objet par objet) : script qui cherche armes, armures, casques et boucliers de 1300 à 1500, tableau et planches d'images hors dépôt ; des références seulement, car il n'existe presque aucun scan 3D de la période (recherche du 16/12/2026) | 4 | — | outils | S | à faire |
+| `scripted-armour` | Armure de plates modélisée par script Blender comme les armes (harnois et bassinet vers 1400–1450, d'après `museum-refs`), plaques articulées sur le squelette MPFB2, maille par shader ; TRELLIS.2 reste pour les objets organiques (piste du développeur du 16/12/2026) | 4 | `blender-tools`, `mpfb2-body`, `museum-refs` | assets | L | à faire |
+| `pbr-textures-pack` | Matériaux CC0 choisis dans ambientCG, Poly Haven, cgbookcase et 3DTextures.me (cuir, bois, tissu, fer, pierre), importés avec leurs lignes au registre ; ShareTextures refusé, car ses conditions interdisent la redistribution (recherche du 16/12/2026) | 4 | — | assets | S | à faire |
+| `freemocap-trial` | Essai de capture de mouvement à la maison avec FreeMoCap (AGPL, outil hors dépôt), avec le développeur : 2 à 3 caméras à 60 images/s, gestes d'escrime rapides ; mesurer tremblements, glissement des pieds et mains cachées ; il n'y a pas d'export BVH, donc les points 3D seront reciblés par notre script | 4 | `blender-tools` | outils | S | à faire |
+| `fencing-capture` | Capturer les gardes et les coups des traités (Liechtenauer, Fiore) avec FreeMoCap, script points 3D vers squelette, clips pour `sword-blows` et les animations du combat | 4 | `freemocap-trial`, `rig-retarget` | assets, outils | L | à faire |
+| `bandai-locomotion` | Recibler les mouvements de Bandai Namco Research (jeux 1 et 2, CC BY-NC 4.0, mention NC) sur notre squelette : marche, course, pas de côté et styles (fatigué, blessé…) pour varier la foule ; leurs rares gestes de combat ne servent pas | 4 | `rig-retarget` | assets | M | à faire |
+| `photogrammetry-n4` | Photogrammétrie avec Meshroom 2025.1 (MPL-2.0, CUDA) sans interface sur le PC fixe ; protocole de prise de vue au téléphone avec Open Camera (exposition, balance des blancs et mise au point verrouillées) ; objets mats seulement : écorce, souches, cuir, bois | 4 | — | outils | M | à faire |
+| `eztree-trial` | Essai d'EZ-Tree (MIT, écorces CC0) : arbres avec niveaux de détail exportés en GLB par Chromium sans fenêtre, mesurés au bench, comparés à MTree | 1b | — | assets | S | à faire |
+| `better-trees` | Arbres de meilleure qualité (MTree, feuilles scannées) | 1b | `blender-tools`, `eztree-trial` | assets | M | à faire |
 | `map-props` | Objets médiévaux sur la carte : tentes, charrettes, tonneaux, palissades, clôtures | 1b | `sketchfab-import` | carte | M | à faire |
 | `dream-loop` | Boucles de rendu sur 5 points de vue de référence | 1b | `ai-tools-n4` | carte | M | à faire |
 | `impostors` | Impostors des arbres lointains (quand le bench le justifiera) | 1b | `bench-150` | carte | M | reporté |
 | `rig-retarget` | Rig et reciblage des animations V1 sur le corps MPFB2 | 4 | `mpfb2-body` | visuel | L | à faire |
-| `swordsman` | Épéiste complet : deux armures, tabard et blason par armée | 4 | `rig-retarget`, `weapons-in-hand`, `sketchfab-import`, `bench-150` | assets | L | à faire |
+| `swordsman` | Épéiste complet : deux armures, tabard et blason par armée | 4 | `rig-retarget`, `weapons-in-hand`, `sketchfab-import`, `bench-150`, `scripted-armour` | assets | L | à faire |
 | `real-soldiers` | Les vrais soldats remplacent les formes simples dans la bataille | 4 | `swordsman`, `battle-v0` | visuel | M | à faire |
 | `vfx` | Effets Effekseer (étincelles, sang, poussière, éclats), ralenti à l'impact | 5 | `ranged` | visuel | M | à faire |
 | `loot` | Ramasser armes, boucliers et carquois ; inventaire simple | 5 | `ranged` | sim | M | à faire |
@@ -131,7 +141,8 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `morale` | Moral et déroute, version simple | 5b | `morale-hooks`, `commander-v0` | ia | M | à faire |
 | `strategic-ai` | IA stratégique : fixer et déborder, revers, tenaille, réserve, armes combinées, ruses | 5b | `commander-v0`, `terrain-analysis`, `ranged-squads`, `morale`, `battle-v0` | ia | L | à faire |
 | `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | 6 | — | audio | M | en cours |
-| `music` | Musique adaptative (calme, tension, combat), sous licence libre | 6 | — | audio | M | à faire |
+| `acestep-trial` | Essai d'ACE-Step 1.5 (MIT, code et poids) sur le PC fixe, en serveur sans interface : musiques calme, tension et combat, comparées à des enregistrements libres de musique médiévale, avant le lot `music` | 6 | — | audio | S | à faire |
+| `music` | Musique adaptative (calme, tension, combat), sous licence libre | 6 | `acestep-trial` | audio | M | à faire |
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | en cours |
