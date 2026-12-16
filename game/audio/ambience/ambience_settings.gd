@@ -71,7 +71,7 @@ extends Resource
 
 @export_group("Forest")
 ## Level (dB) of the leaves at full canopy in a force-1 wind, and its curve.
-@export var canopy_db: float = -8.0
+@export var canopy_db: float = -5.0
 @export var canopy_curve: float = 1.2
 ## Leaves rustle a little even with no wind.
 @export var canopy_floor_force: float = 0.18

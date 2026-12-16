@@ -1,0 +1,450 @@
+extends Node3D
+## Demo of the ambience (docs/TECH.md 5.12) on battle_01: walk around and listen, or film a scripted tour.
+##
+## Modes (the `mode` export of the scene, or `-- --mode tour|fight|free` after the scene on the command line; `--clip <name>`
+## plays one short shot of the tour, for an audio recording):
+##  - free:  you walk (WASD, mouse, shift to run, space to fly up, ctrl to fly down, F1 help). The keys 1 to 7 take you to the
+##           plain, the ridge, the ford, the river bank, the forest edge, the forest and the cave. B makes a loud noise at 30 m
+##           (birds take off and fall silent), K starts a melee of six duels 30 m ahead, L stops it, O turns the occlusion
+##           of the sounds on and off, W / S cycle the wind from calm to storm. A line of text shows what the ambience hears.
+##  - tour:  a scripted walk over the field, the ridge, the river and into the forest, with captions. For the video.
+##  - fight: the edge of the forest, the birds sing, a melee starts 30 m away and the birds take off, then the melee
+##           ends and they come back. For the video. The silence and the return are shortened for the film (see FILM_*).
+##
+## Film, off screen, nothing played (see tools/render_video.sh):
+##   tools/render_video.sh res://tests/audio/ambience_tour.tscn 2160 <dir> ambience_tour 30
+##   tools/render_video.sh res://tests/audio/ambience_fight.tscn 1800 <dir> ambience_fight 30
+## Audio only, headless on the Dummy audio driver, in real time (an AudioEffectRecord on the Master bus writes the final
+## mix: nothing plays on the speakers). The clip is one shot of the tour (plain_calm, plain_wind, ridge_wind, river_walk,
+## river_ford, forest_still, forest_walk) or the melee behind the ridge (shadow_on, shadow_off):
+##   AMBIENCE_RECORD=/path/out.wav godot --headless --audio-driver Dummy --path . res://tests/audio/ambience_tour.tscn -- --clip river_ford
+
+@export var map_scene: PackedScene
+@export_enum("free", "tour", "fight", "shadow") var mode: String = "free"
+@export var eye: float = 1.7
+@export var walk_speed: float = 4.0
+@export var run_speed: float = 14.0
+
+## The calm, the usual wind of the map and a storm: strength and gust strength.
+const WIND_CALM := Vector2(0.08, 0.2)
+const WIND_MAP := Vector2(0.28, 0.6)
+const WIND_STORM := Vector2(0.7, 0.85)
+## Film-only: the birds come back 8 + 20 s after the fight (the game: 35 + 110 s), and sing more often.
+const FILM_NOISE_HOLD: float = 8.0
+const FILM_NOISE_RETURN: float = 20.0
+const FILM_BIRD_RATE: float = 34.0
+
+## Places for the keys 1 to 7: [name, x, z, yaw in degrees (0 = looking north, -z)].
+const PLACES := [
+	["plain", 0.0, 80.0, -90.0],
+	["ridge", -120.0, -300.0, 180.0],
+	["ford", 270.0, 44.0, -90.0],
+	["river bank", 262.0, -120.0, -90.0],
+	["forest edge", -255.0, -40.0, 90.0],
+	["forest", -380.0, -40.0, 90.0],
+	["cave", -110.0, -285.0, 0.0],
+]
+
+## The tour: [from x, from z, to x, to z, seconds, caption, wind strength, wind gust]. Looks where it walks (or east when still).
+const TOUR := {
+	"plain_calm": [0.0, 80.0, 0.0, 80.0, 12.0, "Open field, calm air: a faint wind, no river, no leaves", 0.08, 0.2, 0.0],
+	"plain_map": [0.0, 80.0, 0.0, 80.0, 12.0, "Open field, the wind of the map", 0.28, 0.6, 0.0],
+	"river_bank": [262.0, -120.0, 262.0, -120.0, 12.0, "On the river bank, 10 m from the water", 0.28, 0.6, -90.0],
+	"plain_wind": [0.0, 80.0, 0.0, 80.0, 12.0, "Same place, the wind rises: the body of the wind and the gusts follow it", 0.7, 0.85, 0.0],
+	"ridge_wind": [-110.0, -330.0, -120.0, -300.0, 10.0, "On the ridge: the same wind is much stronger on an exposed height", 0.7, 0.85, 180.0],
+	"river_walk": [190.0, 52.0, 262.0, 46.0, 18.0, "Walking to the river: it grows with the distance, the ford (white water) comes in", 0.28, 0.6, -90.0],
+	"river_ford": [262.0, 46.0, 272.0, 40.0, 10.0, "At the ford: shallow white water, louder and brighter than the deep reach", 0.28, 0.6, -90.0],
+	"forest_still": [-340.0, -40.0, -340.0, -40.0, 14.0, "In the forest, standing still: leaves, a little wind, birds", 0.28, 0.6, 90.0],
+	"forest_walk": [-205.0, -40.0, -330.0, -40.0, 30.0, "Into the forest: leaves rustle with the trees and the wind, the wind itself drops, birds sing", 0.28, 0.6, 90.0],
+}
+const TOUR_ORDER := ["plain_calm", "plain_wind", "ridge_wind", "river_walk", "river_ford", "forest_walk"]
+## The same fight seen from the shadow of a relief, and in the clear: [listener x, z, fight x, z].
+const SHADOW_PAIR := [-5.15, -329.35, -25.1, -364.64]
+
+var _terrain: Terrain3D
+var _director: AmbienceDirector
+var _hub: CombatAudio
+var _camera := Camera3D.new()
+var _label := Label.new()
+var _caption := Label.new()
+var _pos := Vector3.ZERO
+var _yaw: float = 0.0
+var _pitch: float = 0.0
+var _time: float = 0.0
+var _flying: bool = false
+var _fight_units: Array[Unit] = []
+var _fight_pairs: Array[Dictionary] = []
+var _fight_active: bool = false
+var _wind_step: int = 1
+var _help_shown: bool = true
+var _clip: String = ""
+var _fight_started_at: float = -1.0
+var _fight_ended_at: float = -1.0
+var _occlusion_service: SoundOcclusion
+var _ready_done: bool = false
+var _record: AudioEffectRecord
+var _warmed_up: bool = false
+var _record_path: String = ""
+var _record_seconds: float = 0.0
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var mode_index := args.find("--mode")
+	if mode_index >= 0 and mode_index + 1 < args.size():
+		mode = args[mode_index + 1]
+	var clip_index := args.find("--clip")
+	if clip_index >= 0 and clip_index + 1 < args.size():
+		_clip = args[clip_index + 1]
+		mode = "shadow" if _clip.begins_with("shadow") else "tour"
+	CombatResolver.new_game()
+	var map := map_scene.instantiate()
+	add_child(map)
+	_terrain = map.find_children("*", "Terrain3D", true, false).front() as Terrain3D
+	_director = map.get_node("Ambience") as AmbienceDirector
+	_hub = CombatAudio.of(get_tree())
+	_camera.far = 3000.0
+	_camera.fov = 72.0
+	add_child(_camera)
+	_camera.make_current()
+	_build_hud()
+	if mode != "free":
+		# Film timing and fuller choir; the settings of the map file are not touched.
+		_director.settings = _director.settings.duplicate() as AmbienceSettings
+	if mode == "fight":
+		_director.settings.noise_hold = FILM_NOISE_HOLD
+		_director.settings.noise_return = FILM_NOISE_RETURN
+		_director.settings.bird_calls_per_minute = FILM_BIRD_RATE
+	elif mode == "tour":
+		_director.settings.bird_calls_per_minute = FILM_BIRD_RATE
+	# The director reads its settings in _ready (already run): rebuild what depends on them.
+	_director.noise.settings = _director.settings
+	_director.chorus.settings = _director.settings
+	_director.places.settings = _director.settings
+	_director.occlusion.settings = _director.settings
+	_director.field.settings = _director.settings
+	_occlusion_service = _director.occlusion
+	for i in 4:
+		await get_tree().physics_frame
+	match mode:
+		"free":
+			_teleport(0)
+		"fight":
+			_place(-255.0, -40.0, 90.0)
+			_apply_wind(WIND_MAP)
+		"shadow":
+			_apply_wind(WIND_CALM)
+			_hub.occlusion = null if _clip == "shadow_off" else _occlusion_service
+		_:
+			pass
+	_ready_done = true
+	_record_path = OS.get_environment("AMBIENCE_RECORD")
+	if _record_path != "" and _clip != "":
+		_record = AudioEffectRecord.new()
+		AudioServer.add_bus_effect(0, _record)
+		_record.set_recording_active(true)
+		_record_seconds = 16.0 if _clip.begins_with("shadow") else float((TOUR[_clip] as Array)[4])
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_caption.position = Vector2(24.0, 18.0)
+	_caption.add_theme_font_size_override("font_size", 26)
+	_caption.add_theme_color_override("font_color", Color(1, 1, 1))
+	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_caption.add_theme_constant_override("outline_size", 8)
+	layer.add_child(_caption)
+	_label.position = Vector2(24.0, 640.0)
+	_label.add_theme_font_size_override("font_size", 16)
+	_label.add_theme_color_override("font_color", Color(1, 1, 0.85))
+	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_label.add_theme_constant_override("outline_size", 6)
+	layer.add_child(_label)
+
+
+func _apply_wind(strength_gust: Vector2) -> void:
+	var settings := (load("res://game/data/environment/wind_temperate.tres") as WindSettings).duplicate() as WindSettings
+	settings.strength = strength_gust.x
+	settings.gust_strength = strength_gust.y
+	var wind := get_node_or_null("/root/Wind")
+	if wind != null:
+		wind.call(&"apply", settings)
+
+
+func _ground(x: float, z: float) -> float:
+	var h: float = _terrain.data.get_height(Vector3(x, 0.0, z))
+	return 0.0 if is_nan(h) else h
+
+
+func _place(x: float, z: float, yaw_degrees: float) -> void:
+	_pos = Vector3(x, _ground(x, z) + eye, z)
+	_yaw = deg_to_rad(yaw_degrees)
+	_pitch = -0.05
+	_apply_camera()
+
+
+func _teleport(index: int) -> void:
+	var place: Array = PLACES[index]
+	_place(float(place[1]), float(place[2]), float(place[3]))
+	# The cave is under the hill: the listener goes down into the tunnel.
+	if place[0] == "cave":
+		_pos.y = _ground(_pos.x, _pos.z) - 2.5
+	_flying = false
+	_caption.text = "[%d] %s" % [index + 1, place[0]]
+	for key: StringName in _director._positions:
+		_director._positions[key] = Vector3.ZERO
+
+
+func _apply_camera() -> void:
+	_camera.global_position = _pos
+	_camera.rotation = Vector3(_pitch, _yaw, 0.0)
+
+
+func _process(delta: float) -> void:
+	if not _ready_done:
+		return
+	_time += delta
+	if _record != null and _time >= _record_seconds:
+		_record.set_recording_active(false)
+		var wav := _record.get_recording()
+		if wav != null:
+			wav.save_to_wav(_record_path)
+			print("recorded %s (%.1f s)" % [_record_path, wav.get_length() if wav.has_method("get_length") else _record_seconds])
+		_record = null
+		var played := 0
+		for counters: Dictionary in _hub.stats:
+			played += int(counters["played"])
+		print("combat sounds played %d, dulled by the relief %d, noises %d, occlusion measures %d (%d combat), bird calls %d" % [
+			played, _hub.occluded_count, _director.noise.events.size(), _occlusion_service.measures, _occlusion_service.combat_measures, _director.chorus.calls.size()])
+		_stop_fight()
+		_director.chorus.stop_all()
+		_hub.stop_all()
+		get_tree().quit()
+		return
+	match mode:
+		"free":
+			_walk(delta)
+		"tour":
+			_tour()
+		"fight":
+			_fight()
+		"shadow":
+			_shadow()
+	if mode != "free" and not _warmed_up:
+		_warmed_up = true
+		# The layers of the film are already at their level at the first frame (they would take a few seconds to rise).
+		_hub.listener_override = _camera.global_position
+		_hub.refresh_listener()
+		for i in 80:
+			_director.advance(0.1)
+		_hub.listener_override = null
+		_director.chorus.stop_all()
+		_director.chorus.calls.clear()
+	_update_fight()
+	_update_hud()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if mode != "free":
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_yaw -= (event as InputEventMouseMotion).relative.x * 0.0022
+		_pitch = clampf(_pitch - (event as InputEventMouseMotion).relative.y * 0.0022, -1.4, 1.4)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var key := (event as InputEventKey).keycode
+		if key >= KEY_1 and key <= KEY_7:
+			_teleport(key - KEY_1)
+		elif key == KEY_ESCAPE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		elif key == KEY_B:
+			_director.make_noise(_pos + _forward() * 30.0, 1.4)
+		elif key == KEY_K:
+			_start_fight(_pos + _forward_flat() * 30.0)
+		elif key == KEY_L:
+			_stop_fight()
+		elif key == KEY_O:
+			_hub.occlusion = null if _hub.occlusion != null else _occlusion_service
+		elif key == KEY_F1:
+			_help_shown = not _help_shown
+		elif key == KEY_V:
+			_wind_step = (_wind_step + 1) % 3
+			_apply_wind([WIND_CALM, WIND_MAP, WIND_STORM][_wind_step])
+
+
+func _forward() -> Vector3:
+	return Vector3(-sin(_yaw) * cos(_pitch), sin(_pitch), -cos(_yaw) * cos(_pitch))
+
+
+func _forward_flat() -> Vector3:
+	return Vector3(-sin(_yaw), 0.0, -cos(_yaw))
+
+
+func _walk(delta: float) -> void:
+	var move := Vector3.ZERO
+	var ahead := _forward_flat()
+	var right := Vector3(cos(_yaw), 0.0, -sin(_yaw))
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move += ahead
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move -= ahead
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move += right
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move -= right
+	var speed := run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
+	_pos += move.normalized() * speed * delta
+	if Input.is_key_pressed(KEY_SPACE):
+		_flying = true
+		_pos.y += speed * delta
+	elif Input.is_key_pressed(KEY_CTRL):
+		_flying = true
+		_pos.y -= speed * delta
+	if not _flying:
+		var floor_y := _ground(_pos.x, _pos.z) + eye
+		# Under a hill (the cave) the listener keeps his depth below the surface.
+		_pos.y = lerpf(_pos.y, floor_y, 0.25) if _pos.y > _ground(_pos.x, _pos.z) - 1.0 else _pos.y
+	_apply_camera()
+
+
+# --- The tour --------------------------------------------------------------------------------------------
+
+func _tour_names() -> Array:
+	return [_clip] if _clip != "" else TOUR_ORDER
+
+
+func _tour() -> void:
+	var t := _time
+	for name: String in _tour_names():
+		var shot: Array = TOUR[name]
+		var duration := float(shot[4])
+		if t > duration:
+			t -= duration
+			continue
+		var along := t / duration
+		var from := Vector2(float(shot[0]), float(shot[1]))
+		var to := Vector2(float(shot[2]), float(shot[3]))
+		var here := from.lerp(to, along)
+		var yaw := float(shot[8])
+		if from.distance_to(to) > 1.0:
+			var heading := (to - from).normalized()
+			yaw = rad_to_deg(atan2(-heading.x, -heading.y))
+		if _shot_name != name:
+			_shot_name = name
+			_apply_wind(Vector2(float(shot[6]), float(shot[7])))
+			_caption.text = String(shot[5])
+			for key: StringName in _director._positions:
+				_director._positions[key] = Vector3.ZERO
+		_place(here.x, here.y, yaw)
+		return
+	_caption.text = ""
+	_place(_pos.x, _pos.z, rad_to_deg(_yaw))
+
+
+var _shot_name: String = ""
+
+
+## A melee 70 m away behind a shoulder of the ridge, heard from the shadow (occlusion on) or as if in the clear (off).
+func _shadow() -> void:
+	var dx: float = SHADOW_PAIR[2] - SHADOW_PAIR[0]
+	var dz: float = SHADOW_PAIR[3] - SHADOW_PAIR[1]
+	_place(SHADOW_PAIR[0], SHADOW_PAIR[1], rad_to_deg(atan2(-dx, -dz)))
+	_caption.text = "A melee behind the ridge, %s" % ("sound hidden by the relief (occlusion on)" if _clip == "shadow_on" else "occlusion OFF (as before)")
+	if _time >= 1.0 and not _fight_active and _fight_started_at < 0.0:
+		var at := Vector3(SHADOW_PAIR[2], _ground(SHADOW_PAIR[2], SHADOW_PAIR[3]), SHADOW_PAIR[3])
+		_start_fight(at)
+
+
+# --- The melee -------------------------------------------------------------------------------------------
+
+## The fight film: the birds sing, then a melee starts 30 m ahead and later ends.
+func _fight() -> void:
+	_place(-255.0, -40.0, 90.0 + 25.0 * sin(_time * 0.05))
+	var t := _time
+	if t < 16.0:
+		_caption.text = "Forest edge: the birds sing"
+	elif t < 30.0:
+		_caption.text = "A melee starts 30 m away: the birds take off and fall silent"
+	elif t < 38.0:
+		_caption.text = "The fight is over: silence"
+	else:
+		_caption.text = "A long calm: the birds come back"
+	if t >= 16.0 and not _fight_active and _fight_started_at < 0.0:
+		_start_fight(Vector3(-228.0, 0.0, -40.0))
+	if t >= 30.0 and _fight_active:
+		_stop_fight()
+
+
+func _start_fight(centre: Vector3) -> void:
+	_stop_fight()
+	_fight_active = true
+	_fight_started_at = _time
+	for i in 6:
+		var offset := Vector3(float(i % 3) * 5.0 - 5.0, 0.0, float(i / 3) * 6.0 - 3.0)
+		var pair := {"units": [], "controllers": [], "at": [], "dead": 0}
+		for side in 2:
+			var controller := DuelAIController.new()
+			controller.difficulty = load("res://game/data/ai/duel_ai_%s.tres" % ["hard", "normal"][(side + i) % 2]) as DuelAIDifficulty
+			controller.rng_seed = 777 + i * 2 + side
+			var at := centre + offset + Vector3(0.0, 0.0, 1.7 if side == 0 else -1.7)
+			at.y = _ground(at.x, at.z) + 0.05
+			var stats := UnitStats.new()
+			stats.max_health = 100.0
+			var unit := UnitSpawner.spawn(self, at, 0.0 if side == 0 else PI, 500 + i * 2 + side, side, controller, 0, true, stats)
+			pair["units"].append(unit)
+			pair["controllers"].append(controller)
+			pair["at"].append(at)
+			_fight_units.append(unit)
+		for side in 2:
+			(pair["controllers"][side] as DuelAIController).set_target(pair["units"][1 - side])
+		_fight_pairs.append(pair)
+
+
+func _stop_fight() -> void:
+	if not _fight_active:
+		return
+	_fight_active = false
+	_fight_ended_at = _time
+	for unit in _fight_units:
+		if is_instance_valid(unit):
+			unit.queue_free()
+	_fight_units.clear()
+	_fight_pairs.clear()
+
+
+func _update_fight() -> void:
+	for pair in _fight_pairs:
+		var units: Array = pair["units"]
+		if (units[0] as Unit).is_dead or (units[1] as Unit).is_dead:
+			pair["dead"] += 1
+			if int(pair["dead"]) >= 90:
+				pair["dead"] = 0
+				for side in 2:
+					(units[side] as Unit).respawn(Transform3D(Basis(Vector3.UP, 0.0 if side == 0 else PI), pair["at"][side]))
+				for side in 2:
+					(pair["controllers"][side] as DuelAIController).reseed(int(_time * 100.0) + side)
+
+
+func _update_hud() -> void:
+	if _director == null or _director.state.is_empty():
+		return
+	var s := _director.state
+	var lines: Array[String] = []
+	lines.append("wind force %.2f (at the ear %.2f)  gust %.2f  exposure %+.2f | forest %.2f  canopy %.2f | river %s | fight %.2f | occlusion %s" % [
+		s["force"], s["wind_ear"], s["gust"], s["exposure"], s["forest"], s["canopy"],
+		"%.0f m" % s["river_distance"] if is_finite(s["river_distance"]) else "-", s["battle"], "on" if _hub.occlusion != null else "OFF"])
+	var weights := _director.places.weights
+	lines.append("place: open %.2f forest %.2f river %.2f cave %.2f | birds singing %d (calls %d) | disturbance here %.2f" % [
+		weights[&"open"], weights[&"forest"], weights[&"river"], weights[&"cave"], _director.chorus.playing_count(), _director.chorus.calls.size(),
+		_director.noise.disturbance(_pos, _director.clock)])
+	var layers := ""
+	for name in _director.layer_names():
+		var l := _director.layer(name)
+		if l.current_db > AmbienceLayer.SILENT_DB:
+			layers += "%s %.0f dB  " % [name, l.current_db]
+	lines.append("layers: " + (layers if layers != "" else "(silent)"))
+	if mode == "free" and _help_shown:
+		lines.append("WASD walk, shift run, space/ctrl fly, mouse look (click), 1-7 places, B noise, K melee, L stop, O occlusion, V wind, F1 this text")
+	_label.text = "\n".join(lines)
