@@ -758,3 +758,45 @@ func test_the_shield_arm_keeps_an_elbow_outside_the_body_through_the_poses_with_
 			if name == "rest" or name == "guard" or name == "crouch":
 				check(entry["inboard"] < 0.05, "%s: the elbow is not inside the shoulder line (%.1f cm)" % [label, entry["inboard"] * 100.0])
 	return true
+
+
+## A blow traced from behind a soldier who holds his guard up: the shield is on his arm, in front, and stops nothing that comes from behind. Returns
+## the hits the victim received. `theta` is the angle from straight behind him (0 = in his back), `left` puts the attacker on the shield side.
+func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: float, left: bool, hold_ticks: int, lod: int = 0) -> Array[HitInfo]:
+	var origin := _origin()
+	var theta: float = deg_to_rad(theta_degrees)
+	var distance: float = 0.9
+	var offset := Vector3((-1.0 if left else 1.0) * sin(theta), 0.0, cos(theta)) * distance
+	var attacker_script := ScriptedController.new().attack(4, hold_ticks)
+	var victim_script := ScriptedController.new().look(0, 0.0).block(0, true)
+	var victim := fx.spawn(origin, 0.0, 7600 + _lane * 2, victim_script, 1, _stats(victim_stats))
+	var attacker := fx.spawn(origin + offset, DemoStage.yaw_towards(origin + offset, origin), 7601 + _lane * 2, attacker_script, 0, _stats(STATS_ROUND))
+	if not shielded:
+		victim.equipment.shield = null
+	(attacker.visual as UnitVisual).set_animation_lod(lod)
+	(victim.visual as UnitVisual).set_animation_lod(lod)
+	var received: Array[HitInfo] = []
+	victim.hit_received.connect(func(info: HitInfo) -> void: received.append(info))
+	var before: float = victim.health_value
+	fx.step([victim, attacker] as Array[Unit], 90)
+	if not received.is_empty():
+		received[0].set_meta(&"health_lost", before - victim.health_value)
+	attacker.free()
+	victim.free()
+	return received
+
+
+func test_a_blow_in_the_back_of_a_soldier_who_parries_hurts_him_with_each_shield_and_without() -> bool:
+	var cases: Array = [[STATS_HEATER, true, "ecu"], [STATS_ROUND, true, "rondache"], [STATS_ROUND, false, "sword alone"]]
+	for case: Array in cases:
+		for left: bool in [true, false]:
+			for theta: float in [0.0, 40.0, 75.0]:
+				for hold_ticks: int in [1, 45]:
+					var label := "%s, from %s, %d degrees off his back, %s blow" % [case[2], "the shield side" if left else "the sword side", int(theta), "heavy" if hold_ticks > 1 else "light"]
+					var received: Array[HitInfo] = _blow_from_behind(case[0], case[1], theta, left, hold_ticks)
+					check(not received.is_empty(), "%s: the blow lands" % label)
+					if received.is_empty():
+						continue
+					check(not received[0].blocked, "%s: nothing parries it (zone %d at %s, hits %d)" % [label, received[0].zone, received[0].point, received.size()])
+					check(float(received[0].get_meta(&"health_lost", 0.0)) > 1.0, "%s: it hurts (%.1f)" % [label, float(received[0].get_meta(&"health_lost", 0.0))])
+	return true

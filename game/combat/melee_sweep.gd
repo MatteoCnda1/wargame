@@ -279,7 +279,7 @@ static func _contact_in_step(guard: Vector3, tip: Vector3, volumes: Array, shiel
 
 
 ## The parameter (0 guard, 1 tip) of the first point of the blade inside the shield (a slab the thickness of the shield, plus the
-## contact radius, whose face is an ellipse of its width and height), or -1.
+## contact radius, whose face is the outline of the shield), or -1 (also when the hand end of the blade is behind the face).
 static func _shield_contact(guard: Vector3, tip: Vector3, solid: UnitSolid, extra: float) -> float:
 	var centre: Vector3 = _frame[0]
 	var tangent: Vector3 = _frame[1]
@@ -290,6 +290,10 @@ static func _shield_contact(guard: Vector3, tip: Vector3, solid: UnitSolid, extr
 	var half := solid.stance.thickness * 0.5 + extra
 	var na := a.dot(normal)
 	var nd := d.dot(normal)
+	# The shield stops what comes at its face: a blade whose hand end is behind the face (the attacker is behind the soldier who holds it up, or
+	# beside him and behind his arm) reaches the shield through the body and the arm, which it hits first, not through the face.
+	if na < 0.0:
+		return -1.0
 	var lo := 0.0
 	var hi := 1.0
 	if absf(nd) < 0.0000001:
