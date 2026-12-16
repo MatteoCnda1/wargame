@@ -609,6 +609,37 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 	return true
 
 
+func test_two_blows_that_cross_meet_once_whatever_the_outcome() -> bool:
+	# One meeting per pair and per round, however it ends (bind, one carried away): a pair found from both of its units would be judged twice.
+	var seen_outcomes := {}
+	var duplicates := 0
+	var contacts_total := 0
+	for distance: float in [1.6, 2.0]:
+		for side: float in [-0.6, -0.3, 0.3, 0.6]:
+			for yaw: float in [-0.3, 0.0, 0.3]:
+				for timing: Array in [[1, 1, 60], [1, 1, 62], [40, 1, 90], [1, 40, 30], [40, 40, 60]]:
+					var origin := _origin()
+					var p := fx.spawn(origin, 0.0, 10, ScriptedController.new().attack(60, timing[0]), 0)
+					var q := fx.spawn(origin + Vector3(side, 0.0, -distance), PI + yaw, 11, ScriptedController.new().look(0, PI + yaw).attack(timing[2], timing[1]), 1)
+					p.equipment.shield = null
+					q.equipment.shield = null
+					var units: Array[Unit] = [p, q]
+					for tick: int in 130:
+						fx.step(units, 1)
+						if MeleeSweep.blade_contacts.size() > 1:
+							duplicates += 1
+						for contact: BladeContact in MeleeSweep.blade_contacts:
+							contacts_total += 1
+							seen_outcomes[contact.outcome] = true
+					p.free()
+					q.free()
+					CombatResolver.reset()
+	check_eq(duplicates, 0, "never two contacts for the same pair in a round")
+	check(contacts_total > 10, "the sample has meetings in it (%d)" % contacts_total)
+	check(seen_outcomes.has(ParryJudge.Outcome.OVERPOWER) and seen_outcomes.has(ParryJudge.Outcome.BIND), "and both a carried-away blade and a bind")
+	return true
+
+
 func test_a_death_frees_the_bind() -> bool:
 	var origin := _origin()
 	var ca := BindTestController.new()
@@ -628,8 +659,14 @@ func test_a_death_frees_the_bind() -> bool:
 		fx.step(units, 1)
 		ticks += 1
 	check(a.combat_state == Unit.CombatState.BOUND, "bound before it is cut short")
+	var ended_a: Array[int] = []
+	var ended_b: Array[int] = []
+	a.bind_ended.connect(func(result: int) -> void: ended_a.append(result))
+	b.bind_ended.connect(func(result: int) -> void: ended_b.append(result))
 	a.combat.kill()
 	fx.step(units, 3)
+	check_eq(ended_a, [Bind.Result.STAND], "the one who died tells the bind is over (the HUD, the arm and the sparks hold nothing of it)")
+	check_eq(ended_b, [Bind.Result.STAND], "and so does the survivor")
 	check_eq(b.combat.bind, null, "the survivor has no bind any more")
 	check(b.combat_state != Unit.CombatState.BOUND, "and is free (%d)" % b.combat_state)
 	check_eq(CombatResolver.bind_count(), 0, "nothing is left in the resolver")
