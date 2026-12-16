@@ -273,8 +273,9 @@ func _analyse() -> void:
 	var forest := field.forest_density(p)
 	var enclosure := field.enclosure(_listener)
 	# The wind at the ear: stronger on a height, weaker in a hollow, much weaker under the trees.
-	var exposed := 1.0 + (settings.wind_exposure_gain if exposure > 0.0 else settings.wind_hollow_gain) * exposure
-	var ear := clampf(force * exposed * (1.0 - settings.wind_forest_shelter * forest), 0.0, 1.0)
+	# Under a hill (a cave) the exposure of the hill's top does not reach the ear, and only a draught is left.
+	var exposed := 1.0 + (settings.wind_exposure_gain if exposure > 0.0 else settings.wind_hollow_gain) * exposure * (1.0 - enclosure)
+	var ear := clampf(force * exposed * (1.0 - settings.wind_forest_shelter * forest) * lerpf(1.0, 0.25, enclosure), 0.0, 1.0)
 	state["force"] = force
 	state["gust"] = gust
 	state["exposure"] = exposure
