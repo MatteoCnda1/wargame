@@ -4,6 +4,7 @@ extends DemoStage
 ##   WIH_CASE=crowd 150 soldiers (both shields), the three levels of detail by distance, the camera flying over them;
 ##   WIH_CASE=hands two soldiers standing, one with each shield, the camera close on the fists (guard and rest).
 ##   WIH_CASE=arm   one soldier (WIH_SHIELD=heater|round) through every pose (rest, walk, run, crouch, guard, blows, dodge, jump), the camera on the shield arm;
+##   WIH_CASE=walk  one soldier (WIH_SHIELD=heater|round) walking, running, sidestepping, turning and stopping, filmed from behind, from the front and from the side;
 ##   WIH_CASE=backblow six soldiers who hold their guard up (ecu, rondache, sword alone; the attacker on the shield side and on the sword side), hit in the back;
 ##   WIH_CASE=back the two kinds of shield slung on the back (a bow in the hands).
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/weapons_in_hand_demo.tscn <frames> <dir> <name> 30 4
@@ -50,6 +51,16 @@ func _ready() -> void:
 			script.block(450, true).move(480, Vector2(0, 1)).stop(520).block(540, false)
 			script.attack(560).attack(620, 30).attack(700, 60).attack(800).dodge(900).jump(960)
 			script.move(1000, Vector2(1, 0)).move(1040, Vector2(-1, 0)).move(1080, Vector2(0, -1)).stop(1120)
+			var path: String = HEATER_STATS if OS.get_environment("WIH_SHIELD") != "round" else ROUND_STATS
+			_round = spawn(Vector3.ZERO, 0.0, 1, 0, script, 1.0e6, load(path) as UnitStats)
+		"walk":
+			# Behind (walk, run), in front (walk, run), on the shield side (walk, run), then behind again: sidestep, about-turn, stop.
+			var script := ScriptedController.new().look(0, 0.0).stop(0)
+			script.move(60, Vector2(0, 1)).run(150, true).stop(240).run(240, false)
+			script.move(270, Vector2(0, 1)).run(360, true).stop(450).run(450, false)
+			script.move(480, Vector2(0, 1)).run(570, true).stop(660).run(660, false)
+			script.move(690, Vector2(1, 0)).move(720, Vector2(-1, 0)).stop(750)
+			script.move(760, Vector2(0, 1)).look(780, 1.5).look(820, -1.5).look(860, 0.0).stop(870)
 			var path: String = HEATER_STATS if OS.get_environment("WIH_SHIELD") != "round" else ROUND_STATS
 			_round = spawn(Vector3.ZERO, 0.0, 1, 0, script, 1.0e6, load(path) as UnitStats)
 		"backblow":
@@ -139,6 +150,24 @@ func _physics_process(delta: float) -> void:
 			var views: Array[Vector3] = [Vector3(-1.3, 0.35, -1.7), Vector3(-2.0, 0.25, 0.0), Vector3(-1.2, 0.3, 1.8)]
 			look_camera(at + views[(tick() / 90) % 3], at)
 			caption("shield arm: front, side, back (tick %d)" % tick())
+		"walk":
+			# The camera keeps its place in the frame of the soldier (the left is the shield side).
+			var t: int = tick()
+			var name: String = "behind"
+			var offset := Vector3(-0.7, 0.45, 2.3)
+			if t >= 690 and t < 870:
+				name = "behind"
+			elif t >= 480 and t < 690:
+				name = "side, shield side"
+				offset = Vector3(-2.3, 0.35, 0.0)
+			elif t >= 270 and t < 480:
+				name = "front"
+				offset = Vector3(-0.9, 0.35, -2.5)
+			var body: Transform3D = _round.global_transform
+			var at: Vector3 = _round.global_position + Vector3(0.0, 1.1, 0.0)
+			var yawed := Basis(Vector3.UP, body.basis.get_euler().y)
+			look_camera(at + yawed * offset, at)
+			caption("shield arm walking, %s (tick %d)" % [name, t])
 		"backblow":
 			look_camera(Vector3(0.0, 3.0, 6.0), Vector3(0.0, 1.0, -2.0))
 			caption("blows in the back of soldiers who parry:  %d hit, %d parried   (last: %s)" % [_hurt, _parried, _results[0] if not _results.is_empty() else "-"])
