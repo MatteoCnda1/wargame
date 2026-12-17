@@ -63,6 +63,7 @@ func _initialize() -> void:
 			on.append(await _pass(true, ticks))
 		_report(listener_name, listeners[listener_name], off, on)
 	Unit.profiling = false
+	await _measure_crows(listeners["river_forest"])
 	if _revive_connected:
 		physics_frame.disconnect(_revive)
 	_hub.stop_all()
@@ -90,6 +91,47 @@ func _find_river_forest_spot() -> Vector3:
 				best_score = score
 				best = p
 	return _ground(Vector3(best.x, 0.0, best.y)) + Vector3(0.0, 1.7, 0.0)
+
+
+## The cost of the crows on the dead (they come 75 s after a fight, longer than a pass): twelve bodies near the listener, no men,
+## the arrival delay cut to a few seconds, then 40 s of ticks timed.
+func _measure_crows(at: Vector3) -> void:
+	for unit in _units:
+		if is_instance_valid(unit):
+			unit.queue_free()
+	_units.clear()
+	if _revive_connected:
+		physics_frame.disconnect(_revive)
+		_revive_connected = false
+	await physics_frame
+	_reset_ambience()
+	_set_ambience(true)
+	var settings := _director.settings
+	var saved := [settings.carrion_delay, settings.carrion_arrival_interval]
+	settings.carrion_delay = 3.0
+	settings.carrion_arrival_interval = 2.0
+	_hub.listener_override = at
+	_hub.refresh_listener()
+	for i in 12:
+		_hub.report_body(7000 + i, at + Vector3(25.0 + float(i % 4) * 2.0, 0.0, float(i / 4) * 2.0 - 2.0), true)
+	var total := 0.0
+	var worst := 0.0
+	var frames := 0
+	var peak := 0
+	var calls_before := _director.chorus.calls.size()
+	for i in 2400:
+		var before := Time.get_ticks_usec()
+		_director.advance(1.0 / 60.0)
+		var spent := float(Time.get_ticks_usec() - before)
+		total += spent
+		worst = maxf(worst, spent)
+		frames += 1
+		peak = maxi(peak, _director.chorus.scavenger_playing_count())
+	print("\n== crows on twelve bodies 25 m away (arrival delay cut to 3 s): %d crows landed, %d calls, voices at most %d (cap %d), advance() %.0f us per frame, worst %.0f us" % [
+		_director.carrion.bird_count(), _director.chorus.calls.size() - calls_before, peak, _director.chorus.reserved_cap, total / float(maxi(frames, 1)), worst])
+	settings.carrion_delay = saved[0]
+	settings.carrion_arrival_interval = saved[1]
+	_reset_ambience()
 
 
 func _report(listener_name: String, at: Vector3, off: Array[Dictionary], on: Array[Dictionary]) -> void:
