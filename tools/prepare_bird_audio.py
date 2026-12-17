@@ -112,6 +112,11 @@ def pick(calls: list[dict], count: int, gap: float) -> list[dict]:
     return amb.pick_calls(calls, count, gap)
 
 
+# Clips rejected after a review: (xeno-canto number, start in the source in s). XC904390 is tagged "airplane": its first clip
+# (0.04 s) carries a broadband low rumble under the cuckoo (spectrogram, review of 17/12/2026).
+REJECTED: set[tuple[int, float]] = {(904390, 0.04)}
+
+
 def build(raw_dir: str) -> list[dict]:
     with open(os.path.join(raw_dir, "manifest.json"), encoding="utf8") as handle:
         sources = json.load(handle)
@@ -124,7 +129,7 @@ def build(raw_dir: str) -> list[dict]:
         for source in mine:
             x = decode_file(os.path.join(raw_dir, source["file"]))
             found = richest_windows(x, spec) if "window" in spec else detect(x, spec)
-            for call in pick(found, spec["count"], spec["gap"]):
+            for call in pick([c for c in found if (source["xc"], round(c["a"], 2)) not in REJECTED], spec["count"], spec["gap"]):
                 pool.append((call, x, source))
         # the clearest calls of the whole species, spread over its recordings: at most ceil(count / recordings) + 1 of one
         per_source = int(np.ceil(spec["count"] * 1.0 / max(len(mine), 1))) + 1

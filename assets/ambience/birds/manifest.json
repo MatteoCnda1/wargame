@@ -1160,23 +1160,6 @@
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
-  "xc": 904390,
-  "recordist": "Andrea Moneti",
-  "place": "La Mare aux Sangliers (near Itteville), Essonne, Île-de-France",
-  "type": "song, chorus of other birds, airplane",
-  "licence": "CC BY-NC-SA",
-  "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-  "nc": true,
-  "source_url": "https://xeno-canto.org/904390",
-  "source_sha256": "ba4ea46f92be547169c6382fa8dd90856e8137ab671c9d1884ab416b7dc24b76",
-  "source_at_s": 0.04,
-  "seconds": 1.59
- },
- {
-  "file": "cuckoo_01.wav",
-  "species": "cuckoo",
-  "scientific": "Cuculus canorus",
-  "english": "Common Cuckoo",
   "xc": 830613,
   "recordist": "Jack Berteau",
   "place": "Arrondissement de Châtellerault (near Thuré), Vienne, Nouvelle-Aquitaine",
@@ -1190,7 +1173,7 @@
   "seconds": 0.86
  },
  {
-  "file": "cuckoo_02.wav",
+  "file": "cuckoo_01.wav",
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
@@ -1207,7 +1190,7 @@
   "seconds": 0.88
  },
  {
-  "file": "cuckoo_03.wav",
+  "file": "cuckoo_02.wav",
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
@@ -1224,7 +1207,7 @@
   "seconds": 1.12
  },
  {
-  "file": "cuckoo_04.wav",
+  "file": "cuckoo_03.wav",
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
@@ -1241,7 +1224,7 @@
   "seconds": 0.98
  },
  {
-  "file": "cuckoo_05.wav",
+  "file": "cuckoo_04.wav",
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
@@ -1258,7 +1241,7 @@
   "seconds": 1.0
  },
  {
-  "file": "cuckoo_06.wav",
+  "file": "cuckoo_05.wav",
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
@@ -1275,7 +1258,7 @@
   "seconds": 0.83
  },
  {
-  "file": "cuckoo_07.wav",
+  "file": "cuckoo_06.wav",
   "species": "cuckoo",
   "scientific": "Cuculus canorus",
   "english": "Common Cuckoo",
@@ -1290,6 +1273,23 @@
   "source_sha256": "ba4ea46f92be547169c6382fa8dd90856e8137ab671c9d1884ab416b7dc24b76",
   "source_at_s": 75.08,
   "seconds": 0.79
+ },
+ {
+  "file": "cuckoo_07.wav",
+  "species": "cuckoo",
+  "scientific": "Cuculus canorus",
+  "english": "Common Cuckoo",
+  "xc": 904390,
+  "recordist": "Andrea Moneti",
+  "place": "La Mare aux Sangliers (near Itteville), Essonne, Île-de-France",
+  "type": "song, chorus of other birds, airplane",
+  "licence": "CC BY-NC-SA",
+  "licence_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "nc": true,
+  "source_url": "https://xeno-canto.org/904390",
+  "source_sha256": "ba4ea46f92be547169c6382fa8dd90856e8137ab671c9d1884ab416b7dc24b76",
+  "source_at_s": 68.43,
+  "seconds": 0.95
  },
  {
   "file": "carrion_crow_00.wav",
