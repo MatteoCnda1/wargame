@@ -116,7 +116,7 @@ func _make_sound(line: Line, now: float) -> void:
 	var p := Vector2(line.data.position.x + cos(angle) * radius, line.data.position.y + sin(angle) * radius)
 	var position := Vector3(p.x, float(height_fn.call(p)) + settings.horse_height, p.y)
 	# An uneasy horse is a little higher and louder.
-	var pitch := lerpf(0.97, 1.0 + settings.horse_agitated_pitch, pitch_draw * 0.5 + line.agitation * 0.5)
+	var pitch := lerpf(settings.horse_calm_pitch_low, 1.0 + settings.horse_agitated_pitch, pitch_draw * (1.0 - settings.horse_pitch_by_agitation) + line.agitation * settings.horse_pitch_by_agitation)
 	var extra_db := lerpf(settings.horse_level_jitter_db.x, settings.horse_level_jitter_db.y, db_draw) + settings.horse_agitated_db * line.agitation
 	var player := hub.request(role, position, extra_db, pitch, false, 0.0, null) if hub != null else null
 	if events.size() < max_logged:

@@ -306,6 +306,9 @@ extends Resource
 @export var horse_height: float = 1.4
 @export var horse_agitated_db: float = 2.0
 @export var horse_agitated_pitch: float = 0.06
+## The lowest pitch of a calm horse, and how much of the pitch between that and the agitated one comes from the agitation (the rest is the draw).
+@export var horse_calm_pitch_low: float = 0.97
+@export var horse_pitch_by_agitation: float = 0.5
 @export var horse_level_jitter_db: Vector2 = Vector2(-2.0, 1.0)
 
 @export_group("Combat ducking of the ambience")

@@ -1547,6 +1547,36 @@ func test_no_crow_lands_among_men_who_stand_still_and_they_leave_when_men_arrive
 	return true
 
 
+func test_a_bird_does_not_sing_over_itself_from_its_perch() -> bool:
+	var chorus := _new_chorus(5151)
+	chorus.settings.bird_calls_per_minute = 60.0
+	chorus.settings.perch_reuse = 0.9
+	_run_chorus(chorus, _at(EDGE.x, EDGE.z), 3000.0)
+	var species_by_name: Dictionary = {}
+	for species in _director.sound_set.birds:
+		species_by_name[species.species_name] = species
+	var last: Dictionary = {}
+	var overlaps := 0
+	var pairs := 0
+	for call in chorus.calls:
+		if bool(call["fixed"]):
+			continue
+		var key := str(call["position"])
+		var species: BirdSpecies = species_by_name[call["species"]]
+		if last.has(key):
+			var before: Dictionary = last[key]
+			var earlier: BirdSpecies = species_by_name[before["species"]]
+			var length := earlier.calls[int(before["variant"])].get_length() / earlier.pitch_range.y
+			pairs += 1
+			if float(call["time"]) - float(before["time"]) < length - 0.01:
+				overlaps += 1
+		last[key] = call
+	check(pairs >= 10, "birds sing again from their perch (%d repeats)" % pairs)
+	check_eq(overlaps, 0, "never before the call before it is over (the length of the clip it played, not of the first one)")
+	chorus.stop_all()
+	return true
+
+
 func test_a_crow_perches_high_only_where_there_are_trees() -> bool:
 	var settings := _director.settings
 	var heights := {}

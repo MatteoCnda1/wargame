@@ -50,6 +50,8 @@ var _perches: Array[Perch] = []
 ## When (on the director's clock) each player is done with its clip. The pool frees a player by this clock, not by the
 ## audio engine's, so that the calls do not depend on the real time the sound takes (and a test can run ten minutes at once).
 var _busy_until: Dictionary[AudioStreamPlayer3D, float] = {}
+## How long (s, at its pitch) the clip of the last call that started lasts: a perch is free again when that call is over.
+var _last_play_seconds: float = 0.0
 var _next_call: float = 0.0
 var _clock: float = 0.0
 var _song: Array[BirdSpecies] = []
@@ -190,7 +192,7 @@ func _try_call(listener: Vector3) -> bool:
 			return false
 		perch.calls_left -= 1
 		perch.last_used = _clock
-		perch.ready_at = _clock + perch.species.calls[0].get_length() + settings.perch_min_gap
+		perch.ready_at = _clock + _last_play_seconds + settings.perch_min_gap
 		if perch.calls_left <= 0:
 			_perches.erase(perch)
 		return true
@@ -220,7 +222,7 @@ func _try_call(listener: Vector3) -> bool:
 		perch.place = place
 		perch.calls_left = calls - 1
 		perch.last_used = _clock
-		perch.ready_at = _clock + species.calls[0].get_length() + settings.perch_min_gap
+		perch.ready_at = _clock + _last_play_seconds + settings.perch_min_gap
 		_perches.append(perch)
 		while _perches.size() > settings.perch_max:
 			_perches.pop_front()
@@ -297,7 +299,8 @@ func _play(species: BirdSpecies, place: Vector3, listener: Vector3, variant_draw
 	player.max_distance = species.max_distance
 	player.global_position = place
 	player.play()
-	_busy_until[player] = _clock + player.stream.get_length() / maxf(player.pitch_scale, 0.1)
+	_last_play_seconds = player.stream.get_length() / maxf(player.pitch_scale, 0.1)
+	_busy_until[player] = _clock + _last_play_seconds
 	if calls.size() < max_logged:
 		calls.append({"time": _clock, "species": species.species_name, "position": place, "db": db, "bus": player.bus, "variant": index, "fixed": reserved})
 	called.emit(species, place, db)
