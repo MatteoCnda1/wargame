@@ -891,6 +891,29 @@ func test_a_turn_just_after_a_blow_does_not_leave_the_blade_in_the_target_nor_ma
 	return true
 
 
+## A soldier who comes back to life (reset_visual) does not carry the latches of the one that died: the blow held, the carry pose, the mean of the trunk and the turn of the elbow.
+func test_a_respawned_visual_forgets_the_latches_of_the_one_that_died() -> bool:
+	var attacker := fx.spawn(_origin(), 0.0, 8200 + _lane, ScriptedController.new().look(0, 0.0), 0, _stats(STATS_ROUND))
+	var visual := attacker.visual as UnitVisual
+	fx.step([attacker] as Array[Unit], 30)
+	# What a life leaves behind: a blow held, a carry mean far from the body, a turn of the elbow, a carry weight, a clearance, a follow.
+	visual._blade_hold_valid = true
+	visual._blade_releasing = true
+	visual._chest_mean = Transform3D(Basis.IDENTITY, Vector3(5.0, 5.0, 5.0))
+	visual._carry_base = Transform3D(Basis.IDENTITY, Vector3(5.0, 5.0, 5.0))
+	visual._elbow_turn_known = true
+	visual._carry_weight = 0.3
+	visual._shield_clearance_left = 5
+	visual._carry_follow = 0.2
+	visual.reset_visual()
+	check(not visual._blade_hold_valid and not visual._blade_releasing and visual._blade_reaction == null, "the blow held is forgotten")
+	check(visual._chest_mean.origin.length() < 3.0 and visual._carry_base.origin.length() < 3.0, "the carry mean and base are worked out again, not the old ones")
+	check(not visual._elbow_turn_known, "the turn of the elbow is forgotten")
+	check(is_equal_approx(visual._carry_weight, 1.0) and visual._shield_clearance_left == 0 and is_equal_approx(visual._carry_follow, 1.0), "the carry weight, the clearance and the follow are back")
+	attacker.free()
+	return true
+
+
 ## The arm that holds the shield, through the poses: the elbow where an arm has it (below the shoulder, not folded into the body or tucked inside
 ## the shoulder line, the arm not bent shut). The animation had the elbow 11 cm inside the shoulder line at the back of the trunk, which hid
 ## the upper arm behind the shoulder when seen from the front. Left is -x, back is +z in the frame of the unit.
@@ -1053,7 +1076,7 @@ func _shield_hard_states(stats_path: String) -> Dictionary:
 		"crouch": [541, 600], "stand up": [621, 680], "blow running": [741, 790]}
 	var result := {}
 	for name: String in segments:
-		result[name] = {"centre": 0.0, "yaw": 0.0, "solid_centre": 0.0, "solid_yaw": 0.0, "fist": 0.0, "skew": 0.0, "penetration": 0.0, "elbow_x": -9.0}
+		result[name] = {"centre": 0.0, "yaw": 0.0, "solid_centre": 0.0, "solid_yaw": 0.0, "fist": 0.0, "skew": 0.0, "penetration": 0.0, "elbow_x": -9.0, "turn": 0.0}
 	var previous := {}
 	for tick: int in 820:
 		fx.step([unit] as Array[Unit], 1)
@@ -1083,13 +1106,14 @@ func _shield_hard_states(stats_path: String) -> Dictionary:
 				entry["yaw"] = maxf(entry["yaw"], absf(wrapf(yaw - previous["yaw"], -180.0, 180.0)))
 				entry["solid_centre"] = maxf(entry["solid_centre"], solid_centre.distance_to(previous["solid"]))
 				entry["solid_yaw"] = maxf(entry["solid_yaw"], absf(solid_yaw - previous["solid_yaw"]))
+				entry["turn"] = maxf(entry["turn"], rad_to_deg(absf(wrapf(visual._elbow_turn - previous["turn"], -PI, PI))))
 			entry["fist"] = maxf(entry["fist"], fist_gap)
 			entry["skew"] = maxf(entry["skew"], skew)
 			entry["penetration"] = maxf(entry["penetration"], depth)
 			entry["elbow_x"] = maxf(entry["elbow_x"], elbow.x)
 		if OS.get_environment('DBG') == '1' and tick >= 738 and tick <= 762 and stats_path == STATS_HEATER:
 			print('DBG %d st=%d drawn=%s yaw=%.1f solid=%s syaw=%.1f w=%.2f' % [tick, unit.combat.state, str((shield.origin * 100.0).snapped(Vector3.ONE * 0.1)), yaw, str((unit.solid.position * 100.0).snapped(Vector3.ONE * 0.1)), unit.solid.yaw_degrees, visual._carry_weight])
-		previous = {"centre": shield.origin, "yaw": yaw, "solid": solid_centre, "solid_yaw": solid_yaw}
+		previous = {"centre": shield.origin, "yaw": yaw, "solid": solid_centre, "solid_yaw": solid_yaw, "turn": visual._elbow_turn}
 	unit.free()
 	return result
 
@@ -1101,6 +1125,10 @@ func _shield_hard_states(stats_path: String) -> Dictionary:
 ## follow of the trunk (6.8 cm and 6 degrees at most, as walking: a dodge back leans the trunk). Not asserted: the forearm in a dodge forward (84 to 88 degrees off square
 ## for 0.2 s): the clip lunges the shoulder forward while the solid keeps the shield where it carries it, 0.5 m behind it, and the line from the shoulder to the handle runs along
 ## the bar, where no elbow can square the forearm; the fist is on the handle and the arm is not stretched, the stance of the dodge in the simulation is what would change (lot `guard-coverage`).
+func visual_turn_limit_degrees() -> float:
+	return (load("res://game/data/visual/unit_visual_tuning.tres") as UnitVisualTuning).elbow_turn_degrees_per_second / 60.0
+
+
 func test_the_shield_arm_holds_through_dodges_jump_crouch_and_a_blow_running() -> bool:
 	for path: String in [STATS_ROUND, STATS_HEATER]:
 		var result: Dictionary = _shield_hard_states(path)
@@ -1108,6 +1136,8 @@ func test_the_shield_arm_holds_through_dodges_jump_crouch_and_a_blow_running() -
 			var entry: Dictionary = result[name]
 			var label := "%s, %s" % [path.get_file(), name]
 			check(entry["penetration"] < 0.015, "%s: the arm is not in the body (%.1f cm)" % [label, entry["penetration"] * 100.0])
+			var turn_limit: float = visual_turn_limit_degrees()
+			check(entry["turn"] < turn_limit + 0.01, "%s: the elbow turns %.1f degrees a tick at most (the limit is %.1f)" % [label, entry["turn"], turn_limit])
 			check(entry["fist"] < 0.01, "%s: the fist stays on the handle (%.1f cm off)" % [label, entry["fist"] * 100.0])
 			if name != "dodge forward":
 				check(entry["skew"] < 42.0, "%s: the forearm is nearly square to the bar (%.0f degrees off, the grip gives 25)" % [label, entry["skew"]])

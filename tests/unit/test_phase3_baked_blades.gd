@@ -155,6 +155,20 @@ func test_the_bake_is_regenerated_by_the_headless_tool() -> bool:
 	return true
 
 
+## Two bakes are the same file byte for byte (the random ids Godot gives the resources are renamed in order): a bake written again is the stored file.
+func test_a_bake_written_again_is_the_stored_file_byte_for_byte() -> bool:
+	var out_path := "user://bake_blades_again.tres"
+	var output: Array = []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"),
+		"--script", "res://tools/bake_blades.gd", "--", "res://game/data/combat/arming_sword.tres", out_path], output, true)
+	check_eq(code, 0, "the tool writes the bake: %s" % ("\n".join(output).right(400)))
+	var again: PackedByteArray = FileAccess.get_file_as_bytes(out_path)
+	var stored: PackedByteArray = FileAccess.get_file_as_bytes("res://game/data/combat/arming_sword_blades.tres")
+	check(again.size() > 0 and again == stored, "the bake written again is the stored file (%d bytes against %d)" % [again.size(), stored.size()])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(out_path))
+	return true
+
+
 # --- The sweep ---------------------------------------------------------------------------------------------------
 
 func test_a_swing_that_reaches_a_body_lands_and_the_zones_and_armour_apply() -> bool:
