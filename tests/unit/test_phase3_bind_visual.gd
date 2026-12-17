@@ -93,6 +93,39 @@ func test_a_shield_guard_keeps_the_animations_sword() -> bool:
 	return true
 
 
+func test_the_drawn_sword_stays_the_blade_of_the_simulation_while_the_unit_guards_and_the_blows_come() -> bool:
+	# The simulation reads the sword at the end of the tick: the pose of the ward (`_unshift_blade` first, then `_apply_sword_ward`). The blade that is thrown back
+	# by a parry is drawn per frame after that (`_process`) and must never be what the next tick reads. Measured at the end of every tick the unit guards (the
+	# blow comes at it, and the contact makes the pair bound), with the frames drawn between two ticks.
+	var pair := _pair()
+	var b := pair[1]
+	var weapon := b.equipment.weapon
+	var visual := b.visual as UnitVisual
+	var trace: Array[Node3D] = visual.weapon_trace_points()
+	var checked := 0
+	var impacts := 0
+	var worst := 0.0
+	for i: int in 140:
+		fx.step(pair, 1)
+		if b.combat_state != Unit.CombatState.BLOCKING and b.combat_state != Unit.CombatState.BLOCK_IMPACT:
+			continue
+		if b.combat_state == Unit.CombatState.BLOCKING and b.combat.state_ticks < weapon.parry_raise_ticks + 2:
+			continue # still being raised
+		var local := b.global_transform.affine_inverse()
+		var axis := weapon.parry_axis.normalized()
+		var tip_at_tick := local * trace[1].global_position
+		worst = maxf(worst, maxf((local * trace[0].global_position).distance_to(weapon.parry_grip + axis * weapon.grip_length), tip_at_tick.distance_to(weapon.parry_grip + axis * (weapon.grip_length + weapon.blade_length))))
+		checked += 1
+		if b.combat_state == Unit.CombatState.BLOCK_IMPACT:
+			impacts += 1
+		for frame: int in 2:
+			visual._process(1.0 / 60.0) # the frames between two ticks draw the rebound
+	check(checked > 20, "the guard was held while the blow came (%d ticks, %d in the impact)" % [checked, impacts])
+	check(worst < HAND_TOLERANCE, "at the end of every tick the drawn sword is the blade of the simulation (%.3f m at most)" % worst)
+	_free(pair)
+	return true
+
+
 func test_the_blade_is_held_through_the_contact_in_a_bind_and_the_state_draws_the_block() -> bool:
 	var pair := _pair()
 	var a := pair[0]
@@ -114,8 +147,8 @@ func test_the_blade_is_held_through_the_contact_in_a_bind_and_the_state_draws_th
 				check_eq((a.visual as UnitVisual).get("_state"), &"Block", "a bound unit draws the block")
 				break
 	check(held >= 8, "the pair stays bound long enough to look at (%d ticks)" % held)
-	check(best_a < 0.2, "the blade of the attacker passes near the contact (%.2f m)" % best_a)
-	check(best_b < 0.2, "the blade of the defender passes near the contact (%.2f m)" % best_b)
+	check(best_a < 0.04, "the blade of the attacker passes through the contact (%.3f m)" % best_a)
+	check(best_b < 0.04, "the blade of the defender passes through the contact (%.3f m)" % best_b)
 	check(float((a.visual as UnitVisual).get("_ward_weight")) > 0.5, "the sword arm is mixed into the bind pose")
 	_free(pair)
 	return true
