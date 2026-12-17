@@ -30,6 +30,13 @@ signal played(role: SoundRole, position: Vector3, volume_db: float, pitch: float
 ## A loud noise of the fight, at a position, heard or not (the sound itself may be too far to be played): the birds of the
 ## ambience listen to it (AmbienceDirector). `kind` is a NoiseKind. Presentation only.
 signal noise_made(position: Vector3, kind: int)
+## A soldier took a step at `position` (the steps are not "noises": the birds do not mind one man, they mind a troop): the
+## ambience counts them to know where men walk and how fast. `running` is a sprint, `crouching` a sneak. Presentation only.
+signal footstep_made(position: Vector3, running: bool, crouching: bool)
+## A body lies somewhere, or is gone (`present` false): a death, a unit freed, a unit back on its feet. `id` identifies the
+## body (the unit's instance id). The carrion birds of the ambience gather on bodies; the simulation is not asked anything
+## (docs/TECH.md 5.12: the sound keeps its own list, `game/units/` has no signal for a body leaving).
+signal body_changed(id: int, position: Vector3, present: bool)
 
 ## What made the noise: the ambience maps each kind to a loudness (AmbienceSettings.loudness_*).
 enum NoiseKind { HIT, HEAVY, DEATH, SHOT, CLASH }
@@ -136,6 +143,16 @@ func _on_projectile_impact(contact: ProjectileSystem.Contact, _info: HitInfo) ->
 ## Tells the ambience that something loud happened at `position` (a blade hit, a death, a shot, a clash).
 func report_noise(position: Vector3, kind: int) -> void:
 	noise_made.emit(position, kind)
+
+
+## Tells the ambience that a soldier took a step.
+func report_step(position: Vector3, running: bool, crouching: bool) -> void:
+	footstep_made.emit(position, running, crouching)
+
+
+## Tells the ambience that a body lies at `position` (`present`), or is gone.
+func report_body(id: int, position: Vector3, present: bool) -> void:
+	body_changed.emit(id, position, present)
 
 
 func listener_position() -> Vector3:

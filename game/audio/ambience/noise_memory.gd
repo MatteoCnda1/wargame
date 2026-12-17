@@ -11,10 +11,16 @@ extends RefCounted
 var settings: AmbienceSettings
 ## Each: {position: Vector3, loudness: float, time: float}
 var events: Array[Dictionary] = []
+## How long a noise stays at full strength, then takes to fade out (s). The memory of the fight uses the settings'
+## `noise_hold` and `noise_return`; the one of passing troops has shorter ones (birds come back soon after a column has passed).
+var hold: float = 0.0
+var return_time: float = 0.0
 
 
-func _init(ambience: AmbienceSettings) -> void:
+func _init(ambience: AmbienceSettings, hold_seconds: float = -1.0, return_seconds: float = -1.0) -> void:
 	settings = ambience
+	hold = hold_seconds if hold_seconds >= 0.0 else settings.noise_hold
+	return_time = return_seconds if return_seconds >= 0.0 else settings.noise_return
 
 
 ## Remembers a noise at `position` made at `time` (the director's clock, s).
@@ -40,7 +46,7 @@ func add(position: Vector3, loudness: float, time: float) -> void:
 
 ## 1 while a noise is fresh, then 0 after the hold and the return.
 func _recency(age: float) -> float:
-	return 1.0 - clampf((age - settings.noise_hold) / maxf(settings.noise_return, 0.01), 0.0, 1.0)
+	return 1.0 - clampf((age - hold) / maxf(return_time, 0.01), 0.0, 1.0)
 
 
 ## 0 (calm) .. 1 (the birds are silent) at a place and a time.

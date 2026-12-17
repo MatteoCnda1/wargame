@@ -32,6 +32,8 @@ var _breathing: bool = false
 var _breath_timer: float = 0.0
 ## Counts the deaths of this unit (respawn included): a body fall belongs to the death that scheduled it.
 var _death_serial: int = 0
+## This unit's body was reported to the hub (carrion birds): to say it is gone when the unit is freed or gets up again.
+var _body_reported: bool = false
 
 
 func _ready() -> void:
@@ -51,6 +53,7 @@ func _ready() -> void:
 	unit.shield_clashed.connect(_on_shield_clashed)
 	unit.jumped.connect(_on_jumped)
 	unit.landed.connect(_on_landed)
+	unit.health_changed.connect(_on_health_changed)
 	unit.stamina_changed.connect(_on_stamina_changed)
 	unit.exhausted.connect(_on_exhausted)
 	unit.died.connect(_on_died)
@@ -105,6 +108,7 @@ func _on_footstep(_foot: int) -> void:
 	var started := _begin()
 	if not unit.is_dead:
 		var feet := unit.global_position
+		hub.report_step(feet, unit.is_sprinting, unit.is_crouching)
 		var local := is_local()
 		var surface := _surface()
 		var role := sound_set.step_role(surface)
@@ -332,12 +336,34 @@ func _on_died(_info: HitInfo) -> void:
 	# A dying unit stops whatever it was saying (its breath, a pain cry) before the death cry.
 	hub.stop_owned(self, SoundRole.Category.VOICE)
 	hub.report_noise(unit.global_position, CombatAudio.NoiseKind.DEATH)
+	_body_reported = true
+	hub.report_body(unit.get_instance_id(), unit.global_position, true)
 	var local := is_local()
 	_play(sound_set.death, _head(), sound_set.local_voice_db if local else 0.0, 1.0, local, sound_set.death_priority_bonus)
 	_death_serial += 1
 	var timer := get_tree().create_timer(sound_set.body_fall_delay)
 	timer.timeout.connect(_on_body_falls.bind(_death_serial))
 	_end(started)
+
+
+## The unit is back on its feet (a respawn resets its health): its body is no longer there.
+func _on_health_changed(_value: float, _max_value: float) -> void:
+	if _body_reported and not unit.is_dead:
+		_body_reported = false
+		hub.report_body(unit.get_instance_id(), Vector3.ZERO, false)
+
+
+func _exit_tree() -> void:
+	# A unit freed with its body: the dead are no longer on the field.
+	if _body_reported and unit != null:
+		_body_reported = false
+		# The hub that exists, never a new one (the scene is leaving).
+		var tree := get_tree()
+		var shared: CombatAudio = null
+		if tree != null and tree.root.has_meta(&"combat_audio_hub"):
+			shared = tree.root.get_meta(&"combat_audio_hub") as CombatAudio
+		if is_instance_valid(shared):
+			shared.report_body(unit.get_instance_id(), Vector3.ZERO, false)
 
 
 ## The body hits the ground, unless the unit was respawned (or died again) in the meantime.

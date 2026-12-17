@@ -195,6 +195,77 @@ extends Resource
 @export var loudness_shot: float = 0.9
 @export var loudness_clash: float = 0.8
 
+@export_group("Perches")
+## A bird sings several times from one perch, then changes (docs/TECH.md 5.12): at each call the chorus goes on with a perch
+## it holds with this probability (a new one otherwise); at most `perch_max` perches are held, each for `perch_timeout` s
+## without a call, and the same bird does not call again before `perch_min_gap` s. The last perch used is `perch_stick`
+## times more likely than another.
+@export_range(0.0, 1.0) var perch_reuse: float = 0.8
+@export var perch_max: int = 5
+@export var perch_timeout: float = 120.0
+@export var perch_min_gap: float = 2.5
+@export var perch_stick: float = 3.0
+## A perch whose place is this disturbed (0..1) is abandoned: the bird flew off.
+@export var perch_abandon_disturbance: float = 0.5
+
+@export_group("Troops")
+## Marching soldiers silence and scare the birds near them (not a combat noise: no duck of the ambience). Their steps
+## (CombatAudio.footstep_made) are counted per cell of `troop_cell` m with a memory of `troop_memory` s; a man walks
+## `troop_steps_per_second` steps a second, a runner counts `troop_run_weight` steps, a man in a crouch `troop_crouch_weight`.
+@export var troop_cell: float = 30.0
+@export var troop_memory: float = 4.0
+@export var troop_steps_per_second: float = 1.8
+@export var troop_run_weight: float = 1.6
+@export var troop_crouch_weight: float = 0.5
+## Fewer soldiers than this (counted over the 3 x 3 cells around) disturb no bird.
+@export var troop_min_soldiers: float = 0.6
+## Radius (m) of the disturbance of one man, growing with the number of men (exponent) and with the pace (a run adds up to
+## this share), at most `troop_radius_max`.
+@export var troop_radius_one: float = 14.0
+@export var troop_radius_exponent: float = 0.33
+@export var troop_run_radius_gain: float = 0.6
+@export var troop_radius_max: float = 90.0
+## The birds stay silent `troop_hold` s after the troop has gone by and come back over `troop_return` s more.
+@export var troop_hold: float = 6.0
+@export var troop_return: float = 45.0
+## The troops are looked at (and the birds scared) this often (s), at most `troop_max_clusters` clusters at a time.
+@export var troop_report_seconds: float = 1.0
+@export var troop_max_clusters: int = 6
+## A troop makes birds take off when it comes within `troop_flush_range` m of the listener's birds; one more bird per
+## `troop_soldiers_per_flush` soldiers, at most `troop_flush_max` more.
+@export var troop_soldiers_per_flush: float = 25.0
+@export var troop_flush_max: int = 4
+
+@export_group("Carrion birds")
+## After a fight calms, crows come to the dead (docs/TECH.md 5.12; purely audio, nothing is displayed): `carrion_delay` s
+## after the last fight noise near a group of bodies (within `carrion_fight_radius`) a first bird arrives, then one more
+## every `carrion_arrival_interval` s, up to 1 + bodies / `carrion_bodies_per_bird` (at most `carrion_max_birds`). Bodies
+## closer than `carrion_cluster_radius` m make one group. Each bird perches within `carrion_spread` m of the group
+## (`carrion_ground_share` on the ground, the others up in a tree) and calls every `carrion_call_interval` s.
+@export var carrion_delay: float = 75.0
+@export var carrion_arrival_interval: float = 22.0
+@export var carrion_bodies_per_bird: float = 3.0
+@export var carrion_max_birds: int = 5
+@export var carrion_cluster_radius: float = 28.0
+@export var carrion_fight_radius: float = 70.0
+@export var carrion_spread: float = 12.0
+@export var carrion_ground_share: float = 0.65
+@export var carrion_ground_height: Vector2 = Vector2(0.3, 0.7)
+@export var carrion_tree_height: Vector2 = Vector2(5.0, 9.0)
+@export var carrion_call_interval: Vector2 = Vector2(5.0, 18.0)
+## They fly off when a fight starts within `carrion_scare_radius` m of the group, or when `carrion_flee_soldiers` men
+## walk within `carrion_flee_radius`; they come back no sooner than `carrion_return_delay` s after.
+@export var carrion_scare_radius: float = 45.0
+@export var carrion_flee_radius: float = 30.0
+@export var carrion_flee_soldiers: float = 0.5
+@export var carrion_return_delay: float = 120.0
+## Simultaneous calls of these birds (a pool of their own: the songbirds keep theirs).
+@export var scavenger_voices: int = 2
+## Level (dB) added to a call of a carrion bird (a flock is louder than a lone bird).
+@export var carrion_call_db: float = 0.0
+## The birds of a group leave the sooner the bigger the scare: their take-off is spread over this many s.
+@export var carrion_flush_spread: float = 1.2
+
 @export_group("Combat ducking of the ambience")
 ## A fight near the listener lowers the ambience (the layers, on top of the bus ducking of CombatAudio).
 ## `battle_radius`: noises within it count; each noise adds `battle_gain` to a battle level that falls at `battle_decay`/s.

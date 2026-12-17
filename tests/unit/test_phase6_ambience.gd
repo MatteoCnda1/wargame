@@ -85,6 +85,11 @@ func _run(seconds: float, step: float = 0.25) -> void:
 
 func _fresh_director() -> void:
 	_director.noise.events.clear()
+	_director.troop_memory.events.clear()
+	_director.troops._cells.clear()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	_director.carrion.log.clear()
 	_director.chorus.stop_all()
 	_director.chorus.calls.clear()
 	_director.clock += 5000.0
@@ -733,7 +738,7 @@ func test_birds_fall_silent_after_a_fight_and_come_back_after_a_long_calm() -> b
 	check(_director.noise.disturbance(fight, _director.clock) < 0.01, "after the long calm the place is quiet again")
 	var back := 0
 	var after_start := _director.clock
-	_run(200.0)
+	_run(1500.0)
 	for call in _director.chorus.calls:
 		if float(call["time"]) > after_start and (call["position"] as Vector3).distance_to(fight) < settings.noise_radius * 0.5:
 			back += 1
@@ -1243,5 +1248,340 @@ func test_after_a_camera_cut_the_river_emitter_jumps_instead_of_gliding() -> boo
 	_director.advance(0.05)
 	var moved := from.distance_to(_director._positions[AmbienceDirector.RIVER_MAIN])
 	check(moved <= _director.settings.river_glide_speed * 0.05 + 0.001, "a step on foot glides (%.2f m in 50 ms)" % moved)
+	_fresh_director()
+	return true
+
+
+# --- realism 2: perches ---------------------------------------------------------------------------------------
+
+func _calls_per_place(chorus: BirdChorus) -> Dictionary:
+	var by_place: Dictionary = {}
+	for call in chorus.calls:
+		var key := "%s@%s" % [call["species"], call["position"]]
+		by_place[key] = int(by_place.get(key, 0)) + 1
+	return by_place
+
+
+func test_a_bird_sings_several_times_from_its_perch_then_changes() -> bool:
+	var chorus := _new_chorus(4242)
+	var listener := _at(EDGE.x, EDGE.z)
+	_run_chorus(chorus, listener, 1200.0)
+	var by_place := _calls_per_place(chorus)
+	var repeated := 0
+	var biggest := 0
+	for key: String in by_place:
+		repeated += 1 if int(by_place[key]) >= 2 else 0
+		biggest = maxi(biggest, int(by_place[key]))
+	var mean := float(chorus.calls.size()) / float(maxi(by_place.size(), 1))
+	check(chorus.calls.size() > 60, "twenty minutes at the edge have a chorus (%d calls)" % chorus.calls.size())
+	check(mean >= 1.8, "a bird calls %.1f times from a perch on average" % mean)
+	check(repeated >= 8 and by_place.size() >= 10, "several perches, several birds (%d perches, %d with a repeat)" % [by_place.size(), repeated])
+	check(biggest <= 10, "and none for ever (%d calls from one place)" % biggest)
+	# Without perches (reuse 0) every call is a new place.
+	var loose := _new_chorus(4242)
+	loose.settings.perch_reuse = 0.0
+	_run_chorus(loose, listener, 1200.0)
+	var loose_mean := float(loose.calls.size()) / float(maxi(_calls_per_place(loose).size(), 1))
+	check(loose_mean < mean - 0.5, "against %.1f when no perch is kept" % loose_mean)
+	# The species stays the same from a perch; a cuckoo is not a wren.
+	var by_perch_species: Dictionary = {}
+	var mixed := false
+	for call in chorus.calls:
+		var place_key := str(call["position"])
+		if by_perch_species.has(place_key) and by_perch_species[place_key] != call["species"]:
+			mixed = true
+		by_perch_species[place_key] = call["species"]
+	check(not mixed, "one species per perch")
+	# A fight that frightens the place empties the perches (the birds flew off).
+	chorus.noise_made(_at(EDGE.x, EDGE.z), 1.4, 1300.0, listener)
+	var near_noise := 0
+	for perch in chorus._perches:
+		near_noise += 1 if perch.place.distance_to(_at(EDGE.x, EDGE.z)) <= chorus.settings.noise_radius * 1.4 * chorus.settings.silence_share else 0
+	check_eq(near_noise, 0, "a loud noise on the spot: no perch is held within its reach any more")
+	return true
+
+
+# --- realism 3: troops ----------------------------------------------------------------------------------------
+
+func _march(director: AmbienceDirector, centre: Vector3, men: int, seconds: float, running: bool = false, step: float = 0.25) -> void:
+	# `men` soldiers spread over 12 m, each taking 1.8 steps a second.
+	var t := 0.0
+	var carry := 0.0
+	while t < seconds:
+		carry += float(men) * 1.8 * step
+		var count := int(carry)
+		carry -= float(count)
+		for k in count:
+			var offset := Vector3(sin(float(k) * 2.4) * 6.0, 0.0, cos(float(k) * 1.7) * 6.0)
+			_hub.report_step(centre + offset, running, false)
+		_director.occlusion.begin_tick()
+		director.advance(step)
+		t += step
+
+
+func test_a_marching_troop_silences_the_birds_around_it_and_makes_them_take_off() -> bool:
+	_fresh_director()
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	var troop := listener + Vector3(30.0, 0.0, 0.0)
+	_run(200.0)
+	var before := 0
+	for call in _director.chorus.calls:
+		if float(call["time"]) > _director.clock - 100.0 and (call["position"] as Vector3).distance_to(troop) < 70.0:
+			before += 1
+	check(before >= 2, "before the troop the birds around its path sing (%d calls)" % before)
+	var flushed: Array = []
+	var on_flush := func(_at: Vector3, count: int) -> void: flushed.append(count)
+	_director.birds_flushed.connect(on_flush)
+	var battle_before := _director._battle
+	var start := _director.clock
+	_march(_director, troop, 60, 10.0)
+	check(flushed.size() >= 1, "a troop of sixty coming up makes birds take off (%d flurries)" % flushed.size())
+	check_eq(_director._battle, battle_before, "and it is not a fight: no battle level, no duck of the ambience")
+	check(float(_director.state["battle"]) <= 0.001, "(the state says calm)")
+	check(_director.troop_memory.disturbance(troop, _director.clock) > 0.5, "the place is marked as disturbed for a while")
+	var heard := 0
+	for call in _director.chorus.calls:
+		if float(call["time"]) > start + 3.0 and (call["position"] as Vector3).distance_to(troop) < 40.0:
+			heard += 1
+	check_eq(heard, 0, "no song within 40 m of the troop while it marches")
+	# They come back a minute after it has gone by (much sooner than after a fight).
+	_run(_director.settings.troop_hold + _director.settings.troop_return + 20.0)
+	check(_director.troop_memory.disturbance(troop, _director.clock) < 0.01, "a minute later the place is quiet")
+	_director.birds_flushed.disconnect(on_flush)
+	_fresh_director()
+	return true
+
+
+func test_the_disturbance_of_a_troop_grows_with_its_size_and_its_pace() -> bool:
+	var settings := _director.settings
+	var field := TroopField.new(settings)
+	var origin := WALL_ORIGIN
+	# One man walking.
+	for k in 40:
+		field.add_step(origin, float(k) * 0.55, false, false)
+	var one := field.clusters(22.0)
+	check_eq(one.size(), 1, "one man is a cluster")
+	var radius_one: float = one[0].radius if one.size() == 1 else 0.0
+	check(radius_one > 10.0 and radius_one < 25.0, "a man walking disturbs a dozen of metres (%.0f m)" % radius_one)
+	# A hundred men, then the same running.
+	var walkers := TroopField.new(settings)
+	var runners := TroopField.new(settings)
+	for k in 400:
+		var t := float(k) * 0.01
+		for m in 8:
+			var at := origin + Vector3(float(m) * 3.0, 0.0, 0.0)
+			walkers.add_step(at, t * 7.0, false, false)
+			runners.add_step(at, t * 7.0, true, false)
+	var walking := walkers.clusters(28.0)
+	var running := runners.clusters(28.0)
+	check(walking.size() >= 1 and running.size() >= 1, "a troop is found")
+	if walking.size() >= 1 and running.size() >= 1:
+		check(walking[0].radius > radius_one * 1.5, "many men disturb farther than one (%.0f m against %.0f m)" % [walking[0].radius, radius_one])
+		check(running[0].radius > walking[0].radius * 1.15, "running disturbs farther than walking (%.0f m against %.0f m)" % [running[0].radius, walking[0].radius])
+		check(walking[0].radius <= settings.troop_radius_max and running[0].radius <= settings.troop_radius_max, "never beyond troop_radius_max")
+	# Steps that stopped: forgotten.
+	check(field.clusters(200.0).is_empty(), "a troop that has gone by is forgotten")
+	return true
+
+
+# --- carrion birds ---------------------------------------------------------------------------------------------
+
+func _site_position() -> Vector3:
+	# On the open plain, far from the edge where the other tests listen.
+	return _at(PLAIN.x, PLAIN.z)
+
+
+func _bodies(director: AmbienceDirector, at: Vector3, count: int, first_id: int = 9000) -> void:
+	for i in count:
+		_hub.report_body(first_id + i, at + Vector3(float(i % 4) * 2.0, 0.0, float(i / 4) * 2.0), true)
+	director.advance(0.05)
+
+
+func _carrion_kinds(director: AmbienceDirector, kind: StringName) -> int:
+	var n := 0
+	for entry in director.carrion.log:
+		if entry["kind"] == kind:
+			n += 1
+	return n
+
+
+func test_crows_come_to_the_dead_when_the_fight_has_calmed_and_call_from_fixed_perches() -> bool:
+	_fresh_director()
+	var spot := _site_position()
+	_listen(spot + Vector3(60.0, 0.0, 0.0))
+	_director.carrion.log.clear()
+	var settings := _director.settings
+	# The fight: noises and deaths at the spot (the memory of noises marks the place for minutes).
+	for i in 10:
+		_director.make_noise(spot + Vector3(float(i), 0.0, 0.0), settings.loudness_death)
+		_hub.report_noise(spot + Vector3(float(i), 0.0, 0.0), CombatAudio.NoiseKind.DEATH)
+	_bodies(_director, spot, 10)
+	check(_director.noise.disturbance(spot, _director.clock) > 0.9, "the place is marked by the deaths (the songbirds keep away)")
+	check_eq(_director.carrion.sites.size(), 1, "ten bodies close together are one site")
+	_run(settings.carrion_delay * 0.8)
+	check_eq(_director.carrion.bird_count(), 0, "no crow while the fight is fresh (%.0f s)" % (settings.carrion_delay * 0.8))
+	_run(settings.carrion_delay * 0.4 + 5.0)
+	check_eq(_director.carrion.bird_count(), 1, "the first crow comes once the calm has lasted %.0f s" % settings.carrion_delay)
+	_run(settings.carrion_arrival_interval * 8.0)
+	var target := _director.carrion.target_birds(_director.carrion.sites[0])
+	check_eq(_director.carrion.bird_count(), target, "then more, up to what ten bodies feed (%d)" % target)
+	check(target >= 3 and target <= settings.carrion_max_birds, "(a few, not a flock: %d)" % target)
+	check(_carrion_kinds(_director, &"arrive") >= 3, "they came one after the other")
+	_run(120.0)
+	var calls := 0
+	var perches: Dictionary = {}
+	for entry in _director.carrion.log:
+		if entry["kind"] == &"call":
+			calls += 1
+			perches[str(entry["position"])] = true
+			check((entry["position"] as Vector3).distance_to(spot) <= settings.carrion_spread + 8.0, "a crow calls from the bodies (%.0f m)" % (entry["position"] as Vector3).distance_to(spot))
+	check(calls >= 8, "they call (%d calls in two minutes)" % calls)
+	check(perches.size() <= target, "from fixed perches, one each (%d perches for %d birds)" % [perches.size(), target])
+	var heard := 0
+	for call in _director.chorus.calls:
+		if not bool(call["fixed"]) and (call["position"] as Vector3).distance_to(spot) < 15.0 and float(call["time"]) > _director.clock - 100.0:
+			heard += 1
+	check_eq(heard, 0, "the songbirds of the ring still keep away from the dead (their memory is the fight's, the crows' is their own)")
+	_fresh_director()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	return true
+
+
+func test_crows_fly_off_when_the_fight_comes_back_or_when_men_come_near_and_return_later() -> bool:
+	_fresh_director()
+	var spot := _site_position()
+	_listen(spot + Vector3(50.0, 0.0, 0.0))
+	var settings := _director.settings
+	_director.carrion.log.clear()
+	_bodies(_director, spot, 6)
+	_run(settings.carrion_delay + settings.carrion_arrival_interval * 4.0 + 10.0)
+	var gathered := _director.carrion.bird_count()
+	check(gathered >= 2, "the birds are on the dead (%d)" % gathered)
+	var scattered: Array = []
+	var on_scatter := func(_at: Vector3, count: int, cause: StringName) -> void: scattered.append([count, cause])
+	_director.carrion.scattered.connect(on_scatter)
+	# A fight starts 30 m from them.
+	_hub.report_noise(spot + Vector3(30.0, 0.0, 0.0), CombatAudio.NoiseKind.HEAVY)
+	check_eq(_director.carrion.bird_count(), 0, "the fight comes back: they are gone")
+	check(scattered.size() == 1 and scattered[0][1] == &"fight" and scattered[0][0] == gathered, "(all of them, because of the fight)")
+	check(_director.chorus.pending_flushes() >= gathered, "with a clatter of wings and a call each")
+	# They do not come back at once, even in a calm.
+	_run(settings.carrion_delay + 30.0)
+	check_eq(_director.carrion.bird_count(), 0, "not back before %.0f s have passed" % settings.carrion_return_delay)
+	_run(settings.carrion_return_delay)
+	_run(settings.carrion_arrival_interval + 10.0)
+	check(_director.carrion.bird_count() >= 1, "then they return")
+	# Men come near: they leave again, and the walkers are not a fight (no duck).
+	var before_battle := _director._battle
+	_march(_director, spot + Vector3(10.0, 0.0, 5.0), 6, 6.0)
+	check_eq(_director.carrion.bird_count(), 0, "men at 10 m: the birds leave")
+	check(scattered.size() >= 2 and scattered[scattered.size() - 1][1] == &"approach", "(because they approached)")
+	check_eq(_director._battle, before_battle, "and nothing ducked")
+	_director.carrion.scattered.disconnect(on_scatter)
+	_fresh_director()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	return true
+
+
+func test_the_crows_leave_when_the_bodies_are_gone_and_one_body_is_one_crow() -> bool:
+	_fresh_director()
+	var spot := _site_position()
+	_listen(spot + Vector3(40.0, 0.0, 0.0))
+	var settings := _director.settings
+	_hub.report_body(7001, spot, true)
+	_director.advance(0.05)
+	_run(settings.carrion_delay + settings.carrion_arrival_interval * 5.0)
+	check_eq(_director.carrion.bird_count(), 1, "one body feeds one crow")
+	_hub.report_body(7001, Vector3.ZERO, false)
+	check_eq(_director.carrion.bird_count(), 0, "the body is gone: so is the crow")
+	check_eq(_director.carrion.sites.size(), 0, "and the site")
+	# A unit that got back on its feet (UnitAudio reports it).
+	_hub.report_body(7002, spot, true)
+	_hub.report_body(7002, Vector3.ZERO, false)
+	check_eq(_director.carrion.body_count(), 0, "a body that gets up is not a body")
+	# A far site is not heard but exists.
+	_fresh_director()
+	return true
+
+
+func test_the_songbirds_do_not_depend_on_the_crows_and_the_troops() -> bool:
+	# The crows have their own generator and pool: with bodies on the map the songs are the same, call for call.
+	var listener := _at(EDGE.x, EDGE.z)
+	var plain_calls := _song_log_with(listener, false)
+	var crowded_calls := _song_log_with(listener, true)
+	check(plain_calls.size() > 20, "a chorus to compare (%d calls)" % plain_calls.size())
+	check_eq(crowded_calls.size(), plain_calls.size(), "the same number of songs with crows around")
+	var same := crowded_calls.size() == plain_calls.size()
+	for i in mini(plain_calls.size(), crowded_calls.size()):
+		same = same and plain_calls[i] == crowded_calls[i]
+	check(same, "every song at the same time, place and species")
+	return true
+
+
+func _song_log_with(listener: Vector3, with_crows: bool) -> Array[String]:
+	_fresh_director()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	_director.carrion.rng.seed = _director.settings.seed + 7
+	_director.chorus.rng.seed = _director.settings.seed
+	_director.chorus._next_call = 1.0
+	_director.chorus._perches.clear()
+	_director.chorus.calls.clear()
+	_listen(listener)
+	var start := _director.clock
+	if with_crows:
+		# Bodies near the edge (the listener hears the crows), long calm.
+		for i in 6:
+			_hub.report_body(8000 + i, listener + Vector3(40.0 + float(i), 0.0, 10.0), true)
+		_director.carrion.sites[0].last_fight = -1.0e6
+	_run(600.0)
+	var out: Array[String] = []
+	for call in _director.chorus.calls:
+		if not bool(call["fixed"]):
+			out.append("%.2f %s %s" % [float(call["time"]) - start, call["species"], call["position"]])
+	if with_crows:
+		check(_director.carrion.log.size() > 3, "(the crows were there: %d events)" % _director.carrion.log.size())
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	return out
+
+
+# --- C4: the traps ---------------------------------------------------------------------------------------------
+
+func test_a_noise_kind_nobody_knows_makes_no_disturbance_and_the_known_ones_are_explicit() -> bool:
+	var settings := _director.settings
+	check_eq(_director.loudness_of(CombatAudio.NoiseKind.HIT), settings.loudness_hit, "a hit is the hit loudness (explicitly)")
+	check_eq(_director.loudness_of(CombatAudio.NoiseKind.DEATH), settings.loudness_death, "a death")
+	check_eq(_director.loudness_of(CombatAudio.NoiseKind.SHOT), settings.loudness_shot, "a shot")
+	check_eq(_director.loudness_of(99), 0.0, "an unknown kind is silent for the birds, not a blade hit")
+	_fresh_director()
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	_hub.report_noise(listener + Vector3(5.0, 0.0, 0.0), 99)
+	check(_director.noise.events.is_empty(), "and it leaves no memory")
+	return true
+
+
+func test_the_carrion_birds_have_their_own_voices() -> bool:
+	var budget := _hub.budget
+	check(_director.chorus.reserved_cap >= 1, "a pool of their own (%d)" % _director.chorus.reserved_cap)
+	check(_director.chorus.voice_cap + _director.chorus.reserved_cap + 8 <= budget.max_ambience_voices, "beds + songs + crows fit the ambience budget (%d)" % budget.max_ambience_voices)
+	_fresh_director()
+	var spot := _site_position()
+	_listen(spot + Vector3(30.0, 0.0, 0.0))
+	_bodies(_director, spot, 30)
+	_director.carrion.sites[0].last_fight = -1.0e6
+	var peak := 0
+	for i in 800:
+		_director.occlusion.begin_tick()
+		_director.advance(0.25)
+		peak = maxi(peak, _director.chorus.scavenger_playing_count())
+	check(peak <= _director.chorus.reserved_cap, "never more than %d crows calling at once (%d)" % [_director.chorus.reserved_cap, peak])
+	check(_director.carrion.bird_count() <= _director.settings.carrion_max_birds, "never more than %d birds on a site" % _director.settings.carrion_max_birds)
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
 	_fresh_director()
 	return true

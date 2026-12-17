@@ -53,6 +53,10 @@ var field: AmbienceField
 var occlusion: SoundOcclusion
 var noise: NoiseMemory
 var chorus: BirdChorus
+## Where soldiers walk (from their steps), what they disturb of the birds, and the crows that gather on the dead.
+var troops: TroopField
+var troop_memory: NoiseMemory
+var carrion: CarrionField
 var places: AmbiencePlaces
 var hub: CombatAudio
 ## Seconds of the ambience's own clock (what the noises and the birds are timed in).
@@ -75,6 +79,7 @@ var _listener := Vector3.ZERO
 var _since_analysis: float = 1.0e9
 var _since_river: float = 1.0e9
 var _since_prune: float = 0.0
+var _since_troops: float = 0.0
 var _terrain: Node
 var _wind_settings: WindSettings
 ## What the last analysis found: used by the layers every frame, and by the tests.
@@ -120,10 +125,18 @@ func _ready() -> void:
 	noise = NoiseMemory.new(settings)
 	places = AmbiencePlaces.new(settings)
 	chorus = BirdChorus.new(settings, sound_set, field, noise, occlusion, _sources)
-	chorus.voice_cap = mini(hub.budget.max_bird_voices, maxi(hub.budget.max_ambience_voices - 8, 0))
+	# The beds and followers take at most 8 voices; the carrion birds have their own pool out of the rest.
+	chorus.reserved_cap = mini(settings.scavenger_voices, maxi(hub.budget.max_ambience_voices - 8, 0))
+	chorus.voice_cap = mini(hub.budget.max_bird_voices, maxi(hub.budget.max_ambience_voices - 8 - chorus.reserved_cap, 0))
+	troops = TroopField.new(settings)
+	troop_memory = NoiseMemory.new(settings, settings.troop_hold, settings.troop_return)
+	chorus.troops = troop_memory
+	carrion = CarrionField.new(settings, sound_set, chorus, troops)
 	_build_layers()
 	hub.occlusion = occlusion
 	hub.noise_made.connect(_on_noise)
+	hub.footstep_made.connect(_on_step)
+	hub.body_changed.connect(_on_body)
 	var wind := get_node_or_null("/root/Wind")
 	if wind != null:
 		wind.settings_changed.connect(_on_wind_changed)
@@ -139,6 +152,10 @@ func _exit_tree() -> void:
 			hub.occlusion = null
 		if hub.noise_made.is_connected(_on_noise):
 			hub.noise_made.disconnect(_on_noise)
+		if hub.footstep_made.is_connected(_on_step):
+			hub.footstep_made.disconnect(_on_step)
+		if hub.body_changed.is_connected(_on_body):
+			hub.body_changed.disconnect(_on_body)
 	for layer: AmbienceLayer in _layers.values():
 		layer.player.call(&"stop")
 	# The reverb of the buses is the map's: leaving the map gives them back as they were (a menu is not a cave).
@@ -279,6 +296,12 @@ func advance(delta: float) -> void:
 		noise.prune(clock)
 	if places != null:
 		places.step(delta)
+	_since_troops += delta
+	if troops != null and _since_troops >= settings.troop_report_seconds:
+		_since_troops = 0.0
+		_report_troops()
+	if carrion != null:
+		carrion.step(clock, _listener)
 	if chorus != null:
 		var activity := (1.0 - float(state["enclosure"])) * (1.0 - clampf(float(state["battle"]), 0.0, 1.0))
 		chorus.step(delta, clock, _listener, activity, float(state["wind_ear"]))
@@ -508,8 +531,12 @@ func _apply_occlusion_bus(layer_name: StringName, l: AmbienceLayer) -> void:
 
 # --- Noise of the fight ---------------------------------------------------------------------------------
 
+## Loudness (0..1.5) of a kind of noise of the fight. A kind this function does not know is 0: it makes no disturbance (it used to
+## count as a blade hit, so that a new kind silently silenced the birds as a hit does).
 func loudness_of(kind: int) -> float:
 	match kind:
+		CombatAudio.NoiseKind.HIT:
+			return settings.loudness_hit
 		CombatAudio.NoiseKind.HEAVY:
 			return settings.loudness_heavy
 		CombatAudio.NoiseKind.DEATH:
@@ -518,11 +545,42 @@ func loudness_of(kind: int) -> float:
 			return settings.loudness_shot
 		CombatAudio.NoiseKind.CLASH:
 			return settings.loudness_clash
-	return settings.loudness_hit
+	return 0.0
 
 
 func _on_noise(position: Vector3, kind: int) -> void:
-	make_noise(position, loudness_of(kind))
+	var loudness := loudness_of(kind)
+	if loudness <= 0.0:
+		return
+	make_noise(position, loudness)
+	if carrion != null:
+		carrion.note_fight(position, clock)
+
+
+## A footstep of a soldier: only counted (where men walk, how fast); the birds react when the troop is big enough.
+func _on_step(position: Vector3, running: bool, crouching: bool) -> void:
+	if troops != null:
+		troops.add_step(position, clock, running, crouching)
+
+
+## A body lies or is gone: the carrion birds gather on the dead.
+func _on_body(id: int, position: Vector3, present: bool) -> void:
+	if carrion == null:
+		return
+	if present:
+		carrion.add_body(id, position, clock)
+	else:
+		carrion.remove_body(id, clock)
+
+
+## The troops found in the steps silence and scare the birds around them. No duck of the ambience (it is not a battle).
+func _report_troops() -> void:
+	for cluster in troops.clusters(clock):
+		# The birds are told first (they rise if the place was calm), then the place is remembered as disturbed.
+		var placed := chorus.troop_passes(cluster.centre, cluster.radius, cluster.soldiers, clock, _listener)
+		troop_memory.add(cluster.centre, cluster.radius / maxf(settings.noise_radius, 1.0), clock)
+		if placed > 0:
+			birds_flushed.emit(cluster.centre, placed)
 
 
 ## A noise of the given loudness (0..1.5) at a position: the birds near it fall silent and may take off, and a fight
