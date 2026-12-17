@@ -379,6 +379,15 @@ func test_after_a_break_the_one_with_the_initiative_can_follow_and_strike_and_th
 	return true
 
 
+func test_a_fighter_who_is_struck_loses_the_initiative_he_held() -> bool:
+	var fighter := fx.spawn(_origin(), 0.0, 90, null, 0)
+	fighter.combat.initiative_ticks_left = rules.initiative_ticks
+	fighter.combat._stagger(10)
+	check_eq(fighter.combat.initiative_ticks_left, 0, "the lead in time is lost with the blow received (or the loss of tempo)")
+	fighter.free()
+	return true
+
+
 ## a breaks; b follows after (`follow`: presses a light blow in the window); a hammers attack from the end of the bind (`hammer`).
 func _pair_after_break(follow: bool, hammer: bool) -> Pair:
 	# Built by hand: `_pair` cannot give the controllers the extra behaviour, so the same set-up is made here.
