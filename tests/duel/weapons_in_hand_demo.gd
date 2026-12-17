@@ -5,6 +5,7 @@ extends DemoStage
 ##   WIH_CASE=hands two soldiers standing, one with each shield, the camera close on the fists (guard and rest).
 ##   WIH_CASE=arm   one soldier (WIH_SHIELD=heater|round) through every pose (rest, walk, run, crouch, guard, blows, dodge, jump), the camera on the shield arm;
 ##   WIH_CASE=walk  one soldier (WIH_SHIELD=heater|round) walking, running, sidestepping, turning and stopping, filmed from behind, from the front and from the side;
+##   WIH_CASE=hard  one soldier (WIH_SHIELD=heater|round) in front of a dummy: a chain of blows, a heavy blow, the four dodges, a jump and its landing, crouching and standing up;
 ##   WIH_CASE=backblow six soldiers who hold their guard up (ecu, rondache, sword alone; the attacker on the shield side and on the sword side), hit in the back;
 ##   WIH_CASE=back the two kinds of shield slung on the back (a bow in the hands).
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/weapons_in_hand_demo.tscn <frames> <dir> <name> 30 4
@@ -63,6 +64,14 @@ func _ready() -> void:
 			script.move(760, Vector2(0, 1)).look(780, 1.5).look(820, -1.5).look(860, 0.0).stop(870)
 			var path: String = HEATER_STATS if OS.get_environment("WIH_SHIELD") != "round" else ROUND_STATS
 			_round = spawn(Vector3.ZERO, 0.0, 1, 0, script, 1.0e6, load(path) as UnitStats)
+		"hard":
+			var script := ScriptedController.new().look(0, 0.0).stop(0)
+			script.attack(30).attack(66).attack(102).attack(170, 40)
+			script.dodge(300, Vector2(0, 1)).dodge(380, Vector2(0, -1)).dodge(460, Vector2(-1, 0)).dodge(540, Vector2(1, 0))
+			script.jump(640).crouch(760, true).crouch(840, false)
+			var path: String = HEATER_STATS if OS.get_environment("WIH_SHIELD") != "round" else ROUND_STATS
+			_round = spawn(Vector3.ZERO, 0.0, 1, 0, script, 1.0e6, load(path) as UnitStats)
+			_heater = spawn(Vector3(0.0, 0.0, -0.9), PI, 2, 1, DummyController.new(), 1.0e6, load(ROUND_STATS) as UnitStats)
 		"backblow":
 			_build_back_blows()
 		"crowd":
@@ -168,6 +177,22 @@ func _physics_process(delta: float) -> void:
 			var yawed := Basis(Vector3.UP, body.basis.get_euler().y)
 			look_camera(at + yawed * offset, at)
 			caption("shield arm walking, %s (tick %d)" % [name, t])
+		"hard":
+			var t_hard: int = tick()
+			var focus: Vector3 = _round.global_position + Vector3(0.0, 1.15, 0.0)
+			var side := Vector3(1.9, 0.2, 0.5) # the sword side, for the blows
+			var part: String = "blows"
+			if t_hard >= 270 and t_hard < 600:
+				side = Vector3(-1.6, 0.25, -1.5)
+				part = "dodges"
+			elif t_hard >= 600 and t_hard < 740:
+				side = Vector3(-2.0, 0.2, 0.4)
+				part = "jump and landing"
+			elif t_hard >= 740:
+				side = Vector3(-1.5, 0.1, -1.6)
+				part = "crouch and standing up"
+			look_camera(focus + side, focus)
+			caption("%s (tick %d)" % [part, t_hard])
 		"backblow":
 			look_camera(Vector3(0.0, 3.0, 6.0), Vector3(0.0, 1.0, -2.0))
 			caption("blows in the back of soldiers who parry:  %d hit, %d parried   (last: %s)" % [_hurt, _parried, _results[0] if not _results.is_empty() else "-"])
