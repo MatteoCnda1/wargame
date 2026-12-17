@@ -7,4 +7,4 @@
 script = ExtResource("1_demo")
 map_scene = ExtResource("2_map")
 mode = "event"
-event_clip = "horses"
+event_clip = "horses_near"

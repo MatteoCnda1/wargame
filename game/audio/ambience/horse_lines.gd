@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## The places are data of the map (AmbienceSettings.horse_lines: HorseLine); the sounds are unit sounds and are played by the
 ## CombatAudio hub in its own categories, at a low priority (a fighter's voice takes the slot first). The agitation of a line
-## rises with the noises of the fight in earshot (by loudness and nearness) and falls again over `horse_calm_seconds`.
+## is driven toward the intensity of the fight in earshot (loudness and nearness, fading) and falls again over `horse_calm_seconds`; a line sounds only while its army is on the field.
 ## Presentation only: it reads the noises and never touches the simulation. Its own random generator (the birds' draws do not
 ## depend on the horses).
 
@@ -16,6 +16,12 @@ class Line extends RefCounted:
 	var centre := Vector3.ZERO
 	## 0 (calm) .. 1 (frightened).
 	var agitation: float = 0.0
+	## The fight heard lately, by loudness and nearness (it fades); what the agitation is driven toward comes from it.
+	var intensity: float = 0.0
+	## 1 when men of another army stand on the line (it is being overrun), checked now and then.
+	var danger: float = 0.0
+	var present: bool = true
+	var checked: float = -1000.0
 
 var settings: AmbienceSettings
 var sounds: HorseSoundSet
@@ -45,13 +51,19 @@ func is_active() -> bool:
 	return sounds != null and not lines.is_empty()
 
 
-## A noise of the fight at `position` (loudness 0..1.5): the lines in earshot get more agitated, the closer the more.
+## A noise of the fight at `position` (loudness 0..1.5): the lines in earshot feel it, the closer the more.
 func note_fight(position: Vector3, loudness: float) -> void:
 	for line in lines:
 		var d := Vector2(position.x - line.centre.x, position.z - line.centre.z).length()
 		if d > settings.horse_hear_radius:
 			continue
-		line.agitation = minf(line.agitation + settings.horse_agitation_gain * loudness * (1.0 - d / settings.horse_hear_radius), 1.0)
+		line.intensity += loudness * pow(1.0 - d / settings.horse_hear_radius, settings.horse_distance_exponent)
+
+
+## What the line is driven toward (0..1): the intensity of the fight heard lately, or full when men of another army are on it.
+func target_agitation(line: Line) -> float:
+	var heard := 1.0 - exp(-line.intensity / maxf(settings.horse_intensity_scale, 0.01))
+	return maxf(heard, line.danger)
 
 
 ## Mean seconds between two sounds of a line now: between a calm mean and an agitated one, shorter with more horses.
@@ -64,11 +76,30 @@ func step(delta: float, now: float) -> void:
 	if not is_active():
 		return
 	for line in lines:
-		line.agitation = maxf(line.agitation - delta / maxf(settings.horse_calm_seconds, 0.1), 0.0)
+		_look_around(line, now)
+		if not line.present:
+			line.intensity = 0.0
+			line.agitation = 0.0
+			continue
+		line.intensity *= exp(-delta / maxf(settings.horse_noise_memory, 0.1))
+		var target := target_agitation(line)
+		if target > line.agitation:
+			line.agitation = minf(line.agitation + delta / maxf(settings.horse_rise_seconds, 0.1), target)
+		else:
+			line.agitation = maxf(line.agitation - delta / maxf(settings.horse_calm_seconds, 0.1), target)
 		# A Poisson process whose rate follows the agitation (one draw a step and line, so that a fright changes the pace at once).
 		var chance := 1.0 - exp(-delta / maxf(_mean_interval(line), 0.05))
 		if rng.randf() < chance:
 			_make_sound(line, now)
+
+
+## Is the army of the line on the field, and are the others on the line? Looked at every `horse_presence_interval` s.
+func _look_around(line: Line, now: float) -> void:
+	if hub == null or now - line.checked < settings.horse_presence_interval:
+		return
+	line.checked = now
+	line.present = not settings.horse_need_army or hub.army_present(line.data.army_id)
+	line.danger = 1.0 if line.present and hub.count_living_near(line.centre, settings.horse_danger_radius, line.data.army_id, true) > 0 else 0.0
 
 
 func _make_sound(line: Line, now: float) -> void:

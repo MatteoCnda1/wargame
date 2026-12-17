@@ -284,11 +284,21 @@ extends Resource
 ## agitation.
 @export var horse_calm_weights: PackedFloat32Array = PackedFloat32Array([0.40, 0.10, 0.0, 0.25, 0.0, 0.25])
 @export var horse_agitated_weights: PackedFloat32Array = PackedFloat32Array([0.15, 0.10, 0.35, 0.05, 0.30, 0.05])
-## The fight is heard by the horses up to `horse_hear_radius` m; each noise adds loudness * `horse_agitation_gain` * (1 - d / radius)
-## to the agitation (0..1), which falls again over `horse_calm_seconds`.
+## The fight is heard by the horses up to `horse_hear_radius` m. Each noise adds loudness * (1 - d / radius)^`horse_distance_exponent`
+## to the perceived intensity of the line, which fades with a time constant of `horse_noise_memory` s; the line is driven toward
+## 1 - exp(-intensity / `horse_intensity_scale`) (a duel far off: a little uneasy; a melee near: frightened). The agitation rises
+## toward that target over `horse_rise_seconds` and falls again over `horse_calm_seconds`.
 @export var horse_hear_radius: float = 320.0
-@export var horse_agitation_gain: float = 0.06
+@export var horse_distance_exponent: float = 2.0
+@export var horse_noise_memory: float = 8.0
+@export var horse_intensity_scale: float = 8.0
+@export var horse_rise_seconds: float = 12.0
 @export var horse_calm_seconds: float = 70.0
+## A line sounds only while a living man of its army exists (the hub's list of units); `false` (a demo, a test) always. Men of another
+## army within `horse_danger_radius` m of the line frighten it fully (checked every `horse_presence_interval` s).
+@export var horse_need_army: bool = true
+@export var horse_danger_radius: float = 25.0
+@export var horse_presence_interval: float = 0.5
 ## Height (m) of a horse's head over the ground, where its sounds come from; a frightened horse is this many dB louder and this
 ## much higher (pitch) at full agitation; each sound varies in level between these two (dB).
 @export var horse_height: float = 1.4

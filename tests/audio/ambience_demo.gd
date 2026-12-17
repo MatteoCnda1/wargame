@@ -63,7 +63,7 @@ const TOUR := {
 ## Event clips (17/12/2026 review): [listener x, z, yaw in degrees, seconds, wind strength, wind gust, first caption].
 ## birds_field / birds_forest: the European species alone; ridge_windward / ridge_lee: the same wind on the two faces of a
 ## ridge; troops: a column marches past the edge of the forest; crows: a fight, then the crows come to the dead (film
-## timing: the game waits 75 s); horses: the line of the first army, calm, then agitated by a fight 130 m away.
+## timing: the game waits 75 s); horses_far / horses_near: the line of the first army, calm, then a single duel 194 m away (a little uneasy) or a melee of six duels 60 m away (frightened).
 const EVENTS := {
 	"birds_field": [0.0, 80.0, 0.0, 30.0, 0.28, 0.6, "Open field: the birds of the fields (lark, yellowhammer, partridge) and of the hedges"],
 	"birds_forest": [-255.0, -40.0, 90.0, 30.0, 0.28, 0.6, "Edge of the forest: tits, finch, robin, wren, blackbird, woodpecker, cuckoo, crows"],
@@ -71,7 +71,8 @@ const EVENTS := {
 	"ridge_lee": [-112.0, -304.0, 110.0, 10.0, 0.7, 0.85, "40 m further, the sheltered slope of the same ridge (same height, same wind): quieter"],
 	"troops": [-255.0, -40.0, 90.0, 50.0, 0.28, 0.6, "Edge of the forest: the birds sing"],
 	"crows": [-255.0, -40.0, 90.0, 70.0, 0.28, 0.6, "Edge of the forest, quiet"],
-	"horses": [-232.0, 95.0, 270.0, 60.0, 0.28, 0.6, "Behind the first army: the line of horses, calm"],
+	"horses_far": [-232.0, 95.0, 270.0, 60.0, 0.28, 0.6, "Behind the first army: the line of horses, calm"],
+	"horses_near": [-232.0, 95.0, 270.0, 60.0, 0.28, 0.6, "Behind the first army: the line of horses, calm"],
 }
 ## Film timing of the crows (the game: 75 s, one more every 22 s, a call every 5 to 18 s).
 const FILM_CARRION_DELAY: float = 8.0
@@ -146,6 +147,9 @@ func _ready() -> void:
 		_director.settings.carrion_call_interval = FILM_CARRION_CALL
 		_director.settings.noise_hold = FILM_NOISE_HOLD
 		_director.settings.noise_return = FILM_NOISE_RETURN
+	elif mode == "event" and _clip.begins_with("horses"):
+		# The clip has no army on the field before the fight: the lines sound anyway.
+		_director.settings.horse_need_army = false
 	elif mode == "event" and _clip == "troops":
 		_director.settings.bird_calls_per_minute = FILM_BIRD_RATE
 	# The director reads its settings in _ready (already run): rebuild what depends on them.
@@ -465,13 +469,24 @@ func _event() -> void:
 						at.y = _ground(at.x, at.z)
 						_hub.report_body(9000 + i, at, true)
 				_caption.text = "The fight is over, 12 dead on the ground: crows arrive one by one and call (film timing: the game waits 75 s)"
-		"horses":
-			if t < 20.0:
+		"horses_far":
+			if t < 10.0:
 				_caption.text = "Behind the first army, 18 m from the line of 14 horses: calm (breath, a hoof, a harness)"
 			elif t < 45.0:
-				_caption.text = "A melee starts 115 m away: the line gets agitated (neighs, stamping, much more often)"
+				_caption.text = "One duel 194 m away: the line is only a little uneasy"
 				if not _fight_active and _fight_started_at < 0.0:
-					_start_fight(Vector3(-120.0, 0.0, 95.0))
+					_start_fight(Vector3(-38.0, 0.0, 95.0), 1)
+			else:
+				if _fight_active:
+					_stop_fight()
+				_caption.text = "The duel is over: the horses settle (70 s in the game)"
+		"horses_near":
+			if t < 10.0:
+				_caption.text = "Behind the first army, 18 m from the line of 14 horses: calm (breath, a hoof, a harness)"
+			elif t < 45.0:
+				_caption.text = "A melee of six duels 60 m away: the line is frightened (neighs, stamping, much more often)"
+				if not _fight_active and _fight_started_at < 0.0:
+					_start_fight(Vector3(-172.0, 0.0, 95.0), 6)
 			else:
 				if _fight_active:
 					_stop_fight()
@@ -502,11 +517,11 @@ func _fight() -> void:
 		_stop_fight()
 
 
-func _start_fight(centre: Vector3) -> void:
+func _start_fight(centre: Vector3, duels: int = 6) -> void:
 	_stop_fight()
 	_fight_active = true
 	_fight_started_at = _time
-	for i in 6:
+	for i in duels:
 		var offset := Vector3(float(i % 3) * 5.0 - 5.0, 0.0, float(i / 3) * 6.0 - 3.0)
 		var pair := {"units": [], "controllers": [], "at": [], "dead": 0}
 		for side in 2:

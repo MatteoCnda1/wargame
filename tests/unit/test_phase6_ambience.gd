@@ -1661,8 +1661,13 @@ func _horse_kinds(since: float, army: int = 0) -> Dictionary:
 func _calm_horses() -> void:
 	_fresh_director()
 	_director.horses.events.clear()
+	_director.settings.horse_need_army = false
 	for line in _director.horses.lines:
 		line.agitation = 0.0
+		line.intensity = 0.0
+		line.danger = 0.0
+		line.present = true
+		line.checked = -1000.0
 
 
 func test_the_horse_lines_are_data_of_the_map_behind_each_army() -> bool:
@@ -1710,27 +1715,30 @@ func test_calm_horses_snort_paw_and_jingle_and_a_fight_nearby_makes_them_neigh_a
 			near_events += 1
 			played += 1 if bool(event["played"]) else 0
 	check(played >= near_events * 0.5, "within earshot the hub plays the near line's sounds (%d of %d)" % [played, near_events])
-	# The fight: the noise of the battle in the middle of the plain, 200 m from this line.
-	var fight := line.centre + Vector3(200.0, 0.0, 0.0)
+	# The fight: a melee 90 m from this line (six blows a second, as a dozen men do).
+	var fight := line.centre + Vector3(90.0, 0.0, 0.0)
 	var heard: Array = []
 	var on_played := func(role: SoundRole, _position: Vector3, _db: float, _pitch: float, _local: bool) -> void: heard.append(role)
 	_hub.played.connect(on_played)
-	for i in 30:
-		_hub.report_noise(fight + Vector3(float(i % 5), 0.0, 0.0), CombatAudio.NoiseKind.HEAVY)
-	check(line.agitation > 0.6, "the fight is heard by the horses (agitation %.2f)" % line.agitation)
-	var other := _director.horses.lines[1]
-	check(other.agitation < line.agitation, "the line behind the other army is less shaken (%.2f against %.2f)" % [other.agitation, line.agitation])
 	var fight_start := _director.clock
-	# The fight goes on for a minute (a blow every second or so).
+	for k in 30:
+		for blow in 6:
+			_hub.report_noise(fight + Vector3(float(blow), 0.0, 0.0), CombatAudio.NoiseKind.HEAVY if blow % 3 == 0 else CombatAudio.NoiseKind.HIT)
+		_run(1.0)
+	check(line.agitation > 0.6, "the melee is heard by the horses (agitation %.2f after 30 s)" % line.agitation)
+	var other := _director.horses.lines[1]
+	check(other.agitation < 0.05, "the line behind the other army, 460 m away, hardly (%.2f)" % other.agitation)
+	# The fight goes on for a minute.
 	for k in 60:
-		_hub.report_noise(fight + Vector3(float(k % 7), 0.0, 0.0), CombatAudio.NoiseKind.HEAVY if k % 3 == 0 else CombatAudio.NoiseKind.HIT)
+		for blow in 6:
+			_hub.report_noise(fight + Vector3(float(blow), 0.0, 0.0), CombatAudio.NoiseKind.HEAVY if blow % 3 == 0 else CombatAudio.NoiseKind.HIT)
 		_run(1.0)
 	var agitated := _horse_kinds(fight_start)
 	var agitated_total := 0
 	for kind: StringName in agitated:
 		agitated_total += int(agitated[kind])
 	check(agitated.get(&"neigh", 0) >= 2 and agitated.get(&"stamp", 0) >= 2, "they neigh and stamp: %s" % [agitated])
-	check(float(agitated_total) / 60.0 > 1.8 * float(calm_total) / 300.0 * 0.5, "and call far more often (%.2f/s against %.2f/s for both lines, only the near one here)" % [float(agitated_total) / 60.0, float(calm_total) / 300.0])
+	check(float(agitated_total) / 90.0 > 1.8 * float(calm_total) / 300.0 * 0.5, "and call far more often (%.2f/s against %.2f/s for both lines, only the near one here)" % [float(agitated_total) / 90.0, float(calm_total) / 300.0])
 	var voices := 0
 	for role in heard:
 		voices += 1 if (role as SoundRole).category == SoundRole.Category.VOICE else 0
@@ -1744,6 +1752,75 @@ func test_calm_horses_snort_paw_and_jingle_and_a_fight_nearby_makes_them_neigh_a
 	_run(200.0)
 	var after := _horse_kinds(calm_again)
 	check(line.agitation < 0.05 and not after.has(&"neigh") and not after.has(&"stamp"), "a long calm later they are calm again: %s" % [after])
+	_calm_horses()
+	return true
+
+
+## The fight of `duels` duels at `distance` m from the first line, for `seconds` s (1.1 blows a second and duel, as measured).
+func _duels_heard(distance: float, duels: int, seconds: float) -> HorseLines.Line:
+	_calm_horses()
+	var line := _director.horses.lines[0]
+	var at := line.centre + Vector3(distance, 0.0, 0.0)
+	var carry := 0.0
+	for k in int(seconds):
+		carry += 1.1 * float(duels)
+		var blows := int(carry)
+		carry -= float(blows)
+		for blow in blows:
+			_hub.report_noise(at + Vector3(float(blow % 7), 0.0, 0.0), CombatAudio.NoiseKind.HIT)
+		_run(1.0)
+	return line
+
+
+func test_one_far_duel_makes_the_horses_a_little_uneasy_and_only_a_near_melee_frightens_them() -> bool:
+	var line := _duels_heard(194.0, 1, 120.0)
+	var far_one := line.agitation
+	check(far_one > 0.0 and far_one < 0.25, "one duel 194 m away, two minutes: a little uneasy (%.2f, it was 0.99 before)" % far_one)
+	check(_director.horses.lines[1].agitation < 0.06, "the other line, 270 m from it, is calm (%.2f)" % _director.horses.lines[1].agitation)
+	line = _duels_heard(194.0, 10, 120.0)
+	var far_ten := line.agitation
+	check(far_ten > far_one + 0.3 and far_ten < 0.9, "ten duels at 194 m: more, not at the top (%.2f)" % far_ten)
+	line = _duels_heard(60.0, 6, 5.0)
+	check(line.agitation < 0.5, "a melee 60 m off does not frighten at once (%.2f after 5 s)" % line.agitation)
+	line = _duels_heard(60.0, 6, 40.0)
+	check(line.agitation > 0.9, "a near melee frightens them (%.2f after 40 s)" % line.agitation)
+	check(_director.horses.lines[1].agitation < 0.05, "and only the line it is near (%.2f)" % _director.horses.lines[1].agitation)
+	# It fades with a long calm (the intensity fades in seconds, the agitation over `horse_calm_seconds`).
+	_run(_director.settings.horse_calm_seconds + 20.0)
+	check(line.agitation < 0.05, "a calm later it is calm again (%.2f)" % line.agitation)
+	_calm_horses()
+	return true
+
+
+func test_a_horse_line_sounds_only_while_its_army_is_on_the_field_and_is_afraid_of_enemies_on_it() -> bool:
+	_calm_horses()
+	var settings := _director.settings
+	settings.horse_need_army = true
+	var west := _director.horses.lines[0]
+	_listen(west.centre + Vector3(30.0, 1.7, 0.0))
+	check(not _hub.army_present(west.data.army_id), "no army on the field")
+	var start := _director.clock
+	_run(200.0)
+	check_eq(_horse_kinds(start).size(), 0, "no army, no horse sound (the line is data of the map, not an army)")
+	# One man of the army of the west line, far from it.
+	var man := _fx.spawn(west.centre + Vector3(-120.0, 0.0, 120.0), 0.0, 9500, ScriptedController.new(), west.data.army_id)
+	start = _director.clock
+	_run(300.0)
+	var heard_by_army := {}
+	for event in _director.horses.events:
+		if float(event["time"]) > start:
+			heard_by_army[int(event["army"])] = int(heard_by_army.get(int(event["army"]), 0)) + 1
+	check(int(heard_by_army.get(west.data.army_id, 0)) >= 8, "its army is there: its horses are heard (%s)" % [heard_by_army])
+	check(not heard_by_army.has(_director.horses.lines[1].data.army_id), "the other army is not: its line stays silent")
+	# An enemy walks onto the line: it is frightened at once (to the extent of the rise).
+	var enemy := _fx.spawn(west.centre + Vector3(8.0, 0.0, 0.0), 0.0, 9501, ScriptedController.new(), 1 - west.data.army_id)
+	_run(settings.horse_rise_seconds + 2.0)
+	check(west.agitation > 0.9, "enemy men on the line: the horses are frightened (%.2f)" % west.agitation)
+	for unit: Unit in [man, enemy]:
+		unit.queue_free()
+	await tree.process_frame
+	await tree.process_frame
+	settings.horse_need_army = false
 	_calm_horses()
 	return true
 
