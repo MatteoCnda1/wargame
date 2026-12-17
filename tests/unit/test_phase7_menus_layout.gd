@@ -13,6 +13,7 @@ const TOLERANCE: float = 1.0
 
 var _viewport: SubViewport
 var _driver: MenuDriver
+var _saved_deaf: float = 0.0
 
 
 func _screen_cases() -> Array[Dictionary]:
@@ -66,6 +67,8 @@ func _result(outcome: MatchResult.Outcome, reason: MatchResult.Reason) -> MatchR
 
 
 func before_all() -> void:
+	_saved_deaf = MenuSettings.current().end_input_delay_seconds
+	MenuSettings.current().end_input_delay_seconds = 0.0 # the end screen would ignore the test's presses
 	_viewport = SubViewport.new()
 	_viewport.gui_embed_subwindows = true
 	tree.root.add_child(_viewport)
@@ -74,6 +77,7 @@ func before_all() -> void:
 
 
 func after_all() -> void:
+	MenuSettings.current().end_input_delay_seconds = _saved_deaf
 	_viewport.free()
 
 

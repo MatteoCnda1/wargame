@@ -26,6 +26,9 @@ static var _shared: MenuSettings
 @export var takeover_delay_seconds: float = 1.6
 ## Seconds a short message of the HUD stays.
 @export var message_seconds: float = 3.0
+## The end screen ignores every key, button and click for this long when it opens (real seconds): the player is still
+## fighting, and a blow, a jump or a dodge must not choose "Revanche" or leave for the title.
+@export var end_input_delay_seconds: float = 0.8
 @export_group("Navigation")
 ## The mouse over a button gives it the focus (the focus is then always where the pointer is).
 @export var hover_grabs_focus: bool = true

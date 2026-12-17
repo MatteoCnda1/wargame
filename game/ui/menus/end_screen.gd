@@ -13,6 +13,8 @@ var settings_button: Button
 var menu_button: Button
 var _content: VBoxContainer
 var _title: Label
+## Real time (msec) until which the screen ignores the player's input.
+var _deaf_until_msec: int = 0
 
 
 func _build() -> void:
@@ -34,7 +36,23 @@ func _build() -> void:
 	_content.custom_minimum_size = Vector2(1320, 0)
 	_content.add_theme_constant_override("separation", 10)
 	panel.add_child(_content)
-	back_requested.connect(func() -> void: menu_requested.emit())
+	# B (or Esc) is not a way out: it only takes the focus to "Menu principal", from where A leaves.
+	back_requested.connect(func() -> void:
+		if menu_button != null:
+			menu_button.grab_focus())
+
+
+func open() -> void:
+	_deaf_until_msec = Time.get_ticks_msec() + int(settings.end_input_delay_seconds * 1000.0)
+	super.open()
+
+
+## While the screen is deaf nothing reaches it: the press of a fight is not an answer.
+func _input(event: InputEvent) -> void:
+	if not visible or Time.get_ticks_msec() >= _deaf_until_msec:
+		return
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
 
 
 ## Writes the result on the screen and gives the first button the focus (call `open()` after).

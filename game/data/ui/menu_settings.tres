@@ -11,5 +11,6 @@ spawn_batch = 6
 map_settle_frames = 10
 end_delay_seconds = 2.0
 takeover_delay_seconds = 1.6
+end_input_delay_seconds = 0.8
 message_seconds = 3.0
 hover_grabs_focus = true

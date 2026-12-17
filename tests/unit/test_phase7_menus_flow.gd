@@ -7,6 +7,7 @@ extends TestSuite
 var _settings: MenuSettings
 var _saved_end_delay: float = 0.0
 var _saved_takeover: float = 0.0
+var _saved_deaf: float = 0.0
 var _flow: GameFlow
 var _driver: MenuDriver
 
@@ -15,6 +16,8 @@ func before_all() -> void:
 	_settings = MenuSettings.current()
 	_saved_end_delay = _settings.end_delay_seconds
 	_saved_takeover = _settings.takeover_delay_seconds
+	_saved_deaf = _settings.end_input_delay_seconds
+	_settings.end_input_delay_seconds = 0.0
 	_settings.end_delay_seconds = 0.1
 	_settings.takeover_delay_seconds = 0.2
 
@@ -22,6 +25,7 @@ func before_all() -> void:
 func after_all() -> void:
 	_settings.end_delay_seconds = _saved_end_delay
 	_settings.takeover_delay_seconds = _saved_takeover
+	_settings.end_input_delay_seconds = _saved_deaf
 	await _free_flow()
 
 
@@ -306,3 +310,41 @@ func test_giving_up_while_the_armies_are_being_made() -> bool:
 			check_eq(_flow.session.soldiers.size(), 4, "with its own soldiers")
 			check_eq(UnitContacts.units().size(), 4, "and no soldier of the first one")
 	return true
+
+
+## The end screen comes up while the player still fights: his presses (B dodge, A jump, Esc, Enter, a click) must not answer it
+## for the first moments, and B is never a way out of it.
+func test_end_screen_ignores_the_input_of_the_fight() -> bool:
+	_settings.end_input_delay_seconds = 0.6
+	await _new_flow()
+	_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 2)))
+	check(await _wait_state(GameFlow.State.PLAYING), "the match starts")
+	_flow.session.rules.force_end(0)
+	check(await _wait_state(GameFlow.State.ENDED), "the end screen comes")
+	var starts: Array[int] = []
+	_flow.state_changed.connect(func(new_state: GameFlow.State) -> void: starts.append(new_state))
+	await _driver.pad(MenuDriver.JOY_B)
+	await _driver.pad(MenuDriver.JOY_A)
+	await _driver.key(KEY_ESCAPE)
+	await _driver.key(KEY_ENTER)
+	await _driver.key(KEY_SPACE)
+	check_eq(_flow.state, GameFlow.State.ENDED, "no press of the first moments answers the screen")
+	check(starts.is_empty(), "and nothing started")
+	check(_driver.focus_owner() == _flow.end_screen.rematch_button, "the focus did not move")
+	await get_tree_wait(0.7)
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.ENDED, "later, B does not leave for the title either")
+	check(_driver.focus_owner() == _flow.end_screen.menu_button, "it takes the focus to Menu principal")
+	await _driver.pad(MenuDriver.JOY_B)
+	check_eq(_flow.state, GameFlow.State.ENDED, "a second B does nothing more")
+	await _driver.pad(MenuDriver.JOY_A)
+	await tree.process_frame
+	check_eq(_flow.state, GameFlow.State.TITLE, "A on Menu principal leaves")
+	_settings.end_input_delay_seconds = 0.0
+	return true
+
+
+func get_tree_wait(seconds: float) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await tree.process_frame
