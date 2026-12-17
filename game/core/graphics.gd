@@ -252,7 +252,7 @@ func _configure_sun(sun: DirectionalLight3D) -> void:
 		return
 	sun.light_energy = look.sun_energy
 	sun.light_color = look.sun_color
-	sun.light_angular_distance = look.sun_angular_distance
+	sun.light_angular_distance = look.sun_angular_distance * preset.sun_penumbra_scale
 	sun.shadow_blur = look.sun_shadow_blur
 	sun.shadow_bias = look.sun_shadow_bias
 	sun.shadow_normal_bias = look.sun_shadow_normal_bias

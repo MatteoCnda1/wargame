@@ -33,6 +33,10 @@ extends Resource
 @export var sun_shadow_split_1 := 0.06
 @export var sun_shadow_split_2 := 0.18
 @export var sun_shadow_split_3 := 0.45
+## Multiplier of the look's `sun_angular_distance`, the width of the soft edge of the shadows
+## that grows with the distance from the caster (the sun's own size). 0 gives shadows of a
+## fixed softness: measured at 1.9 ms on the RTX 2050 at the map bench (docs/TECH.md §3).
+@export_range(0.0, 2.0, 0.05) var sun_penumbra_scale := 1.0
 @export var directional_shadow_size := 4096
 @export var soft_shadow_quality := RenderingServer.SHADOW_QUALITY_SOFT_LOW
 

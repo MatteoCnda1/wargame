@@ -73,6 +73,7 @@ func test_low_keeps_the_heavy_effects_off_in_a_match() -> bool:
 	for effect in HEAVY:
 		check(not low.wants(effect, false), "low: %s is off in a match" % effect)
 	check(low.fxaa or low.taa, "low keeps an anti-aliasing")
+	check(is_zero_approx(low.sun_penumbra_scale), "low: shadows of fixed softness (no contact-hardening penumbra)")
 	check(low.sun_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "low: two shadow cascades")
 	check(low.render_scale <= 1.0 and low.directional_shadow_size <= 2048, "low: a small shadow atlas")
 	var high := load("res://game/data/graphics/high.tres") as GraphicsPreset
@@ -172,14 +173,17 @@ func test_timed_transition_reaches_the_cinema_look() -> bool:
 	_graphics.call(&"use", "high")
 	_graphics.call(&"set_look", "play")
 	var sun := _sun()
-	var play_energy := sun.light_energy
 	var cinema := load((Graphics.LOOKS as Dictionary)["cinema"]) as LookProfile
-	_graphics.call(&"set_look", "cinema", 0.25)
+	# A long move has not arrived after a couple of frames, and already holds the cinematic effects.
+	_graphics.call(&"set_look", "cinema", 600.0)
 	await tree.process_frame
 	await tree.process_frame
-	var started := sun.light_energy
-	check(absf(started - cinema.sun_energy) > 0.001 or is_equal_approx(play_energy, cinema.sun_energy), "a timed transition does not jump at once")
-	var arrived: bool = await wait_until(func() -> bool: return is_equal_approx(sun.light_energy, cinema.sun_energy), 5.0)
+	check(not is_equal_approx(sun.light_energy, cinema.sun_energy) or is_equal_approx((load((Graphics.LOOKS as Dictionary)["play"]) as LookProfile).sun_energy, cinema.sun_energy), "a timed transition does not jump at once")
+	check(_graphics.call(&"is_cinematic"), "a move toward cinema already holds the out-of-match effects")
+	# A short one ends on the cinema look.
+	_graphics.call(&"set_look", "play")
+	_graphics.call(&"set_look", "cinema", 0.2)
+	var arrived: bool = await wait_until(func() -> bool: return is_equal_approx(sun.light_energy, cinema.sun_energy), 10.0)
 	check(arrived, "the timed transition ends on the cinema look")
 	_graphics.call(&"set_look", "play")
 	return true

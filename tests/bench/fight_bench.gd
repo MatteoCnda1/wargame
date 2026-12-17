@@ -94,7 +94,7 @@ func _ready() -> void:
 		await _measure_views("")
 	else:
 		# One run, several graphics configurations: "label=field=value,field=value;label=..." (see Graphics.override_preset),
-		# `look:cinema` switches the look, `preset:low` the preset. Each entry starts from the stock preset and the play look.
+		# `look:cinema` switches the look, `preset:low` the preset, `lk:field=value` changes a field of the look. Each entry starts from the stock preset and the play look.
 		var graphics := get_node("/root/Graphics")
 		var base_preset := (graphics.get(&"preset") as GraphicsPreset).preset_name
 		for entry in matrix.split(";", false):
@@ -107,6 +107,8 @@ func _ready() -> void:
 					graphics.call(&"set_look", item.substr(5))
 				elif item.begins_with("preset:"):
 					graphics.call(&"use", item.substr(7))
+				elif item.begins_with("lk:"):
+					graphics.call(&"override_look", item.substr(3))
 				else:
 					graphics.call(&"override_preset", item)
 			await _measure_views(label)
