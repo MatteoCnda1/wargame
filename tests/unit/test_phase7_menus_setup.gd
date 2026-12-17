@@ -163,34 +163,60 @@ func test_command_carries_the_setup() -> bool:
 	return true
 
 
-## The shooters fire a flat line at the nearest enemy: nobody of their army may stand in front of them, in their lane.
-func test_nobody_stands_in_front_of_a_shooter() -> bool:
+## A shooter aims a flat line at the nearest enemy: at the start, no soldier of his army may stand on that line (nearer than
+## the enemy), whatever armies face each other, whatever their sizes (the review of 17/12 found friends in 33 such cases
+## with a second row on the wings).
+func test_nobody_stands_in_a_shooters_line_of_fire() -> bool:
 	var catalog := _catalog()
-	for template_id: StringName in [&"balanced", &"archers", &"heavy"]:
-		for size: int in [6, 12, 25, 50, 75]:
-			var setup := catalog.default_setup(&"battle", 5)
-			for entry: ArmySetup in setup.armies:
-				entry.template_id = template_id
-				entry.size = size
-			var map := catalog.map(setup.map_id)
-			var plan := MatchPlan.build(setup, catalog)
-			var blocked: int = 0
-			for shooter: PlannedSoldier in plan:
-				if shooter.role.weapon_slot == Unit.WeaponSlot.SWORD:
-					continue
-				# The enemy is straight ahead: the armies face each other along one axis (the commander stands on it).
-				var commander: PlannedSoldier = null
-				for candidate: PlannedSoldier in plan:
-					if candidate.army_id == shooter.army_id and candidate.is_commander:
-						commander = candidate
-				var forward := (map.field_centre - commander.position).normalized()
-				for friend: PlannedSoldier in plan:
-					if friend == shooter or friend.army_id != shooter.army_id:
+	var templates: Array[StringName] = [&"balanced", &"archers", &"heavy"]
+	var checked: int = 0
+	for left: StringName in templates:
+		for right: StringName in templates:
+			for size: int in [6, 25, 50, 75]:
+				var setup := catalog.default_setup(&"battle", 5)
+				setup.armies[0].template_id = left
+				setup.armies[1].template_id = right
+				setup.armies[0].size = size
+				setup.armies[1].size = size if size != 50 else 75
+				var plan := MatchPlan.build(setup, catalog)
+				var blocked: int = 0
+				for shooter: PlannedSoldier in plan:
+					if shooter.role.weapon_slot == Unit.WeaponSlot.SWORD:
 						continue
-					var offset := friend.position - shooter.position
-					var ahead := offset.dot(forward)
-					var aside := absf(offset.cross(forward))
-					if ahead > 0.0 and ahead < 40.0 and aside < 0.8:
-						blocked += 1
-			check_eq(blocked, 0, "%s of %d: no friend in a shooter's lane" % [template_id, size])
+					var target: PlannedSoldier = null
+					for other: PlannedSoldier in plan:
+						if other.army_id != shooter.army_id and (target == null or other.position.distance_squared_to(shooter.position) < target.position.distance_squared_to(shooter.position)):
+							target = other
+					var line := target.position - shooter.position
+					var length := line.length()
+					var forward := line / length
+					checked += 1
+					for friend: PlannedSoldier in plan:
+						if friend == shooter or friend.army_id != shooter.army_id:
+							continue
+						var offset := friend.position - shooter.position
+						var ahead := offset.dot(forward)
+						if ahead > 0.0 and ahead < length and absf(offset.cross(forward)) < 0.8:
+							blocked += 1
+				check_eq(blocked, 0, "%s against %s, %d: no friend on a shooter's line of fire" % [left, right, size])
+	check(checked > 500, "many lines of fire were looked at (%d)" % checked)
+	return true
+
+
+func test_the_formation_is_data() -> bool:
+	var catalog := _catalog()
+	check(catalog.formation != null, "the catalog has a formation (game/data/match/formation.tres)")
+	var setup := catalog.default_setup(&"battle", 5)
+	var plan := MatchPlan.build(setup, catalog)
+	var narrow := catalog.formation.duplicate() as FormationData
+	narrow.wing_gap = 6.0
+	var saved := catalog.formation
+	catalog.formation = narrow
+	var wider := MatchPlan.build(setup, catalog)
+	catalog.formation = saved
+	var moved: bool = false
+	for i: int in plan.size():
+		if plan[i].position != wider[i].position:
+			moved = true
+	check(moved, "changing the formation's data moves the soldiers")
 	return true

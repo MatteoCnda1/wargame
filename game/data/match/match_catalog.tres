@@ -1,39 +1,41 @@
 [gd_resource type="Resource" script_class="MatchCatalog" format=3]
 
-[ext_resource type="Script" path="res://game/modes/army_template.gd" id="1_p5f5w"]
-[ext_resource type="Resource" path="res://game/data/match/armies/balanced.tres" id="2_7ac54"]
-[ext_resource type="Resource" path="res://game/data/match/armies/archers.tres" id="3_s40wa"]
-[ext_resource type="Resource" path="res://game/data/match/armies/heavy.tres" id="4_075r7"]
-[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword.tres" id="5_vfsgk"]
-[ext_resource type="Resource" path="res://game/data/match/armies/solo_bow.tres" id="6_84lc4"]
-[ext_resource type="Resource" path="res://game/data/match/armies/solo_crossbow.tres" id="7_4x1bp"]
-[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword_gambeson.tres" id="8_r6kl5"]
-[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword_mail.tres" id="9_s2tnx"]
-[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword_plate.tres" id="10_6sdgy"]
-[ext_resource type="Resource" path="res://game/data/match/armies/dummy.tres" id="11_q1c43"]
-[ext_resource type="Script" path="res://game/modes/difficulty_data.gd" id="12_ygy8n"]
-[ext_resource type="Resource" path="res://game/data/match/difficulties/easy.tres" id="13_hy2yq"]
-[ext_resource type="Resource" path="res://game/data/match/difficulties/normal.tres" id="14_mp8ud"]
-[ext_resource type="Resource" path="res://game/data/match/difficulties/hard.tres" id="15_vqybm"]
-[ext_resource type="Script" path="res://game/modes/map_data.gd" id="16_smrbd"]
-[ext_resource type="Resource" path="res://game/data/match/maps/battle_01.tres" id="17_evfcd"]
-[ext_resource type="Resource" path="res://game/data/match/maps/training_ground.tres" id="18_ovx5y"]
-[ext_resource type="Resource" path="res://game/data/match/maps/generated.tres" id="19_l2j25"]
-[ext_resource type="Script" path="res://game/modes/mode_data.gd" id="20_rnpg6"]
-[ext_resource type="Resource" path="res://game/data/match/modes/battle.tres" id="21_l8unl"]
-[ext_resource type="Resource" path="res://game/data/match/modes/training_duel.tres" id="22_e0ww6"]
-[ext_resource type="Resource" path="res://game/data/match/modes/arena.tres" id="23_f6c1b"]
-[ext_resource type="Resource" path="res://game/data/match/modes/hunger_games.tres" id="24_fbhpd"]
-[ext_resource type="Resource" path="res://game/data/match/modes/tournament.tres" id="25_jxcni"]
-[ext_resource type="Resource" path="res://game/data/match/modes/siege.tres" id="26_8m217"]
-[ext_resource type="Script" path="res://game/modes/match_catalog.gd" id="27_m3tkj"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="1_7ac54"]
+[ext_resource type="Resource" path="res://game/data/match/armies/balanced.tres" id="2_s40wa"]
+[ext_resource type="Resource" path="res://game/data/match/armies/archers.tres" id="3_075r7"]
+[ext_resource type="Resource" path="res://game/data/match/armies/heavy.tres" id="4_vfsgk"]
+[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword.tres" id="5_84lc4"]
+[ext_resource type="Resource" path="res://game/data/match/armies/solo_bow.tres" id="6_4x1bp"]
+[ext_resource type="Resource" path="res://game/data/match/armies/solo_crossbow.tres" id="7_r6kl5"]
+[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword_gambeson.tres" id="8_s2tnx"]
+[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword_mail.tres" id="9_6sdgy"]
+[ext_resource type="Resource" path="res://game/data/match/armies/solo_sword_plate.tres" id="10_q1c43"]
+[ext_resource type="Resource" path="res://game/data/match/armies/dummy.tres" id="11_ygy8n"]
+[ext_resource type="Script" path="res://game/modes/difficulty_data.gd" id="12_hy2yq"]
+[ext_resource type="Resource" path="res://game/data/match/difficulties/easy.tres" id="13_mp8ud"]
+[ext_resource type="Resource" path="res://game/data/match/difficulties/normal.tres" id="14_vqybm"]
+[ext_resource type="Resource" path="res://game/data/match/difficulties/hard.tres" id="15_smrbd"]
+[ext_resource type="Resource" path="res://game/data/match/formation.tres" id="16_evfcd"]
+[ext_resource type="Script" path="res://game/modes/map_data.gd" id="17_ovx5y"]
+[ext_resource type="Resource" path="res://game/data/match/maps/battle_01.tres" id="18_l2j25"]
+[ext_resource type="Resource" path="res://game/data/match/maps/training_ground.tres" id="19_rnpg6"]
+[ext_resource type="Resource" path="res://game/data/match/maps/generated.tres" id="20_l8unl"]
+[ext_resource type="Script" path="res://game/modes/mode_data.gd" id="21_e0ww6"]
+[ext_resource type="Resource" path="res://game/data/match/modes/battle.tres" id="22_f6c1b"]
+[ext_resource type="Resource" path="res://game/data/match/modes/training_duel.tres" id="23_fbhpd"]
+[ext_resource type="Resource" path="res://game/data/match/modes/arena.tres" id="24_jxcni"]
+[ext_resource type="Resource" path="res://game/data/match/modes/hunger_games.tres" id="25_8m217"]
+[ext_resource type="Resource" path="res://game/data/match/modes/tournament.tres" id="26_m3tkj"]
+[ext_resource type="Resource" path="res://game/data/match/modes/siege.tres" id="27_ykyvx"]
+[ext_resource type="Script" path="res://game/modes/match_catalog.gd" id="28_bqwov"]
 
 [resource]
-script = ExtResource("27_m3tkj")
-modes = Array[ExtResource("20_rnpg6")]([ExtResource("21_l8unl"), ExtResource("22_e0ww6"), ExtResource("23_f6c1b"), ExtResource("24_fbhpd"), ExtResource("25_jxcni"), ExtResource("26_8m217")])
-maps = Array[ExtResource("16_smrbd")]([ExtResource("17_evfcd"), ExtResource("18_ovx5y"), ExtResource("19_l2j25")])
-army_templates = Array[ExtResource("1_p5f5w")]([ExtResource("2_7ac54"), ExtResource("3_s40wa"), ExtResource("4_075r7"), ExtResource("5_vfsgk"), ExtResource("6_84lc4"), ExtResource("7_4x1bp"), ExtResource("8_r6kl5"), ExtResource("9_s2tnx"), ExtResource("10_6sdgy"), ExtResource("11_q1c43")])
-difficulties = Array[ExtResource("12_ygy8n")]([ExtResource("13_hy2yq"), ExtResource("14_mp8ud"), ExtResource("15_vqybm")])
+script = ExtResource("28_bqwov")
+modes = Array[ExtResource("21_e0ww6")]([ExtResource("22_f6c1b"), ExtResource("23_fbhpd"), ExtResource("24_jxcni"), ExtResource("25_8m217"), ExtResource("26_m3tkj"), ExtResource("27_ykyvx")])
+maps = Array[ExtResource("17_ovx5y")]([ExtResource("18_l2j25"), ExtResource("19_rnpg6"), ExtResource("20_l8unl")])
+army_templates = Array[ExtResource("1_7ac54")]([ExtResource("2_s40wa"), ExtResource("3_075r7"), ExtResource("4_vfsgk"), ExtResource("5_84lc4"), ExtResource("6_4x1bp"), ExtResource("7_r6kl5"), ExtResource("8_s2tnx"), ExtResource("9_6sdgy"), ExtResource("10_q1c43"), ExtResource("11_ygy8n")])
+difficulties = Array[ExtResource("12_hy2yq")]([ExtResource("13_mp8ud"), ExtResource("14_vqybm"), ExtResource("15_smrbd")])
+formation = ExtResource("16_evfcd")
 army_names = PackedStringArray("Bleus", "Rouges", "Verts", "Jaunes", "Blancs")
 tips = PackedStringArray("Un bouclier levé arrête les flèches ; baissé, il ne protège plus la tête.", "Maintenir l\'attaque prépare un coup lourd : plus dur à parer, mais plus lent.", "Courir, esquiver et parer usent l\'endurance. À zéro, vous êtes à découvert.", "À l\'arc, viser avec le bouton de garde divise le tremblement par trois.", "Tenir la corde tendue fatigue : lâchez avant que l\'endurance ne s\'épuise.", "Si votre soldat tombe, vous reprenez l\'un de ceux qui vous restent.", "La vue tactique (Tab, ou Affichage à la manette) montre le champ de bataille d\'en haut.", "Les flèches plantées dans le sol ou dans un mort se ramassent avec la touche d\'interaction.", "Frapper un allié coûte de la Faveur du public.", "Une armure lourde protège mieux, mais ralentit et fatigue plus vite.")
 debug_scenes = PackedStringArray("Bac à sable (rendu, physique, effets)", "res://tests/sandbox/sandbox.tscn", "Duel de test sur sol plat", "res://tests/duel/duel_greybox.tscn", "Carte battle_01 (vue libre)", "res://tests/map_view/battle_01_view.tscn", "Vue tactique sur battle_01", "res://tests/duel/tactical_view_demo.tscn")

@@ -11,6 +11,8 @@ const DEFAULT_PATH: String = "res://game/data/match/match_catalog.tres"
 @export var army_templates: Array[ArmyTemplate] = []
 @export var difficulties: Array[DifficultyData] = []
 ## The name of each army by `army_id` (the colours are the `ArmyPalette`'s, in the same order).
+## The layout of an army at the start of a match.
+@export var formation: FormationData
 @export var army_names: PackedStringArray = PackedStringArray()
 @export var default_difficulty_id: StringName = &"normal"
 ## Advice shown on the loading screen, one at a time.

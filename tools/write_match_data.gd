@@ -19,6 +19,8 @@ func _initialize() -> void:
 	catalog.maps = _maps()
 	catalog.army_templates = _armies()
 	catalog.difficulties = _difficulties()
+	catalog.formation = FormationData.new()
+	_save(catalog.formation, ROOT + "/formation.tres")
 	catalog.army_names = PackedStringArray(["Bleus", "Rouges", "Verts", "Jaunes", "Blancs"])
 	catalog.default_difficulty_id = &"normal"
 	catalog.tips = _tips()
