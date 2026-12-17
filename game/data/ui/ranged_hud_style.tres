@@ -4,8 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-reticle_opacity = 0.65
-blocked_color = Color(1, 1, 1, 1)
-blocked_outline_color = Color(0, 0, 0, 1)
-blocked_arm_width = 3.0
-blocked_outline_width = 2.5
+reticle_opacity = 0.75
+reticle_scale = 0.8
+reticle_spread = 0.2
+ring_radius = 42.0

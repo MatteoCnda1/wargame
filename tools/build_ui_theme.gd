@@ -81,6 +81,10 @@ func _labels(theme: Theme) -> void:
 	_label_variation(theme, "DefeatLabel", _title_font(96, 0.06), 96, _defeat)
 	_label_variation(theme, "DimLabel", null, SMALL_SIZE, _dim)
 	_label_variation(theme, "HudLabel", load(FONT_SEMIBOLD) as Font, BASE_SIZE, _text)
+	# The reminder of the keys at the foot of the HUD: quiet, but outlined like the rest.
+	_label_variation(theme, "HintLabel", null, 26, _dim)
+	theme.set_color("font_outline_color", "HintLabel", Color(_ground, 0.9))
+	theme.set_constant("outline_size", "HintLabel", 4)
 	# The text of the HUD is read over the battle: a dark outline keeps it legible on grass, sky and steel.
 	theme.set_color("font_outline_color", "HudLabel", Color(_ground, 0.9))
 	theme.set_constant("outline_size", "HudLabel", 5)

@@ -6,14 +6,16 @@ extends CanvasLayer
 ## weapon line is rebuilt when a signal of the unit says something changed (weapon, state, ammunition), not every frame;
 ## the ring around the reticle is redrawn each frame only while it moves (a draw, a winding, an aim).
 
-## The colours are opaque: the whole reticle (plus, ring of the draw, cross of the blocked shot, with their outlines) is drawn as one
-## picture whose opacity is `RangedHudStyle.reticle_opacity`, so that the parts of it that overlap do not show through each other.
-const REST_COLOR := Color(1.0, 1.0, 1.0, 1.0)
-const TIRED_COLOR := Color(1.0, 0.62, 0.2, 1.0)
-const FULL_COLOR := Color(0.55, 0.95, 0.5, 1.0)
+## The ring of the draw and of the reload is drawn in code, in the colours of the palette of the kit (assets/ui/palette.json: `texte`, `focus`,
+## `victoire`). The colours are opaque: the whole reticle (the kit's picture and the ring, with their shadows) is drawn as one picture whose opacity is
+## `RangedHudStyle.reticle_opacity`, so that the parts of it that overlap do not show through each other.
+const REST_COLOR := Color("EAE3D2")
+const TIRED_COLOR := Color("E9872F")
+const FULL_COLOR := Color("8BAF6C")
 const SHADOW := Color(0.0, 0.0, 0.0, 0.9)
-## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera
-## sees past): the plus becomes a cross with a thick dark outline (the look is in this resource).
+## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera sees past): the
+## kit's reticle becomes its "blocked" picture, a barred circle, whose shape says it (a colour is lost on a red enemy, on a banner, on dry grass).
+## The reticle has no mark of the drop of the arrow and no aim assist (GDD 14).
 const STYLE_PATH := "res://game/data/ui/ranged_hud_style.tres"
 
 var style: RangedHudStyle = load(STYLE_PATH) as RangedHudStyle
@@ -21,8 +23,8 @@ var unit: Unit
 ## Replaces the preference (tests, screenshots): null follows PlayerPreferences.
 var force_reticle: Variant = null
 
-## Half the side (pixels) of the square the reticle is drawn in: the ring of the draw is 33 px, the cross a little less.
-const CANVAS_HALF := 64.0
+## Half the side (pixels) of the square the reticle is drawn in: the kit's picture at its widest and the ring of the draw (`RangedHudStyle.ring_radius`) fit in it.
+const CANVAS_HALF := 72.0
 
 var _group: CanvasGroup
 var _canvas: Control
@@ -41,11 +43,14 @@ func _ready() -> void:
 	_canvas.position = Vector2(-CANVAS_HALF, -CANVAS_HALF)
 	_canvas.size = Vector2(CANVAS_HALF, CANVAS_HALF) * 2.0
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the kit's pictures are imported with mipmaps
 	_canvas.draw.connect(_draw_reticle)
 	_group.add_child(_canvas)
 	_centre_group()
 	get_viewport().size_changed.connect(_centre_group)
 	_label = Label.new()
+	_label.theme = GameTheme.current()
+	_label.theme_type_variation = GameTheme.HUD_LABEL
 	_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_label.anchor_left = 1.0
 	_label.anchor_top = 1.0
@@ -57,10 +62,6 @@ func _ready() -> void:
 	_label.offset_bottom = -24.0
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_label.add_theme_font_size_override("font_size", 22)
-	_label.add_theme_color_override("font_color", Color.WHITE)
-	_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_label.add_theme_constant_override("outline_size", 6)
 	add_child(_label)
 
 
@@ -108,9 +109,9 @@ func reticle_blocked() -> bool:
 	return player != null and player.aim_blocked
 
 
-## The colour of the reticle: the colour of the rest, the one of the style when the arrow cannot go where it is (a cross, with an outline).
-func reticle_color() -> Color:
-	return style.blocked_color if reticle_blocked() else REST_COLOR
+## The picture of the reticle: the kit's plain one, or its "blocked" one when the arrow cannot go to the point.
+func reticle_texture() -> Texture2D:
+	return UiKit.fixed("hud", "reticle_blocked" if reticle_blocked() else "reticle")
 
 
 ## The opacity the reticle is blended with (RangedHudStyle.reticle_opacity).
@@ -166,34 +167,18 @@ func _draw_reticle() -> void:
 	var centre := Vector2(CANVAS_HALF, CANVAS_HALF) # (the centre of the square the reticle is drawn in)
 	var aim := 1.0 if ranged.is_aiming else 0.0
 	if reticle_enabled():
-		var gap := 7.0 + 5.0 * (1.0 - aim)
-		var arm := 10.0
-		var blocked := reticle_blocked()
-		var colour := reticle_color()
-		# A plus; a cross (the same arms turned by 45 degrees, with a thick dark outline) when the arrow cannot go to the point.
-		var directions: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
-		if blocked:
-			directions = [Vector2(-1, -1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, 1).normalized()]
-			# the outline first (wider, dark), then the arms and the dot on it
-			var outline := style.blocked_arm_width + 2.0 * style.blocked_outline_width
-			for direction: Vector2 in directions:
-				_canvas.draw_line(centre + direction * (gap - style.blocked_outline_width), centre + direction * (gap + arm + style.blocked_outline_width), style.blocked_outline_color, outline)
-			_canvas.draw_circle(centre, 1.8 + style.blocked_outline_width, style.blocked_outline_color)
-			for direction: Vector2 in directions:
-				_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, style.blocked_arm_width)
-			_canvas.draw_circle(centre, 1.8, colour)
-		else:
-			for direction: Vector2 in directions:
-				_canvas.draw_line(centre + direction * gap + Vector2(1, 1), centre + direction * (gap + arm) + Vector2(1, 1), SHADOW, 4.0)
-				_canvas.draw_line(centre + direction * gap, centre + direction * (gap + arm), colour, 2.0)
-			_canvas.draw_circle(centre, 1.8, colour)
+		# A little wider when the bow is not held up for aiming (the aim closes it), the same picture.
+		var texture := reticle_texture()
+		var scale: float = style.reticle_scale * (1.0 + style.reticle_spread * (1.0 - aim))
+		var size := UiKit.fixed_size(texture) * scale
+		_canvas.draw_texture_rect(texture, Rect2(centre - size * 0.5, size), false)
 	var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
 	if drawing:
 		var colour := FULL_COLOR if ranged.tension >= 1.0 else REST_COLOR
 		if ranged.state == UnitRanged.State.HELD and ranged.hold_ticks > data.hold_free_ticks:
 			colour = TIRED_COLOR.lerp(FULL_COLOR, clampf(1.0 - float(ranged.hold_ticks - data.hold_free_ticks) / float(maxi(data.hold_tired_fade_ticks, 1)), 0.0, 1.0))
-		_canvas.draw_arc(centre, 30.0, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, SHADOW, 5.0, true)
-		_canvas.draw_arc(centre, 30.0, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, colour, 3.0, true)
+		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, SHADOW, 5.0, true)
+		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, colour, 3.0, true)
 	elif data.is_crossbow() and ranged.state == UnitRanged.State.RELOADING:
-		_canvas.draw_arc(centre, 30.0, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, SHADOW, 5.0, true)
-		_canvas.draw_arc(centre, 30.0, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, REST_COLOR, 3.0, true)
+		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, SHADOW, 5.0, true)
+		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, REST_COLOR, 3.0, true)
