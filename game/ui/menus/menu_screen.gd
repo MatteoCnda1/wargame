@@ -2,7 +2,7 @@ class_name MenuScreen
 extends Control
 ## Base of every menu screen: full-window, the shared theme, a safe frame for its content, a first control that takes the
 ## focus when the screen opens, and "back" (B on a gamepad, Esc on the keyboard) as a signal. A screen is shown with `open()`
-## and hidden with `close()`; the game flow owns the stack of screens. Gamepad rules (docs/TECH.md 5.12): the focus is
+## and hidden with `close()`; the game flow owns the stack of screens. Gamepad rules (docs/TECH.md 5.13): the focus is
 ## always on a control while the screen is up, even after the mouse went elsewhere; the mouse over a button moves the focus
 ## to it, so the focus and the pointer never disagree.
 

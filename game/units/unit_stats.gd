@@ -2,6 +2,10 @@ class_name UnitStats
 extends Resource
 ## Per-unit movement and resource balance. Durations in physics ticks, speeds in m/s.
 
+@export_group("Equipment")
+## The shield this kind of soldier carries (a ShieldData: the round shield or the pointed one). Null: the one of the scene's Equipment node.
+@export var shield: ShieldData
+
 @export_group("Health and stamina")
 @export var max_health: float = 100.0
 @export var max_stamina: float = 100.0

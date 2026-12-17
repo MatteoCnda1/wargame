@@ -5,9 +5,9 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Round shield"
-width = 0.66
-height = 0.66
+display_name = "Round shield (rondache)"
+width = 0.644
+height = 0.644
 material = 0
 damage_reduction = 0.85
 stamina_cost_per_impact = 14.0
@@ -17,3 +17,7 @@ impact_ticks = 8
 move_speed_mult = 0.5
 stamina_regen_mult = 0.4
 stance = ExtResource("2")
+model_id = &"shield_round"
+face_in_model = Vector3(0, 0, -0.02)
+hold_offset = Vector3(0, 0, 0)
+grip_in_face = Vector3(0, 0.02, -0.0333)

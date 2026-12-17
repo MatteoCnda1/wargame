@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ShieldData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/combat/shield_data.gd" id="1"]
+[ext_resource type="Resource" path="res://game/data/combat/scutcheon_stance.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Heater shield (ecu)"
+width = 0.5264
+height = 0.7703
+material = 0
+damage_reduction = 0.85
+stamina_cost_per_impact = 14.0
+block_arc_degrees = 140.0
+raise_ticks = 6
+impact_ticks = 8
+move_speed_mult = 0.5
+stamina_regen_mult = 0.4
+stance = ExtResource("2")
+model_id = &"shield_heater"
+outline = PackedVector2Array(0.0, 0.3852, -0.1755, 0.3751, -0.2632, 0.3624, -0.2632, 0.0613, -0.2582, -0.028, -0.2413, -0.1173, -0.2091, -0.2066, -0.1533, -0.2959, 0.0, -0.3852, 0.1533, -0.2959, 0.2091, -0.2066, 0.2413, -0.1173, 0.2582, -0.028, 0.2632, 0.0613, 0.2632, 0.3624, 0.1755, 0.3751)
+face_in_model = Vector3(0, -0.0584, -0.02)
+hold_offset = Vector3(0, -0.2534, 0.0092)
+grip_in_face = Vector3(0, 0.2734, -0.0425)

@@ -2,7 +2,7 @@ class_name SeedSelector
 extends Button
 ## The seed row of the setup screen. Left and right change the seed by one, A or a click draws a new one, digits and backspace
 ## of the keyboard write it (nine digits at most). The seed decides every random draw of the match and, later, the generated map:
-## the same seed gives the same match (docs/TECH.md 5.12).
+## the same seed gives the same match (docs/TECH.md 5.13).
 
 signal changed(value: int)
 

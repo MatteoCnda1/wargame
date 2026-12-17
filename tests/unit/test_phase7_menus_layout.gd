@@ -1,5 +1,5 @@
 extends TestSuite
-## Every screen of the menus at the sizes a player has (docs/TECH.md 5.12): nothing leaves the picture, nothing is squeezed under
+## Every screen of the menus at the sizes a player has (docs/TECH.md 5.13): nothing leaves the picture, nothing is squeezed under
 ## its minimum size, no two controls cover each other, and every control that takes the focus is reached with the four
 ## directions and left with B. The window is scaled to 1920 x 1080 and grows on its long side (`UiScaling`), so what a
 ## Control sees is `UiScaling.logical_size(pixels)`: each size is tested as a SubViewport of that logical size.

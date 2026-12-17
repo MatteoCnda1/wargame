@@ -43,6 +43,9 @@ const KIND_HEAVY: int = 1  ## Same value as Unit.AttackKind.HEAVY (checked by a 
 @export var heavy_move_mult: float = 0.35
 
 @export_group("Geometry (reach and trace length)")
+## Id of the modelled weapon in assets/models/weapons/ (`arming_sword`). Empty: the grey box sword of the greybox, sized from the two
+## lengths below. With a model, the lengths must be those of the model (a test compares them with its markers and its mesh).
+@export var model_id: StringName = &""
 ## Distance from the hand to the guard. The visual places TraceGuard here along the blade axis.
 @export var grip_length: float = 0.2
 ## Distance from the guard to the tip (TraceTip). Reach is balance data: the visual follows it.

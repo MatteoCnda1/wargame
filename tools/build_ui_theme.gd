@@ -1,5 +1,5 @@
 extends SceneTree
-## Writes the one Theme of the interface (game/ui/theme/game_theme.tres) from the kit of the developer (assets/ui/, docs/TECH.md 5.12):
+## Writes the one Theme of the interface (game/ui/theme/game_theme.tres) from the kit of the developer (assets/ui/, docs/TECH.md 5.13):
 ## its colours (palette.json), its two fonts (Texturina for titles and buttons, EB Garamond for texts and figures, SIL OFL, see
 ## assets/LICENSES.md) and the pictures cut in nine slices for the buttons, panels, bars and messages. Run it again after changing
 ## a margin or a size here; the result is the file the game loads.

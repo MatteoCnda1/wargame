@@ -1,5 +1,5 @@
 extends TestSuite
-## The end-of-match rules, apart from any menu (docs/TECH.md 5.12): last army standing, the player's army dead, the time
+## The end-of-match rules, apart from any menu (docs/TECH.md 5.13): last army standing, the player's army dead, the time
 ## limit, the forced end, who killed whom, the Favor tiers, and that a match ends once.
 
 var _fx: Phase2Fixture

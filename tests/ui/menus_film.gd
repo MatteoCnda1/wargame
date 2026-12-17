@@ -1,5 +1,5 @@
 extends Node
-## Films the menus the way a player uses them, with the events of a gamepad (docs/TECH.md 5.12): title, modes, a mode that is
+## Films the menus the way a player uses them, with the events of a gamepad (docs/TECH.md 5.13): title, modes, a mode that is
 ## not made, the settings, the loading of the real map, the match, the pause, the end screen and the way back. Stills are
 ## saved under `--stills <dir>`; the film itself is the Movie Maker's job (tools/render_video.sh). `--sizes` plays only the screens
 ## that have no match behind them (for the other window sizes).

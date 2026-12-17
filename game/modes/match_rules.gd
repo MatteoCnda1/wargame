@@ -1,6 +1,6 @@
 class_name MatchRules
 extends Node
-## The rules of a match that do not depend on its mode (docs/TECH.md 5.12): it watches the soldiers it is given, keeps
+## The rules of a match that do not depend on its mode (docs/TECH.md 5.13): it watches the soldiers it is given, keeps
 ## the account of the dead, the kills and the Favor tiers per army, and says when the match is over, once, with
 ## `match_ended(result)`. It is a node of the match layer: it lives beside the units, not in `Unit` nor in the combat
 ## resolver, and it never writes to a unit: it only listens to the signals `died` and `favor_tier_reached`.
@@ -144,7 +144,7 @@ func _evaluate(limit: int) -> void:
 		_finish(MatchResult.Reason.LAST_ARMY, -1)
 		return
 	# The local player is read from the setup (`local_player_id`): fine for one machine. For a network game the host decides
-	# the end for everybody from the armies alone, and the statistics are kept per `player_id` (TECH 5.12, phase 10).
+	# the end for everybody from the armies alone, and the statistics are kept per `player_id` (TECH 5.13, phase 10).
 	var local := setup.local_army()
 	if local != null and mode.ends_when_player_army_dies and not standing.has(local.army_id):
 		_finish(MatchResult.Reason.PLAYER_ARMY_DEAD, standing[0] if standing.size() == 1 else -1)

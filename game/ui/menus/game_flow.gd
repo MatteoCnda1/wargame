@@ -1,6 +1,6 @@
 class_name GameFlow
 extends Node
-## The flow of the game, from the title screen to the end screen and back (docs/TECH.md 5.12), and the scene the game starts with
+## The flow of the game, from the title screen to the end screen and back (docs/TECH.md 5.13), and the scene the game starts with
 ## (game/ui/menus/main.tscn). It owns the menu screens, the pause and end overlays, and the match session, and it is the only
 ## place that starts or stops a match: every start goes through a `MatchCommand`.
 ##

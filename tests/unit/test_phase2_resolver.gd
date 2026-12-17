@@ -205,13 +205,14 @@ func test_hit_info_carries_the_global_tick_and_the_health_really_lost() -> bool:
 func test_targets_sharing_a_unit_id_are_both_hit() -> bool:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
-	# Two units with the same id, lined up in front of an overhead blow (the second behind the first).
-	var near := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
-	var far := fx.spawn(origin + Vector3(0.0, 0.0, -1.35), PI, 777, null, 1, _stats(1000.0))
+	# Two units with the same id side by side in front of the blow, 0.72 m apart (UnitContacts keeps bodies at least 0.70 m apart: a second one behind the first is pushed
+	# out of the reach of the sword, whatever its id), both within the sweep.
+	var near := fx.spawn(origin + Vector3(-0.36, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
+	var far := fx.spawn(origin + Vector3(0.36, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
 	var units: Array[Unit] = [attacker, near, far]
 	fx.step(units, 90)
 	check(near.health_value < 1000.0, "the first target is hit")
-	check(far.health_value < 1000.0, "and the second one, which has the same unit_id")
+	check(far.health_value < 1000.0, "and the second one, which has the same unit_id and stands beside the first")
 	for unit: Unit in units:
 		unit.free()
 	return true

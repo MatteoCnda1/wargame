@@ -18,6 +18,7 @@ var _spot: int = 0
 
 func before_all() -> void:
 	fx = Phase2Fixture.new()
+	fx.grey_shield = true # these tests look at the materials of the grey shield; the modelled ones are in test_phase2b_weapons_in_hand.gd
 	await fx.setup(tree)
 	# Several tests spawn two units with the same id on purpose (tie-breaks): the duplicate-id error is silent.
 	Unit.report_setup_errors = false
@@ -737,24 +738,28 @@ func test_the_shield_of_the_first_person_view_is_drawn_over_the_world() -> bool:
 	check(first.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and m.emission_enabled), "lit but never dark: every part glows with its own colour, whichever way the sun and the player's shadow fall")
 	check(first.all(func(m: BaseMaterial3D) -> bool: return is_equal_approx(m.emission_energy_multiplier, shield_tuning.own_shield_fill)), "by the amount the tuning gives")
 	check(others.all(func(m: BaseMaterial3D) -> bool: return m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED), "(another unit's shield is lit)")
-	# The sword is drawn after the shield: the shield never hides the blade.
-	var sword_parts: Array[BaseMaterial3D] = []
-	for node: Node in (mine.visual as UnitVisual)._sword.find_children("*", "MeshInstance3D", true, false):
-		sword_parts.append((node as MeshInstance3D).get_active_material(0) as BaseMaterial3D)
-	check_eq(sword_parts.size(), 4, "(the sword has four parts)")
+	# The sword is drawn after the shield: the shield never hides the blade. The sword is a modelled one: three levels of detail whose surfaces are
+	# ShaderMaterials; the overdrawn copy has a shader with `depth_test_disabled` and a draw order of its own (WeaponOverdraw).
 	var last_shield: int = 0
 	for priority: int in by_name.values():
 		last_shield = maxi(last_shield, priority)
-	check(sword_parts.all(func(m: BaseMaterial3D) -> bool: return m.no_depth_test and m.render_priority > last_shield), "the sword is drawn over the world, after the whole shield")
-	var priorities: Dictionary = {}
-	for m: BaseMaterial3D in sword_parts:
-		priorities[m.render_priority] = true
-	check_eq(priorities.size(), 4, "each part of the sword has its own place in the order, even where two share a material")
-	(mine.visual as UnitVisual).set_first_person(false)
-	var sword_back: Array[BaseMaterial3D] = []
+	var sword_surfaces: Array[ShaderMaterial] = []
 	for node: Node in (mine.visual as UnitVisual)._sword.find_children("*", "MeshInstance3D", true, false):
-		sword_back.append((node as MeshInstance3D).get_active_material(0) as BaseMaterial3D)
-	check(sword_back.all(func(m: BaseMaterial3D) -> bool: return not m.no_depth_test), "third person: the sword is depth tested again")
+		for surface: int in (node as MeshInstance3D).mesh.get_surface_count():
+			sword_surfaces.append((node as MeshInstance3D).get_active_material(surface) as ShaderMaterial)
+	check(sword_surfaces.size() >= 3 and not sword_surfaces.has(null), "(the sword has its three levels of detail, every surface a shader: %d)" % sword_surfaces.size())
+	check(sword_surfaces.all(func(m: ShaderMaterial) -> bool: return m != null and m.shader.code.contains("depth_test_disabled") and m.render_priority > last_shield), "the sword is drawn over the world, after the whole shield")
+	var priorities: Dictionary = {}
+	for m: ShaderMaterial in sword_surfaces:
+		priorities[m.render_priority] = true
+	check_eq(priorities.size(), sword_surfaces.size(), "each surface of the sword has its own place in the order, even where two share a material")
+	check(sword_surfaces.all(func(m: ShaderMaterial) -> bool: return ProximityFade.shader_fades(m) and float(m.get_shader_parameter(&"proximity_fade_max")) > 0.0), "and it still fades if the lens ever gets that close")
+	(mine.visual as UnitVisual).set_first_person(false)
+	var sword_back: Array[ShaderMaterial] = []
+	for node: Node in (mine.visual as UnitVisual)._sword.find_children("*", "MeshInstance3D", true, false):
+		for surface: int in (node as MeshInstance3D).mesh.get_surface_count():
+			sword_back.append((node as MeshInstance3D).get_active_material(surface) as ShaderMaterial)
+	check(sword_back.all(func(m: ShaderMaterial) -> bool: return m != null and not m.shader.code.contains("depth_test_disabled")), "third person: the sword is depth tested again")
 	(mine.visual as UnitVisual).set_first_person(true)
 	var tuning := (mine.visual as UnitVisual).tuning
 	check(tuning.own_shield_overdraw, "the shipped tuning turns it on")

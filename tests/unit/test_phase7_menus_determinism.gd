@@ -1,5 +1,5 @@
 extends TestSuite
-## The same settings give the same battle (docs/TECH.md 5.12): two matches of the same setup, AI against AI, have the same
+## The same settings give the same battle (docs/TECH.md 5.13): two matches of the same setup, AI against AI, have the same
 ## soldiers, in the same places, with the same health, after the same number of ticks; another seed does not (the seed is
 ## really used). A replayed match (the rematch) is that same setup again.
 

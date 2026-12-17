@@ -53,6 +53,16 @@ func _bone(unit: Unit, bone_name: String) -> Vector3:
 	return unit.global_transform.affine_inverse() * pose.origin
 
 
+## The middle of the closed fist of `side` (the handle of the shield is in it), in the frame of the unit: the shield arm of a soldier with a modelled
+## shield ends there, not at the wrist.
+func _fist(unit: Unit, side: String) -> Vector3:
+	var visual := unit.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var pose: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("%sHand" % side))
+	var fist: Vector3 = visual._grip_profile_fist * (Vector3(-1.0, 1.0, 1.0) if side == "Right" else Vector3.ONE)
+	return unit.global_transform.affine_inverse() * (pose * fist)
+
+
 ## The distance (m) between each volume end and the bone it stands for, worst of the pose: shoulders, hands, hips, feet, head.
 func _worst(unit: Unit, with_ranged_hands: bool = true) -> float:
 	var volumes: Array = HitVolumes.volumes_of(unit)
@@ -67,7 +77,7 @@ func _worst(unit: Unit, with_ranged_hands: bool = true) -> float:
 		var leg: Array = volumes[3 + 2 * k]
 		worst = maxf(worst, (arm[1] as Vector3).distance_to(_bone(unit, "%sUpperArm" % side)))
 		if with_ranged_hands:
-			worst = maxf(worst, (arm[2] as Vector3).distance_to(_bone(unit, "%sHand" % side)))
+			worst = maxf(worst, (arm[2] as Vector3).distance_to(_fist(unit, side) if k == 0 and unit.solid.holds_handle else _bone(unit, "%sHand" % side)))
 		worst = maxf(worst, (leg[1] as Vector3).distance_to(_bone(unit, "%sUpperLeg" % side)))
 		worst = maxf(worst, (leg[2] as Vector3).distance_to(_bone(unit, "%sFoot" % side)))
 	return worst
@@ -116,7 +126,7 @@ func test_in_guard_the_shoulders_turn_further_and_the_hands_follow() -> bool:
 	var yaws := _yaws(unit)
 	check(absf(yaws[0] - yaws[1]) < 2.0 and yaws[0] > 30.0, "the shoulders are at the angle of the guard (%.1f degrees, drawn %.1f)" % [yaws[0], yaws[1]])
 	var hand: Vector3 = ((HitVolumes.volumes_of(unit)[2]) as Array)[2]
-	check(hand.z < -0.25 and hand.x > 0.0, "the shield hand is in front of the chest, past the middle (%s)" % hand)
+	check(hand.z < -0.25 and absf(hand.x) < 0.15 and hand.y > 1.3, "the shield hand is held up in front of the chest, by the middle (%s)" % hand)
 	unit.free()
 	return true
 
@@ -130,7 +140,7 @@ func test_the_guard_comes_up_with_the_shield() -> bool:
 	var full := ((HitVolumes.volumes_of(unit)[2]) as Array)[2] as Vector3
 	var rest := HitVolumes.profile_or_load().rest_hand_left
 	check(half.distance_to(rest) > 0.05 and half.distance_to(full) > 0.05, "half way up the hand is between the rest and the guard (%s)" % half)
-	check(absf(full.y - 1.42) < 0.01, "once raised it is at the guard (%s)" % full)
+	check(absf(full.y - 1.40) < 0.015, "once raised it is at the guard, on the handle of the shield (%s)" % full)
 	unit.free()
 	return true
 

@@ -1,6 +1,6 @@
-# Wargame — Game Design Document
+# Castle Reconquest — Game Design Document
 
-> Version 0.1 — 11/12/2026. Titre de travail : **Wargame**.
+> Version 0.1 — 11/12/2026. Titre du jeu : **Castle Reconquest** (décision du 17/12/2026 ; « Wargame » reste le nom du dépôt et du projet Godot).
 > Rédigé à partir du cadrage du 11/12/2026. Les choix faits par défaut, validés le même jour, sont listés à la fin (§14).
 
 ## 1. Vision
@@ -15,7 +15,7 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 2. **Commander son armée.** Des ordres simples qui changent vraiment l'issue de la bataille, et des soldats IA crédibles.
 3. **Le spectacle paie.** La Faveur du public récompense le risque et le style. Les largages créent des retournements.
 
-**Cadre du projet** : un développeur et Claude, sans deadline, sans asset payant (tout est généré par IA ou récupéré gratuitement), PC Linux d'abord. Solo contre l'IA d'abord, multijoueur ensuite.
+**Cadre du projet** : un développeur et Claude, sans deadline, sans asset acheté (tout est généré par IA, y compris par Tripo, outil sous abonnement du développeur depuis le 17/12/2026, ou récupéré gratuitement), PC Linux d'abord. Solo contre l'IA d'abord, multijoueur ensuite.
 
 ## 2. Modes de jeu
 
@@ -60,7 +60,7 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 - **Il incarne le commandant de son armée.** C'est un combattant comme les autres, mieux équipé, avec des compétences de commandement.
 - **Trois vues**, avec une touche pour passer de l'une à l'autre :
-  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête (garde couvrante par défaut, validée le 13/12/2026). L'épée et la main restent visibles à droite.
+  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête. Par défaut, la garde de 1re personne garde le bord du bouclier **sous les yeux** (choix du développeur du 13/12/2026, qui remplace la garde couvrante validée le même jour) ; la garde couvrante reste disponible (F10 en démo, préférence du joueur en phase 9). L'épée et la main restent visibles à droite.
   - **3e personne**, caméra à l'épaule : lisibilité de la mêlée.
   - **Vue tactique** : caméra haute pour donner des ordres au clic. Le temps continue de s'écouler, avec un ralenti en option en solo.
 - **Mouvements** : marcher, courir (consomme de l'endurance), sauter, s'accroupir, ramasser, interagir. Les montures viendront plus tard.
@@ -84,7 +84,7 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
   - l'**estoc** (*Stich*), qui vise les défauts de l'armure ;
   - plus tard, la **feinte**, puis les coups de bouclier et de pommeau.
 
-  Il n'y a pas d'indicateur de direction : le joueur lit le geste de l'adversaire. Chaque coup a sa trajectoire de lame cuite, et l'IA choisit ses coups selon sa difficulté. Restent à confirmer au début du lot : la parade directionnelle (garde placée par la direction de la souris) et la disposition à la manette. Le développeur peut retirer des groupes de coups.
+  Il n'y a pas d'indicateur de direction : le joueur lit le geste de l'adversaire. Chaque coup a sa trajectoire de lame cuite, et l'IA choisit ses coups selon sa difficulté. Le bouclier se lève vers un coup haut, dans la simulation comme à l'écran : au repos son bord reste sous les yeux, et il couvre la tête quand le coup vient haut (décision du développeur du 17/12/2026 ; c'est aussi ce qui accorde le bouclier dessiné en 1re personne avec le bouclier qui pare). Restent à confirmer au début du lot : la parade directionnelle à l'épée (garde placée par la direction de la souris) et la disposition à la manette. Le développeur peut retirer des groupes de coups.
 
 ### 4.2 Distance
 
@@ -335,11 +335,16 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Faveur : seuils | Les seuils dépendent du **nombre de combattants** et du **mode de jeu** ; à régler par mode et par effectif (voir TECH §5.7) | Une seule échelle pour tous les modes |
 | Arc et arbalète : mire fixe | Gardée : la flèche croise le réticule à 28 m (arc) et 32 m (arbalète), `zero_distance` ; au-delà ou en deçà, le joueur compense lui-même (décision du 16/12/2026) | Trajectoire brute depuis l'axe, sans réglage de l'arme |
 | Réticule : pas de repère de chute | Le réticule du kit d'interface est un plus semi-transparent **sans les trois repères de chute** : rien ne dit au joueur où tombera la flèche au-delà de la mire (décision du 17/12/2026, avec « pas d'aide à la visée ») | Repères de chute gradués sous le plus |
-| Interface : kit du développeur | Menus et HUD faits avec le kit `castle-reconquest-ui-v2` (fer noirci, cuir, laiton, braise ; Texturina et EB Garamond) ; fonds du titre et du chargement rendus depuis le jeu (17/12/2026, TECH §5.12) | Interface générique sobre du premier lot `menus` |
-| Menus : déroulement | Titre → mode → réglages → chargement → partie → fin → revanche ou menu ; pause en partie (reprendre, recommencer, quitter vers le menu, quitter le jeu). Les modes et la carte générée non faits sont visibles et grisés (« à venir ») ; seuls la bataille (carte du gué ou plaine d'essai) et le duel d'entraînement sont jouables (lot `menus`, TECH §5.12) | Cacher ce qui n'est pas fait |
+| Interface : kit du développeur | Menus et HUD faits avec le kit `castle-reconquest-ui-v2` (fer noirci, cuir, laiton, braise ; Texturina et EB Garamond) ; fonds du titre et du chargement rendus depuis le jeu (17/12/2026, TECH §5.13) | Interface générique sobre du premier lot `menus` |
+| Menus : déroulement | Titre → mode → réglages → chargement → partie → fin → revanche ou menu ; pause en partie (reprendre, recommencer, quitter vers le menu, quitter le jeu). Les modes et la carte générée non faits sont visibles et grisés (« à venir ») ; seuls la bataille (carte du gué ou plaine d'essai) et le duel d'entraînement sont jouables (lot `menus`, TECH §5.13) | Cacher ce qui n'est pas fait |
 | Menus : fin de partie | Victoire quand il ne reste qu'une armée ; défaite quand plus aucun soldat de l'armée du joueur n'est debout (tant qu'il en reste, il reprend le plus proche, GDD §3) ; à la fin du temps imparti, la règle choisie décide (« survivants » : gagne l'armée qui a le plus de survivants, égalité sinon, seule règle jouable aujourd'hui ; « charge et épuisement » : ligne suivante) ; 2 s de bataille visible avant l'écran de fin | Fin immédiate à la mort du joueur |
 | Menus : revanche | **Nouvelle graine à chaque revanche** (décision du 17/12/2026) : les mêmes réglages, une autre bataille ; la graine tirée est écrite sur l'écran de fin, sur le menu de pause et dans les réglages, pour pouvoir rejouer cette partie en la saisissant. « Recommencer » du menu de pause rejoue la même partie, graine comprise ; « Modifier les réglages » garde les réglages et la graine de la partie qui vient de finir | Même graine à chaque revanche (le même combat) |
 | Menus : « Recommencer » du menu de pause | **Garde la même graine** (décision du 17/12/2026, 21 h 50) : la même partie rejouée, avec les mêmes soldats placés de la même façon et le même déroulé (test `restart_keeps_the_seed…` dans `test_phase7_menus_determinism.gd`). Seule la **revanche** de l'écran de fin tire une nouvelle graine | Nouvelle graine aussi pour « Recommencer » |
 | Menus : fin du temps | « Charge et épuisement » est la règle choisie (17/12/2026) : à la fin du temps, les deux armées chargent et la récupération d'endurance baisse jusqu'à ce qu'une armée tombe (le moral viendra en phase 5b). Elle est préparée dans les réglages (grisée, « à venir ») et se fait dans le lot `sudden-death` ; en attendant, « survivants » reste jouable | Fin sèche au décompte des survivants ; mort subite par zone qui se resserre |
 | Placement des armées | Les archers et les arbalétriers sont **sur les ailes**, sur un seul rang (confirmé le 17/12/2026) : les tireurs visent en ligne droite l'ennemi le plus proche, un ami devant eux prend le tir | Archers derrière l'infanterie |
 | Menus : réglages d'une bataille | Carte, graine (réglable ou tirée au hasard), armée du joueur et armée adverse (modèles prêts à l'emploi), effectif 6 / 12 / 25 / 50 / 75 par armée (25 par défaut), difficulté facile / normale / difficile, durée illimitée / 10 / 20 / 30 min | Budget de points libre (écarté plus haut) |
+| Taille des soldats | 1,72 m en moyenne (squelettes de la fosse de Towton, 1461), environ ±6 cm d'un soldat à l'autre, tirés par graine ; peaux variées (pack MakeHuman CC0 `skins02`) (décision du 16/12/2026) | Une seule taille (1,75 m du corps MPFB2, ou 1,83 m du mannequin) |
+| Nature : saison de `battle_01` | Fin de printemps, verte : herbe grasse et dense, trèfle et fleurs, feuillage plein ; herbe sèche en petites plaques sur les crêtes exposées (décision du 17/12/2026, ROADMAP phase 1b) | Été sec ; saison au choix par carte |
+| Rendu « cinéma » | Léger en partie (brume, rayons de soleil, halo, flou seulement très loin) ; fort hors partie (écran titre, ralentis, caméra libre) (décision du 17/12/2026) | Fort partout ; image nette |
+| Titre du jeu | **Castle Reconquest** (décision du 17/12/2026) | « Wargame », titre de travail |
+| Assets générés sous abonnement | Permis : Tripo, payé par le développeur depuis le 17/12/2026 (Modèle HD, textures 4K PBR, éclairage supprimé, 1 million de polygones, puis réduction par script) ; aucun asset acheté à l'unité (décision du 17/12/2026) | Rien de payant du tout |

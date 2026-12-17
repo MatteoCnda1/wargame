@@ -1,6 +1,6 @@
 class_name UiInput
 extends RefCounted
-## Makes sure the interface actions answer the gamepad (docs/TECH.md 5.12): A confirms (`ui_accept`) and B goes back
+## Makes sure the interface actions answer the gamepad (docs/TECH.md 5.13): A confirms (`ui_accept`) and B goes back
 ## (`ui_cancel`). The engine's defaults are not always loaded with the gamepad buttons (headless runs, projects that
 ## redefine the actions), and the project never lists `ui_*` in its input table (`write_input_map.gd`). In play these
 ## two buttons are `jump` and `dodge`: they only reach the interface while a menu holds the focus or has the tree paused.

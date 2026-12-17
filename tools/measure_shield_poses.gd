@@ -1,7 +1,7 @@
 extends SceneTree
 ## Where the shield is, in the frame of its unit (x right, y up, z forward), in every combat state, as the
 ## animation (third person) and the first person view place it. Used to fill game/data/combat/shield_stance.tres.
-##   godot --headless --path . --script res://tools/measure_shield_poses.gd -- [fp]
+##   godot --headless --path . --script res://tools/measure_shield_poses.gd -- [fp] [stats=res://game/data/units/infantry_scutcheon_stats.tres]
 ## Prints for each scenario tick: state, progress, centre of the shield face, direction its face looks along
 ## (yaw 0 = straight ahead, + = to the left; pitch + = up) and the extent of its horizontal projection.
 
@@ -31,7 +31,11 @@ func _initialize() -> void:
 		.dodge(230, Vector2(-1.0, 0.0)) \
 		.move(300, Vector2(0.0, 1.0)).stop(360) \
 		.crouch(400, true).block(470, true).block(520, false).crouch(560, false)
-	var unit := UnitSpawner.spawn(_root, Vector3.ZERO, 0.0, 1, 0, script, 0, false)
+	var stats: UnitStats = null
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("stats="):
+			stats = load(argument.trim_prefix("stats=")) as UnitStats # a kind of soldier with another shield (infantry_scutcheon_stats.tres)
+	var unit := UnitSpawner.spawn(_root, Vector3.ZERO, 0.0, 1, 0, script, 0, false, stats)
 	var visual := unit.visual as UnitVisual
 	if _first_person:
 		visual.set_first_person(true)

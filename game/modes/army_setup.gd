@@ -1,7 +1,7 @@
 class_name ArmySetup
 extends Resource
 ## One army of a match: who plays it, from which ready-made template, and how many soldiers. A plain
-## data object like `MatchSetup`, which holds a list of them (docs/TECH.md 5.12). `army_id` and
+## data object like `MatchSetup`, which holds a list of them (docs/TECH.md 5.13). `army_id` and
 ## `player_id` are written everywhere so that a second human player, later, is only another entry.
 
 ## The army's number: it picks its colour (`ArmyPalette`) and is the `Unit.army_id` of its soldiers.

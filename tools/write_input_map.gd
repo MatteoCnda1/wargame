@@ -43,7 +43,7 @@ func _table() -> Dictionary:
 		"weapon_next": [[["mouse", MOUSE_BUTTON_WHEEL_DOWN]], [["button", JOY_BUTTON_DPAD_RIGHT]], 0.2],
 		"weapon_prev": [[["mouse", MOUSE_BUTTON_WHEEL_UP]], [["button", JOY_BUTTON_DPAD_LEFT]], 0.2],
 		"pause_menu": [[["key", KEY_ESCAPE]], [["button", JOY_BUTTON_START]], 0.2],
-		# --- Menus (docs/TECH.md 5.12): the engine's defaults leave the gamepad buttons out of these two in this project, so
+		# --- Menus (docs/TECH.md 5.13): the engine's defaults leave the gamepad buttons out of these two in this project, so
 		# they are listed in full here (a binding made at run time is lost when the settings are reloaded). In play A is the
 		# jump and B the dodge; the menus only read them while a control has the focus or the tree is paused.
 		"ui_accept": [[["key", KEY_ENTER], ["key", KEY_KP_ENTER], ["key", KEY_SPACE]], [["button", JOY_BUTTON_A]], 0.5],

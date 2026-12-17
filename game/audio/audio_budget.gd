@@ -11,6 +11,12 @@ extends Resource
 @export var min_voice_age: float = 0.1
 ## Priority added to every sound that involves the local player (their steps, breath, hits given and taken).
 @export var local_player_bonus: float = 100.0
+@export_group("Ambience")
+## Players the ambience may have at once (docs/TECH.md 5.12): the looping beds and followers (wind, leaves, river) plus the
+## bird calls. Counted separately from the combat categories above.
+@export var max_ambience_voices: int = 16
+## Of which, simultaneous bird calls (and take-off cues).
+@export var max_bird_voices: int = 6
 @export_group("Ducking of Ambient and Music")
 ## Hits closer than this to the listener duck the ambience.
 @export var duck_range: float = 14.0

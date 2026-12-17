@@ -77,7 +77,20 @@ var _trace_points: Array[Node3D] = []
 var _weapon_socket: Node3D
 var _shield_socket: Node3D
 var _sword: Node3D
+## Node whose origin is the centre of the face of the shield (the grey disc, or `ShieldFace` holding the model): what the solid, the baked blows
+## and the tools measure. `_shield_model` is the modelled shield below it (null for the grey disc), `_sword_id` the modelled sword (empty: the grey box).
 var _shield_node: Node3D
+var _shield_model: WeaponModel
+var _shield_id: StringName = &""
+## Where the grip of the modelled shield is in the frame of its face centre.
+var _shield_grip_local: Vector3 = Vector3.ZERO
+## The middle of the closed left fist in the frame of the hand bone (measured on the fist of the grip pose), what the arm puts on the handle.
+var _grip_profile_fist: Vector3 = Vector3(0.0039, 0.0769, 0.0284)
+var _grip_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
+var _fists: Dictionary = {}
+## ShieldData.hold_offset of the shield on the arm.
+var _shield_hold_offset: Vector3 = Vector3.ZERO
+var _sword_id: StringName = &""
 var _shield_slung: bool = false
 var _shield_arm_entry: Array = []
 ## Velocity of the sword hand relative to the skeleton (m/s), for the sword that falls from it.
@@ -118,6 +131,21 @@ var _blade_point: Vector3 = Vector3.ZERO
 var _weapon_base: Transform3D = Transform3D.IDENTITY
 ## True while _process has the sword socket shifted from its bone (blade stop and rebound).
 var _blade_shifted: bool = false
+var _blade_hold: Transform3D = Transform3D.IDENTITY # the hand at the moment the blade stopped, in the frame of the unit
+var _blade_hold_valid: bool = false
+var _hold_turn_before: Quaternion = Quaternion.IDENTITY # the turn from the clip to the held hand, as drawn at the tick before and at this one (the side it goes round)
+var _hold_turn_now: Quaternion = Quaternion.IDENTITY
+var _hold_turn_tick: int = -1
+var _hold_turn_valid: bool = false
+var _shield_drawn_origin: Vector3 = Vector3.ZERO # where the shield was drawn at the tick before (frame of the unit), for `_limit_shield_travel`
+var _shield_drawn_valid: bool = false
+var _slow_travel_until: int = 0 # the tick up to which the shield travels at `lod_shield_travel_per_tick` (a change of animation level)
+var _shield_clearance_left: int = 0 # ticks the shield arm still has the body clearance pass for (dodge, jump, crouch, blow and a while after)
+var _blade_released: float = 0.0 # the age of the stop (s) when the hand was let go
+var _blade_releasing: bool = false
+var _blade_last_hold: float = 1.0
+var _blade_released_from: float = 1.0 # how much was held when it was let go
+var _blade_arm: Array[Quaternion] = [] # the pose of the sword arm before the blade stop moved it
 var _jump_until: int = 0
 var _land_until: int = 0
 var _twist_value: float = 0.0
@@ -139,6 +167,14 @@ var _in_pitch: float = 0.0
 ## view pose has taken over from the animation.
 var _fp_right: float = 0.0
 var _fp_left: float = 0.0
+var _carry_weight: float = 1.0 # see `_step_carry_weight`
+var _chest_mean: Transform3D = Transform3D.IDENTITY # the trunk in the frame of the unit, averaged over `carry_mean_seconds`
+var _chest_mean_valid: bool = false
+var _carry_base: Transform3D = Transform3D.IDENTITY # the carried pose of the shield in the frame of the unit, as the solid had it when the soldier last only carried it
+var _carry_base_valid: bool = false
+var _carry_follow: float = 1.0 # how much of the follow of the trunk the carried shield gets: none while the solid itself is moving (crouching, standing up)
+var _elbow_turn_known: bool = false # false until the first turn is solved (it then starts from the solved one, not from 0)
+var _elbow_turn: float = 0.0 # the turn of the elbow of the shield arm of the tick before (`_hold_shield_grip`)
 var _fp_block: float = 0.0
 var _fp_shield: Transform3D = Transform3D.IDENTITY
 var _in_progress: float = 0.0
@@ -241,15 +277,168 @@ func _build_tree(walk: float, run: float, crouch: float) -> void:
 	_machine = &"Locomotion"
 
 
-## Finger poses of the sword hand and the shield hand (a one-frame clip of the library).
+## Finger poses of the sword hand and the shield hand (a one-frame clip of the library). A near unit that holds a modelled sword or shield
+## has the fist closed on that handle (`HandPoseProfile.sword_grip` / `shield_grip`: the tips on the handle), the others keep the clip's fist.
 func _apply_grip() -> void:
 	if not _library.has_animation(HANDS_CLIP):
 		return
-	var clip: Animation = _library.get_animation(HANDS_CLIP)
-	for i: int in clip.get_track_count():
-		var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
-		if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
-			_skeleton.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(i, 0.0))
+	var sword_fist: bool = _lod == 0 and _sword_id != &"" and not _grip_profile.sword_grip.is_empty()
+	var shield_fist: bool = _lod == 0 and _shield_model != null and not _grip_profile.shield_grip.is_empty()
+	if not (sword_fist and shield_fist):
+		var clip: Animation = _library.get_animation(HANDS_CLIP)
+		for i: int in clip.get_track_count():
+			var bone: int = _skeleton.find_bone(str(clip.track_get_path(i)).get_slice(":", 1))
+			if bone >= 0 and clip.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+				_skeleton.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(i, 0.0))
+	if sword_fist:
+		_fist("Right").apply_fixed(&"sword_grip", _grip_profile.sword_grip)
+	if shield_fist:
+		_fist("Left").apply_fixed(&"shield_grip", _grip_profile.shield_grip)
+
+
+## The fingers of the hand of `side`, set up on first use.
+func _fist(side: String) -> HandPose:
+	if not _fists.has(side):
+		var fist := HandPose.new()
+		fist.setup(_skeleton, side)
+		_fists[side] = fist
+	return _fists[side]
+
+
+## The shield drawn goes no further than the solid does (`ShieldStance.move_per_tick`, 0.09 and 0.14 m) from where it was drawn at the tick before: whatever changes the pose it is drawn in at once (the carry
+## that falls in two ticks when a blow starts, the far soldier's shield put on his fist, back to the arm solved) goes there in a few ticks instead of in one. The solid of the
+## simulation moves by its own stance (0.09 and 0.14 m a tick) and is not touched.
+func _shield_travel_limit() -> float:
+	if _tick < _slow_travel_until:
+		return tuning.lod_shield_travel_per_tick
+	var combat: int = _unit.combat.state
+	if combat == Unit.CombatState.WINDUP or combat == Unit.CombatState.ACTIVE or combat == Unit.CombatState.RECOVERY:
+		# The blows are baked from the drawn pose of a soldier at rest (BladeBake): the limit leaves what a blow draws from rest alone, and only holds the shield that a moving soldier
+		# has carried steady (the carry falls into the swinging pose of the clip in two ticks: 18 to 21 cm in one tick when a blow starts running).
+		if Vector2(_unit.velocity.x, _unit.velocity.z).length() < tuning.blow_travel_min_speed:
+			return 1000.0
+	return _unit.solid.stance.move_per_tick
+
+
+func _limit_shield_travel() -> void:
+	if _unit == null or _unit.solid == null or _unit.solid.stance == null:
+		return
+	var to_unit: Transform3D = _unit.global_transform.affine_inverse() # in the frame of the unit: the soldier who runs does not drag the shield behind him
+	var drawn: Vector3 = to_unit * _shield_node.global_position
+	if _shield_drawn_valid:
+		var limited: Vector3 = _shield_drawn_origin + (drawn - _shield_drawn_origin).limit_length(_shield_travel_limit() * _evaluated_delta / Unit.TICK_DELTA)
+		if not limited.is_equal_approx(drawn):
+			var moved: Transform3D = _shield_node.global_transform
+			moved.origin = _unit.global_transform * limited
+			_shield_node.global_transform = moved
+			drawn = limited
+	_shield_drawn_origin = drawn
+	_shield_drawn_valid = true
+
+
+## The shield arm is kept out of the body by its elbow pole alone while the soldier walks, runs and turns; where the body moves hard (a dodge, a
+## jump and its landing, crouching and standing up, a blow, a stagger) the clearance pass runs too, and for `shield_clearance_seconds` after.
+func _step_shield_clearance(combat: int) -> void:
+	var hard: bool = combat != Unit.CombatState.IDLE or _unit == null or _unit.locomotion.is_crouching or not _unit.locomotion.on_floor()
+	if hard:
+		_shield_clearance_left = ceili(tuning.shield_clearance_seconds / Unit.TICK_DELTA)
+	elif _shield_clearance_left > 0:
+		_shield_clearance_left -= 1
+
+
+## The shield hand closes on the handle of the shield model: the left arm is solved so that the middle of the fist is on the `Grip` of the
+## model and the fingers wrap the bar (the curl axis of the hand along the bar, the palm towards the face). Presentation only: the hit zones
+## were placed from the animation before this, and the shield stays where `_upright_shield` drew it (the socket does not follow the bones
+## until the next `_update_sockets`). The collar stays where the animation has it (the shoulder is where the simulation has it). Not in first person (the view holds the shield by its grip there), not for a slung or dropped shield.
+func _hold_shield_grip() -> void:
+	if _shield_model == null or _dead or _shield_slung or _fp_left > 0.001 or not _shield_node.visible:
+		_shield_drawn_valid = false
+		return
+	if _lod != 0:
+		# The arm of a far soldier is not solved: the shield stays on the forearm in the pose of the clip, moved as it is (no turn) until the handle is in the fist.
+		var left: int = _skeleton.find_bone("LeftHand")
+		if left >= 0:
+			var fist_far: Vector3 = (_skeleton.global_transform * _skeleton.get_bone_global_pose(left)) * _grip_profile_fist
+			var far_placed: Transform3D = _shield_node.global_transform
+			far_placed.origin += fist_far - far_placed * _shield_grip_local
+			_shield_node.global_transform = far_placed
+		_limit_shield_travel()
+		return
+	_limit_shield_travel()
+	var placed: Transform3D = _shield_node.global_transform
+	var grip_world: Vector3 = placed * _shield_grip_local
+	var left_hand: int = _skeleton.find_bone("LeftHand")
+	var upper: int = _skeleton.find_bone("LeftUpperArm")
+	if left_hand < 0 or upper < 0:
+		return
+	var lower: int = _skeleton.find_bone("LeftLowerArm")
+	if lower < 0:
+		return
+	var to_world: Transform3D = _skeleton.global_transform
+	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(upper).origin
+	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(lower).origin
+	var wrist0: Vector3 = to_world * _skeleton.get_bone_global_pose(left_hand).origin
+	var upper_length: float = shoulder.distance_to(elbow)
+	var lower_length: float = elbow.distance_to(wrist0)
+	var normal: Vector3 = placed.basis.z
+	var bar: Vector3 = placed.basis.x
+	var fist: Vector3 = _grip_profile_fist
+	# Where the elbow of a shield arm goes: behind, outside and a little down, in the frame of the soldier (x right, y up, z back). The animation has it
+	# behind and inside, at the back of the trunk (the shield was strapped on the forearm), which hid the upper arm behind the shoulder.
+	var carry_blend: float = _carry_weight * _carry_weight * (3.0 - 2.0 * _carry_weight)
+	var clip_pole: Vector3 = (global_basis * _grip_profile.shield_elbow_pole_raised.lerp(_grip_profile.shield_elbow_pole, carry_blend)).normalized()
+	var hint: Vector3 = clip_pole
+	var forearm: Vector3 = (grip_world - shoulder).normalized()
+	var across: Vector3 = Vector3.RIGHT
+	var hand_basis: Basis = Basis.IDENTITY
+	var skew: float = sin(deg_to_rad(_grip_profile.grip_skew_degrees))
+	var last_turn: float = _elbow_turn
+	# The bar behind the shield is along the x axis of the face; the hand closes on it with its x axis (the palm, z, turned towards the face, the
+	# fingers, y, along the forearm). The fist closes round the bar when the forearm is square to it (the wrist gives `grip_skew_degrees` at most):
+	# of the two-bone arm reaching the wrist, the elbow lies on a circle round the line shoulder-wrist, and it is put on the point of that circle
+	# nearest to the elbow of the soldier (`shield_elbow_pole`) where the forearm is square enough (`ArmReach.elbow_turn`): never on the other side of the body, never
+	# folded into the shoulder, whatever the height and the turn of the shield.
+	for round_number: int in 3:
+		across = bar if bar.cross(forearm).dot(normal) >= 0.0 else -bar
+		hand_basis = ArmReach.straight_hand(forearm, across, to_world.basis * _skeleton.get_bone_global_pose(left_hand).basis)
+		var wrist: Vector3 = grip_world - hand_basis * fist
+		var axis: Vector3 = wrist - shoulder
+		var reach_length: float = minf(axis.length(), upper_length + lower_length - 0.001)
+		axis = axis.normalized()
+		var along: float = (reach_length * reach_length + upper_length * upper_length - lower_length * lower_length) / (2.0 * reach_length)
+		var height: float = sqrt(maxf(upper_length * upper_length - along * along, 0.000001))
+		var toward: Vector3 = clip_pole - axis * clip_pole.dot(axis)
+		if toward.length_squared() < 0.000001:
+			toward = Vector3.DOWN - axis * Vector3.DOWN.dot(axis)
+		toward = toward.normalized()
+		var sideways: Vector3 = axis.cross(toward)
+		var turn: float = ArmReach.elbow_turn(wrist - shoulder - axis * along, toward, sideways, height, bar, lower_length, skew)
+		# The elbow turns continuously: from one evaluation to the next it moves by at most `elbow_turn_degrees_per_second` (the nearest
+		# place of the circle can jump to the other side of it when the target moves, and the arm must not follow the jump).
+		var most: float = deg_to_rad(tuning.elbow_turn_degrees_per_second) * _evaluated_delta
+		if _elbow_turn_known:
+			turn = _elbow_turn + clampf(wrapf(turn - _elbow_turn, -PI, PI), -most, most)
+		last_turn = turn
+		hint = toward * cos(turn) + sideways * sin(turn)
+		var elbow_point: Vector3 = shoulder + axis * along + hint * height
+		forearm = (wrist - elbow_point).normalized()
+	_elbow_turn = last_turn
+	_elbow_turn_known = true
+	# A handle the arm cannot reach (the soldier crouches or dodges faster than the shield, which the simulation moves by its own stance, can
+	# follow his arm) is not stretched for: the shield is brought towards the shoulder, along the line, until the fist closes on it.
+	var wrist_end: Vector3 = grip_world - hand_basis * fist
+	var reach_now: float = wrist_end.distance_to(shoulder)
+	var reach_most: float = (upper_length + lower_length) * tuning.shield_reach_share
+	if reach_now > reach_most:
+		var bring: Vector3 = (shoulder - wrist_end).normalized() * (reach_now - reach_most)
+		grip_world += bring
+		placed.origin += bring
+	# One pass: the hand basis and the elbow are worked out above (the fist is then where the wrist is put plus the hand's own offset), the solve
+	# turns the elbow out of the trunk and the head only where the body moves hard (dodge, jump, crouch, blow: `_shield_clearance_left`); walking,
+	# running and turning keep it out by the pole alone (0.0 cm of penetration, 27 microseconds less per soldier).
+	_pose_arm("Left", grip_world - hand_basis * fist, hand_basis, -1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), hint, Vector2.ZERO, _shield_clearance_left > 0)
+	_skeleton.force_update_all_bone_transforms()
+	_shield_node.global_transform = placed
 
 
 # ---------------------------------------------------------------- sockets
@@ -303,6 +492,107 @@ func _update_sockets(elapsed: float = Unit.TICK_DELTA) -> void:
 		_place_socket(&"head")
 
 
+## The face of a modelled shield is drawn upright: the clip holds the shield wherever the forearm points (a disc does not mind, a pointed shield
+## would lie on its side), so the node takes the direction the face looks along (the clip's, or the first person view's), no roll, like the solid
+## shield of the simulation (UnitSolid, ProjectileSystem.shield_frame: the up of the face is the up of the world tilted by the pitch). Its centre is
+## the centre of the round shield held by the same hand, moved by `hold_offset` (the other grip) turned with the face, the sum the simulation
+## makes from the baked blows. The grey disc is round: left as it is.
+func _upright_shield(combat: int = Unit.CombatState.IDLE, step: bool = false) -> void:
+	if _shield_model == null or _dead or _shield_slung:
+		return
+	var socket: Transform3D = _shield_socket.global_transform
+	if _fp_left > 0.001:
+		# First person: the view put the socket where the centre of the face is (`_first_person_shield_transform`), upright already: only the
+		# hold offset of this shield (the face is lower than the grip of the round one) goes, as the view lets go of the shield.
+		_shield_node.global_transform = Transform3D(socket.basis, socket.origin + socket.basis * (_shield_hold_offset * (1.0 - _fp_left)))
+		return
+	var normal: Vector3 = (socket.basis * Vector3(0.0, 0.0, 1.0)).normalized()
+	# In guard the shield looks where the guard of the simulation has it (ShieldStance.raised_*): the arm that lifts it turns the clip's shield
+	# by up to 30 degrees, which the simulation does not do (its solid stays straight, TECH 5.10); the drawn shield follows the solid, by the guard.
+	var guard: float = 0.0
+	if combat == Unit.CombatState.BLOCK_IMPACT:
+		guard = 1.0
+	elif combat == Unit.CombatState.BLOCKING:
+		guard = clampf(_in_progress, 0.0, 1.0)
+	if guard > 0.0 and _unit != null and _unit.solid != null:
+		var stance: ShieldStance = _unit.solid.stance
+		var yaw: float = deg_to_rad(stance.raised_yaw_degrees)
+		var pitch: float = deg_to_rad(stance.raised_pitch_degrees)
+		# The unit frame has z forward and a yaw to the left; the node has -z forward: the face of the solid looks along (-sin yaw, sin pitch, cos yaw)
+		# in the frame of the unit with the z flipped.
+		var wanted_local := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+		var wanted: Vector3 = (global_basis * wanted_local).normalized()
+		normal = normal.slerp(wanted, guard * guard * (3.0 - 2.0 * guard)).normalized()
+	var across: Vector3 = Vector3.UP.cross(normal)
+	if across.length_squared() < 0.0001:
+		return
+	across = across.normalized()
+	var upright := Basis(across, normal.cross(across), normal)
+	var placed := Transform3D(upright, socket.origin + upright * _shield_hold_offset)
+	# Walking, running, turning, standing: the shield is carried, not swung. The clip swings the forearm with the stride (the shield swept arcs of
+	# 40 cm and 40 degrees and jumped 20 cm in a turn), a man who carries a shield holds it steady against his left flank: it is drawn where the
+	# solid of the simulation has it (the carry stance), moved with the trunk by what the stride adds to it (`_carried_shield_pose`).
+	var carried: float = _step_carry_weight(combat) if step else _carry_weight
+	if carried > 0.0 and _unit != null and _unit.solid != null:
+		placed = placed.interpolate_with(_carried_shield_pose(step, _is_carrying(combat)), carried * carried * (3.0 - 2.0 * carried))
+	_shield_node.global_transform = placed
+
+
+## The states in which the simulation has the shield in its carry stance (`UnitSolid._aim`: idle, walking, dodging, staggered; crouched it is lower).
+static func _is_carrying(combat: int) -> bool:
+	return combat == Unit.CombatState.IDLE or combat == Unit.CombatState.DODGING or combat == Unit.CombatState.STAGGERED
+
+
+## How much of the shield is drawn as carried (1) rather than as the clip has it (0): it rises in `carry_rise_seconds` once the soldier is only
+## carrying it (no blow, guard, dodge or stagger) and falls in `carry_fall_seconds` when he does something with it.
+func _step_carry_weight(combat: int) -> float:
+	var wanted: float = 1.0 if _is_carrying(combat) and _lod == 0 else 0.0 # far from the camera the arm is not solved: the shield stays on the forearm, where the clip has it
+	var seconds: float = tuning.carry_rise_seconds if wanted > _carry_weight else tuning.carry_fall_seconds
+	_carry_weight = move_toward(_carry_weight, wanted, _evaluated_delta / seconds)
+	return _carry_weight
+
+
+## The shield of the carry stance of the solid (the face centre and the way the face looks, in the frame of the unit), moved by what the trunk
+## does at the rhythm of the stride: the trunk (UpperChest) against its own mean pose, high-passed and limited.
+func _carried_shield_pose(step: bool, idle: bool) -> Transform3D:
+	if (idle and step) or not _carry_base_valid:
+		# Only while he carries it (not in a blow, where the solid heads for the baked pose of the animation: the bake would feed itself).
+		var frame: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		ProjectileSystem.shield_frame(_unit.solid, frame)
+		var normal: Vector3 = frame[3].normalized()
+		var across: Vector3 = Vector3.UP.cross(normal).normalized()
+		var base := Transform3D(Basis(across, normal.cross(across), normal), frame[0])
+		if _carry_base_valid:
+			# The solid moves by its own stance (`move_per_tick`) when the soldier crouches or stands up: the trunk's follow comes on top of that only once it stops.
+			var moving: bool = base.origin.distance_to(_carry_base.origin) > tuning.carry_follow_still_metres
+			_carry_follow = move_toward(_carry_follow, 0.0 if moving else 1.0, _evaluated_delta / (tuning.carry_follow_fall_seconds if moving else tuning.carry_follow_rise_seconds))
+		_carry_base = base
+		_carry_base_valid = true
+	var in_unit: Transform3D = _carry_base
+	var unit_frame: Transform3D = _unit.global_transform
+	var chest: int = _skeleton.find_bone("UpperChest")
+	if chest >= 0:
+		var now: Transform3D = unit_frame.affine_inverse() * _skeleton.global_transform * _skeleton.get_bone_global_pose(chest)
+		if not _chest_mean_valid:
+			_chest_mean = now
+			_chest_mean_valid = true
+		if step:
+			var keep: float = 1.0 - exp(-_evaluated_delta / tuning.carry_mean_seconds)
+			_chest_mean = Transform3D(_chest_mean.basis.get_rotation_quaternion().slerp(now.basis.get_rotation_quaternion(), keep), _chest_mean.origin.lerp(now.origin, keep))
+		var move: Vector3 = (now.origin - _chest_mean.origin).limit_length(tuning.carry_follow_metres * _carry_follow)
+		var turn: Quaternion = now.basis.get_rotation_quaternion() * _chest_mean.basis.get_rotation_quaternion().inverse()
+		turn = turn.normalized()
+		if turn.w < 0.0:
+			turn = -turn # the short way round
+		var angle: float = turn.get_angle()
+		if angle > 0.0001:
+			var limited: float = minf(angle, deg_to_rad(tuning.carry_follow_degrees * _carry_follow))
+			turn = Quaternion(turn.get_axis().normalized(), limited)
+		var rotation := Basis(turn)
+		in_unit = Transform3D(rotation * in_unit.basis, _chest_mean.origin + rotation * (in_unit.origin - _chest_mean.origin) + move)
+	return unit_frame * in_unit
+
+
 func _place_socket(socket_name: StringName) -> void:
 	var entry: Array = _socket_bones[socket_name]
 	var pose: Transform3D = _skeleton.get_bone_global_pose(entry[0])
@@ -339,6 +629,74 @@ func _set_shield(width: float, height: float) -> void:
 	if width > 0.0 and height > 0.0:
 		_shield_size = Vector2(width, height)
 		_shield_node.scale = Vector3(width, height, 1.0)
+
+
+## Puts the sword of model `id` in the hand in place of the one it holds (`&""`: the grey box sword). The model keeps the origin of the socket
+## at its pommel, moved along the blade so that its `Grip` is where the grip of the grey sword was (tuning.weapon_hold_along): the hand does not
+## move, the guard and the tip are the `TraceGuard` and `TraceTip` markers of the model.
+func _use_sword(id: StringName) -> void:
+	if _sword != null and id == _sword_id:
+		return
+	var fresh: Node3D = null
+	if id != &"":
+		var model := WeaponModel.instantiate_for_unit(id)
+		if model == null:
+			push_error("UnitVisual: no model '%s' for the sword: the grey sword stays" % id)
+			return
+		var grip := model.marker(&"Grip")
+		model.position = Vector3(0.0, tuning.weapon_hold_along - (grip.position.y if grip != null else tuning.weapon_hold_along), 0.0)
+		fresh = model
+	else:
+		fresh = SWORD_SCENE.instantiate()
+	if _sword != null:
+		fresh.visible = _sword.visible
+		_weapon_socket.remove_child(_sword)
+		_sword.free()
+	else:
+		fresh.visible = show_weapon
+	_weapon_socket.add_child(fresh)
+	_sword = fresh
+	_sword_id = id
+	_trace_points = [_sword.get_node("TraceGuard") as Node3D, _sword.get_node("TraceTip") as Node3D]
+	_sockets[&"weapon_guard"] = _trace_points[0]
+	_sockets[&"weapon_tip"] = _trace_points[1]
+
+
+## Puts the shield of `data` on the forearm: the modelled one (held by its `Grip`, see tuning.shield_hold_point) or the grey disc (no `model_id`).
+func _use_shield(data: ShieldData) -> void:
+	if _shield_node != null and data.model_id == _shield_id:
+		if data.model_id == &"":
+			_set_shield(data.width, data.height)
+		return
+	var fresh: Node3D = null
+	var model: WeaponModel = null
+	if data.model_id != &"":
+		model = WeaponModel.instantiate_for_unit(data.model_id)
+		if model == null:
+			push_error("UnitVisual: no model '%s' for the shield: the grey disc stays" % data.model_id)
+			return
+		var grip := model.marker(&"Grip")
+		model.position = -data.face_in_model
+		_shield_grip_local = (grip.position if grip != null else tuning.shield_hold_point) - data.face_in_model
+		fresh = Node3D.new()
+		fresh.name = "ShieldFace"
+		# Placed every tick by `_upright_shield` (the centre of the face, upright, where the simulation has it).
+		fresh.add_child(model)
+	else:
+		fresh = SHIELD_SCENE.instantiate()
+		ShieldBack.build(fresh)
+		fresh.scale = Vector3(data.width, data.height, 1.0)
+	if _shield_node != null:
+		fresh.visible = _shield_node.visible
+		_shield_socket.remove_child(_shield_node)
+		_shield_node.free()
+	_shield_socket.add_child(fresh)
+	_shield_socket.move_child(fresh, 0)
+	_shield_node = fresh
+	_shield_model = model
+	_shield_id = data.model_id
+	_shield_size = Vector2(data.width, data.height)
+	_shield_hold_offset = data.hold_offset if model != null else Vector3.ZERO
 
 
 func _set_blade(grip: float, blade: float) -> void:
@@ -548,6 +906,17 @@ func _overdraw_parts(gear: Node3D, before: Callable, first_priority: int, unshad
 	var order: int = first_priority
 	for mesh_instance: MeshInstance3D in parts:
 		for surface: int in mesh_instance.mesh.get_surface_count():
+			var weapon_shader := mesh_instance.get_active_material(surface) as ShaderMaterial
+			if weapon_shader != null:
+				# A modelled weapon: its own copy of the shader draws without a depth test, at this draw order (WeaponOverdraw).
+				var shader_key: Array = [weapon_shader, order]
+				var shader_own := _overdraw_cache.get(shader_key) as ShaderMaterial
+				if shader_own == null:
+					shader_own = WeaponOverdraw.variant(weapon_shader, clampi(order, -128, 127))
+				used[shader_key] = shader_own
+				mesh_instance.set_surface_override_material(surface, shader_own)
+				order += 1
+				continue
 			var shown := mesh_instance.get_active_material(surface) as BaseMaterial3D
 			if shown == null:
 				continue
@@ -591,6 +960,7 @@ func set_animation_lod(level: int) -> void:
 	if level == _lod:
 		return
 	_lod = level
+	_slow_travel_until = _tick + tuning.lod_shield_travel_ticks # the shield goes to its other pose slowly
 	_pending_ticks = 0
 	_dirty = true
 	_twist.active = level == 0
@@ -661,10 +1031,12 @@ func bind_unit(unit: Unit) -> void:
 	if weapon != null:
 		_weapon_grip = weapon.grip_length
 		_weapon_blade = weapon.blade_length
-		_set_blade(_weapon_grip, _weapon_blade)
+		_use_sword(weapon.model_id)
+		if weapon.model_id == &"":
+			_set_blade(_weapon_grip, _weapon_blade)
 	var shield := equipment.shield
 	if shield != null:
-		_set_shield(shield.width, shield.height)
+		_use_shield(shield)
 	create_hitboxes()
 	for node: Hitbox in _zones.nodes:
 		node.unit = unit
@@ -678,6 +1050,7 @@ func bind_unit(unit: Unit) -> void:
 	_prime_pose()
 	# Sockets last, so the first tick already finds them on their bones (not at the unit's feet).
 	_update_sockets()
+	_upright_shield()
 	_stabilize_eyes()
 
 
@@ -694,9 +1067,13 @@ func apply_army_colors(army_id: int) -> void:
 			continue
 		for surface: int in body.mesh.get_surface_count():
 			ArmyTint.paint_surface(body, surface, color, mixes[mini(surface, mixes.size() - 1)])
-	var face := _shield_node.get_node_or_null("Face") as MeshInstance3D
-	if face != null:
-		ArmyTint.paint_surface(face, 0, color, army_palette.shield_mix)
+	if _shield_model != null:
+		# The modelled shield: the colours are parameters of this one shield (instance uniforms), no copy of the material.
+		_shield_model.set_army(color, army_palette.charge_color_for(army_id), army_palette.charge_cell_for(army_id))
+	else:
+		var face := _shield_node.get_node_or_null("Face") as MeshInstance3D
+		if face != null:
+			ArmyTint.paint_surface(face, 0, color, army_palette.shield_mix)
 	_apply_proximity_fade()
 
 
@@ -815,6 +1192,11 @@ func _on_hit_landed(info: HitInfo) -> void:
 		_blade_point = info.point if info.point.is_finite() else info.target.global_position + Vector3.UP
 		_blade_reaction = reaction
 		_blade_start = _tick
+		_blade_hold_valid = false
+		_hold_turn_valid = false
+		_blade_releasing = false
+		_blade_last_hold = 1.0
+		_blade_released = 0.0
 		set_process(true)
 
 
@@ -887,7 +1269,7 @@ func _drop_gear() -> void:
 	var launch: Vector3 = _unit_velocity() + (_skeleton.global_basis * _hand_velocity) * gear_profile.hand_velocity_share \
 			+ _death_impulse / ragdoll_profile.total_mass() * gear_profile.push_velocity_scale
 	var tumble := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * gear_profile.sword_spin
-	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform, _weapon_grip, _weapon_blade, launch, tumble, gear_profile))
+	_dropped.append(DroppedGear.drop_sword(parent, _weapon_socket.global_transform * _sword.transform, _weapon_grip, _weapon_blade, launch, tumble, gear_profile, _sword_id))
 	_sword.visible = false
 
 
@@ -1064,7 +1446,7 @@ func _step() -> void:
 	if _blade_shifted:
 		# The blade stop and rebound are drawn per frame by _process; whatever the animation level (a pose
 		# evaluated one tick in four, or never), the simulation reads the blade of the pose, not the shifted one.
-		_weapon_socket.transform = _weapon_base
+		_unshift_blade()
 		_blade_shifted = false
 	if _ragdoll != Ragdoll.NONE:
 		_ragdoll_step()
@@ -1155,6 +1537,9 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	if view_active:
 		_place_first_person_shield()
 	_apply_shakes(state, combat)
+	_upright_shield(combat, true)
+	_step_shield_clearance(combat)
+	_hold_shield_grip()
 	_stabilize_eyes()
 	if _dead and _ragdoll == Ragdoll.NONE:
 		_record_body_pose()
@@ -1409,9 +1794,12 @@ func _drive_first_person(combat: Unit.CombatState, delta: float) -> bool:
 		_pose_arm("Right", pommel - hand_basis * socket_local.origin, hand_basis, 1.0, view_basis, _fp_right, to_model)
 	if _fp_left > 0.001:
 		_fp_shield = _first_person_shield_transform(view_basis, eyes)
-		var hand_target: Vector3 = _fp_shield.origin + view_basis * view.shield_hand_offset
+		# The fist closes on the grip of the modelled shield (the handle behind the face); the grey disc keeps the view's offset.
+		var hand_target: Vector3 = (_fp_shield * _shield_grip_local) if _shield_model != null else (_fp_shield.origin + view_basis * view.shield_hand_offset)
 		var left_hand: int = _skeleton.find_bone("LeftHand")
 		var hand_basis: Basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(left_hand).basis
+		if _shield_model != null:
+			hand_target -= hand_basis * _grip_profile_fist # the wrist goes where the middle of the fist is on the handle
 		_pose_arm("Left", hand_target, hand_basis, -1.0, view_basis, _fp_left, to_model)
 	return _fp_left > 0.001
 
@@ -1420,7 +1808,10 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 	var view: FirstPersonView = first_person_view
 	var tilt: Vector3 = view.shield_rest_tilt_degrees.lerp(view.shield_parry_tilt_degrees, _fp_block) * PI / 180.0
 	var facing := Basis(Vector3.UP, PI) # the front of the shield (+Z of its model) looks away from the player
-	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * view.shield_rest_position.lerp(view.shield_parry_position, _fp_block))
+	# The view tuned the centre for a shield of `first_person_reference_half_height`: a taller shield goes down by the difference, so that its upper edge
+	# stays under the eyes where the view put it (the view is not the simulation: the guard of the solid, 9 cm above the eyes, is not what the camera draws).
+	var drop: float = (_shield_size.y * 0.5 - tuning.first_person_reference_half_height) if _shield_model != null else 0.0
+	return Transform3D(view_basis * Basis.from_euler(tilt) * facing, eyes + view_basis * (view.shield_rest_position.lerp(view.shield_parry_position, _fp_block) - Vector3(0.0, drop, 0.0)))
 
 
 ## The raised guard of the shield (TECH 5.10): the clip holds the shield with its top at the chin, the guard of the shield of the XIVth and
@@ -1711,26 +2102,130 @@ func _process(delta: float) -> void:
 	if _blade_reaction == null:
 		set_process(fading)
 		return
-	_weapon_socket.transform = _weapon_base
+	_unshift_blade()
 	var age: float = float(_tick - _blade_start) / 60.0
 	var reaction: HitReaction = _blade_reaction
-	var release: float = 0.1
-	var end: float = maxf(reaction.blade_stop_seconds + release, reaction.rebound_seconds)
-	if age >= end or _blade_dir == Vector3.ZERO or _dead:
+	var release: float = tuning.blade_release_seconds
+	if _blade_releasing:
+		var release_end: float = _blade_released + release
+		if age > maxf(release_end + 0.001, reaction.rebound_seconds) or _blade_dir == Vector3.ZERO or _dead:
+			_blade_reaction = null
+			set_process(fading)
+			return
+	elif _blade_dir == Vector3.ZERO or _dead:
 		_blade_reaction = null
 		set_process(fading)
 		return
+	var tip: Vector3 = _trace_points[1].global_position
+	var guard: Vector3 = _trace_points[0].global_position
+	# How far the pose of the clip (the sword goes on through the target) has the blade past the surface it stopped on.
+	var deepest: float = maxf((tip - _blade_point).dot(_blade_dir), (guard - _blade_point).dot(_blade_dir))
+	var recovery: float = 1.0 # how much of the hold is left through the RECOVERY of the blow: it is held whole through the first part of it (`blade_hold_ease_start`), then eases out so that the hand is back on the animation when it ends
+	if _unit != null and _unit.combat.state == Unit.CombatState.RECOVERY:
+		var eased: float = clampf((_unit.combat.state_progress - tuning.blade_hold_ease_start) / (1.0 - tuning.blade_hold_ease_start), 0.0, 1.0)
+		recovery = 1.0 - eased * eased * (3.0 - 2.0 * eased)
+	if not _blade_releasing:
+		# The hand is held for the blow that landed (its ACTIVE ticks and its RECOVERY, easing out), as long as the clip has the blade in the target (within
+		# `blade_hold_max_seconds`): a new wind-up, a stagger or anything else lets it go. Once let go it is never held again.
+		var in_blow: bool = _unit != null and (_unit.combat.state == Unit.CombatState.ACTIVE or _unit.combat.state == Unit.CombatState.RECOVERY)
+		var inside: bool = age <= reaction.blade_stop_seconds or deepest > 0.0
+		if not (in_blow and inside and age <= tuning.blade_hold_max_seconds):
+			_blade_releasing = true
+			_blade_released = age
+			_blade_released_from = _blade_last_hold
+	# `hold`: how much the hand stays where the blade stopped; `clamp_share`: how much the blade is kept from going past the plane it stopped on.
+	# Both let go over `release` seconds when the blow is over (or `blade_hold_max_seconds` is reached): nothing ever ends with a jump.
+	var fade: float = 1.0
+	if _blade_releasing:
+		fade = smoothstep(0.0, 1.0, clampf(1.0 - (age - _blade_released) / release, 0.0, 1.0)) # the frame it reaches 0 is drawn (on the clip) before the reaction ends
+	var hold: float = recovery * fade if not _blade_releasing else _blade_released_from * fade
+	var clamp_share: float = fade
+	_blade_last_hold = hold
 	var offset := Vector3.ZERO
-	if age < reaction.blade_stop_seconds + release:
-		var hold: float = 1.0 if age <= reaction.blade_stop_seconds else 1.0 - (age - reaction.blade_stop_seconds) / release
-		var tip: Vector3 = _trace_points[1].global_position
-		var guard: Vector3 = _trace_points[0].global_position
-		var deepest: float = maxf((tip - _blade_point).dot(_blade_dir), (guard - _blade_point).dot(_blade_dir))
-		offset -= _blade_dir * maxf(deepest, 0.0) * hold
+	var held: float = 0.0
+	var arm_solved: bool = _lod == 0 and _fp_right <= 0.001 and _ragdoll == Ragdoll.NONE
+	if arm_solved and _blade_hold_valid and hold > 0.0:
+		held = hold # the hand stays where the blade stopped: the clip goes on through the target, the arm does not
+	# What the hand held does not keep out of the target is brought back to the plane of the surface (all of it where there is no arm to solve).
+	var plane: float = clamp_share * (1.0 - (held if arm_solved else 0.0))
+	var push: Vector3 = _blade_dir * maxf(deepest, 0.0) * plane
+	if arm_solved:
+		push = push.limit_length(tuning.blade_shift_max if _blade_hold_valid else tuning.blade_shift_first) # the arm gives by this much at most
+	offset -= push
 	if age < reaction.rebound_seconds:
 		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
-	_weapon_socket.global_position += offset
+	_shift_blade(offset, held)
+	if not _blade_hold_valid and _blade_shifted and arm_solved:
+		# The first frame of the stop brought the blade back to the surface: the hand is held there (in the frame of the unit) from now on.
+		var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
+		_blade_hold = _unit.global_transform.affine_inverse() * (_skeleton.global_transform * _skeleton.get_bone_global_pose(bones[3]))
+		_blade_hold_valid = true
+
+
+## The sword and the fist that holds it go together: the blade that stops at a surface (or rebounds) stops the hand with it, the arm gives
+## (`ArmReach`, kept out of the body), up to `blade_shift_max` metres; the sword never leaves the fist (the follow-through of a heavy blow
+## used to leave it more than a metre from the hand). Where the arm is not solved (a far unit, the first person view, the ragdoll) the sword
+## alone moves, by `blade_shift_far` at most.
+
+
+func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
+	if offset.length_squared() < 0.000001 and held <= 0.0:
+		return
 	_blade_shifted = true
+	if _lod != 0 or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
+		# No arm to solve (a far unit, the arm the first person view holds, the ragdoll): the sword alone goes back, the whole way (a far unit has no arm to see).
+		_weapon_socket.global_position += offset.limit_length(tuning.blade_shift_far if (_ragdoll != Ragdoll.NONE or _lod == 0) else 2.0) # the sword stays in the fist but for a far unit (nobody sees its arm)
+		return
+	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
+	_blade_arm.clear()
+	for bone: int in bones:
+		_blade_arm.append(_skeleton.get_bone_pose_rotation(bone))
+	var to_world: Transform3D = _skeleton.global_transform
+	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[1]).origin
+	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[2]).origin
+	var hand: Transform3D = to_world * _skeleton.get_bone_global_pose(bones[3])
+	var target: Vector3 = hand.origin + offset
+	var target_basis: Basis = hand.basis
+	if held > 0.0:
+		# Held where the blade stopped (`_blade_hold`), the rebound on top of it; the arm stretches as far as it reaches.
+		var frozen: Transform3D = _unit.global_transform * _blade_hold
+		target = hand.origin.lerp(frozen.origin, held) + offset
+		target_basis = _held_orientation(hand.basis, frozen.basis, held)
+	_pose_arm("Right", target, target_basis, 1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), (elbow - shoulder).normalized(), Vector2.ZERO, true)
+	_skeleton.force_update_all_bone_transforms()
+	_update_weapon_socket()
+
+
+## The orientation of the held hand: `clip` turned towards `frozen` by `share` of the way, round the same side through the whole hold (the next tick's turn is
+## the one that is nearest to the last one: the shortest way of each frame would change side when the clip goes past half a turn from the held hand, and the blade
+## would swing round in one frame). Done on quaternions of orthonormalised bases (a unit whose scale has drifted by a millionth gives the engine a basis it refuses).
+func _held_orientation(clip: Basis, frozen: Basis, share: float) -> Basis:
+	var clip_q: Quaternion = clip.orthonormalized().get_rotation_quaternion()
+	var delta: Quaternion = (frozen.orthonormalized().get_rotation_quaternion() * clip_q.inverse()).normalized()
+	if _tick != _hold_turn_tick:
+		_hold_turn_before = _hold_turn_now
+		_hold_turn_tick = _tick
+	var reference: Quaternion = _hold_turn_before if _hold_turn_valid else Quaternion.IDENTITY
+	if delta.dot(reference) < 0.0:
+		delta = -delta
+	_hold_turn_now = delta
+	_hold_turn_valid = true
+	var angle: float = 2.0 * acos(clampf(delta.w, -1.0, 1.0))
+	var axis := Vector3(delta.x, delta.y, delta.z)
+	if axis.length_squared() < 0.0000001:
+		return clip.orthonormalized()
+	return Basis(Quaternion(axis.normalized(), angle * share)) * clip.orthonormalized()
+
+
+## Puts the sword arm and the sword back where the tick left them (the blade stop is drawn over the pose, per frame).
+func _unshift_blade() -> void:
+	if not _blade_arm.is_empty():
+		var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
+		for i: int in bones.size():
+			_skeleton.set_bone_pose_rotation(bones[i], _blade_arm[i])
+		_skeleton.force_update_all_bone_transforms()
+		_blade_arm.clear()
+	_weapon_socket.transform = _weapon_base
 
 
 # ---------------------------------------------------------------- body motion
@@ -2036,6 +2531,7 @@ func freeze_ragdoll() -> void:
 		_skeleton.set_bone_pose_scale(bone, Vector3.ONE)
 	_apply_head_scale() # the head hidden in first person stays hidden on the frozen corpse
 	_update_sockets()
+	_upright_shield()
 	_stabilize_eyes()
 	set_physics_process(not _externally_driven)
 
@@ -2103,6 +2599,16 @@ func reset_visual() -> void:
 	_death_restart = false
 	_flinch = null
 	_blade_reaction = null
+	_blade_hold_valid = false
+	_hold_turn_valid = false
+	_shield_drawn_valid = false
+	_shield_clearance_left = 0
+	_blade_releasing = false
+	_carry_weight = 1.0
+	_chest_mean_valid = false
+	_carry_base_valid = false
+	_carry_follow = 1.0
+	_elbow_turn_known = false
 	_cut_tick = -1000
 	_pose_before.clear()
 	_pose_now.clear()
@@ -2137,4 +2643,5 @@ func reset_visual() -> void:
 	_head_stale = true
 	_prime_pose()
 	_update_sockets()
+	_upright_shield()
 	_stabilize_eyes()

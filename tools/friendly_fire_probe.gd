@@ -1,6 +1,6 @@
 extends SceneTree
 ## Counts the friendly hits of a battle played by the AI alone (the default battle, on the flat map): by shooters, by
-## swordsmen, and how many deaths are due to an ally. The numbers of the review of 17/12 (TECH 5.12, "Reste à faire")
+## swordsmen, and how many deaths are due to an ally. The numbers of the review of 17/12 (TECH 5.13, "Reste à faire")
 ## come from it.
 ##   godot --headless --audio-driver Dummy --path . --script res://tools/friendly_fire_probe.gd -- [size=25] [ticks=1200] [seed=4242]
 ## Prints one line starting with FRIENDLY.

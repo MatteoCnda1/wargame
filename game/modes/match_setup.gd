@@ -1,7 +1,7 @@
 class_name MatchSetup
 extends Resource
 ## Everything that decides how a match starts, and nothing else: the mode, the map, the seed, the armies, the difficulty
-## of the AI and the duration (docs/TECH.md 5.12). The same setup gives the same match (every random draw of the
+## of the AI and the duration (docs/TECH.md 5.13). The same setup gives the same match (every random draw of the
 ## match comes from `rng_seed`, see `seed_for`). It is plain data, written to and read from a dictionary
 ## (`to_dict` / `from_dict`) so that it can be saved, replayed and, in phase 10, sent: the host builds it, every client
 ## receives it. Lists and defaults come from the catalog (game/data/match/), never from here.

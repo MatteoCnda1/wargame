@@ -1,6 +1,6 @@
 class_name UiScaling
 extends RefCounted
-## One scaling policy for every screen (docs/TECH.md 5.12): the interface is drawn for `MenuSettings.reference_size` (1920 x
+## One scaling policy for every screen (docs/TECH.md 5.13): the interface is drawn for `MenuSettings.reference_size` (1920 x
 ## 1080) and scaled to the window; a wider or taller window (21:9, 16:10, 4:3) gets more room on the long side instead of bars
 ## (`expand`). The menus' game flow applies it to its own window at start, not the whole project: the other scenes (duels,
 ## benches, tools) keep drawing their pixels as they always did.
