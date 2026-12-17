@@ -137,6 +137,9 @@ var _hold_turn_before: Quaternion = Quaternion.IDENTITY # the turn from the clip
 var _hold_turn_now: Quaternion = Quaternion.IDENTITY
 var _hold_turn_tick: int = -1
 var _hold_turn_valid: bool = false
+var _shield_drawn_origin: Vector3 = Vector3.ZERO # where the shield was drawn at the tick before (frame of the unit), for `_limit_shield_travel`
+var _shield_drawn_valid: bool = false
+var _slow_travel_until: int = 0 # the tick up to which the shield travels at `lod_shield_travel_per_tick` (a change of animation level)
 var _shield_clearance_left: int = 0 # ticks the shield arm still has the body clearance pass for (dodge, jump, crouch, blow and a while after)
 var _blade_released: float = 0.0 # the age of the stop (s) when the hand was let go
 var _blade_releasing: bool = false
@@ -302,6 +305,37 @@ func _fist(side: String) -> HandPose:
 	return _fists[side]
 
 
+## The shield drawn goes no further than the solid does (`ShieldStance.move_per_tick`, 0.09 and 0.14 m) from where it was drawn at the tick before: whatever changes the pose it is drawn in at once (the carry
+## that falls in two ticks when a blow starts, the far soldier's shield put on his fist, back to the arm solved) goes there in a few ticks instead of in one. The solid of the
+## simulation moves by its own stance (0.09 and 0.14 m a tick) and is not touched.
+func _shield_travel_limit() -> float:
+	if _tick < _slow_travel_until:
+		return tuning.lod_shield_travel_per_tick
+	var combat: int = _unit.combat.state
+	if combat == Unit.CombatState.WINDUP or combat == Unit.CombatState.ACTIVE or combat == Unit.CombatState.RECOVERY:
+		# The blows are baked from the drawn pose of a soldier at rest (BladeBake): the limit leaves what a blow draws from rest alone, and only holds the shield that a moving soldier
+		# has carried steady (the carry falls into the swinging pose of the clip in two ticks: 18 to 21 cm in one tick when a blow starts running).
+		if Vector2(_unit.velocity.x, _unit.velocity.z).length() < tuning.blow_travel_min_speed:
+			return 1000.0
+	return _unit.solid.stance.move_per_tick
+
+
+func _limit_shield_travel() -> void:
+	if _unit == null or _unit.solid == null or _unit.solid.stance == null:
+		return
+	var to_unit: Transform3D = _unit.global_transform.affine_inverse() # in the frame of the unit: the soldier who runs does not drag the shield behind him
+	var drawn: Vector3 = to_unit * _shield_node.global_position
+	if _shield_drawn_valid:
+		var limited: Vector3 = _shield_drawn_origin + (drawn - _shield_drawn_origin).limit_length(_shield_travel_limit() * _evaluated_delta / Unit.TICK_DELTA)
+		if not limited.is_equal_approx(drawn):
+			var moved: Transform3D = _shield_node.global_transform
+			moved.origin = _unit.global_transform * limited
+			_shield_node.global_transform = moved
+			drawn = limited
+	_shield_drawn_origin = drawn
+	_shield_drawn_valid = true
+
+
 ## The shield arm is kept out of the body by its elbow pole alone while the soldier walks, runs and turns; where the body moves hard (a dodge, a
 ## jump and its landing, crouching and standing up, a blow, a stagger) the clearance pass runs too, and for `shield_clearance_seconds` after.
 func _step_shield_clearance(combat: int) -> void:
@@ -318,6 +352,7 @@ func _step_shield_clearance(combat: int) -> void:
 ## until the next `_update_sockets`). The collar stays where the animation has it (the shoulder is where the simulation has it). Not in first person (the view holds the shield by its grip there), not for a slung or dropped shield.
 func _hold_shield_grip() -> void:
 	if _shield_model == null or _dead or _shield_slung or _fp_left > 0.001 or not _shield_node.visible:
+		_shield_drawn_valid = false
 		return
 	if _lod != 0:
 		# The arm of a far soldier is not solved: the shield stays on the forearm in the pose of the clip, moved as it is (no turn) until the handle is in the fist.
@@ -327,7 +362,9 @@ func _hold_shield_grip() -> void:
 			var far_placed: Transform3D = _shield_node.global_transform
 			far_placed.origin += fist_far - far_placed * _shield_grip_local
 			_shield_node.global_transform = far_placed
+		_limit_shield_travel()
 		return
+	_limit_shield_travel()
 	var placed: Transform3D = _shield_node.global_transform
 	var grip_world: Vector3 = placed * _shield_grip_local
 	var left_hand: int = _skeleton.find_bone("LeftHand")
@@ -923,6 +960,7 @@ func set_animation_lod(level: int) -> void:
 	if level == _lod:
 		return
 	_lod = level
+	_slow_travel_until = _tick + tuning.lod_shield_travel_ticks # the shield goes to its other pose slowly
 	_pending_ticks = 0
 	_dirty = true
 	_twist.active = level == 0
@@ -2136,7 +2174,7 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 	_blade_shifted = true
 	if _lod != 0 or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
 		# No arm to solve (a far unit, the arm the first person view holds, the ragdoll): the sword alone goes back, the whole way (a far unit has no arm to see).
-		_weapon_socket.global_position += offset.limit_length(tuning.blade_shift_far if _ragdoll != Ragdoll.NONE else 2.0)
+		_weapon_socket.global_position += offset.limit_length(tuning.blade_shift_far if (_ragdoll != Ragdoll.NONE or _lod == 0) else 2.0) # the sword stays in the fist but for a far unit (nobody sees its arm)
 		return
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
 	_blade_arm.clear()
@@ -2563,6 +2601,7 @@ func reset_visual() -> void:
 	_blade_reaction = null
 	_blade_hold_valid = false
 	_hold_turn_valid = false
+	_shield_drawn_valid = false
 	_shield_clearance_left = 0
 	_blade_releasing = false
 	_carry_weight = 1.0

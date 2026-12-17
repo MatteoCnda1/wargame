@@ -1105,10 +1105,10 @@ func _shield_hard_states(stats_path: String) -> Dictionary:
 	var skeleton := visual.get_skeleton()
 	var profile := load("res://game/data/visual/body_clearance_profile.tres") as BodyClearanceProfile
 	var segments := {"dodge forward": [41, 90], "dodge back": [141, 190], "dodge left": [241, 290], "dodge right": [341, 390], "jump": [441, 520],
-		"crouch": [541, 600], "stand up": [621, 680], "blow running": [741, 790]}
+		"crouch": [541, 600], "stand up": [621, 680], "blow running": [740, 790]}
 	var result := {}
 	for name: String in segments:
-		result[name] = {"centre": 0.0, "yaw": 0.0, "solid_centre": 0.0, "solid_yaw": 0.0, "fist": 0.0, "skew": 0.0, "penetration": 0.0, "elbow_x": -9.0, "turn": 0.0}
+		result[name] = {"centre": 0.0, "yaw": 0.0, "solid_centre": 0.0, "solid_yaw": 0.0, "stance_move": unit.solid.stance.move_per_tick, "fist": 0.0, "skew": 0.0, "penetration": 0.0, "elbow_x": -9.0, "turn": 0.0}
 	var previous := {}
 	for tick: int in 820:
 		fx.step([unit] as Array[Unit], 1)
@@ -1174,7 +1174,7 @@ func test_the_shield_arm_holds_through_dodges_jump_crouch_and_a_blow_running() -
 			if name != "dodge forward":
 				check(entry["skew"] < 42.0, "%s: the forearm is nearly square to the bar (%.0f degrees off, the grip gives 25)" % [label, entry["skew"]])
 			check(entry["elbow_x"] < 0.03, "%s: the elbow does not cross the body (%.1f cm to the right of the axis)" % [label, entry["elbow_x"] * 100.0])
-			check(entry["centre"] < entry["solid_centre"] + 0.08, "%s: the shield moves %.1f cm a tick, the solid %.1f" % [label, entry["centre"] * 100.0, entry["solid_centre"] * 100.0])
+			check(entry["centre"] < entry["stance_move"] + 0.005, "%s: the shield moves %.1f cm a tick at most, from the tick of the event (the solid goes %.1f, its stance %.0f)" % [label, entry["centre"] * 100.0, entry["solid_centre"] * 100.0, entry["stance_move"] * 100.0])
 			check(entry["yaw"] < entry["solid_yaw"] + 6.5, "%s: the shield turns %.1f degrees a tick, the solid %.1f" % [label, entry["yaw"], entry["solid_yaw"]])
 	return true
 
@@ -1199,10 +1199,10 @@ func test_far_from_the_camera_the_shield_stays_on_the_forearm_and_comes_back_wit
 			var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
 			var gap: float = (hand * visual._grip_profile_fist).distance_to(visual._shield_node.global_transform * visual._shield_grip_local)
 			var centre: Vector3 = unit.global_transform.affine_inverse() * visual._shield_node.global_position
-			if tick >= 110 and tick < 180:
+			if tick >= 140 and tick < 180:
 				far_gap = maxf(far_gap, gap)
-			if tick >= 181:
-				step = maxf(step, centre.distance_to(last))
+			if tick >= 180 or tick == 100:
+				step = maxf(step, centre.distance_to(last)) # from the tick of the change itself, both ways
 			last = centre
 		check(far_gap < 0.12, "%s: at LOD 1 the shield is %.1f cm from the fist" % [path.get_file(), far_gap * 100.0])
 		check(step < 0.12, "%s: back at LOD 0 the shield moves %.1f cm a tick at most" % [path.get_file(), step * 100.0])

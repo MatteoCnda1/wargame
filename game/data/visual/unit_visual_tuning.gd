@@ -184,6 +184,11 @@ extends Resource
 @export var shield_clearance_seconds: float = 0.5
 ## The share of the arm's length (0 to 1) the fist may be from the shoulder: a handle farther than that is brought towards the shoulder.
 @export_range(0.5, 1.0) var shield_reach_share: float = 0.97
+## After a change of animation level the shield drawn goes to its other pose (the arm solved or not) by this much (m) a tick at most, for this many ticks.
+@export var lod_shield_travel_per_tick: float = 0.06
+## A soldier who moves faster than this (m/s) when he strikes has the shield drawn kept to the speed of its solid (`ShieldStance.move_per_tick`); slower, it is not limited (the baked blows).
+@export var blow_travel_min_speed: float = 0.5
+@export var lod_shield_travel_ticks: int = 40
 
 @export_group("Proximity fade")
 ## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens
