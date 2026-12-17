@@ -926,3 +926,91 @@ func test_the_stronger_of_two_crossed_blows_goes_on_with_a_share_of_its_force() 
 		var swapped := _crossing_mult(geometry[0], geometry[1], geometry[2], 1, 40, 24, 11, 10)
 		check_eq(swapped, result, "the same with the ids swapped %s" % [geometry])
 	return true
+
+
+## Three fighters: P strikes at the two of the other army, Q and R, who stand either side of the line (each at its place, `[forward distance, side, yaw]`)
+## and strike at the same tick. Returns what happened to each *physical* fighter, whichever ids they carry:
+## [P bound with Q, P bound with R, damage P, Q, R, stamina P, Q, R].
+func _three(place_q: Array, place_r: Array, hold_p: int, hold_q: int, hold_r: int, id_p: int, id_q: int, id_r: int) -> Array:
+	var origin := _origin()
+	var p := fx.spawn(origin, 0.0, id_p, ScriptedController.new().attack(60, hold_p), 0)
+	var q := fx.spawn(origin + Vector3(-place_q[1], 0.0, -place_q[0]), PI + place_q[2], id_q, ScriptedController.new().look(0, PI + place_q[2]).attack(60, hold_q), 1)
+	var r := fx.spawn(origin + Vector3(place_r[1], 0.0, -place_r[0]), PI + place_r[2], id_r, ScriptedController.new().look(0, PI + place_r[2]).attack(60, hold_r), 1)
+	for unit: Unit in [p, q, r]:
+		unit.equipment.shield = null
+	var with := [false, false]
+	p.bind_started.connect(func(other: Unit, _pt: Vector3) -> void:
+		if other == q:
+			with[0] = true
+		elif other == r:
+			with[1] = true)
+	var units: Array[Unit] = [p, q, r]
+	fx.step(units, 130)
+	var out := [with[0], with[1]]
+	for unit: Unit in [p, q, r]:
+		out.append(snappedf(unit.health.max_value - unit.health_value, 0.1))
+	for unit: Unit in [p, q, r]:
+		out.append(snappedf(unit.stamina_value, 0.1))
+	for unit: Unit in [p, q, r]:
+		unit.free()
+	CombatResolver.reset()
+	return out
+
+
+func test_three_fighters_give_the_same_result_whichever_ids_they_carry() -> bool:
+	# P strikes at Q and R, who strike at the same tick: the blades meet in the same sub-steps, and the order in which the meetings are decided
+	# must come from the blades (how hard, where), not from the ids.
+	var scenarios := 0
+	var with_effect := 0
+	var binds := 0
+	for place_q: Array in [[1.5, 0.3, -0.3], [1.8, 0.6, 0.3], [1.2, 0.9, -0.3]]:
+		for place_r: Array in [[1.5, 0.3, 0.3], [1.2, 0.6, -0.3], [1.8, 0.9, 0.3]]:
+			for holds: Array in [[1, 1, 1], [1, 40, 1], [40, 1, 1]]:
+				var straight := _three(place_q, place_r, holds[0], holds[1], holds[2], 10, 11, 12)
+				var swapped := _three(place_q, place_r, holds[0], holds[1], holds[2], 10, 12, 11)
+				var rotated := _three(place_q, place_r, holds[0], holds[1], holds[2], 12, 10, 11)
+				scenarios += 1
+				if straight[0] or straight[1] or straight[2] > 0.0 or straight[3] > 0.0 or straight[4] > 0.0:
+					with_effect += 1
+				if straight[0] or straight[1]:
+					binds += 1
+				check_eq(swapped, straight, "%s %s %s: the same with the ids of Q and R swapped" % [place_q, place_r, holds])
+				check_eq(rotated, straight, "%s %s %s: the same with the ids rotated" % [place_q, place_r, holds])
+	check(with_effect > scenarios / 2, "the sample means something: %d of %d have an effect" % [with_effect, scenarios])
+	return true
+
+
+func test_meetings_of_blades_at_the_same_sub_step_are_ordered_by_what_they_are_before_the_ids() -> bool:
+	var fighters: Array[Unit] = []
+	for id: int in [31, 30, 33, 32]:
+		fighters.append(fx.spawn(_origin(), 0.0, id, null, 0))
+	# Two meetings of the same sub-step with the same fighter: the harder first, whatever the ids of the others.
+	for ids_swapped: bool in [false, true]:
+		var a := MeleeSweep.CrossHit.new()
+		var b := MeleeSweep.CrossHit.new()
+		a.lo = fighters[0]
+		b.lo = fighters[0]
+		a.hi = fighters[2] if ids_swapped else fighters[3]
+		b.hi = fighters[3] if ids_swapped else fighters[2]
+		a.n = 5
+		b.n = 5
+		a.relative_speed = 4.0
+		b.relative_speed = 6.0
+		check(MeleeSweep._cross_before(b, a) and not MeleeSweep._cross_before(a, b), "the harder meeting first (ids swapped: %s)" % ids_swapped)
+		# Equal speeds: the place in the world decides.
+		a.relative_speed = 5.0
+		b.relative_speed = 5.0
+		a.point = Vector3(1.0, 1.0, 2.0)
+		b.point = Vector3(0.5, 1.0, 2.0)
+		check(MeleeSweep._cross_before(b, a) and not MeleeSweep._cross_before(a, b), "then the place (ids swapped: %s)" % ids_swapped)
+	# Same everything: only then the ids.
+	var c := MeleeSweep.CrossHit.new()
+	var d := MeleeSweep.CrossHit.new()
+	c.lo = fighters[0]
+	d.lo = fighters[0]
+	c.hi = fighters[2]
+	d.hi = fighters[3]
+	check(MeleeSweep._cross_before(d, c) != MeleeSweep._cross_before(c, d), "only a complete tie falls back on the ids, and it is still a strict order")
+	for fighter: Unit in fighters:
+		fighter.free()
+	return true

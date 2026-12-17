@@ -740,9 +740,20 @@ static func _cross_pairs(attackers: Array) -> void:
 			blade_contacts.append(contact)
 
 
+## The order in which the meetings of blades are decided: the sub-step, then a physical quantity (the meeting that is harder, then the place where it
+## happens, in the world), and only then the unit ids: what happens must not depend on which fighter carries which id.
 static func _cross_before(a: CrossHit, b: CrossHit) -> bool:
 	if a.n != b.n:
 		return a.n < b.n
+	var speed_a := roundi(a.relative_speed * 10.0)
+	var speed_b := roundi(b.relative_speed * 10.0)
+	if speed_a != speed_b:
+		return speed_a > speed_b
+	for axis: int in 3:
+		var place_a := roundi(a.point[axis] * 1000.0)
+		var place_b := roundi(b.point[axis] * 1000.0)
+		if place_a != place_b:
+			return place_a < place_b
 	if a.lo != b.lo:
 		return _unit_before(a.lo, b.lo)
 	return _unit_before(a.hi, b.hi)
