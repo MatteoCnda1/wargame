@@ -595,7 +595,7 @@ func _hill_pair(blocked: bool) -> Array[Vector3]:
 
 
 func test_a_hill_hides_a_sound_and_open_ground_does_not() -> bool:
-	var rays := SoundOcclusion.new(_director.settings, _map)
+	var rays := SoundOcclusion.new(_director.settings.occlusion, _map)
 	var hidden := _hill_pair(true)
 	var open := _hill_pair(false)
 	rays.begin_tick()
@@ -604,31 +604,31 @@ func test_a_hill_hides_a_sound_and_open_ground_does_not() -> bool:
 	var clear := rays.measure(open[0], open[1])
 	check(behind > 0.85, "behind the hill the sound is hidden (%.2f)" % behind)
 	check(clear < 0.25, "across open ground it is not (%.2f)" % clear)
-	check(AmbienceBuses.attenuation_db(behind, _director.settings) < -12.0, "and the level drops by more than 12 dB (%.1f dB)" % AmbienceBuses.attenuation_db(behind, _director.settings))
-	check_eq(AmbienceBuses.level_for(behind, AmbienceBuses.Level.CLEAR, _director.settings), AmbienceBuses.Level.BLOCKED, "it plays on the blocked (low-passed) bus")
-	check_eq(AmbienceBuses.level_for(clear, AmbienceBuses.Level.CLEAR, _director.settings), AmbienceBuses.Level.CLEAR, "the clear one on its own bus")
+	check(AmbienceBuses.attenuation_db(behind, _director.settings.occlusion) < -12.0, "and the level drops by more than 12 dB (%.1f dB)" % AmbienceBuses.attenuation_db(behind, _director.settings.occlusion))
+	check_eq(AmbienceBuses.level_for(behind, AmbienceBuses.Level.CLEAR, _director.settings.occlusion), AmbienceBuses.Level.BLOCKED, "it plays on the blocked (low-passed) bus")
+	check_eq(AmbienceBuses.level_for(clear, AmbienceBuses.Level.CLEAR, _director.settings.occlusion), AmbienceBuses.Level.CLEAR, "the clear one on its own bus")
 	# The same, through the director: a river emitter behind a hill is attenuated and low-passed.
 	return true
 
 
 func test_the_hysteresis_keeps_a_source_from_flipping_between_buses() -> bool:
 	var s := _director.settings
-	var edge := s.muffled_from
+	var edge := s.occlusion.muffled_from
 	var level := AmbienceBuses.Level.CLEAR
-	level = AmbienceBuses.level_for(edge + 0.01, level, s)
+	level = AmbienceBuses.level_for(edge + 0.01, level, s.occlusion)
 	check_eq(level, AmbienceBuses.Level.CLEAR, "just over the limit it stays clear")
-	level = AmbienceBuses.level_for(edge + s.occlusion_hysteresis + 0.01, level, s)
+	level = AmbienceBuses.level_for(edge + s.occlusion.hysteresis + 0.01, level, s.occlusion)
 	check_eq(level, AmbienceBuses.Level.MUFFLED, "well over the limit it is muffled")
-	level = AmbienceBuses.level_for(edge - 0.01, level, s)
+	level = AmbienceBuses.level_for(edge - 0.01, level, s.occlusion)
 	check_eq(level, AmbienceBuses.Level.MUFFLED, "just under it stays muffled")
-	level = AmbienceBuses.level_for(edge - s.occlusion_hysteresis - 0.01, level, s)
+	level = AmbienceBuses.level_for(edge - s.occlusion.hysteresis - 0.01, level, s.occlusion)
 	check_eq(level, AmbienceBuses.Level.CLEAR, "well under it is clear again")
 	return true
 
 
 func test_the_rays_have_a_budget_per_tick() -> bool:
 	var s := _director.settings
-	var rays := SoundOcclusion.new(s, _map)
+	var rays := SoundOcclusion.new(s.occlusion, _map)
 	var hidden := _hill_pair(true)
 	rays.begin_tick()
 	var spent := 0
@@ -639,8 +639,8 @@ func test_the_rays_have_a_budget_per_tick() -> bool:
 			refused += 1
 		else:
 			spent += 1
-	check_eq(spent, s.ray_budget_per_tick / 3, "a tick pays for %d measures of 3 rays (%d)" % [s.ray_budget_per_tick / 3, spent])
-	check(rays.rays_this_tick <= s.ray_budget_per_tick, "never more than %d rays in a tick (%d)" % [s.ray_budget_per_tick, rays.rays_this_tick])
+	check_eq(spent, s.occlusion.ray_budget_per_tick / 3, "a tick pays for %d measures of 3 rays (%d)" % [s.occlusion.ray_budget_per_tick / 3, spent])
+	check(rays.rays_this_tick <= s.occlusion.ray_budget_per_tick, "never more than %d rays in a tick (%d)" % [s.occlusion.ray_budget_per_tick, rays.rays_this_tick])
 	check(refused > 0 and rays.denied == refused, "the rest wait for the next tick (%d refused)" % refused)
 	rays.begin_tick()
 	check(rays.measure(hidden[0], hidden[1]) >= 0.0, "the next tick pays again")
@@ -648,7 +648,7 @@ func test_the_rays_have_a_budget_per_tick() -> bool:
 	rays.begin_tick()
 	for i in 10:
 		rays.measure(hidden[0], hidden[1], true)
-	check(rays.combat_rays_this_tick <= s.combat_ray_budget_per_tick, "the combat budget holds (%d rays)" % rays.combat_rays_this_tick)
+	check(rays.combat_rays_this_tick <= s.occlusion.combat_ray_budget_per_tick, "the combat budget holds (%d rays)" % rays.combat_rays_this_tick)
 	check(rays.measure(hidden[0], hidden[1]) >= 0.0, "and leaves the ambience its own")
 	return true
 
@@ -725,7 +725,7 @@ func test_the_ambience_measures_its_own_sources_through_the_service() -> bool:
 		_director.occlusion.begin_tick()
 		_run(0.7)
 	check(_director.occlusion.measures > before, "the director measures its emitters (%d measures)" % (_director.occlusion.measures - before))
-	check(_director.occlusion.rays_this_tick <= _director.settings.ray_budget_per_tick, "within the budget of a tick")
+	check(_director.occlusion.rays_this_tick <= _director.settings.occlusion.ray_budget_per_tick, "within the budget of a tick")
 	return true
 
 
