@@ -935,6 +935,24 @@ func test_a_turn_just_after_a_blow_does_not_leave_the_blade_in_the_target_nor_ma
 	return true
 
 
+## A soldier who turns for a long time keeps a scale of exactly 1: `rotation.y = look_yaw` derived the scale of the node from its basis again at every tick and it drifted to
+## 0.999994 in a few hundred turns, which the engine refuses as a rotation (and a compiler may compute differently). The node of the unit and the nodes of its visual (pivot,
+## skeleton) are measured after 3000 turns.
+func test_a_soldier_who_turns_for_a_long_time_keeps_a_scale_of_one() -> bool:
+	var script := ScriptedController.new().look(0, 0.0).move(1, Vector2(0, 1))
+	for tick: int in range(2, 3000, 2):
+		script.look(tick, sin(float(tick) * 0.37) * 3.0)
+	var unit := fx.spawn(_origin(), 0.0, 8300 + _lane, script, 0, _stats(STATS_ROUND))
+	var visual := unit.visual as UnitVisual
+	fx.step([unit] as Array[Unit], 3000)
+	check(absf(unit.scale.x - 1.0) < 1.0e-9 and absf(unit.scale.y - 1.0) < 1.0e-9 and absf(unit.scale.z - 1.0) < 1.0e-9, "the unit's scale is 1 (%s)" % [unit.scale - Vector3.ONE])
+	check(absf(unit.global_transform.basis.x.length() - 1.0) < 1.0e-9 and absf(unit.global_transform.basis.z.length() - 1.0) < 1.0e-9, "its basis is normalised (%.12f, %.12f)" % [unit.global_transform.basis.x.length(), unit.global_transform.basis.z.length()])
+	var skeleton := visual.get_skeleton()
+	check(absf(skeleton.global_transform.basis.x.length() - 1.0) < 1.0e-9 and absf(skeleton.global_transform.basis.z.length() - 1.0) < 1.0e-9, "and so is the skeleton's (%.12f, %.12f)" % [skeleton.global_transform.basis.x.length(), skeleton.global_transform.basis.z.length()])
+	unit.free()
+	return true
+
+
 ## A soldier who comes back to life (reset_visual) does not carry the latches of the one that died: the blow held, the carry pose, the mean of the trunk and the turn of the elbow.
 func test_a_respawned_visual_forgets_the_latches_of_the_one_that_died() -> bool:
 	var attacker := fx.spawn(_origin(), 0.0, 8200 + _lane, ScriptedController.new().look(0, 0.0), 0, _stats(STATS_ROUND))

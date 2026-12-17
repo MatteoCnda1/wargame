@@ -260,7 +260,7 @@ func simulate_tick() -> void:
 		last_command = cmd
 		_turn_towards(cmd.look_yaw)
 		look_pitch = cmd.look_pitch
-		rotation.y = look_yaw
+		basis = Basis(Vector3.UP, look_yaw) # the soldier only turns about the vertical, with a scale of exactly 1: `rotation.y = ...` derived the scale of the node from its basis again at every tick and it drifted by a millionth in a few hundred turns (a basis that differs between compilers, and one the engine refuses as a rotation)
 		combat.tick(cmd)
 		ranged.tick(cmd)
 		locomotion.tick(cmd)
