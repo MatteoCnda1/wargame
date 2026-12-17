@@ -87,7 +87,7 @@ var _shield_id: StringName = &""
 ## Where the grip of the modelled shield is in the frame of its face centre.
 var _shield_grip_local: Vector3 = Vector3.ZERO
 ## The middle of the closed left fist in the frame of the hand bone (measured on the fist of the grip pose), what the arm puts on the handle.
-var _grip_profile_fist: Vector3 = Vector3(0.0039, 0.0769, 0.0284)
+var _grip_profile_fist: Vector3 = Vector3(-0.004, 0.060, 0.010)
 var _grip_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
 var _fists: Dictionary = {}
 ## ShieldData.hold_offset of the shield on the arm.

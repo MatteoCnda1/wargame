@@ -274,9 +274,9 @@ def make_clothes(body: bpy.types.Object, armature: bpy.types.Object, report: dic
 
 	def shirt_thickness(co: mathutils.Vector, normal: mathutils.Vector) -> float:
 		if abs(co.x) > 0.17 and co.z > 1.3:  # sleeve: loose towards the cuff
-			return 0.008 + 0.010 * smoothstep(0.25, cuff_x, abs(co.x))
-		skirt = 0.032 * (1.0 - smoothstep(hem, hem + 0.30, co.z))  # the body of the shirt flares towards the hem
-		return 0.009 + skirt
+			return 0.011 + 0.020 * smoothstep(0.25, cuff_x, abs(co.x))
+		skirt = 0.036 * (1.0 - smoothstep(hem, hem + 0.30, co.z))  # the body of the shirt flares towards the hem
+		return 0.012 + skirt
 
 	def braies_thickness(co: mathutils.Vector, normal: mathutils.Vector) -> float:
 		towards_middle = max(0.0, -math.copysign(1.0, co.x) * normal.x)
