@@ -133,6 +133,10 @@ var _weapon_base: Transform3D = Transform3D.IDENTITY
 var _blade_shifted: bool = false
 var _blade_hold: Transform3D = Transform3D.IDENTITY # the hand at the moment the blade stopped, in the frame of the unit
 var _blade_hold_valid: bool = false
+var _hold_turn_before: Quaternion = Quaternion.IDENTITY # the turn from the clip to the held hand, as drawn at the tick before and at this one (the side it goes round)
+var _hold_turn_now: Quaternion = Quaternion.IDENTITY
+var _hold_turn_tick: int = -1
+var _hold_turn_valid: bool = false
 var _shield_clearance_left: int = 0 # ticks the shield arm still has the body clearance pass for (dodge, jump, crouch, blow and a while after)
 var _blade_released: float = 0.0 # the age of the stop (s) when the hand was let go
 var _blade_releasing: bool = false
@@ -1151,6 +1155,7 @@ func _on_hit_landed(info: HitInfo) -> void:
 		_blade_reaction = reaction
 		_blade_start = _tick
 		_blade_hold_valid = false
+		_hold_turn_valid = false
 		_blade_releasing = false
 		_blade_last_hold = 1.0
 		_blade_released = 0.0
@@ -2147,10 +2152,31 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 		# Held where the blade stopped (`_blade_hold`), the rebound on top of it; the arm stretches as far as it reaches.
 		var frozen: Transform3D = _unit.global_transform * _blade_hold
 		target = hand.origin.lerp(frozen.origin, held) + offset
-		target_basis = hand.basis.slerp(frozen.basis, held)
+		target_basis = _held_orientation(hand.basis, frozen.basis, held)
 	_pose_arm("Right", target, target_basis, 1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), (elbow - shoulder).normalized(), Vector2.ZERO, true)
 	_skeleton.force_update_all_bone_transforms()
 	_update_weapon_socket()
+
+
+## The orientation of the held hand: `clip` turned towards `frozen` by `share` of the way, round the same side through the whole hold (the next tick's turn is
+## the one that is nearest to the last one: the shortest way of each frame would change side when the clip goes past half a turn from the held hand, and the blade
+## would swing round in one frame). Done on quaternions of orthonormalised bases (a unit whose scale has drifted by a millionth gives the engine a basis it refuses).
+func _held_orientation(clip: Basis, frozen: Basis, share: float) -> Basis:
+	var clip_q: Quaternion = clip.orthonormalized().get_rotation_quaternion()
+	var delta: Quaternion = (frozen.orthonormalized().get_rotation_quaternion() * clip_q.inverse()).normalized()
+	if _tick != _hold_turn_tick:
+		_hold_turn_before = _hold_turn_now
+		_hold_turn_tick = _tick
+	var reference: Quaternion = _hold_turn_before if _hold_turn_valid else Quaternion.IDENTITY
+	if delta.dot(reference) < 0.0:
+		delta = -delta
+	_hold_turn_now = delta
+	_hold_turn_valid = true
+	var angle: float = 2.0 * acos(clampf(delta.w, -1.0, 1.0))
+	var axis := Vector3(delta.x, delta.y, delta.z)
+	if axis.length_squared() < 0.0000001:
+		return clip.orthonormalized()
+	return Basis(Quaternion(axis.normalized(), angle * share)) * clip.orthonormalized()
 
 
 ## Puts the sword arm and the sword back where the tick left them (the blade stop is drawn over the pose, per frame).
@@ -2536,6 +2562,7 @@ func reset_visual() -> void:
 	_flinch = null
 	_blade_reaction = null
 	_blade_hold_valid = false
+	_hold_turn_valid = false
 	_shield_clearance_left = 0
 	_blade_releasing = false
 	_carry_weight = 1.0

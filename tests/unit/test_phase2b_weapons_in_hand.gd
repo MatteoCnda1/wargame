@@ -780,7 +780,7 @@ func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death
 ## A script played against a victim 0.9 m away, the sword hand measured frame by frame like `_sword_in_hand`: the largest step of the drawn hand in a frame,
 ## how far the drawn hand is from the clip at the end of each wind-up (it must be back on the animation when the next blow starts) and when a reaction ends
 ## (the jump), the longest the hand is held, and how often a reaction begins (the blows that landed).
-func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedController, ticks: int, lod: int = 0, first_person: bool = false) -> Dictionary:
+func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedController, ticks: int, lod: int = 0, first_person: bool = false, unit_scale: Vector3 = Vector3.ONE) -> Dictionary:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 7900 + _lane * 2, script, 0, _stats(STATS_ROUND))
 	var victim := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 7901 + _lane * 2, victim_yaw_script, 1, _stats(STATS_HEATER))
@@ -788,7 +788,13 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 	visual.set_animation_lod(lod)
 	if first_person:
 		visual.set_first_person(true)
+	attacker.scale = unit_scale # a unit that has turned for a long time has drifted by a millionth (UnitVisual must not need an exact basis)
 	var skeleton := visual.get_skeleton()
+	var turn_step := 0.0
+	var clean_turn := 0.0
+	var hold_error := 0.0
+	var last_basis := Basis.IDENTITY
+	var last_clean_basis := Basis.IDENTITY
 	var deepest := 0.0
 	var deepest_whole := 0.0
 	var step_max := 0.0
@@ -809,9 +815,20 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 	for i: int in ticks:
 		fx.step([attacker, victim] as Array[Unit], 1)
 		var clean_hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+		var clean_basis: Basis = attacker.global_transform.basis.orthonormalized().inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))).basis.orthonormalized()
 		visual._process(1.0 / 60.0)
 		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
 		var offset: float = hand.distance_to(clean_hand)
+		var unit_basis: Basis = attacker.global_transform.basis.orthonormalized().inverse()
+		var drawn_basis: Basis = unit_basis * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))).basis.orthonormalized()
+		if i > 0 and visual._blade_reaction != null:
+			turn_step = maxf(turn_step, rad_to_deg(drawn_basis.get_rotation_quaternion().angle_to(last_basis.get_rotation_quaternion())))
+		if visual._blade_reaction != null and visual._blade_hold_valid and visual._blade_last_hold >= 0.95:
+			hold_error = maxf(hold_error, rad_to_deg(drawn_basis.get_rotation_quaternion().angle_to(visual._blade_hold.basis.orthonormalized().get_rotation_quaternion())))
+		if i > 0 and visual._blade_reaction != null:
+			clean_turn = maxf(clean_turn, rad_to_deg(clean_basis.get_rotation_quaternion().angle_to(last_clean_basis.get_rotation_quaternion())))
+		last_basis = drawn_basis
+		last_clean_basis = clean_basis
 		# Steps are measured in the frame of the unit: the body turning (the clip moves the hand by half a metre in a frame when it does) is not the hand jumping.
 		var to_unit: Transform3D = attacker.global_transform.affine_inverse()
 		hand = to_unit * hand
@@ -850,7 +867,7 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 		last_hand = hand
 	attacker.free()
 	victim.free()
-	return {"deepest": deepest, "deepest_whole": deepest_whole, "step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
+	return {"turn_step": turn_step, "clean_turn": clean_turn, "hold_error": hold_error, "deepest": deepest, "deepest_whole": deepest_whole, "step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
 
 
 func test_a_chain_of_blows_draws_each_wind_up_and_never_jumps() -> bool:
@@ -876,6 +893,21 @@ func test_the_sword_stops_at_the_target_in_first_person_and_at_a_distance() -> b
 			check(result["landed"] >= 1, "%s: the blow lands" % label)
 			check(result["deepest_whole"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most" % [label, result["deepest_whole"] * 100.0])
 			check(result["deepest"] < 0.38, "%s: and %.1f cm through the withdrawal" % [label, result["deepest"] * 100.0])
+	return true
+
+
+## The hand that holds the blade keeps its orientation through the hold and turns no faster than the clip does, in a new unit and in one whose node scale has drifted by
+## a millionth (what a soldier who turns for a minute has: the engine refuses a basis that is not normalised enough, and the hand was drawn 90 to 147 degrees off for most of
+## the hold), light and heavy blows (the heavy one swung the blade round by 102 degrees in one frame when the clip went past half a turn from the held hand).
+func test_the_held_hand_keeps_its_orientation_and_never_swings_round() -> bool:
+	for unit_scale: Vector3 in [Vector3.ONE, Vector3(0.999994, 1.0, 0.999994)]: # the drift a soldier has after a while of turning: the two axes of the turn
+		for hold_ticks: int in [1, 45]:
+			var script := ScriptedController.new().look(0, 0.0).attack(4, hold_ticks)
+			var result := _blade_run(script, ScriptedController.new().look(0, PI), 140, 0, false, unit_scale)
+			var label := "scale %.6f, %s blow" % [unit_scale.x, "heavy" if hold_ticks > 1 else "light"]
+			check(result["landed"] >= 1, "%s: the blow lands" % label)
+			check(result["hold_error"] < 8.0, "%s: the hand held keeps the orientation it stopped with (%.1f degrees off)" % [label, result["hold_error"]])
+			check(result["turn_step"] < result["clean_turn"] + 10.0, "%s: the hand turns %.1f degrees in a frame at most (the clip %.1f)" % [label, result["turn_step"], result["clean_turn"]])
 	return true
 
 
