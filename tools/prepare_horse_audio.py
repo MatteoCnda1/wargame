@@ -104,10 +104,12 @@ def licence_block(produced: list[dict]) -> str:
         first = entries[0]
         files = ", ".join(f"`{e['file']}`" for e in entries)
         lines.append(f"| `assets/ambience/horses/` : {files} | cheval ({', '.join(sorted({e['kind'] for e in entries}))}) | "
-                     f"archive.org, [{first['item']}]({first['page']}), fichier « {source_file} » (collection USC Cinema / Sunset Editorial) : "
+                     f"archive.org, [{first['item']}]({first['page']}), fichier « {source_file} » (« USC Optical Sound Effects Library », bibliothèques « Red » et « Gold ») : "
                      f"découpé, nettoyé, normalisé par `tools/prepare_horse_audio.py` (SHA-256 de la source `{first['source_sha256'][:12]}…`) — "
-                     f"consulté le 17/12/2026 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (déclaré par la fiche archive.org ; "
-                     f"la provenance des enregistrements n'y est pas détaillée) | Non |")
+                     f"consulté le 17/12/2026 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) **à remplacer si le jeu est vendu** (CC0 déclaré par Craig Smith, "
+                     f"de USC, qui a numérisé ces bruitages optiques 35 mm de studios d'Hollywood des années 1930–1950, ayants droit inconnus : "
+                     f"[Freesound, compte craigsmith](https://freesound.org/people/craigsmith/), billets [2020](https://blog.freesound.org/?p=901) et "
+                     f"[2023](https://blog.freesound.org/?p=1064) ; déposés sur archive.org le 19/05/2023 par le compte jscott@archive.org) | Non |")
     lines += ["", END]
     return "\n".join(lines)
 

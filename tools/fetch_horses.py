@@ -3,9 +3,12 @@
 
 Usage (from the project folder):  python3 -I tools/fetch_horses.py scratchpad/raw_horses   (a new, empty folder)
 
-Three archive.org items of the USC Cinema / Sunset Editorial sound-effects collection, each declared CC0 1.0 by the item's
-metadata (`licenseurl` = https://creativecommons.org/publicdomain/zero/1.0/, checked on 17/12/2026; the licence is the
-uploader's declaration, the provenance of the recordings is not otherwise documented): "Red Library: Animals Horses 1 and 2",
+Three archive.org items of the "USC Optical Sound Effects Library" (collection usc-sound-effect-archive), each declared CC0 1.0 by
+the item's metadata (`licenseurl` = https://creativecommons.org/publicdomain/zero/1.0/, checked on 17/12/2026). Provenance (review
+of 17/12/2026): 35 mm optical sound effects of Hollywood studios of the 1930s to 1950s (Paramount, Warner Brothers...), digitized by
+Craig Smith of USC, who published them as CC0 on Freesound (account craigsmith; posts https://blog.freesound.org/?p=901 and ?p=1064)
+on his own view that they were never separate intellectual properties; the studios released nothing. Uploaded to archive.org on
+19/05/2023 by jscott@archive.org. To be replaced if the game is ever sold: "Red Library: Animals Horses 1 and 2",
 "GOLD TAPE: 38 Horses". 23 files are taken (snorts, whinnies and neighs, pawing, hooves, tack), each pinned by its SHA-256:
 a file that differs is refused. The downloads are untrusted data: they go to the folder given and are only read by
 prepare_horse_audio.py. One request every 1.5 s, User-Agent asset-fetch/1.0.
