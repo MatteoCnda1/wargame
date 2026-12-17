@@ -129,7 +129,9 @@ def main() -> int:
     props = [f'{key} = {ref(f"res://{ROOT}/{path}")}' for key, path in STREAMS.items()]
     trims = [f"{key} = {previous.get(key, value)}" for key, value in TRIMS.items()]
 
+    horse_set = "res://game/data/audio/horse_sounds.tres"
     header = ['[gd_resource type="Resource" script_class="AmbienceSoundSet" format=3]', "",
+              f'[ext_resource type="Resource" path="{horse_set}" id="horse_set"]',
               '[ext_resource type="Script" path="res://game/audio/ambience/ambience_sound_set.gd" id="set_script"]',
               '[ext_resource type="Script" path="res://game/audio/ambience/bird_species.gd" id="species_script"]']
     header += [f'[ext_resource type="AudioStream" path="{path}" id="{ident}"]' for ident, path in ext]
@@ -137,6 +139,7 @@ def main() -> int:
     body += "\n".join(props) + "\n" + "\n".join(trims) + "\n"
     body += "birds = Array[ExtResource(\"species_script\")]([" + ", ".join(f'SubResource("{i}")' for i in species_ids) + "])\n"
     body += f"wing_clatter = Array[AudioStream]([{wing_refs}])\n"
+    body += 'horses = ExtResource("horse_set")\n'
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf8") as handle:
         handle.write(body)

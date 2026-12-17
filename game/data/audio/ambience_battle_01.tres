@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="AmbienceSettings" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="AmbienceSettings" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/audio/ambience/ambience_settings.gd" id="1_settings"]
 [ext_resource type="Script" path="res://game/audio/ambience/reverb_preset.gd" id="2_preset"]
+[ext_resource type="Script" path="res://game/audio/ambience/horse_line.gd" id="3_line"]
 
 [sub_resource type="Resource" id="reverb_open"]
 script = ExtResource("2_preset")
@@ -47,9 +48,25 @@ hipass = 0.05
 predelay_ms = 25.0
 predelay_feedback = 0.45
 
+; The horses of the men-at-arms, kept behind each army (the armies face each other across the central plain, west and east).
+[sub_resource type="Resource" id="horses_west"]
+script = ExtResource("3_line")
+army_id = 0
+position = Vector2(-250, 95)
+horses = 14
+radius = 16.0
+
+[sub_resource type="Resource" id="horses_east"]
+script = ExtResource("3_line")
+army_id = 1
+position = Vector2(210, 60)
+horses = 10
+radius = 14.0
+
 [resource]
 script = ExtResource("1_settings")
 reverb_open = SubResource("reverb_open")
 reverb_forest = SubResource("reverb_forest")
 reverb_river = SubResource("reverb_river")
 reverb_cave = SubResource("reverb_cave")
+horse_lines = Array[ExtResource("3_line")]([SubResource("horses_west"), SubResource("horses_east")])

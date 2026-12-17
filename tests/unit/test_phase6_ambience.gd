@@ -1585,3 +1585,145 @@ func test_the_carrion_birds_have_their_own_voices() -> bool:
 	_director.carrion._body_site.clear()
 	_fresh_director()
 	return true
+
+
+# --- C2: the horses behind the armies ---------------------------------------------------------------------------
+
+func _horse_kinds(since: float, army: int = 0) -> Dictionary:
+	var kinds: Dictionary = {}
+	for event in _director.horses.events:
+		if float(event["time"]) >= since and int(event["army"]) == army:
+			kinds[event["kind"]] = int(kinds.get(event["kind"], 0)) + 1
+	return kinds
+
+
+func _calm_horses() -> void:
+	_fresh_director()
+	_director.horses.events.clear()
+	for line in _director.horses.lines:
+		line.agitation = 0.0
+
+
+func test_the_horse_lines_are_data_of_the_map_behind_each_army() -> bool:
+	check(_director.horses != null and _director.horses.is_active(), "the map has horse lines")
+	var lines := _director.horses.lines
+	check_eq(lines.size(), 2, "one line behind each army")
+	var armies: Array[int] = []
+	for line in lines:
+		armies.append(line.data.army_id)
+		check(line.data.horses >= 4 and line.data.radius > 3.0, "army %d: a few horses on a few metres" % line.data.army_id)
+		check(line.centre.distance_to(_at(line.data.position.x, line.data.position.y) - Vector3(0.0, 1.7, 0.0)) < 0.01, "the line stands on the ground of the map")
+	check(armies.has(0) and armies.has(1), "both armies have theirs")
+	var set := load(SOUNDS_PATH) as AmbienceSoundSet
+	check(set.horses != null, "the set holds the horse sounds")
+	for kind: StringName in HorseSoundSet.KINDS:
+		var role := set.horses.role(kind)
+		check(role != null and role.stream != null, "a role for %s" % kind)
+		if role != null and role.stream is AudioStreamRandomizer:
+			check((role.stream as AudioStreamRandomizer).streams_count >= 4, "%s: several variants" % kind)
+		# Unit sounds: played by the hub in its own categories, below the fighters' priorities.
+		if role != null:
+			check(role.priority < 30.0, "%s gives way to a fighter's voice (priority %.0f)" % [kind, role.priority])
+	check_eq(set.horses.neigh.category, SoundRole.Category.VOICE, "a neigh is a voice for the budget")
+	check_eq(set.horses.stamp.category, SoundRole.Category.FOLEY, "a stamp is foley")
+	return true
+
+
+func test_calm_horses_snort_paw_and_jingle_and_a_fight_nearby_makes_them_neigh_and_stamp() -> bool:
+	_calm_horses()
+	var line := _director.horses.lines[0]
+	_listen(line.centre + Vector3(55.0, 1.7, 0.0))
+	var calm_start := _director.clock
+	_run(300.0)
+	var calm := _horse_kinds(calm_start)
+	var calm_total := 0
+	for kind: StringName in calm:
+		calm_total += int(calm[kind])
+	check(calm_total >= 8, "a calm line is heard (%d sounds in five minutes)" % calm_total)
+	check(not calm.has(&"neigh") and not calm.has(&"stamp"), "but it does not neigh nor stamp: %s" % [calm])
+	check(calm.has(&"snort") and (calm.has(&"paw") or calm.has(&"tack")), "it snorts, paws and jingles: %s" % [calm])
+	var played := 0
+	var near_events := 0
+	for event in _director.horses.events:
+		if int(event["army"]) == line.data.army_id:
+			near_events += 1
+			played += 1 if bool(event["played"]) else 0
+	check(played >= near_events * 0.5, "within earshot the hub plays the near line's sounds (%d of %d)" % [played, near_events])
+	# The fight: the noise of the battle in the middle of the plain, 200 m from this line.
+	var fight := line.centre + Vector3(200.0, 0.0, 0.0)
+	var heard: Array = []
+	var on_played := func(role: SoundRole, _position: Vector3, _db: float, _pitch: float, _local: bool) -> void: heard.append(role)
+	_hub.played.connect(on_played)
+	for i in 30:
+		_hub.report_noise(fight + Vector3(float(i % 5), 0.0, 0.0), CombatAudio.NoiseKind.HEAVY)
+	check(line.agitation > 0.6, "the fight is heard by the horses (agitation %.2f)" % line.agitation)
+	var other := _director.horses.lines[1]
+	check(other.agitation < line.agitation, "the line behind the other army is less shaken (%.2f against %.2f)" % [other.agitation, line.agitation])
+	var fight_start := _director.clock
+	# The fight goes on for a minute (a blow every second or so).
+	for k in 60:
+		_hub.report_noise(fight + Vector3(float(k % 7), 0.0, 0.0), CombatAudio.NoiseKind.HEAVY if k % 3 == 0 else CombatAudio.NoiseKind.HIT)
+		_run(1.0)
+	var agitated := _horse_kinds(fight_start)
+	var agitated_total := 0
+	for kind: StringName in agitated:
+		agitated_total += int(agitated[kind])
+	check(agitated.get(&"neigh", 0) >= 2 and agitated.get(&"stamp", 0) >= 2, "they neigh and stamp: %s" % [agitated])
+	check(float(agitated_total) / 60.0 > 1.8 * float(calm_total) / 300.0 * 0.5, "and call far more often (%.2f/s against %.2f/s for both lines, only the near one here)" % [float(agitated_total) / 60.0, float(calm_total) / 300.0])
+	var voices := 0
+	for role in heard:
+		voices += 1 if (role as SoundRole).category == SoundRole.Category.VOICE else 0
+	check(voices >= 1, "their calls reached the hub's voice category (%d)" % voices)
+	_hub.played.disconnect(on_played)
+	# It is not a duck of the ambience.
+	check(float(_director.state["battle"]) <= 1.0, "(nothing of the horses ducks the ambience)")
+	# And they calm down again.
+	_run(_director.settings.horse_calm_seconds + 30.0)
+	var calm_again := _director.clock
+	_run(200.0)
+	var after := _horse_kinds(calm_again)
+	check(line.agitation < 0.05 and not after.has(&"neigh") and not after.has(&"stamp"), "a long calm later they are calm again: %s" % [after])
+	_calm_horses()
+	return true
+
+
+func test_the_horses_are_the_same_with_the_same_seed_and_do_not_touch_the_birds() -> bool:
+	var settings := _director.settings.duplicate() as AmbienceSettings
+	var a := HorseLines.new(settings, _director.sound_set.horses, null, _director.field.height_fn)
+	var b := HorseLines.new(settings, _director.sound_set.horses, null, _director.field.height_fn)
+	var now := 0.0
+	for i in 2400:
+		now += 0.25
+		if i == 800:
+			a.note_fight(a.lines[0].centre + Vector3(100.0, 0.0, 0.0), 1.4)
+			b.note_fight(b.lines[0].centre + Vector3(100.0, 0.0, 0.0), 1.4)
+		a.step(0.25, now)
+		b.step(0.25, now)
+	check(a.events.size() > 40, "ten minutes of horses (%d sounds)" % a.events.size())
+	check_eq(a.events.size(), b.events.size(), "same seed: the same number of sounds")
+	var same := a.events.size() == b.events.size()
+	for i in mini(a.events.size(), b.events.size()):
+		same = same and a.events[i]["time"] == b.events[i]["time"] and a.events[i]["kind"] == b.events[i]["kind"] and a.events[i]["position"] == b.events[i]["position"]
+	check(same, "every sound at the same time, of the same kind, at the same place")
+	return true
+
+
+func test_every_horse_clip_has_its_source_in_the_manifest_and_a_cc0_line() -> bool:
+	var path := "res://assets/ambience/horses/manifest.json"
+	check(FileAccess.file_exists(path), "the horse clips have a manifest")
+	var entries: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var listed: Dictionary = {}
+	var licences := FileAccess.get_file_as_string("res://assets/LICENSES.md")
+	for entry: Dictionary in entries:
+		listed[String(entry["file"])] = true
+		check(FileAccess.file_exists("res://assets/ambience/horses/" + String(entry["file"])), "%s exists" % entry["file"])
+		check(licences.contains(String(entry["source_file"])), "%s is in assets/LICENSES.md" % entry["source_file"])
+	var set := (load(SOUNDS_PATH) as AmbienceSoundSet).horses
+	for kind: StringName in HorseSoundSet.KINDS:
+		var role := set.role(kind)
+		if role != null and role.stream is AudioStreamRandomizer:
+			var randomizer := role.stream as AudioStreamRandomizer
+			for i in randomizer.streams_count:
+				var file := randomizer.get_stream(i).resource_path.get_file()
+				check(listed.has(file), "%s is in the manifest" % file)
+	return true

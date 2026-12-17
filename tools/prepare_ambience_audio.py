@@ -271,8 +271,8 @@ def main() -> int:
         return 0
     build_wings(wanted)
     for folder, _, files in os.walk(OUT_DIR):
-        if os.path.basename(folder) == "birds":
-            continue  # written (and cleaned) by tools/prepare_bird_audio.py
+        if os.path.basename(folder) in ("birds", "horses"):
+            continue  # written (and cleaned) by tools/prepare_bird_audio.py and tools/prepare_horse_audio.py
         for file in files:
             path = os.path.normpath(os.path.join(folder, file))
             if file.endswith((".ogg", ".wav")) and path not in wanted:

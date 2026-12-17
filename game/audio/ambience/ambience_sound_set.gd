@@ -26,6 +26,10 @@ extends Resource
 @export var river_calm_trim_db: float = 0.0
 @export var river_rapids_trim_db: float = 0.0
 
+@export_group("Horses")
+## The sounds of the horse lines (played by the CombatAudio hub, not by the director).
+@export var horses: HorseSoundSet
+
 @export_group("Birds")
 @export var birds: Array[BirdSpecies] = []
 ## The take-off: a clatter of wings (variants) and the alarm calls (BirdSpecies with `alarm`).

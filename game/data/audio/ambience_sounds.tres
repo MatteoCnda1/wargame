@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="AmbienceSoundSet" format=3]
 
+[ext_resource type="Resource" path="res://game/data/audio/horse_sounds.tres" id="horse_set"]
 [ext_resource type="Script" path="res://game/audio/ambience/ambience_sound_set.gd" id="set_script"]
 [ext_resource type="Script" path="res://game/audio/ambience/bird_species.gd" id="species_script"]
 [ext_resource type="AudioStream" path="res://assets/ambience/birds/skylark_00.wav" id="s1"]
@@ -348,3 +349,4 @@ river_calm_trim_db = 0.0
 river_rapids_trim_db = 0.0
 birds = Array[ExtResource("species_script")]([SubResource("species_skylark"), SubResource("species_yellowhammer"), SubResource("species_grey_partridge"), SubResource("species_blackbird"), SubResource("species_robin"), SubResource("species_chaffinch"), SubResource("species_wren"), SubResource("species_great_tit"), SubResource("species_great_spotted_woodpecker"), SubResource("species_cuckoo"), SubResource("species_carrion_crow"), SubResource("species_raven"), SubResource("species_rook"), SubResource("species_jackdaw")])
 wing_clatter = Array[AudioStream]([ExtResource("s110"), ExtResource("s111"), ExtResource("s112"), ExtResource("s113")])
+horses = ExtResource("horse_set")

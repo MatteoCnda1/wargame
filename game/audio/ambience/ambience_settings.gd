@@ -266,6 +266,29 @@ extends Resource
 ## The birds of a group leave the sooner the bigger the scare: their take-off is spread over this many s.
 @export var carrion_flush_spread: float = 1.2
 
+@export_group("Horses")
+## The horse lines of the map (data: behind each army). Their sounds are the hub's (CombatAudio), at a low priority.
+@export var horse_lines: Array[HorseLine] = []
+## Seconds between two sounds of a line of `horse_reference_horses` horses, calm and agitated (fewer horses: longer; more: shorter).
+@export var horse_calm_mean: float = 13.0
+@export var horse_agitated_mean: float = 2.0
+@export var horse_reference_horses: int = 12
+## The weights of each kind of sound (snort, nicker, neigh, paw, stamp, tack) of a calm line and of a frightened one, blended by the
+## agitation.
+@export var horse_calm_weights: PackedFloat32Array = PackedFloat32Array([0.40, 0.10, 0.0, 0.25, 0.0, 0.25])
+@export var horse_agitated_weights: PackedFloat32Array = PackedFloat32Array([0.15, 0.10, 0.35, 0.05, 0.30, 0.05])
+## The fight is heard by the horses up to `horse_hear_radius` m; each noise adds loudness * `horse_agitation_gain` * (1 - d / radius)
+## to the agitation (0..1), which falls again over `horse_calm_seconds`.
+@export var horse_hear_radius: float = 320.0
+@export var horse_agitation_gain: float = 0.06
+@export var horse_calm_seconds: float = 70.0
+## Height (m) of a horse's head over the ground, where its sounds come from; a frightened horse is this many dB louder and this
+## much higher (pitch) at full agitation; each sound varies in level between these two (dB).
+@export var horse_height: float = 1.4
+@export var horse_agitated_db: float = 2.0
+@export var horse_agitated_pitch: float = 0.06
+@export var horse_level_jitter_db: Vector2 = Vector2(-2.0, 1.0)
+
 @export_group("Combat ducking of the ambience")
 ## A fight near the listener lowers the ambience (the layers, on top of the bus ducking of CombatAudio).
 ## `battle_radius`: noises within it count; each noise adds `battle_gain` to a battle level that falls at `battle_decay`/s.

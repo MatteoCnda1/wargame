@@ -1,0 +1,392 @@
+[
+ {
+  "file": "snort_00.wav",
+  "kind": "snort",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-08-Horses Snorting.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "ec1bc7c1c7e7345520046fa08ed4a00ad1bbc3c12bea35433b64d7cc7b5ac4ba",
+  "source_at_s": 0.15,
+  "seconds": 1.05
+ },
+ {
+  "file": "snort_01.wav",
+  "kind": "snort",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-08-Horses Snorting.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "ec1bc7c1c7e7345520046fa08ed4a00ad1bbc3c12bea35433b64d7cc7b5ac4ba",
+  "source_at_s": 30.03,
+  "seconds": 1.1
+ },
+ {
+  "file": "snort_02.wav",
+  "kind": "snort",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-08-Horses Snorting.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "ec1bc7c1c7e7345520046fa08ed4a00ad1bbc3c12bea35433b64d7cc7b5ac4ba",
+  "source_at_s": 33.1,
+  "seconds": 1.49
+ },
+ {
+  "file": "snort_03.wav",
+  "kind": "snort",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-54-Horse Snorts and Moves Nervously.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "2c8a0a2390fa586da7bbe6af5f3b10c4795ad4d5989541d01914f919fc38cf9b",
+  "source_at_s": 0.37,
+  "seconds": 1.7
+ },
+ {
+  "file": "snort_04.wav",
+  "kind": "snort",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-57-Horses Snorting.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "a84f5efb78fce78b6b111f859c26155d28777924bb6b1d2cfae3ea6b058b2f1f",
+  "source_at_s": 0.08,
+  "seconds": 1.46
+ },
+ {
+  "file": "snort_05.wav",
+  "kind": "snort",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-04-Horse Snort.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "37e643784af8aae8176eeb7b037de36d6c7f0fd3587b54a33be12524bb1490ec",
+  "source_at_s": 0.65,
+  "seconds": 1.42
+ },
+ {
+  "file": "snort_06.wav",
+  "kind": "snort",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-04-Horse Snort.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "37e643784af8aae8176eeb7b037de36d6c7f0fd3587b54a33be12524bb1490ec",
+  "source_at_s": 5.34,
+  "seconds": 1.42
+ },
+ {
+  "file": "snort_07.wav",
+  "kind": "snort",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-04-Horse Snort.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "37e643784af8aae8176eeb7b037de36d6c7f0fd3587b54a33be12524bb1490ec",
+  "source_at_s": 10.03,
+  "seconds": 1.42
+ },
+ {
+  "file": "nicker_00.wav",
+  "kind": "nicker",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-55-Small Horse Whinnies.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "72c3f39f0c1c8ba99ac609ba83fd57cf70d642999e93e0bce8d7704cb9101193",
+  "source_at_s": 0.11,
+  "seconds": 2.77
+ },
+ {
+  "file": "nicker_01.wav",
+  "kind": "nicker",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-60-Horses Snort and Vocalize.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "63db9eabe03ef7d45735e9f02c85e462f00a8ed136613ba4ed508df1528721f2",
+  "source_at_s": 0.08,
+  "seconds": 1.2
+ },
+ {
+  "file": "nicker_02.wav",
+  "kind": "nicker",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-60-Horses Snort and Vocalize.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "63db9eabe03ef7d45735e9f02c85e462f00a8ed136613ba4ed508df1528721f2",
+  "source_at_s": 3.17,
+  "seconds": 1.02
+ },
+ {
+  "file": "nicker_03.wav",
+  "kind": "nicker",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-60-Horses Snort and Vocalize.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "63db9eabe03ef7d45735e9f02c85e462f00a8ed136613ba4ed508df1528721f2",
+  "source_at_s": 7.28,
+  "seconds": 1.13
+ },
+ {
+  "file": "nicker_04.wav",
+  "kind": "nicker",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-60-Horses Snort and Vocalize.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "63db9eabe03ef7d45735e9f02c85e462f00a8ed136613ba4ed508df1528721f2",
+  "source_at_s": 12.83,
+  "seconds": 1.14
+ },
+ {
+  "file": "neigh_00.wav",
+  "kind": "neigh",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-07-Horse Whinnies.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "19b4aac73f7a1b89c8e5c5ee23e352504c1ad2381c2062ef089f1e8c7854fd96",
+  "source_at_s": 35.72,
+  "seconds": 1.21
+ },
+ {
+  "file": "neigh_01.wav",
+  "kind": "neigh",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-12-Horse Whinnies.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "8ea8cbf78d869213e90aeaf4802d02442e4af51210653ce985dea11f787d8d6a",
+  "source_at_s": 0.87,
+  "seconds": 1.55
+ },
+ {
+  "file": "neigh_02.wav",
+  "kind": "neigh",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-12-Horse Whinnies.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "8ea8cbf78d869213e90aeaf4802d02442e4af51210653ce985dea11f787d8d6a",
+  "source_at_s": 29.76,
+  "seconds": 1.48
+ },
+ {
+  "file": "neigh_03.wav",
+  "kind": "neigh",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-15-Perfect Horse Whinny.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "f65667333d2db904d95453b1d0538d318798b7478b89aefb78b823381090c730",
+  "source_at_s": 0.0,
+  "seconds": 2.26
+ },
+ {
+  "file": "neigh_04.wav",
+  "kind": "neigh",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-17-Many Horse Whinnies.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "f2192eb6ed440af791dc79cdaca848597f589a486b4a5aa3b8e7a38ee90ed064",
+  "source_at_s": 0.0,
+  "seconds": 1.23
+ },
+ {
+  "file": "neigh_05.wav",
+  "kind": "neigh",
+  "item": "GOLD_TAPE_38_Horses",
+  "source_file": "G38-18-Agitated Horse Whinnies.wav",
+  "page": "https://archive.org/details/GOLD_TAPE_38_Horses",
+  "source_sha256": "af51076fa5aa98b8ff725efb95c2357da0093234f9885cc5a69f597255f4b706",
+  "source_at_s": 14.26,
+  "seconds": 2.44
+ },
+ {
+  "file": "neigh_06.wav",
+  "kind": "neigh",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R12-58-Several Horse Whinnies.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "b676422ea43a0d3ce18e6e43466575d306d968dd58e0984588f8a28ae4d058d0",
+  "source_at_s": 0.39,
+  "seconds": 2.71
+ },
+ {
+  "file": "neigh_07.wav",
+  "kind": "neigh",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-02-Scared Neighs.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "c82d6de3f1ceccc83a9382bd90ef9acd79b0301711502c592f45035e73b23433",
+  "source_at_s": 0.27,
+  "seconds": 2.71
+ },
+ {
+  "file": "paw_00.wav",
+  "kind": "paw",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 8.87,
+  "seconds": 0.95
+ },
+ {
+  "file": "paw_01.wav",
+  "kind": "paw",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 13.09,
+  "seconds": 0.47
+ },
+ {
+  "file": "paw_02.wav",
+  "kind": "paw",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 14.92,
+  "seconds": 0.88
+ },
+ {
+  "file": "paw_03.wav",
+  "kind": "paw",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 20.06,
+  "seconds": 0.49
+ },
+ {
+  "file": "paw_04.wav",
+  "kind": "paw",
+  "item": "Red_Library_Animals_Horses_2",
+  "source_file": "R13-41-Horse Pawing and Rustling.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_2",
+  "source_sha256": "5731e6e72c319c2cc8ae18da5b046585248c51d96bc4211a9dcf7ef198ace1cd",
+  "source_at_s": 0.15,
+  "seconds": 0.57
+ },
+ {
+  "file": "paw_05.wav",
+  "kind": "paw",
+  "item": "Red_Library_Animals_Horses_2",
+  "source_file": "R13-41-Horse Pawing and Rustling.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_2",
+  "source_sha256": "5731e6e72c319c2cc8ae18da5b046585248c51d96bc4211a9dcf7ef198ace1cd",
+  "source_at_s": 6.19,
+  "seconds": 0.48
+ },
+ {
+  "file": "stamp_00.wav",
+  "kind": "stamp",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 1.39,
+  "seconds": 0.5
+ },
+ {
+  "file": "stamp_01.wav",
+  "kind": "stamp",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 12.22,
+  "seconds": 0.57
+ },
+ {
+  "file": "stamp_02.wav",
+  "kind": "stamp",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 15.16,
+  "seconds": 0.62
+ },
+ {
+  "file": "stamp_03.wav",
+  "kind": "stamp",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-06-Horse Pawing.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "81511c9fe428918261de31067bd648809248af387eb030563f4ae38f54b59b4f",
+  "source_at_s": 19.62,
+  "seconds": 0.6
+ },
+ {
+  "file": "stamp_04.wav",
+  "kind": "stamp",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-09-Horse on Ground.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "35a65345f3844f1c4261a5c2d7ae1850d24cf0d3c082a69bba518fc261927aa4",
+  "source_at_s": 7.59,
+  "seconds": 0.35
+ },
+ {
+  "file": "stamp_05.wav",
+  "kind": "stamp",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-09-Horse on Ground.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "35a65345f3844f1c4261a5c2d7ae1850d24cf0d3c082a69bba518fc261927aa4",
+  "source_at_s": 10.9,
+  "seconds": 0.37
+ },
+ {
+  "file": "tack_00.wav",
+  "kind": "tack",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-15-Horse Steady with Tack Jingle.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "40a6f509729e30bb7694949593e5e003640e81b22072349f78e99a716d43871b",
+  "source_at_s": 0.09,
+  "seconds": 1.56
+ },
+ {
+  "file": "tack_01.wav",
+  "kind": "tack",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-15-Horse Steady with Tack Jingle.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "40a6f509729e30bb7694949593e5e003640e81b22072349f78e99a716d43871b",
+  "source_at_s": 2.46,
+  "seconds": 0.58
+ },
+ {
+  "file": "tack_02.wav",
+  "kind": "tack",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-15-Horse Steady with Tack Jingle.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "40a6f509729e30bb7694949593e5e003640e81b22072349f78e99a716d43871b",
+  "source_at_s": 5.61,
+  "seconds": 1.47
+ },
+ {
+  "file": "tack_03.wav",
+  "kind": "tack",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-15-Horse Steady with Tack Jingle.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "40a6f509729e30bb7694949593e5e003640e81b22072349f78e99a716d43871b",
+  "source_at_s": 8.55,
+  "seconds": 0.62
+ },
+ {
+  "file": "tack_04.wav",
+  "kind": "tack",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-15-Horse Steady with Tack Jingle.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "40a6f509729e30bb7694949593e5e003640e81b22072349f78e99a716d43871b",
+  "source_at_s": 11.14,
+  "seconds": 0.56
+ },
+ {
+  "file": "tack_05.wav",
+  "kind": "tack",
+  "item": "Red_Library_Animals_Horses_1",
+  "source_file": "R13-15-Horse Steady with Tack Jingle.wav",
+  "page": "https://archive.org/details/Red_Library_Animals_Horses_1",
+  "source_sha256": "40a6f509729e30bb7694949593e5e003640e81b22072349f78e99a716d43871b",
+  "source_at_s": 15.08,
+  "seconds": 1.72
+ }
+]

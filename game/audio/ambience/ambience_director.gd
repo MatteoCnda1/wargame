@@ -57,6 +57,8 @@ var chorus: BirdChorus
 var troops: TroopField
 var troop_memory: NoiseMemory
 var carrion: CarrionField
+## The horses behind the armies (data of the map); null when the map has none.
+var horses: HorseLines
 var places: AmbiencePlaces
 var hub: CombatAudio
 ## Seconds of the ambience's own clock (what the noises and the birds are timed in).
@@ -132,6 +134,8 @@ func _ready() -> void:
 	troop_memory = NoiseMemory.new(settings, settings.troop_hold, settings.troop_return)
 	chorus.troops = troop_memory
 	carrion = CarrionField.new(settings, sound_set, chorus, troops)
+	if sound_set != null and sound_set.horses != null and not settings.horse_lines.is_empty():
+		horses = HorseLines.new(settings, sound_set.horses, hub, field.height_fn)
 	_build_layers()
 	hub.occlusion = occlusion
 	hub.noise_made.connect(_on_noise)
@@ -302,6 +306,8 @@ func advance(delta: float) -> void:
 		_report_troops()
 	if carrion != null:
 		carrion.step(clock, _listener)
+	if horses != null:
+		horses.step(delta, clock)
 	if chorus != null:
 		var activity := (1.0 - float(state["enclosure"])) * (1.0 - clampf(float(state["battle"]), 0.0, 1.0))
 		chorus.step(delta, clock, _listener, activity, float(state["wind_ear"]))
@@ -555,6 +561,8 @@ func _on_noise(position: Vector3, kind: int) -> void:
 	make_noise(position, loudness)
 	if carrion != null:
 		carrion.note_fight(position, clock)
+	if horses != null:
+		horses.note_fight(position, loudness)
 
 
 ## A footstep of a soldier: only counted (where men walk, how fast); the birds react when the troop is big enough.
