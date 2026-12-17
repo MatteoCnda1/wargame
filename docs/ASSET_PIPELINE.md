@@ -241,6 +241,48 @@ Le développeur a un abonnement Tripo (Tripo Studio). C'est un outil de généra
 - **Défauts vus le 17/12/2026 sur les premières réductions** : fissures noires (cheval) et coutures claires (hache) dues à la cuisson. Corrections prévues : cage et distance des rayons plus grandes, marge de 16 à 32 px, cuisson en 4K puis réduction de l'image (lot `tripo-pipeline`).
 - **Registre** : une ligne par modèle dans `assets/LICENSES.md`, avec l'outil (Tripo, version du modèle), la date, l'image de départ et sa licence.
 
+### 3.9 Références des musées (`tools/museum_refs.py`, lot `museum-refs`)
+
+Il n'existe presque aucun scan 3D de la période (recherche du 16/12/2026) : les références sont des **photos**. Elles servent à deux choses : (1) regarder les vraies pièces (forme, rivets, proportions, cotes), (2) **images de départ pour Tripo** (décision du 17/12/2026, `scripted-armour`) : une pièce du harnois par photo, isolée sur fond neutre.
+
+**Commande** (jamais de fenêtre ; les images restent hors dépôt) :
+
+```
+python3 -I tools/museum_refs.py /home/matteo/.t3/projects/wargame/scratchpad/refs/museum
+python3 -I tools/test_museum_refs.py        # test hors réseau (licence, dates, origine, type de pièce)
+```
+
+Options : `--museums met,cleveland,rijksmuseum,smithsonian`, `--per-piece 10`, `--pause 0.3` (secondes entre deux requêtes au même serveur), `--refresh` (ignorer le cache des réponses), `--offline` (reconstruire tableaux et planches avec ce qui est sur disque), `--no-large` (pas de grandes images pour `pour_tripo`). Le dossier de sortie dans le dépôt est refusé. Une relance **reprend** : réponses d'API (`cache/api/`) et images déjà présentes ne sont pas retéléchargées, les numéros d'image (`numbers.json`) restent stables.
+
+**Sources et filtre de licence** (vérifié objet par objet, la licence du fichier d'image lue dans la réponse de l'API, jamais supposée) :
+
+| Source | API (sans clé) | Licence exigée |
+|---|---|---|
+| Metropolitan Museum of Art | `collectionapi.metmuseum.org` : `v1.1/search` (l'ancien `v1/search` est retiré depuis le 01/10/2026) puis `v1/objects/<id>` ; département Arms and Armor, plus des mots-clés dans les Cloisters | `isPublicDomain` vaut le booléen `true` (images Open Access CC0) et `rightsAndReproduction` ne porte ni © ni « copyright » |
+| Cleveland Museum of Art | `openaccess-api.clevelandart.org` ; collection « MED - Arms & Armor » plus mots-clés | `share_license_status == "CC0"` (« Copyrighted » refusé) et champ `copyright` vide |
+| Rijksmuseum | `data.rijksmuseum.nl/search/collection?type=…` (Linked Art) puis l'objet, son `VisualItem` et son image IIIF | le droit du `VisualItem` est `publicdomain/mark/1.0` ou `publicdomain/zero/1.0` |
+| Smithsonian Open Access | `api.si.edu` | **sautée** : elle exige une clé (`API_KEY_MISSING`) et on n'en demande pas ; l'outil le sonde et le note dans `SKIPPED.md` |
+
+Autres filtres : date (début ≥ 1290 et fin ≤ 1510, c'est-à-dire 1300–1500 à ±10 ans pour « vers 1500 ») ; origine européenne reconnue (une origine vide, inconnue ou extra-européenne est écartée) ; type de pièce reconnu. Chaque objet écarté est dans `rejected.csv` avec sa raison. Seuls les hôtes des musées sont contactés, en https ; les réponses sont des données (texte nettoyé, noms de fichier fabriqués par l'outil) ; User-Agent générique.
+
+**Dossier de sortie** (`/home/matteo/.t3/projects/wargame/scratchpad/refs/museum/`) :
+
+| Fichier | Contenu |
+|---|---|
+| `table.csv`, `table.md` | une ligne par image : numéro, musée, n° d'inventaire, titre, date, origine, type de pièce, vue, licence vérifiée, URL de la page, chemin local, note Tripo |
+| `images/<musée>/…jpg` | images réduites (≈ 450 à 1000 px) |
+| `sheets/<pièce>_<n>.jpg` | planches contact par type de pièce (20 images, numéro de chaque image ; cadre vert = bonne pour Tripo) |
+| `sheets/tripo/<pièce>.jpg` | la sélection pour Tripo, par pièce |
+| `pour_tripo/<groupe>/<pièce>/` | dix photos au plus par pièce, ≤ 2048 px, préfixe `TRIPO_` (bonne) ou `REF_` (référence seulement) ; `INDEX.md` et `INDEX.csv` |
+| `rejected.csv`, `SKIPPED.md`, `SUMMARY.md` | écartés et raison, API sautées, comptes |
+| `overrides.json` | (facultatif) vérification visuelle : `{"<numéro d'image>": "bonne" \| "ref" \| "exclu"}`, relue à chaque lancement |
+
+**Classement pour Tripo** : `tete/` (`bassinet`, `salade`, `armet`, `chapel_de_fer`, `grand_heaume`, `barbute`), `tronc/` (`plastron`, `dossiere`, `brigandine`, `faltes`), `bras/` (`epauliere`, `arriere_bras`, `cubitiere`, `avant_bras`, `gantelet`), `jambes/` (`cuissot`, `genouillere`, `greve`, `soleret`), `a_part/` (`harnois_complet`, références seulement, `ecu`, `rondache`, `pavois`). Une photo est « bonne pour Tripo » si l'heuristique trouve un fond uniforme (bordure d'une seule teinte), une seule pièce (pas de seconde forme grande), la pièce entière dans le cadre, ni trop petite ni trop grande, et au moins 350 px ; la **vérification visuelle** sur les planches corrige ensuite (mannequin, vitrine, pièce montée sur un harnois, vue de détail) par `overrides.json`. Le choix privilégie 1350–1450, puis le fond le plus net, avec au plus deux photos par objet. Les armes (épées, dagues, armes d'hast…), la maille et les gorgerins sont dans le tableau et les planches, pas dans `pour_tripo`.
+
+**Premier lancement (17/12/2026)** : 1 739 objets lus (Met 1 223, Cleveland 233, Rijksmuseum 283), **367 retenus** (Met 321, Cleveland 39, Rijksmuseum 6), 1 378 images ; les écartés sont surtout des objets d'un autre type (pendentifs, éperons, vitraux, monnaies), des dates hors 1300–1500 et, pour le Met, **161 objets dont l'image n'est pas `isPublicDomain`** (la série Bashford Dean `14.25.*` par exemple). Pièces bien couvertes (au moins dix bonnes photos) : bassinet, salade, armet, barbute, avant-bras, arrière-bras, cubitière, gantelet. **Manques** : brigandine entière (seules des plaques isolées existent sous CC0 dans la période, rangées en « fragment »), faltes, soleret, grand heaume, harnois complet (aucun avant 1500 sous CC0), dossière (une bonne photo), cuissot et grève (une à deux pièces), épaulière (une pièce). Le Smithsonian est sauté (clé exigée).
+
+**Limites** : les photos de musée montrent souvent la pièce de profil et à l'échelle d'un mannequin : Tripo reconstruit le dos et l'intérieur par déduction, donc le script Blender contrôle les cotes face aux pièces réelles (`scripted-armour`). Toute image tirée de ces photos et mise dans le jeu garde sa ligne dans `assets/LICENSES.md` (source : musée, objet, CC0 ; outil : Tripo).
+
 ## 4. Squelette et animations
 
 - **Un seul squelette humanoïde**, celui de MPFB2. Le **retargeting de Godot** (profil humanoïde à l'import) permet de mélanger des animations venues de sources différentes.
