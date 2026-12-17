@@ -157,7 +157,7 @@ var _in_pitch: float = 0.0
 var _fp_right: float = 0.0
 var _fp_left: float = 0.0
 var _carry_weight: float = 1.0 # see `_step_carry_weight`
-var _chest_mean: Transform3D = Transform3D.IDENTITY # the trunk in the frame of the unit, averaged over `CARRY_MEAN_SECONDS`
+var _chest_mean: Transform3D = Transform3D.IDENTITY # the trunk in the frame of the unit, averaged over `carry_mean_seconds`
 var _chest_mean_valid: bool = false
 var _carry_base: Transform3D = Transform3D.IDENTITY # the carried pose of the shield in the frame of the unit, as the solid had it when the soldier last only carried it
 var _carry_base_valid: bool = false
@@ -348,9 +348,9 @@ func _hold_shield_grip() -> void:
 		toward = toward.normalized()
 		var sideways: Vector3 = axis.cross(toward)
 		var turn: float = ArmReach.elbow_turn(wrist - shoulder - axis * along, toward, sideways, height, bar, lower_length, skew)
-		# The elbow turns continuously: from one evaluation to the next it moves by at most `ELBOW_TURN_DEGREES_PER_SECOND` (the nearest
+		# The elbow turns continuously: from one evaluation to the next it moves by at most `elbow_turn_degrees_per_second` (the nearest
 		# place of the circle can jump to the other side of it when the target moves, and the arm must not follow the jump).
-		var most: float = deg_to_rad(ELBOW_TURN_DEGREES_PER_SECOND) * _evaluated_delta
+		var most: float = deg_to_rad(tuning.elbow_turn_degrees_per_second) * _evaluated_delta
 		if _elbow_turn_known:
 			turn = _elbow_turn + clampf(wrapf(turn - _elbow_turn, -PI, PI), -most, most)
 		last_turn = turn
@@ -463,27 +463,16 @@ func _upright_shield(combat: int = Unit.CombatState.IDLE, step: bool = false) ->
 	_shield_node.global_transform = placed
 
 
-## How much of the shield is drawn as carried (1) rather than as the clip has it (0): it rises in `CARRY_RISE_SECONDS` once the soldier is only
-## carrying it (no blow, guard, dodge or stagger) and falls in `CARRY_FALL_SECONDS` when he does something with it.
-## The most the elbow of the shield arm turns about the line shoulder-wrist (degrees a second).
-const ELBOW_TURN_DEGREES_PER_SECOND: float = 540.0
-const CARRY_RISE_SECONDS: float = 0.25
-const CARRY_FALL_SECONDS: float = 0.0334
-## What the stride adds to the carried shield: the trunk moves the shield by at most this (m) and this (degrees) from its mean pose (a time
-## constant of `CARRY_MEAN_SECONDS`), so the shield bobs with the step by a few centimetres and degrees, never in an arc.
-const CARRY_FOLLOW_METRES: float = 0.04
-const CARRY_FOLLOW_DEGREES: float = 5.0
-const CARRY_MEAN_SECONDS: float = 0.3
-
-
 ## The states in which the simulation has the shield in its carry stance (`UnitSolid._aim`: idle, walking, dodging, staggered; crouched it is lower).
 static func _is_carrying(combat: int) -> bool:
 	return combat == Unit.CombatState.IDLE or combat == Unit.CombatState.DODGING or combat == Unit.CombatState.STAGGERED
 
 
+## How much of the shield is drawn as carried (1) rather than as the clip has it (0): it rises in `carry_rise_seconds` once the soldier is only
+## carrying it (no blow, guard, dodge or stagger) and falls in `carry_fall_seconds` when he does something with it.
 func _step_carry_weight(combat: int) -> float:
 	var wanted: float = 1.0 if _is_carrying(combat) else 0.0
-	var seconds: float = CARRY_RISE_SECONDS if wanted > _carry_weight else CARRY_FALL_SECONDS
+	var seconds: float = tuning.carry_rise_seconds if wanted > _carry_weight else tuning.carry_fall_seconds
 	_carry_weight = move_toward(_carry_weight, wanted, _evaluated_delta / seconds)
 	return _carry_weight
 
@@ -508,16 +497,16 @@ func _carried_shield_pose(step: bool, idle: bool) -> Transform3D:
 			_chest_mean = now
 			_chest_mean_valid = true
 		if step:
-			var keep: float = 1.0 - exp(-_evaluated_delta / CARRY_MEAN_SECONDS)
+			var keep: float = 1.0 - exp(-_evaluated_delta / tuning.carry_mean_seconds)
 			_chest_mean = Transform3D(_chest_mean.basis.get_rotation_quaternion().slerp(now.basis.get_rotation_quaternion(), keep), _chest_mean.origin.lerp(now.origin, keep))
-		var move: Vector3 = (now.origin - _chest_mean.origin).limit_length(CARRY_FOLLOW_METRES)
+		var move: Vector3 = (now.origin - _chest_mean.origin).limit_length(tuning.carry_follow_metres)
 		var turn: Quaternion = now.basis.get_rotation_quaternion() * _chest_mean.basis.get_rotation_quaternion().inverse()
 		turn = turn.normalized()
 		if turn.w < 0.0:
 			turn = -turn # the short way round
 		var angle: float = turn.get_angle()
 		if angle > 0.0001:
-			var limited: float = minf(angle, deg_to_rad(CARRY_FOLLOW_DEGREES))
+			var limited: float = minf(angle, deg_to_rad(tuning.carry_follow_degrees))
 			turn = Quaternion(turn.get_axis().normalized(), limited)
 		var rotation := Basis(turn)
 		in_unit = Transform3D(rotation * in_unit.basis, _chest_mean.origin + rotation * (in_unit.origin - _chest_mean.origin) + move)
@@ -2033,7 +2022,7 @@ func _process(delta: float) -> void:
 	var reaction: HitReaction = _blade_reaction
 	var release: float = 0.1
 	var end: float = maxf(maxf(reaction.blade_stop_seconds, _blade_released) + release, reaction.rebound_seconds)
-	if age >= end or age > BLADE_HOLD_MAX_SECONDS or _blade_dir == Vector3.ZERO or _dead:
+	if age >= end or age > tuning.blade_hold_max_seconds or _blade_dir == Vector3.ZERO or _dead:
 		_blade_reaction = null
 		set_process(fading)
 		return
@@ -2063,15 +2052,9 @@ func _process(delta: float) -> void:
 
 
 ## The sword and the fist that holds it go together: the blade that stops at a surface (or rebounds) stops the hand with it, the arm gives
-## (`ArmReach`, kept out of the body), up to `BLADE_SHIFT_MAX` metres; the sword never leaves the fist (the follow-through of a heavy blow
+## (`ArmReach`, kept out of the body), up to `blade_shift_max` metres; the sword never leaves the fist (the follow-through of a heavy blow
 ## used to leave it more than a metre from the hand). Where the arm is not solved (a far unit, the first person view, the ragdoll) the sword
-## alone moves, by `BLADE_SHIFT_FAR` at most.
-const BLADE_SHIFT_MAX: float = 0.25
-const BLADE_SHIFT_FAR: float = 0.04
-## The first frame of the stop brings the blade back to the surface by this much at most (m); the arm stretches as far as it reaches.
-const BLADE_SHIFT_FIRST: float = 0.6
-## The hand is held where the blade stopped for this long at most (s), as long as the clip has the blade in the target.
-const BLADE_HOLD_MAX_SECONDS: float = 1.2
+## alone moves, by `blade_shift_far` at most.
 
 
 func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
@@ -2079,7 +2062,7 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 		return
 	_blade_shifted = true
 	if _lod != 0 or _first_person or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
-		_weapon_socket.global_position += offset.limit_length(BLADE_SHIFT_FAR)
+		_weapon_socket.global_position += offset.limit_length(tuning.blade_shift_far)
 		return
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
 	_blade_arm.clear()
@@ -2089,7 +2072,7 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[1]).origin
 	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[2]).origin
 	var hand: Transform3D = to_world * _skeleton.get_bone_global_pose(bones[3])
-	var target: Vector3 = hand.origin + offset.limit_length(BLADE_SHIFT_FIRST if not _blade_hold_valid else BLADE_SHIFT_MAX)
+	var target: Vector3 = hand.origin + offset.limit_length(tuning.blade_shift_first if not _blade_hold_valid else tuning.blade_shift_max)
 	var target_basis: Basis = hand.basis
 	if held > 0.0:
 		# Held where the blade stopped (`_blade_hold`), the rebound on top of it; the arm stretches as far as it reaches.

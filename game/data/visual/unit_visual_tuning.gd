@@ -155,6 +155,24 @@ extends Resource
 ## Seconds the shield takes to go from opaque to `aimed_slung_shield_opacity` when the aim starts, and back when it ends (0 = at once).
 @export_range(0.0, 1.0, 0.01) var slung_shield_fade_seconds: float = 0.15
 
+@export_group("Shield carried, sword held")
+## The shield arm: the elbow turns about the line shoulder-wrist by this much a second at most (degrees).
+@export var elbow_turn_degrees_per_second: float = 540.0
+## The shield drawn as carried (at the carry pose of the solid) rises in this long (s) once the soldier only carries it, and falls in this long when he uses it.
+@export var carry_rise_seconds: float = 0.25
+@export var carry_fall_seconds: float = 0.0334
+## What the stride adds to the carried shield: the trunk moves it by this much (m) and this much (degrees) at most from the mean pose of the trunk,
+## averaged over `carry_mean_seconds`.
+@export var carry_follow_metres: float = 0.04
+@export var carry_follow_degrees: float = 5.0
+@export var carry_mean_seconds: float = 0.3
+## The blade that stopped: the hand gives by this much (m) while the clip goes on (after the first frame), the first frame brings the blade back by this
+## much at most, a unit that does not solve the arm moves the sword by `blade_shift_far` at most, and the hand is held for this long (s) at most.
+@export var blade_shift_max: float = 0.25
+@export var blade_shift_first: float = 0.6
+@export var blade_shift_far: float = 0.04
+@export var blade_hold_max_seconds: float = 1.2
+
 @export_group("Proximity fade")
 ## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens
 ## never ends up inside a body (ProximityFade). A `max` of 0 switches the fade off.
