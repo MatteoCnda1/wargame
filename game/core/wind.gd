@@ -14,12 +14,20 @@ var settings: WindSettings
 var shader_time: float = 0.0
 
 
+func _init() -> void:
+	# The plants' shaders keep running while the game is paused (their TIME does), so the clock the sound reads must too:
+	# else the gust heard after a pause is late by the length of the pause. Nothing in the simulation reads this node
+	# (it only feeds shaders and the sound of the wind): a wind that pushes arrows would have to count in ticks, by its own clock.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
 func _enter_tree() -> void:
 	apply(load(DEFAULT_SETTINGS) as WindSettings)
 
 
 func _process(delta: float) -> void:
-	shader_time += delta
+	# TIME of the shaders wraps at the rollover of the project (a day, project.godot): so does this clock.
+	shader_time = fposmod(shader_time + delta, float(ProjectSettings.get_setting(&"rendering/limits/time/time_rollover_secs", 3600.0)))
 
 
 ## Uses `new_settings` from now on, for every plant.

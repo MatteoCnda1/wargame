@@ -1,27 +1,34 @@
 class_name WindField
 extends RefCounted
-## The CPU twin of game/world/vegetation/wind.gdshaderinc: the same hash, the same noise, the same gust front, with
+## The CPU twin of game/world/vegetation/wind.gdshaderinc: the same integer hash, the same noise, the same gust front, with
 ## the same numbers (the Wind autoload's WindSettings), so that the wind one hears and the wind the plants show are
 ## one wind: a gust that bends the grass at a place is the gust that whistles at that place at that moment.
 ## Pure functions of the settings, a position and a time; presentation only.
 
 
-static func hash2(p: Vector2) -> float:
-	var q := Vector2(p.x * 123.34, p.y * 456.21)
-	q = Vector2(q.x - floorf(q.x), q.y - floorf(q.y))
-	var d := q.dot(q + Vector2(45.32, 45.32))
-	q += Vector2(d, d)
-	var m := q.x * q.y
-	return m - floorf(m)
+const _MASK: int = 0xFFFFFFFF
+
+
+## Integer hash of a lattice cell, 0..1 in steps of 2^-24: the same operations as wind_hash() of the shader, on 32 bits, so
+## that the two agree bit for bit (a float hash differs from one GPU to the next).
+static func hash_cell(x: int, y: int) -> float:
+	var h: int = (((x & _MASK) * 1597334673) & _MASK) ^ (((y & _MASK) * 3812015801) & _MASK)
+	h ^= h >> 15
+	h = (h * 2246822519) & _MASK
+	h ^= h >> 13
+	h = (h * 3266489917) & _MASK
+	h ^= h >> 16
+	return float(h >> 8) * (1.0 / 16777216.0)
 
 
 static func value_noise(p: Vector2) -> float:
-	var i := Vector2(floorf(p.x), floorf(p.y))
-	var f := p - i
+	var ix := floori(p.x)
+	var iy := floori(p.y)
+	var f := Vector2(p.x - float(ix), p.y - float(iy))
 	f = f * f * (Vector2(3.0, 3.0) - 2.0 * f)
 	return lerpf(
-			lerpf(hash2(i), hash2(i + Vector2(1.0, 0.0)), f.x),
-			lerpf(hash2(i + Vector2(0.0, 1.0)), hash2(i + Vector2(1.0, 1.0)), f.x),
+			lerpf(hash_cell(ix, iy), hash_cell(ix + 1, iy), f.x),
+			lerpf(hash_cell(ix, iy + 1), hash_cell(ix + 1, iy + 1), f.x),
 			f.y)
 
 

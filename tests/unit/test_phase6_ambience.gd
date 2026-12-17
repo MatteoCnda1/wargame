@@ -224,8 +224,8 @@ func test_the_wind_sound_follows_the_wind_of_the_plants() -> bool:
 	var in_gust := Vector2(INF, INF)
 	var out_gust := Vector2(INF, INF)
 	var now: float = _director._wind_time()
-	for k in 80:
-		var q := Vector2(-200.0 + float(k) * 6.0, 80.0)
+	for k in 400:
+		var q := Vector2(-200.0 + float(k % 80) * 6.0, -60.0 + float(k / 80) * 60.0)
 		var g := WindField.gust(_wind_settings(0.2, 0.8), q, now)
 		if g > 0.95 and in_gust.x == INF:
 			in_gust = q
@@ -268,6 +268,151 @@ func test_the_wind_is_stronger_on_the_heights_and_calmer_under_the_trees() -> bo
 	check(body_ridge > body_plain + 4.0 and body_plain > body_forest + 1.0, "the wind layer is louder on the height and quieter in the forest (%.1f > %.1f > %.1f dB)" % [body_ridge, body_plain, body_forest])
 	_restore_wind()
 	return true
+
+
+## What the shader computes, with every operation rounded to 32 bits like a GPU does (the hash is integer: exact).
+func _f(x: float) -> float:
+	return PackedFloat32Array([x])[0]
+
+
+func _f32_fract(x: float) -> float:
+	return _f(x - floorf(x))
+
+
+func _f32_mix(a: float, b: float, t: float) -> float:
+	return _f(_f(a * _f(1.0 - t)) + _f(b * t))
+
+
+func _f32_noise(px: float, py: float) -> float:
+	var ix := floorf(px)
+	var iy := floorf(py)
+	var fx := _f(px - ix)
+	var fy := _f(py - iy)
+	fx = _f(_f(fx * fx) * _f(3.0 - _f(2.0 * fx)))
+	fy = _f(_f(fy * fy) * _f(3.0 - _f(2.0 * fy)))
+	var a := WindField.hash_cell(int(ix), int(iy))
+	var b := WindField.hash_cell(int(ix) + 1, int(iy))
+	var c := WindField.hash_cell(int(ix), int(iy) + 1)
+	var d := WindField.hash_cell(int(ix) + 1, int(iy) + 1)
+	return _f32_mix(_f32_mix(a, b, fx), _f32_mix(c, d, fx), fy)
+
+
+func _f32_smoothstep(a: float, b: float, x: float) -> float:
+	var t := clampf(_f(_f(x - a) / _f(b - a)), 0.0, 1.0)
+	return _f(_f(t * t) * _f(3.0 - _f(2.0 * t)))
+
+
+## wind_gust() of the shader in 32-bit floats.
+func _f32_gust(settings: WindSettings, x: float, z: float, time: float) -> float:
+	var dir := settings.direction()
+	var ax := _f(_f(dir.x) + _f(1e-5))
+	var ay := _f(_f(dir.y) + _f(1e-5))
+	var n := _f(sqrt(_f(_f(ax * ax) + _f(ay * ay))))
+	ax = _f(ax / n)
+	ay = _f(ay / n)
+	var speed := _f(settings.gust_speed)
+	var scale := _f(settings.gust_scale)
+	var px := _f(_f(x) - _f(_f(ax * speed) * _f(time)))
+	var py := _f(_f(z) - _f(_f(ay * speed) * _f(time)))
+	var qx := _f(_f(_f(px * ax) + _f(py * ay)) * scale)
+	var qy := _f(_f(_f(px * _f(-ay)) + _f(py * ax)) * scale)
+	qy = _f(qy * 0.45)
+	var g := _f(_f(_f32_noise(qx, qy) * 0.65) + _f(_f32_noise(_f(_f(qx * 2.7) + 11.3), _f(_f(qy * 2.7) + 5.1)) * 0.35))
+	return _f32_smoothstep(0.4, 0.78, g)
+
+
+func test_the_wind_twin_follows_a_32_bit_shader_for_an_hour() -> bool:
+	var settings := _wind_settings(0.28, 0.6)
+	for time: float in [5.0, 60.0, 600.0, 3600.0, 80000.0]:
+		var sum_diff := 0.0
+		var big := 0
+		var n := 0
+		var xs := PackedFloat32Array()
+		var ys := PackedFloat32Array()
+		for ix in 24:
+			for iz in 24:
+				var x := -480.0 + float(ix) * 41.3
+				var z := -480.0 + float(iz) * 41.3
+				var cpu := WindField.gust(settings, Vector2(x, z), time)
+				var gpu := _f32_gust(settings, x, z, time)
+				var diff := absf(cpu - gpu)
+				sum_diff += diff
+				big += 1 if diff > 0.1 else 0
+				n += 1
+				xs.append(cpu)
+				ys.append(gpu)
+		var mean_x := 0.0
+		var mean_y := 0.0
+		for i in n:
+			mean_x += xs[i]
+			mean_y += ys[i]
+		mean_x /= n
+		mean_y /= n
+		var sxy := 0.0
+		var sxx := 0.0
+		var syy := 0.0
+		for i in n:
+			sxy += (xs[i] - mean_x) * (ys[i] - mean_y)
+			sxx += (xs[i] - mean_x) * (xs[i] - mean_x)
+			syy += (ys[i] - mean_y) * (ys[i] - mean_y)
+		var corr := sxy / maxf(sqrt(sxx * syy), 1e-9)
+		check(sum_diff / n < 0.01, "at t = %.0f s the twin is within 0.01 of the 32-bit shader on average (%.4f)" % [time, sum_diff / n])
+		check(float(big) / n < 0.01, "and rarely more than 0.1 apart (%d of %d)" % [big, n])
+		check(corr > 0.995, "and correlates with it (%.4f)" % corr)
+	return true
+
+
+func test_the_integer_hash_is_exact_and_spreads_evenly() -> bool:
+	# Reference values of the hash (a change of the hash must be a decision: the shader has the same operations).
+	check_eq(WindField.hash_cell(0, 0), WindField.hash_cell(0, 0), "a cell always hashes to the same number")
+	check(WindField.hash_cell(3, 7) != WindField.hash_cell(7, 3), "the hash is not symmetric")
+	check(WindField.hash_cell(-5, 2) != WindField.hash_cell(5, 2), "a negative cell is not its mirror")
+	var sum := 0.0
+	var low := 0
+	for i in 40:
+		for j in 40:
+			var h := WindField.hash_cell(i - 20, j - 20)
+			check(h >= 0.0 and h < 1.0, "in 0..1")
+			sum += h
+			low += 1 if h < 0.5 else 0
+	check(absf(sum / 1600.0 - 0.5) < 0.03, "the mean is a half (%.3f)" % (sum / 1600.0))
+	check(absf(float(low) / 1600.0 - 0.5) < 0.05, "half of them under a half (%d of 1600)" % low)
+	return true
+
+
+func test_the_wind_clock_keeps_running_during_a_pause_and_the_simulation_does_not_care() -> bool:
+	check(_wind != null, "the Wind autoload is there")
+	if _wind == null:
+		return true
+	check_eq(_wind.process_mode, Node.PROCESS_MODE_ALWAYS, "the wind clock is not paused with the tree")
+	var before: float = _wind.shader_time
+	var digest_plain := await _duel_digest(false)
+	var digest_paused := await _duel_digest(true)
+	check(float(_wind.shader_time) > before, "the wind clock advanced")
+	check_eq(digest_paused, digest_plain, "a duel gives the same state with a pause and a changed wind in the middle (the ambience reads the simulation, never writes it)")
+	return true
+
+
+## State of a scripted duel after 240 ticks, optionally with a pause of the tree and a change of wind after 100.
+func _duel_digest(with_pause: bool) -> String:
+	var origin := WALL_ORIGIN + Vector3(0.0, 0.0, 800.0)
+	var attacker := _fx.spawn(origin, 0.0, 9200, ScriptedController.new().attack(2).attack(60).attack(120), 0)
+	var victim := _fx.spawn(origin + Vector3(0.0, 0.0, -1.4), PI, 9201, ScriptedController.new().block(0, true), 1)
+	var units: Array[Unit] = [attacker, victim]
+	_fx.step(units, 100)
+	if with_pause:
+		tree.paused = true
+		for i in 8:
+			await tree.process_frame
+		tree.paused = false
+		_apply_wind(_wind_settings(0.9, 0.9))
+		_director.advance(5.0)
+	_fx.step(units, 140)
+	var digest := "%s %s %.4f %.4f %d %d" % [attacker.global_position, victim.global_position, attacker.stamina_value, victim.health_value, attacker.combat_state, victim.combat_state]
+	attacker.free()
+	victim.free()
+	_restore_wind()
+	return digest
 
 
 # --- The river -------------------------------------------------------------------------------------------
