@@ -7,8 +7,8 @@ extends CanvasLayer
 ## the ring around the reticle is redrawn each frame only while it moves (a draw, a winding, an aim).
 
 ## The ring of the draw and of the reload is drawn in code, in the colours of the palette of the kit (assets/ui/palette.json: `texte`, `focus`,
-## `victoire`). The colours are opaque: the whole reticle (the kit's picture and the ring, with their shadows) is drawn as one picture whose opacity is
-## `RangedHudStyle.reticle_opacity`, so that the parts of it that overlap do not show through each other.
+## `victoire`). The whole reticle (the kit's picture and the ring) sits under one node whose opacity is `RangedHudStyle.reticle_opacity`.
+## (Not a CanvasGroup: its off-screen buffer drew the kit's transparent picture as a white square on the first render.)
 const REST_COLOR := Color("EAE3D2")
 const TIRED_COLOR := Color("E9872F")
 const FULL_COLOR := Color("8BAF6C")
@@ -26,7 +26,10 @@ var force_reticle: Variant = null
 ## Half the side (pixels) of the square the reticle is drawn in: the kit's picture at its widest and the ring of the draw (`RangedHudStyle.ring_radius`) fit in it.
 const CANVAS_HALF := 72.0
 
-var _group: CanvasGroup
+# Both pictures are loaded when the HUD is made, not at the first draw of the "blocked" one in the middle of a match.
+var _reticle_plain: Texture2D = UiKit.fixed("hud", "reticle")
+var _reticle_barred: Texture2D = UiKit.fixed("hud", "reticle_blocked")
+var _group: Node2D
 var _canvas: Control
 var _label: Label
 var _text_dirty: bool = true
@@ -35,8 +38,8 @@ var _redraw: bool = true
 
 func _ready() -> void:
 	layer = 5
-	# The reticle is drawn in a square around the centre of the screen, in a group that is blended as a whole (a see-through reticle).
-	_group = CanvasGroup.new()
+	# The reticle is drawn in a square around the centre of the screen, under a node that makes it see-through.
+	_group = Node2D.new()
 	_group.modulate = Color(1.0, 1.0, 1.0, style.reticle_opacity)
 	add_child(_group)
 	_canvas = Control.new()
@@ -111,7 +114,7 @@ func reticle_blocked() -> bool:
 
 ## The picture of the reticle: the kit's plain one, or its "blocked" one when the arrow cannot go to the point.
 func reticle_texture() -> Texture2D:
-	return UiKit.fixed("hud", "reticle_blocked" if reticle_blocked() else "reticle")
+	return _reticle_barred if reticle_blocked() else _reticle_plain
 
 
 ## The opacity the reticle is blended with (RangedHudStyle.reticle_opacity).
