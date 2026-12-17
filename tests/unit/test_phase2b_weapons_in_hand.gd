@@ -699,10 +699,16 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 	var reaction_frames := 0
 	var hand_moved := 0.0
 	var deepest := 0.0
+	var deepest_whole := 0.0
 	var step_max := 0.0
 	var repeat := 0.0
 	var last_hand := Vector3.ZERO
 	var dropped := false
+	var held_frames := 0
+	var held_run := 0
+	var held_start := -1
+	var end_offset := 0.0
+	var last_offset := 0.0
 	for i: int in 420:
 		fx.step([attacker, victim] as Array[Unit], 1)
 		var clean_hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
@@ -713,6 +719,12 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 			visual._process(1.0 / 60.0)
 			var again: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
 			repeat = maxf(repeat, again.distance_to(hand))
+		if visual._blade_reaction == null and last_offset >= 0.0:
+			# The reaction has just ended: how far the hand was from the clip in its last frame is how far it jumps back onto it.
+			end_offset = maxf(end_offset, last_offset)
+			last_offset = -1.0
+		elif visual._blade_reaction != null:
+			last_offset = hand.distance_to(clean_hand)
 		var gap: float = hand.distance_to((visual._sword.get_node("Grip") as Node3D).global_position)
 		if rest < 0.0:
 			rest = gap
@@ -724,12 +736,22 @@ func _sword_in_hand(attacker_stats: String, victim_stats: String, blocking: bool
 			hand_moved = maxf(hand_moved, hand.distance_to(clean_hand))
 			var tip: Vector3 = visual._trace_points[1].global_position
 			var guard_end: Vector3 = visual._trace_points[0].global_position
-			deepest = maxf(deepest, maxf((tip - visual._blade_point).dot(visual._blade_dir), (guard_end - visual._blade_point).dot(visual._blade_dir)))
+			if not visual._blade_releasing:
+				# Past the surface only counts while the hand is held for the blow (once it is let go the infinite plane of the surface means nothing: the clip is on its way back).
+				if visual._blade_start != held_start:
+					held_start = visual._blade_start
+					held_run = 0
+				held_run += 1
+				held_frames = maxi(held_frames, held_run)
+				var past: float = maxf((tip - visual._blade_point).dot(visual._blade_dir), (guard_end - visual._blade_point).dot(visual._blade_dir))
+				deepest = maxf(deepest, past)
+				if visual._blade_last_hold >= 0.95:
+					deepest_whole = maxf(deepest_whole, past)
 		last_hand = hand
 		dropped = dropped or not visual._dropped.is_empty() or not visual._sword.visible
 	attacker.free()
 	victim.free()
-	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped, "deepest": deepest, "step": step_max, "repeat": repeat}
+	return {"worst": worst, "frames": reaction_frames, "moved": hand_moved, "dropped": dropped, "deepest": deepest, "deepest_whole": deepest_whole, "step": step_max, "repeat": repeat, "held_frames": held_frames, "end_offset": end_offset}
 
 
 func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death() -> bool:
@@ -743,11 +765,105 @@ func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death
 					check(result["worst"] < 0.01, "%s: the grip stays in the fist (%.1f cm off)" % [label, result["worst"] * 100.0])
 					# The hand stops with the blade: the clip goes on through the target (a metre of it for a heavy blow), the arm does not. The blade is back at
 					# the surface within what the arm reaches in the first frame (12.7 cm past it at most, 88 to 116 cm before: the hand gave by 25 cm only).
-					check(result["deepest"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most" % [label, result["deepest"] * 100.0])
+					check(result["deepest_whole"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most while the hand is held whole" % [label, result["deepest_whole"] * 100.0])
+					# Then the hand eases back onto the clip, and the blade with it: the clip has the blade 35 to 45 cm past the plane of the surface until the end of the blow, and the withdrawal passes through part of that (34 cm at most, 25 cm for most blows).
+					check(result["deepest"] < 0.38, "%s: the blade is drawn %.1f cm past the surface at most through the withdrawal" % [label, result["deepest"] * 100.0])
+					check(result["held_frames"] <= 72, "%s: the hand is held for %d frames at most (%.2f s, the limit is 1.2 s)" % [label, result["held_frames"], result["held_frames"] / 60.0])
+					check(result["end_offset"] < 0.01, "%s: when the reaction ends the hand is back on the clip (%.1f cm off, so it jumps by as much)" % [label, result["end_offset"] * 100.0])
 					check(result["step"] < 0.36, "%s: the hand never jumps by more than a blow's stride (%.1f cm in a frame)" % [label, result["step"] * 100.0])
 					check(result["repeat"] < 0.002, "%s: a second frame in the same tick draws the same hand (%.1f mm apart)" % [label, result["repeat"] * 1000.0])
 					check(result["moved"] < 1.25, "%s: the hand is held by %.0f cm against the clip at most (the arm's reach)" % [label, result["moved"] * 100.0])
 					check(not result["dropped"], "%s: the sword was not dropped" % label)
+	return true
+
+
+## A script played against a victim 0.9 m away, the sword hand measured frame by frame like `_sword_in_hand`: the largest step of the drawn hand in a frame,
+## how far the drawn hand is from the clip at the end of each wind-up (it must be back on the animation when the next blow starts) and when a reaction ends
+## (the jump), the longest the hand is held, and how often a reaction begins (the blows that landed).
+func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedController, ticks: int) -> Dictionary:
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 7900 + _lane * 2, script, 0, _stats(STATS_ROUND))
+	var victim := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 7901 + _lane * 2, victim_yaw_script, 1, _stats(STATS_HEATER))
+	var visual := attacker.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var step_max := 0.0
+	var clean_step := 0.0
+	var first_step := 0.0
+	var last_clean := Vector3.ZERO
+	var windup_offset := 0.0
+	var end_offset := 0.0
+	var held_run := 0
+	var held_max := 0
+	var held_start := -1
+	var landed := 0
+	var last_hand := Vector3.ZERO
+	var last_offset := -1.0
+	var previous_state := -1
+	var previous_offset := 0.0
+	var seen_starts := {}
+	for i: int in ticks:
+		fx.step([attacker, victim] as Array[Unit], 1)
+		var clean_hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+		visual._process(1.0 / 60.0)
+		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
+		var offset: float = hand.distance_to(clean_hand)
+		# Steps are measured in the frame of the unit: the body turning (the clip moves the hand by half a metre in a frame when it does) is not the hand jumping.
+		var to_unit: Transform3D = attacker.global_transform.affine_inverse()
+		hand = to_unit * hand
+		clean_hand = to_unit * clean_hand
+		var first_frame: bool = visual._blade_reaction != null and not seen_starts.has(visual._blade_start)
+		if i > 0:
+			if not first_frame:
+				step_max = maxf(step_max, hand.distance_to(last_hand))
+			else:
+				first_step = maxf(first_step, hand.distance_to(last_hand))
+			clean_step = maxf(clean_step, clean_hand.distance_to(last_clean))
+		last_clean = clean_hand
+		if visual._blade_reaction != null:
+			if not seen_starts.has(visual._blade_start):
+				seen_starts[visual._blade_start] = true
+				landed += 1
+			if visual._blade_start != held_start:
+				held_start = visual._blade_start
+				held_run = 0
+			held_run += 1
+			held_max = maxi(held_max, held_run)
+			last_offset = offset
+		elif last_offset >= 0.0:
+			end_offset = maxf(end_offset, last_offset)
+			last_offset = -1.0
+		# The wind-up of a blow that follows another: its last frame is where the hand must be on the clip.
+		if previous_state == Unit.CombatState.WINDUP and attacker.combat.state != Unit.CombatState.WINDUP and seen_starts.size() > 0 and landed > 0:
+			windup_offset = maxf(windup_offset, previous_offset)
+		previous_state = attacker.combat.state
+		previous_offset = offset
+		last_hand = hand
+	attacker.free()
+	victim.free()
+	return {"step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
+
+
+func test_a_chain_of_blows_draws_each_wind_up_and_never_jumps() -> bool:
+	var script := ScriptedController.new().look(0, 0.0)
+	for tick: int in [4, 46, 88, 130]:
+		script.attack(tick, 1)
+	var result := _blade_run(script, ScriptedController.new().look(0, PI), 260)
+	check(result["landed"] >= 3, "chain: the blows land (%d)" % result["landed"])
+	check(result["step"] < result["clean_step"] + 0.02, "chain: the hand never moves faster than the clip does (%.1f cm in a frame, %.1f for the clip)" % [result["step"] * 100.0, result["clean_step"] * 100.0])
+	check(result["end_offset"] < 0.01, "chain: a reaction ends with the hand on the clip (%.1f cm off)" % [result["end_offset"] * 100.0])
+	check(result["windup_offset"] < 0.02, "chain: each wind-up that follows a blow is drawn (%.1f cm off the clip at its end)" % [result["windup_offset"] * 100.0])
+	return true
+
+
+func test_a_turn_just_after_a_blow_does_not_leave_the_blade_in_the_target_nor_make_the_hand_jump() -> bool:
+	for yaw: float in [-PI / 2.0, PI / 2.0]:
+		var script := ScriptedController.new().look(0, 0.0).attack(4, 1).look(24, yaw)
+		var result := _blade_run(script, ScriptedController.new().look(0, PI), 200)
+		var label := "turn %s just after a blow" % ("right" if yaw < 0.0 else "left")
+		check(result["landed"] >= 1, "%s: the blow lands" % label)
+		check(result["step"] < result["clean_step"] + 0.02, "%s: the hand never moves faster than the clip does (%.1f cm in a frame, %.1f for the clip)" % [label, result["step"] * 100.0, result["clean_step"] * 100.0])
+		check(result["end_offset"] < 0.01, "%s: the reaction ends with the hand on the clip (%.1f cm off)" % [label, result["end_offset"] * 100.0])
+		check(result["held"] <= 72, "%s: the hand is held for %d frames at most" % [label, result["held"]])
 	return true
 
 

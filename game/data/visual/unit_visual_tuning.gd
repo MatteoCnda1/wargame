@@ -172,6 +172,10 @@ extends Resource
 @export var blade_shift_first: float = 0.6
 @export var blade_shift_far: float = 0.04
 @export var blade_hold_max_seconds: float = 1.2
+## The hand is held through the ACTIVE ticks of the blow that landed and, easing out, through its RECOVERY; it is let go over this long (s) when something else happens.
+@export var blade_release_seconds: float = 0.1
+## The share of the RECOVERY (0 to 1) through which the hand is held whole before it eases back onto the animation (the animation has the blade past the surface until about 40 % of a heavy blow's RECOVERY).
+@export_range(0.0, 0.95) var blade_hold_ease_start: float = 0.4
 
 @export_group("Proximity fade")
 ## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens

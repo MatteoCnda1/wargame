@@ -133,7 +133,10 @@ var _weapon_base: Transform3D = Transform3D.IDENTITY
 var _blade_shifted: bool = false
 var _blade_hold: Transform3D = Transform3D.IDENTITY # the hand at the moment the blade stopped, in the frame of the unit
 var _blade_hold_valid: bool = false
-var _blade_released: float = 0.0 # the age of the stop (s) when the clip last had the blade in the target
+var _blade_released: float = 0.0 # the age of the stop (s) when the hand was let go
+var _blade_releasing: bool = false
+var _blade_last_hold: float = 1.0
+var _blade_released_from: float = 1.0 # how much was held when it was let go
 var _blade_arm: Array[Quaternion] = [] # the pose of the sword arm before the blade stop moved it
 var _jump_until: int = 0
 var _land_until: int = 0
@@ -1112,6 +1115,8 @@ func _on_hit_landed(info: HitInfo) -> void:
 		_blade_reaction = reaction
 		_blade_start = _tick
 		_blade_hold_valid = false
+		_blade_releasing = false
+		_blade_last_hold = 1.0
 		_blade_released = 0.0
 		set_process(true)
 
@@ -2020,31 +2025,54 @@ func _process(delta: float) -> void:
 	_unshift_blade()
 	var age: float = float(_tick - _blade_start) / 60.0
 	var reaction: HitReaction = _blade_reaction
-	var release: float = 0.1
-	var end: float = maxf(maxf(reaction.blade_stop_seconds, _blade_released) + release, reaction.rebound_seconds)
-	if age >= end or age > tuning.blade_hold_max_seconds or _blade_dir == Vector3.ZERO or _dead:
+	var release: float = tuning.blade_release_seconds
+	if _blade_releasing:
+		var release_end: float = _blade_released + release
+		if age > maxf(release_end + 0.001, reaction.rebound_seconds) or _blade_dir == Vector3.ZERO or _dead:
+			_blade_reaction = null
+			set_process(fading)
+			return
+	elif _blade_dir == Vector3.ZERO or _dead:
 		_blade_reaction = null
 		set_process(fading)
 		return
-	var offset := Vector3.ZERO
-	var held: float = 0.0
-	# How far the pose of the clip (the sword goes on through the target) has the blade past the surface it stopped on.
 	var tip: Vector3 = _trace_points[1].global_position
 	var guard: Vector3 = _trace_points[0].global_position
+	# How far the pose of the clip (the sword goes on through the target) has the blade past the surface it stopped on.
 	var deepest: float = maxf((tip - _blade_point).dot(_blade_dir), (guard - _blade_point).dot(_blade_dir))
-	if _blade_hold_valid and deepest > 0.0:
-		_blade_released = age # still in the target: the hand stays where the blade stopped
-	var releasing: float = age - _blade_released
-	if age <= reaction.blade_stop_seconds or releasing < release:
-		var hold: float = 1.0 if releasing <= 0.0 else 1.0 - releasing / release
-		if _blade_hold_valid:
-			held = hold
-		else:
-			offset -= _blade_dir * maxf(deepest, 0.0) * hold
+	var recovery: float = 1.0 # how much of the hold is left through the RECOVERY of the blow: it is held whole through the first part of it (`blade_hold_ease_start`), then eases out so that the hand is back on the animation when it ends
+	if _unit != null and _unit.combat.state == Unit.CombatState.RECOVERY:
+		var eased: float = clampf((_unit.combat.state_progress - tuning.blade_hold_ease_start) / (1.0 - tuning.blade_hold_ease_start), 0.0, 1.0)
+		recovery = 1.0 - eased * eased * (3.0 - 2.0 * eased)
+	if not _blade_releasing:
+		# The hand is held for the blow that landed (its ACTIVE ticks and its RECOVERY, easing out), as long as the clip has the blade in the target (within
+		# `blade_hold_max_seconds`): a new wind-up, a stagger or anything else lets it go. Once let go it is never held again.
+		var in_blow: bool = _unit != null and (_unit.combat.state == Unit.CombatState.ACTIVE or _unit.combat.state == Unit.CombatState.RECOVERY)
+		var inside: bool = age <= reaction.blade_stop_seconds or deepest > 0.0
+		if not (in_blow and inside and age <= tuning.blade_hold_max_seconds):
+			_blade_releasing = true
+			_blade_released = age
+			_blade_released_from = _blade_last_hold
+	# `hold`: how much the hand stays where the blade stopped; `clamp_share`: how much the blade is kept from going past the plane it stopped on.
+	# Both let go over `release` seconds when the blow is over (or `blade_hold_max_seconds` is reached): nothing ever ends with a jump.
+	var fade: float = 1.0
+	if _blade_releasing:
+		fade = smoothstep(0.0, 1.0, clampf(1.0 - (age - _blade_released) / release, 0.0, 1.0)) # the frame it reaches 0 is drawn (on the clip) before the reaction ends
+	var hold: float = recovery * fade if not _blade_releasing else _blade_released_from * fade
+	var clamp_share: float = fade
+	_blade_last_hold = hold
+	var offset := Vector3.ZERO
+	var held: float = 0.0
+	var arm_solved: bool = _lod == 0 and _fp_right <= 0.001 and _ragdoll == Ragdoll.NONE
+	if arm_solved and _blade_hold_valid and hold > 0.0:
+		held = hold # the hand stays where the blade stopped: the clip goes on through the target, the arm does not
+	# What the hand held does not keep out of the target is brought back to the plane of the surface (all of it where there is no arm to solve).
+	var plane: float = clamp_share * (1.0 - (held if arm_solved else 0.0))
+	offset -= (_blade_dir * maxf(deepest, 0.0) * plane).limit_length(tuning.blade_shift_max if _blade_hold_valid else tuning.blade_shift_first) # the arm gives by this much at most
 	if age < reaction.rebound_seconds:
 		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
 	_shift_blade(offset, held)
-	if not _blade_hold_valid and _blade_shifted and _lod == 0 and not _first_person and _fp_right <= 0.001 and _ragdoll == Ragdoll.NONE:
+	if not _blade_hold_valid and _blade_shifted and arm_solved:
 		# The first frame of the stop brought the blade back to the surface: the hand is held there (in the frame of the unit) from now on.
 		var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
 		_blade_hold = _unit.global_transform.affine_inverse() * (_skeleton.global_transform * _skeleton.get_bone_global_pose(bones[3]))
@@ -2061,8 +2089,9 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 	if offset.length_squared() < 0.000001 and held <= 0.0:
 		return
 	_blade_shifted = true
-	if _lod != 0 or _first_person or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
-		_weapon_socket.global_position += offset.limit_length(tuning.blade_shift_far)
+	if _lod != 0 or _fp_right > 0.001 or _ragdoll != Ragdoll.NONE:
+		# No arm to solve (a far unit, the arm the first person view holds, the ragdoll): the sword alone goes back, the whole way (a far unit has no arm to see).
+		_weapon_socket.global_position += offset.limit_length(tuning.blade_shift_far if _ragdoll != Ragdoll.NONE else 2.0)
 		return
 	var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
 	_blade_arm.clear()
@@ -2072,7 +2101,7 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 	var shoulder: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[1]).origin
 	var elbow: Vector3 = to_world * _skeleton.get_bone_global_pose(bones[2]).origin
 	var hand: Transform3D = to_world * _skeleton.get_bone_global_pose(bones[3])
-	var target: Vector3 = hand.origin + offset.limit_length(tuning.blade_shift_first if not _blade_hold_valid else tuning.blade_shift_max)
+	var target: Vector3 = hand.origin + offset
 	var target_basis: Basis = hand.basis
 	if held > 0.0:
 		# Held where the blade stopped (`_blade_hold`), the rebound on top of it; the arm stretches as far as it reaches.
@@ -2466,6 +2495,12 @@ func reset_visual() -> void:
 	_death_restart = false
 	_flinch = null
 	_blade_reaction = null
+	_blade_hold_valid = false
+	_blade_releasing = false
+	_carry_weight = 1.0
+	_chest_mean_valid = false
+	_carry_base_valid = false
+	_elbow_turn_known = false
 	_cut_tick = -1000
 	_pose_before.clear()
 	_pose_now.clear()
