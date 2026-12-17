@@ -46,6 +46,8 @@ var _sun_direction := Vector3.ZERO
 
 
 func _enter_tree() -> void:
+	# A look move runs on real time: through a pause and a slow motion (Engine.time_scale), the case it is made for.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var wanted := _arg("--graphics", DEFAULT_PRESET)
 	if not PRESETS.has(wanted):
 		push_warning("unknown graphics preset '%s', using '%s'" % [wanted, DEFAULT_PRESET])
@@ -66,7 +68,7 @@ func _enter_tree() -> void:
 
 func _process(delta: float) -> void:
 	if _transition_to != null:
-		_transition_time += delta
+		_transition_time += delta / maxf(Engine.time_scale, 0.0001)
 		var weight := clampf(_transition_time / _transition_length, 0.0, 1.0)
 		if weight >= 1.0:
 			look = _transition_to
@@ -110,16 +112,16 @@ func _reapply_preset() -> void:
 	preset_changed.emit(preset)
 
 
-## Switches to the look `name` ("play", "cinema"): at once, or over `seconds` (the
+## Switches to the look `key` ("play", "cinema"): at once, or over `seconds` of real time (the
 ## numbers and colours are blended, the effects of the preset switch on at the start of
 ## a move toward a cinematic look and off at the end of a move away from it).
 ## This is the call for the title screen, a slow motion or a free camera.
-func set_look(name: String, seconds := 0.0) -> void:
-	if not LOOKS.has(name):
-		push_error("unknown look '%s'" % name)
+func set_look(key: String, seconds := 0.0) -> void:
+	if not LOOKS.has(key):
+		push_error("unknown look '%s'" % key)
 		return
-	var target := _load_look(name)
-	look_name = name
+	var target := _load_look(key)
+	look_name = key
 	if seconds <= 0.0:
 		_transition_from = null
 		_transition_to = null
@@ -149,8 +151,8 @@ func is_cinematic() -> bool:
 	return look != null and look.cinematic
 
 
-func _load_look(name: String) -> LookProfile:
-	var loaded := load(LOOKS[name]) as LookProfile
+func _load_look(key: String) -> LookProfile:
+	var loaded := load(LOOKS[key]) as LookProfile
 	return _with_overrides(loaded, _look_overrides) as LookProfile
 
 

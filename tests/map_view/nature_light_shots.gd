@@ -4,7 +4,7 @@ extends Node3D
 ## every (preset, look) pair on every viewpoint, switching the Graphics autoload at run time,
 ## so the map loads once.
 ##   RESOLUTION=1920x1080 flock /tmp/wargame-gpu.lock tools/render_offscreen.sh run res://tests/map_view/nature_light_shots.tscn 100000 -- --out <dir> [--configs high:play,low:play,high:cinema] [--only name,name] [--flicker]
-## Files: <out>/<config with ':' as '_'>/<name>.png.
+## Files: <out>/<config with ':' as '_'>/<name>.png (a config is preset:look or preset:look:field=value+field=value).
 ## `--variants <file>`: instead of the configs, one look per line, "name|base look|look field=value,...|preset
 ## field=value,..." (the last two optional; a `#` starts a comment), rendered on the preset given by --graphics (or the
 ## current one) into <out>/<name>/.
@@ -55,7 +55,10 @@ func _ready() -> void:
 			# A tree from before the looks existed (the "before" pictures) has no set_look.
 			if graphics.has_method(&"set_look"):
 				graphics.call(&"set_look", parts[1] if parts.size() > 1 else "play")
-		var dir := out_dir.path_join(config.replace(":", "_"))
+			# A third part overrides preset fields, "+" between fields: low:play:taa=true+fxaa=false
+			if parts.size() > 2:
+				graphics.call(&"override_preset", parts[2].replace("+", ","))
+		var dir := out_dir.path_join(config.replace(":", "_").replace("=", "-").replace("+", "_"))
 		DirAccess.make_dir_recursive_absolute(dir)
 		for k in viewpoints.size() / 2:
 			var shot := names[k] if k < names.size() else "view_%02d" % k
