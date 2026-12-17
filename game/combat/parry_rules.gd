@@ -67,6 +67,9 @@ extends Resource
 @export var force_skip_ticks: int = 5
 @export var hold_skip_ticks: int = 6
 @export var disengage_skip_ticks: int = 8
+## And it follows with a step towards the fighter who lost (m/s, the *Nachreisen* of the fencers): blades bind at the reach of two swords, a body's length
+## from a blow that has to land, so whoever wins the iron steps in with his blow; he does not wait for the other to come. 0: no step.
+@export var follow_step: float = 4.0
 ## The initiative a break gives is a lead in TIME, not a blow: the one who broke is out of tempo for `break_recover_ticks` (he stepped back, he has to
 ## find his feet) and the other is free at once and holds the initiative for `initiative_ticks`. What he does with it is his: he strikes (a light blow
 ## pressed in the window follows with a step of `initiative_step` m/s and starts `initiative_skip_ticks` ahead in its preparation: the *Nachreisen*, the

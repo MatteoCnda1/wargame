@@ -329,12 +329,17 @@ func _follow_after(weapon: WeaponData) -> void:
 		return
 	blade_ignore_id = over.get_instance_id()
 	state_ticks = clampi(parry.initiative_skip_ticks, 0, weapon.windup_ticks(attack_kind, combo_index) - 1)
-	var toward := over.global_position - unit.global_position
-	toward.y = 0.0
-	if toward.length_squared() > 0.0001 and parry.initiative_step > 0.0:
-		toward = toward.normalized() * parry.initiative_step
-		unit.locomotion.add_shove(Vector2(toward.x, toward.z))
+	_step_towards(over, parry.initiative_step)
 	_update_progress()
+
+
+## A step of `speed` m/s towards `other` (the blow that follows a bind steps in: the *Nachreisen*).
+func _step_towards(other: Unit, speed: float) -> void:
+	var toward := other.global_position - unit.global_position
+	toward.y = 0.0
+	if toward.length_squared() > 0.0001 and speed > 0.0:
+		toward = toward.normalized() * speed
+		unit.locomotion.add_shove(Vector2(toward.x, toward.z))
 
 
 func _upgrade_to_heavy(weapon: WeaponData) -> void:
@@ -631,6 +636,9 @@ func _start_follow_up() -> void:
 		return
 	blade_ignore_id = ignore
 	state_ticks = clampi(skip, 0, weapon.windup_ticks(attack_kind, combo_index) - 1)
+	var beaten := instance_from_id(ignore) as Unit
+	if beaten != null and is_instance_valid(beaten):
+		_step_towards(beaten, parry.follow_step) # whoever wins the iron steps in with his blow
 	_update_progress()
 
 

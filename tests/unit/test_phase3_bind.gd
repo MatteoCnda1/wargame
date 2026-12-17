@@ -14,6 +14,8 @@ const CHOICE_DELAY := 6
 const CROSS_DISTANCE := 1.3
 const CROSS_SIDE := -0.3
 const CROSS_YAW := 0.6
+## The distance between the fighters in `_pair` (a test that plays the real distances of the fights changes it and puts it back).
+var _distance: float = CROSS_DISTANCE
 
 var fx: Phase2Fixture
 var rules: ParryRules
@@ -65,7 +67,7 @@ class Pair extends RefCounted:
 	var now: int = 0
 
 
-## Two heavy blows of the same moment cross, off the line (b 1.6 m away, 0.3 m to the side, turned 0.6 rad: the geometry in which the blades meet
+## Two heavy blows of the same moment cross, off the line (b `_distance` (1.3 m) away, 0.3 m to the side, turned 0.6 rad: the geometry in which the blades meet
 ## and nobody is hurt in the very tick): at the normal `overpower_ratio` they bind. Each then makes its choice after its delay (0: none).
 ## `stamina_a`/`stamina_b` (when given) are the stamina each has left the moment the bind is made.
 func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: int = CHOICE_DELAY, ticks: int = 130, order_swapped: bool = false,
@@ -92,7 +94,7 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: i
 	out.cb.look_yaw = PI + CROSS_YAW
 	out.cb.fidget = fidget
 	out.a = fx.spawn(origin, 0.0, id_a if id_a > 0 else 10 + _lane * 2, out.ca, 0)
-	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, id_b if id_b > 0 else 11 + _lane * 2, out.cb, army_b)
+	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -_distance), PI + CROSS_YAW, id_b if id_b > 0 else 11 + _lane * 2, out.cb, army_b)
 	out.a.equipment.shield = null
 	out.b.equipment.shield = null
 	out.a.equipment.armor = _armor_a
@@ -318,6 +320,18 @@ func test_a_force_against_an_equal_hold_wins_nothing() -> bool:
 	return true
 
 
+func test_the_winner_of_a_bind_steps_in_and_his_blow_lands_at_the_distances_binds_really_start_from() -> bool:
+	# Two swords that reach 1.4 m bind when the fighters are 1.5 to 1.8 m apart (21 binds of 22 in the duels of AIs): the blow that a won bind gives would fall short
+	# if the winner waited, so it follows with a step (`follow_step`, the *Nachreisen*). Every winning cell, at 1.6 and 1.7 m, and the step is what makes it land.
+	for distance: float in [1.6, 1.7]:
+		_distance = distance
+		_check_winning_cell(FORCE, NONE, Bind.Result.STRIKE_FORCED, Bind.Result.BEATEN, rules.force_skip_ticks, "force over a hold at %.1f m" % distance, 100.0, 30.0)
+		_check_winning_cell(NONE, DISENGAGE, Bind.Result.STRIKE_HELD, Bind.Result.BEATEN, rules.hold_skip_ticks, "hold over a disengagement at %.1f m" % distance)
+		_check_winning_cell(DISENGAGE, FORCE, Bind.Result.STRIKE_FAST, Bind.Result.BEATEN, rules.disengage_skip_ticks, "disengagement over a force at %.1f m" % distance)
+	_distance = CROSS_DISTANCE
+	return true
+
+
 func test_holding_beats_a_disengagement_and_the_blow_that_follows_lands() -> bool:
 	_check_winning_cell(NONE, DISENGAGE, Bind.Result.STRIKE_HELD, Bind.Result.BEATEN, rules.hold_skip_ticks, "hold over a disengagement")
 	return true
@@ -407,7 +421,7 @@ func _pair_after_break(follow: bool, hammer: bool) -> Pair:
 	out.cb.aim_after_bind = atan2(CROSS_SIDE, -CROSS_DISTANCE) + TAU # once the bind is over he faces the one who broke
 	out.cb.follow_after = 2 if follow else -1
 	out.a = fx.spawn(origin, 0.0, 10 + _lane * 2, out.ca, 0)
-	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, 11 + _lane * 2, out.cb, 1)
+	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -_distance), PI + CROSS_YAW, 11 + _lane * 2, out.cb, 1)
 	out.a.equipment.shield = null
 	out.b.equipment.shield = null
 	out.a.hit_received.connect(func(info: HitInfo) -> void: out.hits_a.append([out.now, info.damage_applied]))
