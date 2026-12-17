@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://game/world/vegetation/wind.gdshaderinc"
+#include "res://game/world/vegetation/foliage_light.gdshaderinc"
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 albedo_tint : source_color = vec4(1.0);
@@ -74,5 +75,5 @@ void fragment() {
 	}
 	ROUGHNESS = roughness;
 	SPECULAR = 0.3;
-	BACKLIGHT = transmission;
+	BACKLIGHT = foliage_backlight(transmission, VIEW, VIEW_MATRIX);
 }

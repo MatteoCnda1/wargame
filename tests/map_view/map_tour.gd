@@ -15,6 +15,8 @@ extends Node3D
 @export var aim_absolute := false
 ## Frames to wait at each viewpoint so terrain LODs and shadows settle.
 @export var settle_frames := 45
+## Optional file names, one per viewpoint (view_NN when empty).
+@export var names := PackedStringArray()
 
 var _camera := Camera3D.new()
 
@@ -40,7 +42,7 @@ func _ready() -> void:
 		for f in settle_frames:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var path := out_dir.path_join("view_%02d.png" % k)
+		var path := out_dir.path_join(names[k] + ".png" if k < names.size() else "view_%02d.png" % k)
 		var image := get_viewport().get_texture().get_image()
 		_on_view(k, image)
 		image.save_png(path)

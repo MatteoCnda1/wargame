@@ -35,6 +35,8 @@ extends Node3D
 @export var measure_ticks: int = 300
 @export var reset_pause_ticks: int = 150
 @export var rng_seed: int = 31
+## Stills mode (--stills <dir>): a picture per viewpoint (and per matrix entry) instead of a measurement.
+var stills_dir := ""
 ## Film mode: no measurement, the camera circles the melee and the view fills the window.
 @export var film: bool = false
 @export var film_radius: float = 34.0
@@ -74,6 +76,7 @@ func _ready() -> void:
 	_camera.far = 3000.0
 	_view.add_child(_camera)
 	_camera.make_current()
+	stills_dir = _arg("--stills", "")
 	var pair_count := int(_arg("--pairs", "75"))
 	_lods = OS.get_cmdline_user_args().has("--lods")
 	_spawn_duels(pair_count)
@@ -86,6 +89,35 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	print("BENCH adapter %s, %s, %d units (%d duels) at %s%s" % [RenderingServer.get_video_adapter_name(), _view.size, pair_count * 2, pair_count, _centre,
 		", animation LODs 30/70/50 by distance" if _lods else ", every unit at LOD 0"])
+	var matrix := _arg("--matrix", "")
+	if matrix.is_empty():
+		await _measure_views("")
+	else:
+		# One run, several graphics configurations: "label=field=value,field=value;label=..." (see Graphics.override_preset),
+		# `look:cinema` switches the look, `preset:low` the preset. Each entry starts from the stock preset and the play look.
+		var graphics := get_node("/root/Graphics")
+		var base_preset := (graphics.get(&"preset") as GraphicsPreset).preset_name
+		for entry in matrix.split(";", false):
+			var label := entry.get_slice("=", 0)
+			var spec := entry.trim_prefix(label + "=") if entry.contains("=") else ""
+			graphics.call(&"use", base_preset)
+			graphics.call(&"set_look", "play")
+			for item in spec.split(",", false):
+				if item.begins_with("look:"):
+					graphics.call(&"set_look", item.substr(5))
+				elif item.begins_with("preset:"):
+					graphics.call(&"use", item.substr(7))
+				else:
+					graphics.call(&"override_preset", item)
+			await _measure_views(label)
+	get_tree().quit()
+
+
+## Measures every viewpoint (the loop of the bench) and prints one BENCH line per viewpoint and a summary, prefixed
+## with `[label] ` when a graphics matrix runs.
+func _measure_views(label: String) -> void:
+	var label_prefix := "[%s] " % label if not label.is_empty() else ""
+	var viewport := _view.get_viewport_rid()
 	var only := _arg("--only", "")
 	var sums := Vector4.ZERO # frame, gpu, sim, worst p95 frame
 	var count: int = 0
@@ -97,6 +129,16 @@ func _ready() -> void:
 		var settle_until := _ticks + settle_ticks
 		while _ticks < settle_until:
 			await get_tree().process_frame
+		if not stills_dir.is_empty():
+			# Stills mode: one picture per viewpoint, in <dir>/<label>/view_NN.png, nothing measured.
+			for f in 20:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var still_dir := stills_dir.path_join(label if not label.is_empty() else "default")
+			DirAccess.make_dir_recursive_absolute(still_dir)
+			_view.get_texture().get_image().save_png(still_dir.path_join("view_%02d.png" % k))
+			print("saved ", still_dir.path_join("view_%02d.png" % k))
+			continue
 		var frame := PackedFloat32Array()
 		var gpu := PackedFloat32Array()
 		var cpu := PackedFloat32Array()
@@ -120,15 +162,14 @@ func _ready() -> void:
 		var fr := _stats(frame)
 		var g := _stats(gpu)
 		var c := _stats(cpu)
-		print("BENCH view %02d: frame avg %.2f ms p95 %.2f (%.0f fps) | gpu avg %.2f p95 %.2f | render cpu avg %.2f | sim %.2f ms/tick (%d ticks, %d frames) | draw calls %d | fighting %.1f/%d" % [
-			k, fr.x, fr.y, 1000.0 / fr.x, g.x, g.y, c.x, sim_ms, ticks, frame.size(), draws, float(fighting_sum) / maxi(frame.size(), 1), _pairs.size()])
+		print("BENCH %sview %02d: frame avg %.2f ms p95 %.2f (%.0f fps) | gpu avg %.2f p95 %.2f | render cpu avg %.2f | sim %.2f ms/tick (%d ticks, %d frames) | draw calls %d | fighting %.1f/%d" % [
+			label_prefix, k, fr.x, fr.y, 1000.0 / fr.x, g.x, g.y, c.x, sim_ms, ticks, frame.size(), draws, float(fighting_sum) / maxi(frame.size(), 1), _pairs.size()])
 		sums += Vector4(fr.x, g.x, sim_ms, 0.0)
 		sums.w = maxf(sums.w, fr.y)
 		count += 1
 	if count > 0:
-		print("BENCH summary: mean frame %.2f ms (%.0f fps), mean gpu %.2f ms, mean sim %.2f ms/tick, worst p95 frame %.2f ms over %d views" % [
-			sums.x / count, 1000.0 / (sums.x / count), sums.y / count, sums.z / count, sums.w, count])
-	get_tree().quit()
+		print("BENCH %ssummary: mean frame %.2f ms (%.0f fps), mean gpu %.2f ms, mean sim %.2f ms/tick, worst p95 frame %.2f ms over %d views" % [
+			label_prefix, sums.x / count, 1000.0 / (sums.x / count), sums.y / count, sums.z / count, sums.w, count])
 
 
 func _physics_process(_delta: float) -> void:
