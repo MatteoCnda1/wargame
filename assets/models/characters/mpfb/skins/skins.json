@@ -1,0 +1,57 @@
+[
+ {
+  "name": "young_caucasian_male",
+  "pack": "makehuman_system_assets",
+  "weight": 3.0
+ },
+ {
+  "name": "young_caucasian_male2",
+  "pack": "makehuman_system_assets",
+  "weight": 3.0
+ },
+ {
+  "name": "middleage_caucasian_male",
+  "pack": "makehuman_system_assets",
+  "weight": 3.0
+ },
+ {
+  "name": "old_caucasian_male",
+  "pack": "makehuman_system_assets",
+  "weight": 1.0
+ },
+ {
+  "name": "toigo_light_skin_male_bronze",
+  "pack": "skins02",
+  "weight": 2.0
+ },
+ {
+  "name": "toigo_light_skin_male_freckles",
+  "pack": "skins02",
+  "weight": 1.0
+ },
+ {
+  "name": "toigo_light_skin_male_ginger",
+  "pack": "skins02",
+  "weight": 1.0
+ },
+ {
+  "name": "mindfront_aksel_skin",
+  "pack": "skins02",
+  "weight": 1.0
+ },
+ {
+  "name": "onlytheghosts_old_eurasian_male",
+  "pack": "skins02",
+  "weight": 1.0
+ },
+ {
+  "name": "young_african_male",
+  "pack": "makehuman_system_assets",
+  "weight": 0.6
+ },
+ {
+  "name": "middleage_asian_male",
+  "pack": "makehuman_system_assets",
+  "weight": 0.6
+ }
+]

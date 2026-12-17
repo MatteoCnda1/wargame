@@ -50,6 +50,8 @@ enum Corpse { ALIVE, DYING, CLIP_ONLY, DONE }
 @export var first_person_view: FirstPersonView = DEFAULT_VIEW
 ## The colour of each army on the body and on the face of the shield (game/data/visual/army_palette.tres).
 @export var army_palette: ArmyPalette = DEFAULT_ARMY_PALETTE
+## Mixed with the number of the unit to draw its height and its skin (SoldierBodyProfile): another value, another crowd.
+@export var body_seed: int = 0
 @export var show_weapon: bool = true
 @export var show_shield: bool = true
 
@@ -597,7 +599,16 @@ func _place_socket(socket_name: StringName) -> void:
 	var entry: Array = _socket_bones[socket_name]
 	var pose: Transform3D = _skeleton.get_bone_global_pose(entry[0])
 	var placed: Transform3D = pose * (entry[1] as Transform3D)
-	(_sockets[socket_name] as Node3D).transform = placed
+	(_sockets[socket_name] as Node3D).transform = _unscaled(placed)
+
+
+## The transform of a socket (a child of the skeleton) that has the position of `placed` and a world scale of exactly 1: a taller or a shorter soldier (the model
+## is scaled by his height, `SoldierBody`) holds the same sword, the same shield, with the hand where it is on his body.
+func _unscaled(placed: Transform3D) -> Transform3D:
+	var factor: float = _model.scale.x
+	if is_equal_approx(factor, 1.0):
+		return placed
+	return Transform3D(placed.basis.scaled(Vector3.ONE / factor), placed.origin)
 
 
 ## The `head` socket is the eye point of the first person camera, not the head bone: it keeps the
@@ -620,7 +631,7 @@ func _stabilize_eyes() -> void:
 
 func _update_weapon_socket() -> void:
 	var entry: Array = _socket_bones[&"weapon_r"]
-	_weapon_socket.transform = _skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D)
+	_weapon_socket.transform = _unscaled(_skeleton.get_bone_global_pose(entry[0]) * (entry[1] as Transform3D))
 
 
 ## Sizes the sword from the weapon data (node transforms: the meshes are shared resources).
@@ -1018,6 +1029,9 @@ func bind_unit(unit: Unit) -> void:
 	unbind()
 	_unit = unit
 	_unit_id = unit.unit_id
+	var body := _model as SoldierBody
+	if body != null:
+		body.setup(body.profile, unit.unit_id, body_seed)
 	_dead = false
 	_died = false
 	_corpse = Corpse.ALIVE
@@ -1066,7 +1080,10 @@ func apply_army_colors(army_id: int) -> void:
 		if body.mesh == null:
 			continue
 		for surface: int in body.mesh.get_surface_count():
-			ArmyTint.paint_surface(body, surface, color, mixes[mini(surface, mixes.size() - 1)])
+			var mix: float = mixes[mini(surface, mixes.size() - 1)]
+			if body.has_meta(SoldierBody.TINT_META): # the soldier: only the clothes take the colour, not the skin nor the face
+				mix = army_palette.body_mix if body.get_meta(SoldierBody.TINT_META) else 0.0
+			ArmyTint.paint_surface(body, surface, color, mix)
 	if _shield_model != null:
 		# The modelled shield: the colours are parameters of this one shield (instance uniforms), no copy of the material.
 		_shield_model.set_army(color, army_palette.charge_color_for(army_id), army_palette.charge_cell_for(army_id))
@@ -2506,7 +2523,7 @@ func _follow_ragdoll_sockets() -> void:
 	var globals: Array[Transform3D] = _ragdoll_globals()
 	for socket_name: StringName in [&"shield_l", &"head", &"weapon_r"]:
 		var entry: Array = _socket_bones[socket_name]
-		(_sockets[socket_name] as Node3D).transform = globals[entry[0]] * (entry[1] as Transform3D)
+		(_sockets[socket_name] as Node3D).transform = _unscaled(globals[entry[0]] * (entry[1] as Transform3D))
 	_stabilize_eyes()
 
 

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SoldierBodyProfile" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://game/data/visual/soldier_body_profile.gd" id="1_profile"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/young_caucasian_male.tres" id="2_s0"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/young_caucasian_male2.tres" id="3_s1"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/middleage_caucasian_male.tres" id="4_s2"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/old_caucasian_male.tres" id="5_s3"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/toigo_light_skin_male_bronze.tres" id="6_s4"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/toigo_light_skin_male_freckles.tres" id="7_s5"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/toigo_light_skin_male_ginger.tres" id="8_s6"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/mindfront_aksel_skin.tres" id="9_s7"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/onlytheghosts_old_eurasian_male.tres" id="10_s8"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/young_african_male.tres" id="11_s9"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/skins/middleage_asian_male.tres" id="12_s10"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/face.tres" id="13_face"]
+[ext_resource type="Material" path="res://assets/models/characters/mpfb/cloth.tres" id="14_cloth"]
+
+[resource]
+script = ExtResource("1_profile")
+base_height = 1.72
+height_spread = 0.06
+skins = Array[Material]([ExtResource("2_s0"), ExtResource("3_s1"), ExtResource("4_s2"), ExtResource("5_s3"), ExtResource("6_s4"), ExtResource("7_s5"), ExtResource("8_s6"), ExtResource("9_s7"), ExtResource("10_s8"), ExtResource("11_s9"), ExtResource("12_s10")])
+skin_weights = PackedFloat32Array(3, 3, 3, 1, 2, 1, 1, 1, 1, 0.6, 0.6)
+face_material = ExtResource("13_face")
+cloth_material = ExtResource("14_cloth")
+lod_distances = PackedFloat32Array(14, 38)
+lod_margin = 2.0
+salt = 7301
