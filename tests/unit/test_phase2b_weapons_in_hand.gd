@@ -780,12 +780,17 @@ func test_the_sword_stays_in_the_hand_through_every_blow_and_only_falls_at_death
 ## A script played against a victim 0.9 m away, the sword hand measured frame by frame like `_sword_in_hand`: the largest step of the drawn hand in a frame,
 ## how far the drawn hand is from the clip at the end of each wind-up (it must be back on the animation when the next blow starts) and when a reaction ends
 ## (the jump), the longest the hand is held, and how often a reaction begins (the blows that landed).
-func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedController, ticks: int) -> Dictionary:
+func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedController, ticks: int, lod: int = 0, first_person: bool = false) -> Dictionary:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 7900 + _lane * 2, script, 0, _stats(STATS_ROUND))
 	var victim := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 7901 + _lane * 2, victim_yaw_script, 1, _stats(STATS_HEATER))
 	var visual := attacker.visual as UnitVisual
+	visual.set_animation_lod(lod)
+	if first_person:
+		visual.set_first_person(true)
 	var skeleton := visual.get_skeleton()
+	var deepest := 0.0
+	var deepest_whole := 0.0
 	var step_max := 0.0
 	var clean_step := 0.0
 	var first_step := 0.0
@@ -829,6 +834,11 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 			held_run += 1
 			held_max = maxi(held_max, held_run)
 			last_offset = offset
+			if not visual._blade_releasing:
+				var past: float = maxf((visual._trace_points[1].global_position - visual._blade_point).dot(visual._blade_dir), (visual._trace_points[0].global_position - visual._blade_point).dot(visual._blade_dir))
+				deepest = maxf(deepest, past)
+				if visual._blade_last_hold >= 0.95:
+					deepest_whole = maxf(deepest_whole, past)
 		elif last_offset >= 0.0:
 			end_offset = maxf(end_offset, last_offset)
 			last_offset = -1.0
@@ -840,7 +850,7 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 		last_hand = hand
 	attacker.free()
 	victim.free()
-	return {"step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
+	return {"deepest": deepest, "deepest_whole": deepest_whole, "step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
 
 
 func test_a_chain_of_blows_draws_each_wind_up_and_never_jumps() -> bool:
@@ -852,6 +862,20 @@ func test_a_chain_of_blows_draws_each_wind_up_and_never_jumps() -> bool:
 	check(result["step"] < result["clean_step"] + 0.02, "chain: the hand never moves faster than the clip does (%.1f cm in a frame, %.1f for the clip)" % [result["step"] * 100.0, result["clean_step"] * 100.0])
 	check(result["end_offset"] < 0.01, "chain: a reaction ends with the hand on the clip (%.1f cm off)" % [result["end_offset"] * 100.0])
 	check(result["windup_offset"] < 0.02, "chain: each wind-up that follows a blow is drawn (%.1f cm off the clip at its end)" % [result["windup_offset"] * 100.0])
+	return true
+
+
+## The sword does not go through the target seen from afar (LOD 1: the sword alone goes back, the whole way) nor through the player's own view (first person: the arm
+## is the view's, the sword goes back with it). Measured with the blow held at the surface: 112 to 132 cm past it before, now what the arm gave in the first frame.
+func test_the_sword_stops_at_the_target_in_first_person_and_at_a_distance() -> bool:
+	for case: Array in [["LOD 1", 1, false], ["first person", 0, true]]:
+		for hold_ticks: int in [1, 45]:
+			var script := ScriptedController.new().look(0, 0.0).attack(4, hold_ticks)
+			var result := _blade_run(script, ScriptedController.new().look(0, PI), 120, case[1], case[2])
+			var label := "%s, %s blow" % [case[0], "heavy" if hold_ticks > 1 else "light"]
+			check(result["landed"] >= 1, "%s: the blow lands" % label)
+			check(result["deepest_whole"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most" % [label, result["deepest_whole"] * 100.0])
+			check(result["deepest"] < 0.38, "%s: and %.1f cm through the withdrawal" % [label, result["deepest"] * 100.0])
 	return true
 
 

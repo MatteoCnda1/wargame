@@ -2096,7 +2096,10 @@ func _process(delta: float) -> void:
 		held = hold # the hand stays where the blade stopped: the clip goes on through the target, the arm does not
 	# What the hand held does not keep out of the target is brought back to the plane of the surface (all of it where there is no arm to solve).
 	var plane: float = clamp_share * (1.0 - (held if arm_solved else 0.0))
-	offset -= (_blade_dir * maxf(deepest, 0.0) * plane).limit_length(tuning.blade_shift_max if _blade_hold_valid else tuning.blade_shift_first) # the arm gives by this much at most
+	var push: Vector3 = _blade_dir * maxf(deepest, 0.0) * plane
+	if arm_solved:
+		push = push.limit_length(tuning.blade_shift_max if _blade_hold_valid else tuning.blade_shift_first) # the arm gives by this much at most
+	offset -= push
 	if age < reaction.rebound_seconds:
 		offset -= _blade_dir * reaction.blade_rebound * sin(PI * age / reaction.rebound_seconds)
 	_shift_blade(offset, held)
