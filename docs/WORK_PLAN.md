@@ -142,6 +142,7 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
 | `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | à faire |
+| `ui-art` | Menus et HUD refaits avec le kit d'interface du développeur (`castle-reconquest-ui-v2`) : thème, titre, réglages, chargement, HUD de mêlée et de tir, pause, fins, réticule sans repères de chute, fonds rendus depuis le jeu (17/12/2026, sur `t3/menus-match-flow`, commits « ui-art 1 à 4 », non fusionné) | 7 | `menus` | ui | M | fait |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
 | `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | fait |
