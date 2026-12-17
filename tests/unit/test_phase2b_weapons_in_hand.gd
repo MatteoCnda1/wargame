@@ -87,6 +87,28 @@ func test_the_shield_of_a_soldier_is_read_from_its_data() -> bool:
 
 # --- The shape of the solid ------------------------------------------------------------------------------------------
 
+func test_a_blade_that_passes_within_its_contact_radius_of_the_outline_of_the_shield_is_stopped() -> bool:
+	var unit := fx.spawn(_origin(), 0.0, 7900 + _lane, null, 0, _stats(STATS_HEATER))
+	var solid: UnitSolid = unit.solid
+	check(not solid.edges.is_empty(), "the pointed shield has a polygon outline")
+	var side := -1
+	for i: int in range(0, solid.edges.size(), 3):
+		if absf(solid.edges[i]) > 0.99:
+			side = i
+			break
+	check(side >= 0, "the outline has a straight side")
+	if side >= 0:
+		var nx: float = signf(solid.edges[side])
+		var off: float = solid.edges[side + 2]
+		var x: float = nx * (off + 0.02) # 2 cm outside the side, half way up its straight part
+		check(not solid.face_contains(x, 0.15, 0.0), "a point 2 cm outside the side is not on the face")
+		check(solid.face_contains(x, 0.15, 0.03), "but it is within a contact radius of 3 cm")
+		check(solid.face_entry(x, 0.05, 0.0, 0.2, 0.0, 1.0, 0.0) < 0.0, "a blade passing 2 cm outside the side touches nothing without the radius")
+		check(solid.face_entry(x, 0.05, 0.0, 0.2, 0.0, 1.0, 0.03) >= 0.0, "and is stopped with a contact radius of 3 cm")
+	unit.free()
+	return true
+
+
 func test_the_outline_of_the_pointed_shield_is_convex_and_the_shape_of_the_model() -> bool:
 	var heater := load(HEATER) as ShieldData
 	var outline := heater.outline
