@@ -84,7 +84,7 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
   - l'**estoc** (*Stich*), qui vise les défauts de l'armure ;
   - plus tard, la **feinte**, puis les coups de bouclier et de pommeau.
 
-  Il n'y a pas d'indicateur de direction : le joueur lit le geste de l'adversaire. Chaque coup a sa trajectoire de lame cuite, et l'IA choisit ses coups selon sa difficulté. Restent à confirmer au début du lot : la parade directionnelle (garde placée par la direction de la souris) et la disposition à la manette. Le développeur peut retirer des groupes de coups.
+  Il n'y a pas d'indicateur de direction : le joueur lit le geste de l'adversaire. Chaque coup a sa trajectoire de lame cuite, et l'IA choisit ses coups selon sa difficulté. Le bouclier se lève vers un coup haut, dans la simulation comme à l'écran : au repos son bord reste sous les yeux, et il couvre la tête quand le coup vient haut (décision du développeur du 17/12/2026 ; c'est aussi ce qui accorde le bouclier dessiné en 1re personne avec le bouclier qui pare). Restent à confirmer au début du lot : la parade directionnelle à l'épée (garde placée par la direction de la souris) et la disposition à la manette. Le développeur peut retirer des groupes de coups.
 
 ### 4.2 Distance
 
