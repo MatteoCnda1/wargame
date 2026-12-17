@@ -3,11 +3,16 @@ extends SceneTree
 ##   godot --headless --audio-driver Dummy --path . --script res://tests/bench/ambience_bench.gd -- [--pairs 75] [--ticks 600]
 ## 75 AI duels (150 real units, their sound, the duel AI) on the central plain of battle_01, with the ambience director
 ## of the map stepped by hand once per 60 Hz tick (so a measure is the cost at 60 fps whatever the speed of the bench).
-## Two runs of the same fight: the ambience off (director silent, no occlusion on the combat sounds, no noise hook) and on
-## (wind, river, leaves, birds, occlusion of the ambience and of the combat sounds, noise memory).
-## The difference of Unit.simulate_tick is what the ambience costs the simulation (it must be nothing: the ambience only
-## listens); the director's own time is advance(); the rays are counted by the occlusion service. Headless, Dummy audio
-## driver: nothing is audible and the mixing thread is not measured (the voice caps of AudioBudget bound it).
+## The same fight is REPLAYED for each pass (the units are freed and spawned again with the same seeds: the digest of the
+## end of the pass proves the fights identical), and the passes ALTERNATE: ambience off, on, off, on. The machine drifts
+## (thermal, other jobs): an off pass and an on pass minutes apart do not measure the ambience, two interleaved ones do.
+## Off: director silent, no occlusion on the combat sounds, no hook of the hub. On: wind, river, leaves, birds, crows,
+## horses, troops, occlusion of the ambience and of the combat sounds, noise memory.
+## Two listeners: at the edge of the melee (loud, many combat sounds in range), and in a place of the map near the river
+## and at a forest edge (where the occlusion of the river and the leaves and the birds work). The difference of
+## Unit.simulate_tick is what the ambience costs the simulation (it must be nothing: the ambience only listens, and the
+## digests prove it); the director's own time is advance(); the rays are counted by the occlusion service. Headless, Dummy
+## audio driver: nothing is audible and the mixing thread is not measured (the voice caps of AudioBudget bound it).
 
 const WARMUP_TICKS: int = 120
 const CENTRE := Vector2(-20.0, 80.0)
@@ -21,13 +26,15 @@ var _director: AmbienceDirector
 var _hub: CombatAudio
 var _units: Array[Unit] = []
 var _pairs: Array[Dictionary] = []
+var _pair_count: int = 75
+var _revive_connected: bool = false
 
 
 func _initialize() -> void:
 	await process_frame
-	CombatResolver.new_game()
-	var pair_count := int(_arg("--pairs", "75"))
+	_pair_count = int(_arg("--pairs", "75"))
 	var ticks := int(_arg("--ticks", "600"))
+	var rounds := int(_arg("--rounds", "2"))
 	_map = (load("res://maps/battle_01/battle_01.tscn") as PackedScene).instantiate()
 	root.add_child(_map)
 	_terrain = _map.find_children("*", "Terrain3D", true, false).front() as Terrain3D
@@ -37,23 +44,27 @@ func _initialize() -> void:
 	for i in 30:
 		await physics_frame
 	var ground := _ground(Vector3(CENTRE.x, 0.0, CENTRE.y))
-	# The listener stands at the edge of the melee, where the fight is loud and many sounds are in range.
-	_hub.listener_override = ground + Vector3(0.0, 1.7, 55.0)
-	_hub.refresh_listener()
-	_spawn_duels(pair_count)
-	print("Ambience bench: %d units (%d duels) on battle_01, %d measured ticks per run, audio driver %s" % [pair_count * 2, pair_count, ticks, AudioServer.get_driver_name()])
+	var listeners := {
+		# At the edge of the melee, where the fight is loud and many sounds are in range.
+		"melee": ground + Vector3(0.0, 1.7, 55.0),
+		# At a forest edge near the river: the occlusion of the river and the leaves, the birds and the troops' effect on them.
+		"river_forest": _find_river_forest_spot(),
+	}
+	print("Ambience bench: %d units (%d duels) on battle_01, %d measured ticks per pass, %d rounds of off/on passes per listener, audio driver %s" % [
+		_pair_count * 2, _pair_count, ticks, rounds, AudioServer.get_driver_name()])
 	Unit.profiling = true
-	var off: Dictionary = await _run(false, ticks)
-	var on: Dictionary = await _run(true, ticks)
+	for listener_name: String in listeners:
+		_hub.listener_override = listeners[listener_name]
+		_hub.refresh_listener()
+		var off: Array[Dictionary] = []
+		var on: Array[Dictionary] = []
+		for round_index in rounds:
+			off.append(await _pass(false, ticks))
+			on.append(await _pass(true, ticks))
+		_report(listener_name, listeners[listener_name], off, on)
 	Unit.profiling = false
-	print("  simulation: %.3f ms/tick without the ambience, %.3f ms/tick with (%+.3f ms)" % [off["sim_ms"], on["sim_ms"], on["sim_ms"] - off["sim_ms"]])
-	print("  combat sounds: %.1f requests/tick, hub.request %.3f ms/tick without, %.3f ms/tick with (%+.3f ms: the occlusion of the combat sounds)" % [on["requests"], off["request_ms"], on["request_ms"], on["request_ms"] - off["request_ms"]])
-	print("  director advance(): %.1f us per 60 Hz frame (%.3f ms), worst %.0f us" % [on["advance_us"], on["advance_us"] / 1000.0, on["advance_worst_us"]])
-	print("  occlusion: %.1f rays/s (%d measures: %d ambience, %d combat, %d from cache, %d refused), %.1f us per tick, %d combat sounds dulled" % [
-		on["rays_per_s"], on["measures"], on["measures"] - on["combat_measures"], on["combat_measures"], on["cache_hits"], on["denied"], on["occlusion_us"], on["occluded"]])
-	print("  voices: ambience at most %d (cap %d), birds at most %d (cap %d), combat at most %d | noises remembered: %d, bird calls: %d" % [
-		on["peak_ambience"], _hub.budget.max_ambience_voices, on["peak_birds"], _hub.budget.max_bird_voices, on["peak_combat"], on["noises"], on["calls"]])
-	physics_frame.disconnect(_revive)
+	if _revive_connected:
+		physics_frame.disconnect(_revive)
 	_hub.stop_all()
 	_director.chorus.stop_all()
 	_map.queue_free()
@@ -62,12 +73,73 @@ func _initialize() -> void:
 	quit()
 
 
-func _run(ambience_on: bool, ticks: int) -> Dictionary:
-	_hub.occlusion = _director.occlusion if ambience_on else null
-	if ambience_on and not _hub.noise_made.is_connected(_director._on_noise):
-		_hub.noise_made.connect(_director._on_noise)
-	if not ambience_on and _hub.noise_made.is_connected(_director._on_noise):
-		_hub.noise_made.disconnect(_director._on_noise)
+## A spot of the map within 45 m of the river and at a forest edge, found by scanning the central half of the map.
+func _find_river_forest_spot() -> Vector3:
+	var best := Vector2(240.0, 70.0)
+	var best_score := INF
+	var field := _director.field
+	for ix in range(-300, 420, 10):
+		for iz in range(-300, 300, 10):
+			var p := Vector2(float(ix), float(iz))
+			if field.river == null or not field.river.is_valid():
+				continue
+			var river: float = field.river.nearest(p).distance
+			var forest := field.forest_density(p)
+			var score := absf(river - 30.0) + absf(forest - 0.35) * 120.0
+			if score < best_score:
+				best_score = score
+				best = p
+	return _ground(Vector3(best.x, 0.0, best.y)) + Vector3(0.0, 1.7, 0.0)
+
+
+func _report(listener_name: String, at: Vector3, off: Array[Dictionary], on: Array[Dictionary]) -> void:
+	var river: float = _director.field.river.nearest(Vector2(at.x, at.z)).distance
+	print("\n== listener %s at (%.0f, %.0f): river %.0f m, forest density %.2f" % [listener_name, at.x, at.z, river, _director.field.forest_density(Vector2(at.x, at.z))])
+	var identical := true
+	for pass_result: Dictionary in off + on:
+		identical = identical and pass_result["digest"] == off[0]["digest"]
+	print("  the replayed fight is identical in all %d passes (digest of every unit's place and health): %s" % [off.size() + on.size(), "yes" if identical else "NO: the passes are not comparable"])
+	print("  simulation ms/tick: off %s, on %s -> %+.3f ms (the ambience only listens)" % [_series(off, "sim_ms"), _series(on, "sim_ms"), _mean(on, "sim_ms") - _mean(off, "sim_ms")])
+	print("  combat sounds: %.1f requests/tick, hub.request ms/tick: off %s, on %s -> %+.3f ms (the occlusion of the combat sounds)" % [
+		_mean(on, "requests"), _series(off, "request_ms"), _series(on, "request_ms"), _mean(on, "request_ms") - _mean(off, "request_ms")])
+	print("  director advance(): %s us per 60 Hz frame (%.3f ms), worst %.0f us" % [_series(on, "advance_us"), _mean(on, "advance_us") / 1000.0, _max(on, "advance_worst_us")])
+	print("  occlusion: %.1f rays/s (%.0f measures: %.0f ambience, %.0f combat, %.0f from cache, %.0f refused), %.1f us per tick, %.0f combat sounds dulled" % [
+		_mean(on, "rays_per_s"), _mean(on, "measures"), _mean(on, "measures") - _mean(on, "combat_measures"), _mean(on, "combat_measures"), _mean(on, "cache_hits"), _mean(on, "denied"), _mean(on, "occlusion_us"), _mean(on, "occluded")])
+	print("  of which for the ambience's own sources: %.0f measures in %.0f s (river, leaves, birds)  | bird calls %.0f, troop clusters seen %.0f, crows %.0f, horse sounds %.0f" % [
+		_mean(on, "measures") - _mean(on, "combat_measures"), float(on[0]["ticks"]) / 60.0, _mean(on, "calls"), _mean(on, "troop_clusters"), _mean(on, "carrion_events"), _mean(on, "horse_events")])
+	print("  voices: ambience at most %.0f (cap %d), birds at most %.0f (cap %d), crows at most %.0f (cap %d), combat at most %.0f | noises remembered: %.0f" % [
+		_max(on, "peak_ambience"), _hub.budget.max_ambience_voices, _max(on, "peak_birds"), _hub.budget.max_bird_voices, _max(on, "peak_crows"), _director.chorus.reserved_cap, _max(on, "peak_combat"), _mean(on, "noises")])
+
+
+func _mean(results: Array[Dictionary], key: String) -> float:
+	var total := 0.0
+	for r in results:
+		total += float(r[key])
+	return total / float(maxi(results.size(), 1))
+
+
+func _max(results: Array[Dictionary], key: String) -> float:
+	var best := 0.0
+	for r in results:
+		best = maxf(best, float(r[key]))
+	return best
+
+
+## "mean (min..max)" of a measure over the passes of one mode.
+func _series(results: Array[Dictionary], key: String) -> String:
+	var low := INF
+	var high := -INF
+	for r in results:
+		low = minf(low, float(r[key]))
+		high = maxf(high, float(r[key]))
+	return "%.3f (%.3f..%.3f)" % [_mean(results, key), low, high]
+
+
+## One pass: the same fight from the start (the units are spawned again with the same seeds), measured for `ticks` ticks.
+func _pass(ambience_on: bool, ticks: int) -> Dictionary:
+	await _replay_fight()
+	_reset_ambience()
+	_set_ambience(ambience_on)
 	_hub.stop_all()
 	for i in WARMUP_TICKS:
 		await physics_frame
@@ -94,7 +166,9 @@ func _run(ambience_on: bool, ticks: int) -> Dictionary:
 	var worst := 0.0
 	var peak_ambience := 0
 	var peak_birds := 0
+	var peak_crows := 0
 	var peak_combat := 0
+	var troop_clusters := 0
 	for i in ticks:
 		await physics_frame
 		if ambience_on:
@@ -102,17 +176,23 @@ func _run(ambience_on: bool, ticks: int) -> Dictionary:
 			_director.advance(1.0 / 60.0)
 			worst = maxf(worst, float(Time.get_ticks_usec() - before))
 			var birds := _director.chorus.playing_count()
-			var total := birds
+			var crows := _director.chorus.scavenger_playing_count()
+			var total := birds + crows
 			for name: StringName in _director.layer_names():
 				total += 1 if _director.layer(name).is_playing() else 0
 			peak_birds = maxi(peak_birds, birds)
+			peak_crows = maxi(peak_crows, crows)
 			peak_ambience = maxi(peak_ambience, total)
+			if i % 60 == 0:
+				troop_clusters += _director.troops.clusters(_director.clock).size()
 		peak_combat = maxi(peak_combat, _hub.total_players())
 	var seconds := float(ticks) / 60.0
 	var requests := 0
 	for counters: Dictionary in _hub.stats:
 		requests += int(counters["requests"])
 	return {
+		"ticks": ticks,
+		"digest": _digest(),
 		"sim_ms": float(Unit.profile_usec + CombatResolver.profile_usec) / 1000.0 / float(ticks),
 		"requests": float(requests) / float(ticks),
 		"request_ms": float(_hub.request_usec) / 1000.0 / float(ticks),
@@ -127,10 +207,70 @@ func _run(ambience_on: bool, ticks: int) -> Dictionary:
 		"occluded": _hub.occluded_count,
 		"peak_ambience": peak_ambience,
 		"peak_birds": peak_birds,
+		"peak_crows": peak_crows,
 		"peak_combat": peak_combat,
 		"noises": _director.noise.events.size(),
 		"calls": _director.chorus.calls.size(),
+		"troop_clusters": troop_clusters,
+		"carrion_events": _director.carrion.log.size(),
+		"horse_events": _director.horses.events.size() if _director.horses != null else 0,
 	}
+
+
+## Switches the whole ambience on or off: its hooks into the hub (noises, steps, bodies, the ray service).
+func _set_ambience(on: bool) -> void:
+	_hub.occlusion = _director.occlusion if on else null
+	var hooks: Array = [[_hub.noise_made, _director._on_noise], [_hub.footstep_made, _director._on_step], [_hub.body_changed, _director._on_body]]
+	for hook: Array in hooks:
+		var hook_signal: Signal = hook[0]
+		var handler: Callable = hook[1]
+		if on and not hook_signal.is_connected(handler):
+			hook_signal.connect(handler)
+		if not on and hook_signal.is_connected(handler):
+			hook_signal.disconnect(handler)
+
+
+func _reset_ambience() -> void:
+	_director.noise.events.clear()
+	_director.troop_memory.events.clear()
+	_director.troops._cells.clear()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	_director.carrion.log.clear()
+	_director.chorus.stop_all()
+	_director.chorus.calls.clear()
+	_director._battle = 0.0
+	if _director.horses != null:
+		_director.horses.events.clear()
+		for line in _director.horses.lines:
+			line.agitation = 0.0
+
+
+## What the fight came to: the place and health of every unit (the ambience must not change it).
+func _digest() -> int:
+	var h := 17
+	for unit in _units:
+		h = (h * 31 + hash(Vector3i((unit.global_position * 1000.0).round()))) & 0x7fffffff
+		h = (h * 31 + int(unit.health.value * 100.0)) & 0x7fffffff
+	return h
+
+
+## Frees the units of the last pass and spawns the same ones again with the same seeds.
+func _replay_fight() -> void:
+	if _revive_connected:
+		physics_frame.disconnect(_revive)
+		_revive_connected = false
+	for unit in _units:
+		if is_instance_valid(unit):
+			unit.queue_free()
+	_units.clear()
+	_pairs.clear()
+	for i in 4:
+		await physics_frame
+	CombatResolver.new_game()
+	_spawn_duels(_pair_count)
+	for i in 4:
+		await physics_frame
 
 
 func _spawn_duels(count: int) -> void:
@@ -158,6 +298,7 @@ func _spawn_duels(count: int) -> void:
 		_pairs.append(pair)
 	# A duel that ended gets up again, so the melee lasts through the whole measure.
 	physics_frame.connect(_revive)
+	_revive_connected = true
 
 
 func _revive() -> void:
