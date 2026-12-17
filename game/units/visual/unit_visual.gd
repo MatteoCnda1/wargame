@@ -313,7 +313,16 @@ func _step_shield_clearance(combat: int) -> void:
 ## were placed from the animation before this, and the shield stays where `_upright_shield` drew it (the socket does not follow the bones
 ## until the next `_update_sockets`). The collar stays where the animation has it (the shoulder is where the simulation has it). Not in first person (the view holds the shield by its grip there), not for a slung or dropped shield.
 func _hold_shield_grip() -> void:
-	if _shield_model == null or _dead or _shield_slung or _lod != 0 or _fp_left > 0.001 or not _shield_node.visible:
+	if _shield_model == null or _dead or _shield_slung or _fp_left > 0.001 or not _shield_node.visible:
+		return
+	if _lod != 0:
+		# The arm of a far soldier is not solved: the shield stays on the forearm in the pose of the clip, moved as it is (no turn) until the handle is in the fist.
+		var left: int = _skeleton.find_bone("LeftHand")
+		if left >= 0:
+			var fist_far: Vector3 = (_skeleton.global_transform * _skeleton.get_bone_global_pose(left)) * _grip_profile_fist
+			var far_placed: Transform3D = _shield_node.global_transform
+			far_placed.origin += fist_far - far_placed * _shield_grip_local
+			_shield_node.global_transform = far_placed
 		return
 	var placed: Transform3D = _shield_node.global_transform
 	var grip_world: Vector3 = placed * _shield_grip_local
@@ -496,7 +505,7 @@ static func _is_carrying(combat: int) -> bool:
 ## How much of the shield is drawn as carried (1) rather than as the clip has it (0): it rises in `carry_rise_seconds` once the soldier is only
 ## carrying it (no blow, guard, dodge or stagger) and falls in `carry_fall_seconds` when he does something with it.
 func _step_carry_weight(combat: int) -> float:
-	var wanted: float = 1.0 if _is_carrying(combat) else 0.0
+	var wanted: float = 1.0 if _is_carrying(combat) and _lod == 0 else 0.0 # far from the camera the arm is not solved: the shield stays on the forearm, where the clip has it
 	var seconds: float = tuning.carry_rise_seconds if wanted > _carry_weight else tuning.carry_fall_seconds
 	_carry_weight = move_toward(_carry_weight, wanted, _evaluated_delta / seconds)
 	return _carry_weight

@@ -1117,6 +1117,37 @@ func test_the_shield_arm_holds_through_dodges_jump_crouch_and_a_blow_running() -
 	return true
 
 
+## Far from the camera (LOD 1) the arm is not solved: the shield stays on the forearm, where the clip has it, instead of floating 24 to 57 cm from the fist at the carry
+## pose of the solid; back at LOD 0 it goes to the carry pose without a jump.
+func test_far_from_the_camera_the_shield_stays_on_the_forearm_and_comes_back_without_a_jump() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var script := ScriptedController.new().look(0, 0.0).move(10, Vector2(0, 1)).run(60, true)
+		var unit := fx.spawn(_origin(), 0.0, 8100 + _lane, script, 0, _stats(path))
+		var visual := unit.visual as UnitVisual
+		var skeleton := visual.get_skeleton()
+		var far_gap := 0.0
+		var step := 0.0
+		var last := Vector3.ZERO
+		for tick: int in 260:
+			if tick == 100:
+				visual.set_animation_lod(1)
+			if tick == 180:
+				visual.set_animation_lod(0)
+			fx.step([unit] as Array[Unit], 1)
+			var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
+			var gap: float = (hand * visual._grip_profile_fist).distance_to(visual._shield_node.global_transform * visual._shield_grip_local)
+			var centre: Vector3 = unit.global_transform.affine_inverse() * visual._shield_node.global_position
+			if tick >= 110 and tick < 180:
+				far_gap = maxf(far_gap, gap)
+			if tick >= 181:
+				step = maxf(step, centre.distance_to(last))
+			last = centre
+		check(far_gap < 0.12, "%s: at LOD 1 the shield is %.1f cm from the fist" % [path.get_file(), far_gap * 100.0])
+		check(step < 0.12, "%s: back at LOD 0 the shield moves %.1f cm a tick at most" % [path.get_file(), step * 100.0])
+		unit.free()
+	return true
+
+
 ## How far the shield drawn is from the solid of the simulation (centre, m) and the arm volume from the fist that holds it (m), tick by tick, in every
 ## state of the soldier: what protects is what is drawn.
 func _drawn_against_solid(stats_path: String) -> Dictionary:
