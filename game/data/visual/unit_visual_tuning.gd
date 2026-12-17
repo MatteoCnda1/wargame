@@ -166,6 +166,10 @@ extends Resource
 @export var carry_follow_metres: float = 0.04
 @export var carry_follow_degrees: float = 5.0
 @export var carry_mean_seconds: float = 0.3
+## The follow of the trunk is held back while the solid moves (crouching, standing up: it moves by its own stance): above `carry_follow_still_metres` a tick it goes in `carry_follow_fall_seconds` and comes back in `carry_follow_rise_seconds` once it is still.
+@export var carry_follow_still_metres: float = 0.01
+@export var carry_follow_fall_seconds: float = 0.05
+@export var carry_follow_rise_seconds: float = 0.3
 ## The blade that stopped: the hand gives by this much (m) while the clip goes on (after the first frame), the first frame brings the blade back by this
 ## much at most, a unit that does not solve the arm moves the sword by `blade_shift_far` at most, and the hand is held for this long (s) at most.
 @export var blade_shift_max: float = 0.25
@@ -176,6 +180,10 @@ extends Resource
 @export var blade_release_seconds: float = 0.1
 ## The share of the RECOVERY (0 to 1) through which the hand is held whole before it eases back onto the animation (the animation has the blade past the surface until about 40 % of a heavy blow's RECOVERY).
 @export_range(0.0, 0.95) var blade_hold_ease_start: float = 0.4
+## How long (s) the shield arm keeps the body clearance pass after a dodge, a jump, a crouch, a blow or a stagger (landing and standing up).
+@export var shield_clearance_seconds: float = 0.5
+## The share of the arm's length (0 to 1) the fist may be from the shoulder: a handle farther than that is brought towards the shoulder.
+@export_range(0.5, 1.0) var shield_reach_share: float = 0.97
 
 @export_group("Proximity fade")
 ## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens

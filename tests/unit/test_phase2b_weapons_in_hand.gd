@@ -1013,6 +1013,86 @@ func test_the_shield_is_carried_steady_and_the_elbow_never_jumps_walking_running
 	return true
 
 
+## The shield and its arm through the states that move the soldier hard: the four dodges, a jump and its landing, crouching and standing up, a light blow while
+## running. Per segment: the most the shield centre (m) and its yaw (degrees) change in a tick, how far the fist is from the handle (m: the arm stretched or
+## the hand off its bar), how deep the arm goes into the body (m) and the highest the elbow goes to the right (x, m).
+func _shield_hard_states(stats_path: String) -> Dictionary:
+	var script := ScriptedController.new().look(0, 0.0).stop(0)
+	script.dodge(40, Vector2(0, 1)).dodge(140, Vector2(0, -1)).dodge(240, Vector2(-1, 0)).dodge(340, Vector2(1, 0))
+	script.jump(440).crouch(540, true).crouch(620, false)
+	script.move(700, Vector2(0, 1)).run(700, true).attack(740, 1).stop(800).run(800, false)
+	var unit := fx.spawn(_origin(), 0.0, 7950 + _lane, script, 0, _stats(stats_path))
+	var visual := unit.visual as UnitVisual
+	var skeleton := visual.get_skeleton()
+	var profile := load("res://game/data/visual/body_clearance_profile.tres") as BodyClearanceProfile
+	var segments := {"dodge forward": [41, 90], "dodge back": [141, 190], "dodge left": [241, 290], "dodge right": [341, 390], "jump": [441, 520],
+		"crouch": [541, 600], "stand up": [621, 680], "blow running": [741, 790]}
+	var result := {}
+	for name: String in segments:
+		result[name] = {"centre": 0.0, "yaw": 0.0, "solid_centre": 0.0, "solid_yaw": 0.0, "fist": 0.0, "skew": 0.0, "penetration": 0.0, "elbow_x": -9.0}
+	var previous := {}
+	for tick: int in 820:
+		fx.step([unit] as Array[Unit], 1)
+		var to_unit: Transform3D = unit.global_transform.affine_inverse()
+		var shield: Transform3D = to_unit * visual._shield_node.global_transform
+		var normal: Vector3 = shield.basis.z.normalized()
+		var yaw: float = rad_to_deg(atan2(-normal.x, -normal.z))
+		var solid_centre: Vector3 = unit.solid.position
+		var solid_yaw: float = unit.solid.yaw_degrees
+		var hand: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftHand"))
+		var fist_gap: float = (hand * visual._grip_profile_fist).distance_to(visual._shield_node.global_transform * visual._shield_grip_local)
+		var elbow: Vector3 = to_unit * skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+		var elbow_world: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+		var forearm: Vector3 = ((hand * visual._grip_profile_fist) - elbow_world).normalized()
+		var skew: float = rad_to_deg(asin(clampf(absf(forearm.dot(visual._shield_node.global_basis.x.normalized())), 0.0, 1.0)))
+		var worst: Dictionary = BodyClearance.worst(skeleton, profile)
+		var depth := 0.0
+		for bone: String in worst:
+			if bone.begins_with("Left"):
+				depth = maxf(depth, worst[bone])
+		for name: String in segments:
+			if tick < segments[name][0] or tick > segments[name][1]:
+				continue
+			var entry: Dictionary = result[name]
+			if not previous.is_empty():
+				entry["centre"] = maxf(entry["centre"], shield.origin.distance_to(previous["centre"]))
+				entry["yaw"] = maxf(entry["yaw"], absf(wrapf(yaw - previous["yaw"], -180.0, 180.0)))
+				entry["solid_centre"] = maxf(entry["solid_centre"], solid_centre.distance_to(previous["solid"]))
+				entry["solid_yaw"] = maxf(entry["solid_yaw"], absf(solid_yaw - previous["solid_yaw"]))
+			entry["fist"] = maxf(entry["fist"], fist_gap)
+			entry["skew"] = maxf(entry["skew"], skew)
+			entry["penetration"] = maxf(entry["penetration"], depth)
+			entry["elbow_x"] = maxf(entry["elbow_x"], elbow.x)
+		if OS.get_environment('DBG') == '1' and tick >= 738 and tick <= 762 and stats_path == STATS_HEATER:
+			print('DBG %d st=%d drawn=%s yaw=%.1f solid=%s syaw=%.1f w=%.2f' % [tick, unit.combat.state, str((shield.origin * 100.0).snapped(Vector3.ONE * 0.1)), yaw, str((unit.solid.position * 100.0).snapped(Vector3.ONE * 0.1)), unit.solid.yaw_degrees, visual._carry_weight])
+		previous = {"centre": shield.origin, "yaw": yaw, "solid": solid_centre, "solid_yaw": solid_yaw}
+	unit.free()
+	return result
+
+
+## Measured (round shield, heater): the arm went 8.7 and 10.6 cm into the body (dodging forward, jumping), the fist left the handle by 8 cm crouched with the heater
+## (the shield follows the soldier at its own stance speed, 9 and 14 cm a tick, and the arm did not reach it), the shield moved 12 to 23 cm a tick crouching, standing up and
+## swinging a blow running. Now the clearance pass runs where the body moves hard, a handle out of reach is brought to the fist, and what the shield does in a tick is
+## what the stance of the simulation does (`move_per_tick` 0.09 and 0.14 m, 12 degrees; crouching, standing up and the wind-up move it that fast by themselves) plus the
+## follow of the trunk (6.8 cm and 6 degrees at most, as walking: a dodge back leans the trunk). Not asserted: the forearm in a dodge forward (84 to 88 degrees off square
+## for 0.2 s): the clip lunges the shoulder forward while the solid keeps the shield where it carries it, 0.5 m behind it, and the line from the shoulder to the handle runs along
+## the bar, where no elbow can square the forearm; the fist is on the handle and the arm is not stretched, the stance of the dodge in the simulation is what would change (lot `guard-coverage`).
+func test_the_shield_arm_holds_through_dodges_jump_crouch_and_a_blow_running() -> bool:
+	for path: String in [STATS_ROUND, STATS_HEATER]:
+		var result: Dictionary = _shield_hard_states(path)
+		for name: String in result:
+			var entry: Dictionary = result[name]
+			var label := "%s, %s" % [path.get_file(), name]
+			check(entry["penetration"] < 0.015, "%s: the arm is not in the body (%.1f cm)" % [label, entry["penetration"] * 100.0])
+			check(entry["fist"] < 0.01, "%s: the fist stays on the handle (%.1f cm off)" % [label, entry["fist"] * 100.0])
+			if name != "dodge forward":
+				check(entry["skew"] < 42.0, "%s: the forearm is nearly square to the bar (%.0f degrees off, the grip gives 25)" % [label, entry["skew"]])
+			check(entry["elbow_x"] < 0.03, "%s: the elbow does not cross the body (%.1f cm to the right of the axis)" % [label, entry["elbow_x"] * 100.0])
+			check(entry["centre"] < entry["solid_centre"] + 0.08, "%s: the shield moves %.1f cm a tick, the solid %.1f" % [label, entry["centre"] * 100.0, entry["solid_centre"] * 100.0])
+			check(entry["yaw"] < entry["solid_yaw"] + 6.5, "%s: the shield turns %.1f degrees a tick, the solid %.1f" % [label, entry["yaw"], entry["solid_yaw"]])
+	return true
+
+
 ## How far the shield drawn is from the solid of the simulation (centre, m) and the arm volume from the fist that holds it (m), tick by tick, in every
 ## state of the soldier: what protects is what is drawn.
 func _drawn_against_solid(stats_path: String) -> Dictionary:
