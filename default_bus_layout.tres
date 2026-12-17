@@ -1,44 +1,41 @@
-[gd_resource type="AudioBusLayout" load_steps=13 format=3]
+[gd_resource type="AudioBusLayout" format=3]
 
 [sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master_limiter"]
-ceiling_db = -1.0
 resource_name = "Limiter"
+ceiling_db = -1.0
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_sfx_reverb"]
 resource_name = "Place"
-room_size = 0.18
-damping = 0.6
-spread = 1.0
-hipass = 0.0
-dry = 1.0
-wet = 0.05
 predelay_msec = 120.0
 predelay_feedback = 0.3
+room_size = 0.18
+damping = 0.6
+wet = 0.05
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient_muffled"]
+cutoff_hz = 2600.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient_blocked"]
+cutoff_hz = 800.0
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_voice_reverb"]
 resource_name = "Place"
-room_size = 0.18
-damping = 0.6
-spread = 1.0
-hipass = 0.0
-dry = 1.0
-wet = 0.05
 predelay_msec = 120.0
 predelay_feedback = 0.3
+room_size = 0.18
+damping = 0.6
+wet = 0.05
 
 [sub_resource type="AudioEffectAmplify" id="AudioEffectAmplify_ambient_duck"]
 resource_name = "Duck"
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_ambient_reverb"]
 resource_name = "Place"
-room_size = 0.18
-damping = 0.6
-spread = 1.0
-hipass = 0.0
-dry = 1.0
-wet = 0.05
 predelay_msec = 120.0
 predelay_feedback = 0.3
+room_size = 0.18
+damping = 0.6
+wet = 0.05
 
 [sub_resource type="AudioEffectAmplify" id="AudioEffectAmplify_music_duck"]
 resource_name = "Duck"
@@ -55,19 +52,7 @@ cutoff_hz = 2600.0
 [sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_voice_blocked"]
 cutoff_hz = 800.0
 
-[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient_muffled"]
-cutoff_hz = 2600.0
-
-[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient_blocked"]
-cutoff_hz = 800.0
-
 [resource]
-bus/0/name = &"Master"
-bus/0/solo = false
-bus/0/mute = false
-bus/0/bypass_fx = false
-bus/0/volume_db = 0.0
-bus/0/send = &""
 bus/0/effect/0/effect = SubResource("AudioEffectHardLimiter_master_limiter")
 bus/0/effect/0/enabled = true
 bus/1/name = &"SFX"
