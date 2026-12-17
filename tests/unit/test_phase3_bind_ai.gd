@@ -242,6 +242,45 @@ func test_the_ai_guards_and_parries_with_the_sword_alone() -> bool:
 	return true
 
 
+## How many of `count` AIs of `level` (a seed each) strike the fighter who has just broken the bind and is out of tempo (staggered for the recovery).
+func _follows_after_a_break(level: String, count: int) -> int:
+	var struck := 0
+	for seed_value: int in count:
+		var controller := DuelAIController.new()
+		controller.difficulty = _difficulty(level)
+		controller.rng_seed = 100 + seed_value
+		var tough := UnitStats.new()
+		tough.max_health = 1.0e6
+		var origin := Vector3(-900.0 + float(seed_value % 40) * 20.0, 0.0, 0.0)
+		var ai_unit := fx.spawn(origin, 0.0, 800 + seed_value * 2, controller, 0, tough)
+		var breaker := fx.spawn(origin + Vector3(0.0, 0.0, -1.5), PI, 801 + seed_value * 2, null, 1, tough)
+		ai_unit.equipment.shield = null
+		breaker.equipment.shield = null
+		var attacked := [false]
+		ai_unit.attack_started.connect(func(_kind: int, _combo: int) -> void: attacked[0] = true)
+		var units: Array[Unit] = [ai_unit, breaker]
+		fx.step(units, 30) # the two have seen each other
+		attacked[0] = false
+		breaker.combat._stagger(rules.break_recover_ticks) # what a break leaves: out of tempo
+		fx.step(units, rules.initiative_ticks)
+		if attacked[0]:
+			struck += 1
+		ai_unit.free()
+		breaker.free()
+		CombatResolver.reset()
+	return struck
+
+
+func test_the_ai_with_the_initiative_of_a_break_decides_to_follow_by_its_difficulty() -> bool:
+	var easy := _follows_after_a_break("easy", 40)
+	var normal := _follows_after_a_break("normal", 40)
+	var hard := _follows_after_a_break("hard", 40)
+	check(easy > 0 and hard > 0, "it does follow sometimes, and not always (easy %d, normal %d, hard %d of 40)" % [easy, normal, hard])
+	check(hard < 40 and easy < 40, "and it can also return to guard")
+	check(hard > easy, "the harder the AI the more often it takes the lead it was given (%d > %d)" % [hard, easy])
+	return true
+
+
 func test_the_controller_sends_the_choice_as_a_command_and_nothing_else() -> bool:
 	var setup := _bound(1.0, 0.35)
 	var me: Unit = setup[0]

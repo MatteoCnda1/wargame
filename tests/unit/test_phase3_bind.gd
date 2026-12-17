@@ -347,12 +347,79 @@ func test_breaking_steps_back_and_gives_the_initiative_to_the_other() -> bool:
 	check_eq(pair.ended_b, [Bind.Result.STRIKE_INITIATIVE], "the other has the initiative")
 	var apart := pair.a.global_position.distance_to(pair.b.global_position)
 	check(apart > pair.distance_when_bound + 0.3, "the distance grows (%.2f m from %.2f m)" % [apart, pair.distance_when_bound])
-	check(not pair.states_a.has(Unit.CombatState.STAGGERED) and not pair.states_b.has(Unit.CombatState.STAGGERED), "nobody is staggered")
-	check_eq(pair.follow_skip_b, rules.initiative_skip_ticks, "the other chains a blow %d ticks ahead" % rules.initiative_skip_ticks)
+	check(pair.states_a.has(Unit.CombatState.STAGGERED), "the one who broke is out of tempo for a while")
+	check(not pair.states_b.has(Unit.CombatState.STAGGERED), "and the other is not")
+	check_eq(pair.follow_skip_b, -1, "the initiative is not a blow: nothing is started for the other")
 	check_eq(pair.follow_skip_a, -1, "and the one who broke does not strike")
+	check(pair.hits_a.is_empty() and pair.hits_b.is_empty(), "nobody is hurt: the fighter chooses what he does with it")
 	check(rules.break_stamina > 6.0, "breaking costs more than the 6 it once did (%.0f)" % rules.break_stamina)
 	_free(pair)
 	return true
+
+
+func test_after_a_break_the_one_with_the_initiative_can_follow_and_strike_and_the_one_who_broke_cannot_flip_it() -> bool:
+	# a breaks; b follows after (a light blow pressed after the bind, with a step); a hammers the attack button from the end of the bind.
+	var pair := _pair_after_break(true, true)
+	var hit_at: int = pair.hits_a[0][0] if not pair.hits_a.is_empty() else -1
+	check(hit_at >= 0, "the fighter with the initiative hits the one who broke")
+	check(pair.hits_b.is_empty(), "and the one who broke does not hit him back: he cannot flip the initiative")
+	check(pair.follow_skip_b >= rules.initiative_skip_ticks, "the blow starts ahead in its preparation (%d)" % pair.follow_skip_b)
+	var stagger_from := pair.states_a.find(Unit.CombatState.STAGGERED, pair.bound_tick)
+	var windup_from := pair.states_a.find(Unit.CombatState.WINDUP, stagger_from)
+	check(stagger_from > 0 and windup_from - stagger_from >= rules.break_recover_ticks, "the one who broke cannot start a blow before his recovery is over (%d ticks)" % (windup_from - stagger_from))
+	check(hit_at < windup_from, "and the other's blow lands before his own is even begun (tick %d, his windup at %d)" % [hit_at, windup_from])
+	_free(pair)
+	# The same without the follow (b returns to guard): nobody is hurt, nobody strikes.
+	var calm := _pair_after_break(false, false)
+	check(calm.hits_a.is_empty() and calm.hits_b.is_empty(), "if the fighter with the initiative does not follow, nothing happens")
+	check_eq(calm.follow_skip_b, -1, "his blow is not started for him")
+	_free(calm)
+	# The one who broke, free again (no hammering before the end of his recovery), may strike: the initiative was a lead, not a lock.
+	check(rules.break_recover_ticks < rules.initiative_ticks, "the window of the initiative outlasts the recovery of the one who broke")
+	return true
+
+
+## a breaks; b follows after (`follow`: presses a light blow in the window); a hammers attack from the end of the bind (`hammer`).
+func _pair_after_break(follow: bool, hammer: bool) -> Pair:
+	# Built by hand: `_pair` cannot give the controllers the extra behaviour, so the same set-up is made here.
+	var origin := _origin()
+	var out := Pair.new()
+	out.ca = BindTestController.new()
+	out.ca.attack_at = 2
+	out.ca.hold = 40
+	out.ca.choice = BREAK
+	out.ca.delay = CHOICE_DELAY
+	out.ca.spam_after_bind = hammer
+	out.cb = BindTestController.new()
+	out.cb.attack_at = 2
+	out.cb.hold = 40
+	out.cb.choice = NONE
+	out.cb.look_yaw = PI + CROSS_YAW
+	out.cb.aim_after_bind = atan2(CROSS_SIDE, -CROSS_DISTANCE) + TAU # once the bind is over he faces the one who broke
+	out.cb.follow_after = 2 if follow else -1
+	out.a = fx.spawn(origin, 0.0, 10 + _lane * 2, out.ca, 0)
+	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, 11 + _lane * 2, out.cb, 1)
+	out.a.equipment.shield = null
+	out.b.equipment.shield = null
+	out.a.hit_received.connect(func(info: HitInfo) -> void: out.hits_a.append([out.now, info.damage_applied]))
+	out.b.hit_received.connect(func(info: HitInfo) -> void: out.hits_b.append([out.now, info.damage_applied]))
+	var units: Array[Unit] = [out.a, out.b]
+	var was_winding_a := false
+	var was_winding_b := false
+	for i: int in 200:
+		out.now = i
+		fx.step(units, 1)
+		out.states_a.append(out.a.combat_state)
+		out.states_b.append(out.b.combat_state)
+		if out.bound_tick < 0 and out.a.combat_state == Unit.CombatState.BOUND and out.b.combat_state == Unit.CombatState.BOUND:
+			out.bound_tick = i
+		if out.bound_tick >= 0 and out.follow_skip_a < 0 and out.a.combat_state == Unit.CombatState.WINDUP and not was_winding_a and i > out.bound_tick and out.a.combat.bind == null:
+			out.follow_skip_a = out.a.combat.state_ticks
+		if out.bound_tick >= 0 and out.follow_skip_b < 0 and out.b.combat_state == Unit.CombatState.WINDUP and not was_winding_b and i > out.bound_tick and out.b.combat.bind == null:
+			out.follow_skip_b = out.b.combat.state_ticks
+		was_winding_a = out.a.combat_state == Unit.CombatState.WINDUP
+		was_winding_b = out.b.combat_state == Unit.CombatState.WINDUP
+	return out
 
 
 func test_a_break_met_by_a_force_or_a_disengagement_gives_the_initiative_too() -> bool:

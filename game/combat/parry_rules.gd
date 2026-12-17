@@ -63,10 +63,17 @@ extends Resource
 	6, 6, 6, 6,
 ])
 ## The blow that follows a won bind starts that many ticks into its preparation (a bind that is won is a blow in advance): after a won force, a won
-## hold, a disengagement, and the initiative a break gives to the other.
+## hold and a disengagement.
 @export var force_skip_ticks: int = 5
 @export var hold_skip_ticks: int = 6
 @export var disengage_skip_ticks: int = 8
+## The initiative a break gives is a lead in TIME, not a blow: the one who broke is out of tempo for `break_recover_ticks` (he stepped back, he has to
+## find his feet) and the other is free at once and holds the initiative for `initiative_ticks`. What he does with it is his: he strikes (a light blow
+## pressed in the window follows with a step of `initiative_step` m/s and starts `initiative_skip_ticks` ahead in its preparation: the *Nachreisen*, the
+## following-after), or he returns to guard and nothing is lost. The window is spent by the blow; it is lost with a hit received or a new bind.
+@export var break_recover_ticks: int = 18
+@export var initiative_ticks: int = 22
+@export var initiative_step: float = 4.0
 @export var initiative_skip_ticks: int = 4
 ## Stamina each choice costs when it is made, and what a force that fails (the other held) or one that is beaten costs on top. Breaking costs
 ## the most of the three: stepping back out of the iron is safe, and it gives the other the blow.

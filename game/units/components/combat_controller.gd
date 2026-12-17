@@ -50,6 +50,10 @@ var blade_ignore_id: int = 0
 ## Ticks the next blow starts ahead in its preparation, from a bind won: applied when the unit leaves the bind.
 var _follow_skip: int = 0
 var _follow_ignore: int = 0
+## Ticks left of the initiative a break gave (docs/TECH.md 5.11): a light blow pressed in this window follows the other with a step, ahead in its
+## preparation. 0: none. `_initiative_over` is the instance id of the one who broke.
+var initiative_ticks_left: int = 0
+var _initiative_over: int = 0
 
 func setup(owner_unit: Unit) -> void:
 	unit = owner_unit
@@ -135,6 +139,8 @@ func is_invulnerable() -> bool:
 func tick(cmd: UnitCommand) -> void:
 	if state == Unit.CombatState.DEAD:
 		return
+	if initiative_ticks_left > 0:
+		initiative_ticks_left -= 1
 	if _reaction >= 0:
 		_apply_reaction()
 	else:
@@ -307,8 +313,28 @@ func _try_start_attack(combo: int) -> bool:
 	combo_index = clampi(combo, 0, weapon.combo_count() - 1)
 	unit.stamina.consume(weapon.stamina_cost(combo_index) * unit.equipment.stamina_cost_mult())
 	_set_state(Unit.CombatState.WINDUP)
+	if initiative_ticks_left > 0 and combo == 0:
+		_follow_after(weapon)
 	unit.attack_started.emit(attack_kind, combo_index)
 	return true
+
+
+## A light blow pressed while the initiative of a break lasts (*Nachreisen*): the fighter steps after the other, the blade of the other no longer stops
+## the blow, and it starts ahead in its preparation. The initiative is spent.
+func _follow_after(weapon: WeaponData) -> void:
+	var over := instance_from_id(_initiative_over) as Unit
+	initiative_ticks_left = 0
+	_initiative_over = 0
+	if over == null or not is_instance_valid(over):
+		return
+	blade_ignore_id = over.get_instance_id()
+	state_ticks = clampi(parry.initiative_skip_ticks, 0, weapon.windup_ticks(attack_kind, combo_index) - 1)
+	var toward := over.global_position - unit.global_position
+	toward.y = 0.0
+	if toward.length_squared() > 0.0001 and parry.initiative_step > 0.0:
+		toward = toward.normalized() * parry.initiative_step
+		unit.locomotion.add_shove(Vector2(toward.x, toward.z))
+	_update_progress()
 
 
 func _upgrade_to_heavy(weapon: WeaponData) -> void:
@@ -556,6 +582,8 @@ func leave_bind(result: int, with: Unit) -> void:
 	bind = null
 	_follow_skip = 0 # nothing of an earlier bind is kept for this one
 	_follow_ignore = 0
+	initiative_ticks_left = 0
+	_initiative_over = 0
 	if state == Unit.CombatState.DEAD:
 		return
 	match result:
@@ -565,6 +593,7 @@ func leave_bind(result: int, with: Unit) -> void:
 			_shove_line(unit, with, parry.tie_shove)
 		Bind.Result.RETREAT:
 			_shove_line(unit, with, parry.break_shove)
+			_stagger(parry.break_recover_ticks) # out of tempo: the other holds the initiative for that long
 		Bind.Result.STRIKE_FORCED:
 			_follow_skip = parry.force_skip_ticks
 			_follow_ignore = with.get_instance_id()
@@ -575,8 +604,9 @@ func leave_bind(result: int, with: Unit) -> void:
 			_follow_skip = parry.hold_skip_ticks
 			_follow_ignore = with.get_instance_id()
 		Bind.Result.STRIKE_INITIATIVE:
-			_follow_skip = parry.initiative_skip_ticks
-			_follow_ignore = with.get_instance_id()
+			# A lead in time, not a blow: the fighter is free at once and chooses (strike with a step, or guard); the window runs from now.
+			initiative_ticks_left = parry.initiative_ticks
+			_initiative_over = with.get_instance_id()
 		Bind.Result.BEATEN:
 			unit.stamina.consume(parry.beaten_stamina * unit.equipment.stamina_cost_mult())
 			_shove_line(unit, with, parry.beaten_shove)
@@ -759,6 +789,7 @@ func _blocks_attacker(attacker: Unit, shield: ShieldData) -> bool:
 
 
 func _stagger(ticks: int) -> void:
+	initiative_ticks_left = 0 # a fighter who is struck or out of tempo has lost his initiative
 	_stagger_duration = maxi(1, ticks)
 	_clear_combo()
 	_pending_attack_age = -1
