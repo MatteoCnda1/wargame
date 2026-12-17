@@ -200,7 +200,7 @@ func _build_hud() -> void:
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_caption.add_theme_constant_override("outline_size", 8)
 	layer.add_child(_caption)
-	_label.position = Vector2(24.0, get_viewport().get_visible_rect().size.y - 110.0)
+	_label.position = Vector2(24.0, get_viewport().get_visible_rect().size.y - 150.0)
 	_label.add_theme_font_size_override("font_size", 19)
 	_label.add_theme_color_override("font_color", Color(1, 1, 0.85))
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
