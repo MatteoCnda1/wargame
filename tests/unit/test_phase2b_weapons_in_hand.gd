@@ -944,10 +944,9 @@ func test_in_every_state_the_shield_drawn_is_where_the_solid_is_and_the_arm_volu
 
 ## A blow traced from behind a soldier who holds his guard up: the shield is on his arm, in front, and stops nothing that comes from behind. Returns
 ## the hits the victim received. `theta` is the angle from straight behind him (0 = in his back), `left` puts the attacker on the shield side.
-func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: float, left: bool, hold_ticks: int, lod: int = 0) -> Array[HitInfo]:
+func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: float, left: bool, hold_ticks: int, lod: int = 0, distance: float = 0.9) -> Array[HitInfo]:
 	var origin := _origin()
 	var theta: float = deg_to_rad(theta_degrees)
-	var distance: float = 0.9
 	var offset := Vector3((-1.0 if left else 1.0) * sin(theta), 0.0, cos(theta)) * distance
 	var attacker_script := ScriptedController.new().attack(4, hold_ticks)
 	var victim_script := ScriptedController.new().look(0, 0.0).block(0, true)
@@ -966,6 +965,33 @@ func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: floa
 	attacker.free()
 	victim.free()
 	return received
+
+
+## The guard raised, a blow from the front at 150 to 210 degrees of his back (180 = straight in front), 0.7 to 1.4 m away, light and heavy, from both sides, with each
+## shield. Measured (B parried, H1 torso, H0 head, H2 arm, - nothing): straight in front everything is parried from 0.9 m (a heavy blow at 0.7 m reaches nothing: the guard
+## stops the attacker's body first), a light blow at 0.7 m too; on the sword side (the attacker is to the right of the soldier) a light blow 15 degrees off is parried
+## at every distance; on the shield side the light blow of an attacker 15 degrees to the left reaches the torso from 0.9 m (both shields, as in the base), and the heavy
+## blow, which comes from above, goes over the small rondache from 15 to 30 degrees off. The review of 16/12 counted four blows of the base that were parried at 15 degrees
+## and reach him now (the sword is 7.7 cm shorter and its blows were baked again): they stay in the table, only what holds is asserted.
+func test_the_raised_guard_of_each_shield_parries_what_comes_from_the_front() -> bool:
+	for case: Array in [[STATS_HEATER, "ecu"], [STATS_ROUND, "rondache"]]:
+		for left: bool in [true, false]:
+			for hold_ticks: int in [1, 45]:
+				var line := ""
+				for theta: float in [150.0, 165.0, 180.0, 195.0, 210.0]:
+					for distance: float in [0.7, 0.9, 1.1, 1.4]:
+						var received: Array[HitInfo] = _blow_from_behind(case[0], true, theta, left, hold_ticks, 0, distance)
+						var parried: bool = not received.is_empty() and received[0].blocked
+						line += " %d/%.1f=%s" % [int(theta), distance, "-" if received.is_empty() else ("B" if parried else "H%d" % received[0].zone)]
+						var label := "%s, %s, %s blow, %d degrees, %.1f m" % [case[1], "from the left" if left else "from the right", "heavy" if hold_ticks > 1 else "light", int(theta), distance]
+						var straight: bool = theta == 180.0
+						var right_side: bool = (theta < 180.0) != left # the attacker stands to the right of the soldier
+						if straight and (distance >= 0.9 or hold_ticks == 1):
+							check(parried, "%s: parried" % label)
+						if right_side and absf(theta - 180.0) <= 15.0 and hold_ticks == 1:
+							check(parried, "%s: a light blow from the sword side is parried" % label)
+				print("guard %s %s %s:%s" % [case[1], "from the left" if left else "from the right", "heavy" if hold_ticks > 1 else "light", line])
+	return true
 
 
 func test_a_blow_in_the_back_of_a_soldier_who_parries_hurts_him_with_each_shield_and_without() -> bool:
