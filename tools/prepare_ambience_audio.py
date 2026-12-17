@@ -5,6 +5,7 @@ Usage (from the project folder):
     python3 -I tools/fetch_audio_assets.py scratchpad/raw_assets       # once (the ambience sources are in SOURCES)
     python3 -I tools/prepare_ambience_audio.py scratchpad/raw_assets   # rewrites assets/ambience/**
     godot --headless --path . --import
+Options: --beds-only rewrites the six beds and nothing else.
 
 Needs ffmpeg (libvorbis) and numpy + scipy. Two kinds of output:
   * beds and followers (OGG, looping): wind (body, gust, hiss), the leaves of a canopy, the river (calm and rapids).
@@ -108,13 +109,30 @@ def make_loop(x: np.ndarray, crossfade: float) -> np.ndarray:
     return np.concatenate([mixed, x[n:-n]])
 
 
+def balance_channels(x: np.ndarray) -> np.ndarray:
+    """A stereo bed with both channels at the same loudness (the louder one of a recording tilts the wind to one ear)."""
+    if x.ndim != 2:
+        return x
+    rms = np.sqrt((x ** 2).mean(axis=0))
+    return x * (np.sqrt(rms[0] * rms[1]) / rms)[None, :]
+
+
 def loudness_gain_db(x: np.ndarray) -> float:
+    """Gain (dB) that brings x to the target loudness (measured on the mono mix) without any channel passing the peak limit:
+    the peak is read channel by channel, not on the mix, which hides the peak of one channel."""
     mono = x.mean(axis=1) if x.ndim == 2 else x
     gain = TARGET_LUFS - base.active_lufs(mono)
-    peak = base.true_peak_db(mono) + gain
+    channels = [x[:, c] for c in range(x.shape[1])] if x.ndim == 2 else [x]
+    peak = max(base.true_peak_db(c) for c in channels) + gain
     if peak > PEAK_LIMIT_DB:
         gain -= peak - PEAK_LIMIT_DB
     return gain
+
+
+def decoded_peak_db(path: str) -> float:
+    """Highest sample (dBFS) of the file as the game reads it, over all its channels (an encoder can overshoot the input)."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return float(20 * np.log10(max(np.abs(np.frombuffer(raw, dtype=np.float32)).max(), 1e-9)))
 
 
 def encode_ogg(x: np.ndarray, dest: str) -> None:
@@ -147,14 +165,23 @@ def build_beds(raw_dir: str, wanted: set) -> None:
             x = signal.resample(x, int(len(x) / recipe["speed"]), axis=0)
         x = band_filter(x, recipe["hp"], None, 2)
         x = band_filter(x, None, recipe["lp"], 4)
-        x = make_loop(x, LOOP_CROSSFADE)
+        x = balance_channels(make_loop(x, LOOP_CROSSFADE))
         gain = loudness_gain_db(x)
-        x = x * 10 ** (gain / 20)
         dest = os.path.join(OUT_DIR, name + ".ogg")
-        encode_ogg(x, dest)
+        # The Vorbis encoder can overshoot its input by a fraction of a dB: lower the gain until the decoded file stays under the limit.
+        for _ in range(4):
+            y = x * 10 ** (gain / 20)
+            encode_ogg(y, dest)
+            overshoot = decoded_peak_db(dest) - PEAK_LIMIT_DB
+            if overshoot <= 0.0:
+                break
+            gain -= overshoot + 0.05
+        x = y
         wanted.add(os.path.normpath(dest))
         mono = x.mean(axis=1) if x.ndim == 2 else x
-        print(f"{name:20s} {len(x) / SR:6.1f} {channels:3d} {base.active_lufs(mono):7.1f} {base.true_peak_db(mono):8.1f}  {recipe['note']}")
+        rms = np.sqrt((x ** 2).mean(axis=0)) if x.ndim == 2 else np.array([1.0, 1.0])
+        print(f"{name:20s} {len(x) / SR:6.1f} {channels:3d} {base.active_lufs(mono):7.1f} {decoded_peak_db(dest):8.1f}  "
+              f"L/R {20 * np.log10(rms[0] / rms[1]):+.2f} dB  {recipe['note']}")
 
 
 # --- Bird calls ---------------------------------------------------------------------------------
@@ -322,12 +349,15 @@ def build_wings(wanted: set) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if len(args) != 1:
         print(__doc__)
         return 2
-    raw_dir = os.path.abspath(sys.argv[1])
+    raw_dir = os.path.abspath(args[0])
     wanted: set = set()
     build_beds(raw_dir, wanted)
+    if "--beds-only" in sys.argv:
+        return 0
     build_birds(raw_dir, wanted)
     build_wings(wanted)
     for folder, _, files in os.walk(OUT_DIR):

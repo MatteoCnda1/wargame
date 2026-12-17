@@ -26,7 +26,7 @@ SPECIES = {
              "height": (6.0, 14.0), "unit_size": 9.0, "max_distance": 200.0},
 }
 # Trim (dB) of each bed: brings a file that was peak-limited under -20 LUFS back to the project's reference level.
-TRIMS = {"wind_body_trim_db": 6.4, "wind_gust_trim_db": 1.2, "wind_hiss_trim_db": 0.0, "canopy_trim_db": 4.8,
+TRIMS = {"wind_body_trim_db": 7.7, "wind_gust_trim_db": 3.5, "wind_hiss_trim_db": 0.0, "canopy_trim_db": 4.8,
          "river_calm_trim_db": 0.0, "river_rapids_trim_db": 0.0}
 STREAMS = {"wind_body": "wind/body.ogg", "wind_gust": "wind/gust.ogg", "wind_hiss": "wind/hiss.ogg", "canopy": "forest/canopy.ogg",
            "river_calm": "river/calm.ogg", "river_rapids": "river/rapids.ogg"}
