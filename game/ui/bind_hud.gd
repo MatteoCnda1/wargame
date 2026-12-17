@@ -1,7 +1,7 @@
 class_name BindHud
 extends CanvasLayer
 ## What the fighter reads while two blades are bound (docs/TECH.md 5.11, presentation only): a thin ring round the centre of the screen
-## that empties with the time left to choose, and the three actions with the keys the player has set (never a hint of which one wins: no
+## that empties with the time left to choose, and the choices of the cycle (three keys, and holding, which is to press nothing) with the keys the player has set (never a hint of which one wins: no
 ## aid). The ring is dim while the iron is still being read (nothing is resolved before `bind_read_ticks`); once the player has chosen, the ring runs
 ## to the latest moment the bind can be resolved (his choice plus the grace) and the text names his choice. Nothing of the other fighter's choice
 ## or timing is read. It shows on `bind_started` and goes on `bind_ended`; it reads the unit and never writes to it.
@@ -12,6 +12,8 @@ const RING_DIM := Color(1.0, 1.0, 1.0, 0.3)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.8)
 const ACTIONS: Array[StringName] = [&"bind_force", &"bind_disengage", &"bind_break"]
 const NAMES: Array[String] = ["Forcer", "Se dégager", "Rompre"]
+## Holding is a choice of the cycle (it beats a disengagement) but has no key: it is what a fighter does by pressing nothing.
+const HOLD_TEXT := "Tenir : ne rien presser"
 
 var unit: Unit
 var _canvas: Control
@@ -31,8 +33,8 @@ func _ready() -> void:
 	add_child(_canvas)
 	_label = Label.new()
 	_label.set_anchors_preset(Control.PRESET_CENTER)
-	_label.position = Vector2(-220.0, 70.0)
-	_label.size = Vector2(440.0, 40.0)
+	_label.position = Vector2(-340.0, 70.0)
+	_label.size = Vector2(680.0, 40.0)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override("font_size", 18)
 	_label.add_theme_color_override("font_color", Color.WHITE)
@@ -65,6 +67,7 @@ func actions_text() -> String:
 			key = event.as_text().get_slice(" (", 0)
 			break
 		parts.append("%s : %s" % [NAMES[i], key])
+	parts.append(HOLD_TEXT)
 	return "   ·   ".join(parts)
 
 

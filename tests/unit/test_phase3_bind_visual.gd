@@ -178,7 +178,7 @@ func test_the_hud_shows_the_ring_and_the_keys_for_the_bind_and_goes_with_it() ->
 	hud.bind(a)
 	check(not hud.visible, "hidden before a bind")
 	var text := hud.actions_text()
-	for word: String in ["Forcer", "Se dégager", "Rompre"]:
+	for word: String in ["Forcer", "Se dégager", "Rompre", "Tenir"]:
 		check(text.contains(word), "the text names '%s'" % word)
 	check(not text.contains("?"), "each action has a key in the InputMap (%s)" % text)
 	var shown := false
