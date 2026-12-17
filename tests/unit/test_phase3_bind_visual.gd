@@ -208,6 +208,7 @@ func test_the_ring_runs_to_the_latest_resolution_after_the_players_own_choice_an
 	var reading_dim := false
 	var before_choice := -1.0
 	var after_choice := -1.0
+	var expected_after := -1.0
 	var chosen_text := ""
 	for i: int in 160:
 		fx.step(pair, 1)
@@ -223,10 +224,11 @@ func test_the_ring_runs_to_the_latest_resolution_after_the_players_own_choice_an
 			(a.controller as BindTestController).delay = 0
 		elif bind.commit_a >= 0 and bind.age == bind.commit_a + 2 and after_choice < 0.0:
 			after_choice = hud.fraction_left()
+			expected_after = float(rules.commit_grace_ticks - (bind.age - maxi(bind.commit_a, rules.bind_read_ticks))) / window
 			chosen_text = hud._label.text
 	check(reading_dim, "the ring is dim while the iron is being read")
 	check(before_choice > 0.5, "before the choice the ring is the window (%.2f)" % before_choice)
-	check(after_choice >= 0.0 and after_choice <= float(rules.commit_grace_ticks) / window, "after it, the ring only runs to choice + grace (%.2f)" % after_choice)
+	check(after_choice >= 0.0 and is_equal_approx(after_choice, expected_after), "after it, the ring only runs to the grace, counted from the later of the choice and the end of the reading (%.2f, expected %.2f)" % [after_choice, expected_after])
 	check(chosen_text.contains("Se dégager"), "and the text names the choice (%s)" % chosen_text)
 	hud.free()
 	_free(pair)

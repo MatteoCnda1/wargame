@@ -38,8 +38,9 @@ extends Resource
 
 @export_group("The bind (docs/TECH.md 5.11)")
 ## How long the bind lasts when nobody decides (ticks: 36 = 0.6 s), how long nothing at all is resolved (the time to read the iron: 12 = 0.2 s, even if
-## both have chosen), and how long after the first choice the other may still decide: the choices of a bind are simultaneous when they come within
-## this many ticks of each other. The slowest reading of the duel AI must stay under the grace (`DuelAIDifficulty.bind_read_ticks`), or it never chooses.
+## both have chosen), and how long the other may still decide after the first choice: the choices of a bind are simultaneous when they come within
+## this many ticks of each other, the grace being counted from the later of the first choice and the end of the reading time (an early press does
+## not take the time to read from the other). The slowest reading of the duel AI must stay under read + grace (`DuelAIDifficulty.bind_read_ticks`), or it never chooses.
 @export var bind_window_ticks: int = 36
 @export var bind_read_ticks: int = 12
 ## A choice made in the first ticks of a bind is not heard: a player who hammers a button forces nothing by reflex, he has to see the iron first.

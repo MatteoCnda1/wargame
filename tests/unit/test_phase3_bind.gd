@@ -69,7 +69,7 @@ class Pair extends RefCounted:
 ## and nobody is hurt in the very tick): at the normal `overpower_ratio` they bind. Each then makes its choice after its delay (0: none).
 ## `stamina_a`/`stamina_b` (when given) are the stamina each has left the moment the bind is made.
 func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: int = CHOICE_DELAY, ticks: int = 130, order_swapped: bool = false,
-		fidget: bool = false, stamina_a: float = -1.0, stamina_b: float = -1.0, id_a: int = 0, id_b: int = 0, army_b: int = 1) -> Pair:
+		fidget: bool = false, stamina_a: float = -1.0, stamina_b: float = -1.0, id_a: int = 0, id_b: int = 0, army_b: int = 1, ai_b: DuelAIDifficulty = null, ai_seed: int = 1) -> Pair:
 	var out := Pair.new()
 	var origin := _origin()
 	out.ca = BindTestController.new()
@@ -78,7 +78,13 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: i
 	out.ca.choice = choice_a
 	out.ca.delay = delay_a
 	out.ca.fidget = fidget
-	out.cb = BindTestController.new()
+	if ai_b != null:
+		var ai_controller := BindAiTestController.new()
+		ai_controller.cfg = ai_b
+		ai_controller.rng.seed = ai_seed
+		out.cb = ai_controller
+	else:
+		out.cb = BindTestController.new()
 	out.cb.attack_at = 2
 	out.cb.hold = 40
 	out.cb.choice = choice_b
@@ -428,7 +434,7 @@ func test_a_failed_force_costs_more_than_a_force() -> bool:
 
 func test_the_first_choice_is_the_only_one_and_a_late_second_one_is_not_heard() -> bool:
 	# `a` chooses disengage at once, then (the controller keeps asking) nothing else counts; b forces far too late (past the grace).
-	var pair := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks + 8)
+	var pair := _pair(DISENGAGE, FORCE, rules.bind_read_ticks, rules.bind_read_ticks + rules.commit_grace_ticks + 8)
 	check_eq(pair.made_a, [DISENGAGE], "a fighter's choice is taken once, however many times the command repeats it")
 	check_eq(pair.made_b, [], "the late force is not even taken")
 	check_eq(pair.ended_a, [Bind.Result.BEATEN], "the resolution does not wait for the slow one: he who held, and was left, wins (a is beaten)")
@@ -437,17 +443,58 @@ func test_the_first_choice_is_the_only_one_and_a_late_second_one_is_not_heard() 
 	return true
 
 
+func test_the_grace_runs_from_the_end_of_the_reading_when_the_first_choice_is_earlier() -> bool:
+	# a presses at once (heard at the first tick it can be); b waits for the end of the reading and presses a little before the
+	# grace is over, counted from the end of the reading: his choice must still be heard, whatever the early press of the other.
+	var read: int = rules.bind_read_ticks
+	# A press at `delay` is taken one tick later (the command is read, then the choice stored), so a first choice at the end of the reading
+	# (age `read`) is one tick younger than the reading: the last press heard is two ticks before read + grace.
+	var inside := _pair(DISENGAGE, FORCE, CHOICE_DELAY, read + rules.commit_grace_ticks - 2)
+	check_eq(inside.made_b, [FORCE], "the reading time is not part of the grace of an early press: the late force is heard")
+	check_eq(inside.ended_a, [Bind.Result.STRIKE_FAST], "and the two choices resolve together (a)")
+	_free(inside)
+	var edge := _pair(DISENGAGE, FORCE, CHOICE_DELAY, read + rules.commit_grace_ticks - 1)
+	check_eq(edge.made_b, [], "one tick later he is out of time")
+	_free(edge)
+	return true
+
+
+func test_a_human_who_presses_very_early_does_not_deprive_the_ai_of_its_choice() -> bool:
+	# The human forces from the first tick it can be heard (the press is asked at ticks 1 to 8); the AI reads for 12 to 20 ticks.
+	# Counted from the human's press the AI would be out of time (easy: 20 > 4 + 12); counted from the end of the reading it is heard.
+	var heard := 0
+	var chose_something := 0
+	for level: String in ["easy", "normal", "hard"]:
+		var cfg := load("res://game/data/ai/duel_ai_%s.tres" % level) as DuelAIDifficulty
+		for press: int in range(1, 9):
+			for ai_seed: int in [1, 2, 3, 4]:
+				var pair := _pair(FORCE, NONE, press, 0, 80, false, false, -1.0, -1.0, 0, 0, 1, cfg, ai_seed)
+				var ai: DuelBind = (pair.cb as BindAiTestController).ai
+				check(ai._decided, "%s decides (human press at %d, seed %d)" % [level, press, ai_seed])
+				if ai._choice != NONE:
+					chose_something += 1
+					if pair.made_b == [ai._choice]:
+						heard += 1
+					else:
+						check(false, "%s: his choice %d is heard (human press at %d, seed %d): made %s" % [level, ai._choice, press, ai_seed, pair.made_b])
+				_free(pair)
+	check(chose_something > 30, "the AI really chose something in most cases (%d of 96)" % chose_something)
+	check_eq(heard, chose_something, "and every one of its choices was heard")
+	return true
+
+
 func test_a_choice_just_inside_the_grace_is_simultaneous_and_one_tick_later_is_not() -> bool:
-	var inside := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks - 1)
+	var inside := _pair(DISENGAGE, FORCE, rules.bind_read_ticks, rules.bind_read_ticks + rules.commit_grace_ticks - 1)
 	check_eq(inside.ended_a, [Bind.Result.STRIKE_FAST], "the force a little after the disengagement still counts (a)")
 	check_eq(inside.ended_b, [Bind.Result.BEATEN], "and is beaten by it (b)")
 	_free(inside)
-	var edge := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks)
-	# The two choices are `grace` ticks apart: the first one is old enough, the resolution comes before the second is heard.
+	var edge := _pair(DISENGAGE, FORCE, rules.bind_read_ticks, rules.bind_read_ticks + rules.commit_grace_ticks)
+	# The grace runs from the later of the first choice and the end of the reading time: the first choice is made at the end of the
+	# reading, the two choices are `grace` ticks apart, so the resolution comes before the second is heard.
 	check_eq(edge.made_b, [], "at exactly the grace he is out of time: the force is not taken")
 	check_eq(edge.ended_b, [Bind.Result.STRIKE_HELD], "and he held, so the other left a hold: he strikes")
 	_free(edge)
-	var past := _pair(DISENGAGE, FORCE, CHOICE_DELAY, CHOICE_DELAY + rules.commit_grace_ticks + 1)
+	var past := _pair(DISENGAGE, FORCE, rules.bind_read_ticks, rules.bind_read_ticks + rules.commit_grace_ticks + 1)
 	check_eq(past.made_b, [], "one tick later he is out of time: his force is not taken")
 	check_eq(past.ended_b, [Bind.Result.STRIKE_HELD], "he held")
 	_free(past)
@@ -609,6 +656,17 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 	return true
 
 
+func test_at_the_same_sub_step_a_meeting_of_blades_comes_before_a_blow_on_the_body() -> bool:
+	# The order is shield, blade, body (TECH 5.11), at the same sub-step of the swing, wherever in the tick it is found: the example of the second
+	# review (light blows, Q two ticks early, 1.4 m, 0.6 m to the side, turned -0.3 rad): the blades meet, the body is not hit first.
+	var result := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 10, 11)
+	check(result[0], "the blades bind (%s)" % [result])
+	check_eq(result[2], 0.0, "and the fighter whose blade met the other is not hit in the same sub-step")
+	var swapped := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 11, 10)
+	check_eq(swapped, result, "the same with the ids swapped")
+	return true
+
+
 func test_two_blows_that_cross_meet_once_whatever_the_outcome() -> bool:
 	# One meeting per pair and per round, and one per pair and per swing, however it ends (bind, one carried away): a pair found from both of its units
 	# would be judged twice, and blades that stay over each other would meet again at every tick.
@@ -656,17 +714,6 @@ func _meeting(b_strikes: bool, walled: bool) -> Dictionary:
 		wall = StaticBody3D.new()
 		wall.collision_layer = 1
 		var shape := CollisionShape3D.new()
-func test_at_the_same_sub_step_a_meeting_of_blades_comes_before_a_blow_on_the_body() -> bool:
-	# The order is shield, blade, body (TECH 5.11), at the same sub-step of the swing, wherever in the tick it is found: the example of the second
-	# review (light blows, Q two ticks early, 1.4 m, 0.6 m to the side, turned -0.3 rad): the blades meet, the body is not hit first.
-	var result := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 10, 11)
-	check(result[0], "the blades bind (%s)" % [result])
-	check_eq(result[2], 0.0, "and the fighter whose blade met the other is not hit in the same sub-step")
-	var swapped := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 11, 10)
-	check_eq(swapped, result, "the same with the ids swapped")
-	return true
-
-
 		var box := BoxShape3D.new()
 		box.size = Vector3(6.0, 3.0, 0.1)
 		shape.shape = box

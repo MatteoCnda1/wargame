@@ -90,7 +90,7 @@ func fraction_left() -> float:
 	var left := float(bind.ticks_left)
 	var own_commit := bind.commit_a if unit == bind.a else bind.commit_b
 	if own_commit >= 0:
-		left = minf(left, float(rules.commit_grace_ticks - (bind.age - own_commit)))
+		left = minf(left, float(rules.commit_grace_ticks - (bind.age - maxi(own_commit, rules.bind_read_ticks))))
 	return clampf(left / maxf(float(rules.bind_window_ticks), 1.0), 0.0, 1.0)
 
 
