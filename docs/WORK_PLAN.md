@@ -43,7 +43,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (4) : `weapons-in-hand` (visuel), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
+**En cours ou en relecture** (5) : `weapons-in-hand` (visuel), `blade-clash` (sim), `ambience` (audio), `menus` (ui), `ui-art-brief` (toi)
 
 **Prêts à démarrer, zone libre** (16), du plus prioritaire (chemin critique) au moins prioritaire :
 
@@ -154,12 +154,14 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `terrain-analysis` | Lecture du terrain : hauteurs, couverts, gués, lignes de vue (cartes d'influence), conçue avec son premier client, le commandant | 5b | `squads` | ia | M | à faire |
 | `morale` | Moral et déroute, version simple | 5b | `morale-hooks`, `commander-v0` | ia | M | à faire |
 | `strategic-ai` | IA stratégique : fixer et déborder, revers, tenaille, réserve, armes combinées, ruses | 5b | `commander-v0`, `terrain-analysis`, `ranged-squads`, `morale`, `battle-v0` | ia | L | à faire |
-| `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion | 6 | — | audio | M | relecture |
+| `ambience` | Ambiances (vent, oiseaux, rivière, forêt), mixage 3D et occlusion ; écoute du développeur le 17/12/2026 : niveaux, retour des oiseaux en 2 min 25 s et étouffement validés ; **corbeaux sur les morts et chevaux à ajouter dans ce lot** (sa décision) | 6 | — | audio | M | relecture |
 | `acestep-trial` | Essai d'ACE-Step 1.5 (MIT, code et poids) sur le PC fixe, en serveur sans interface : musiques calme, tension et combat, comparées à des enregistrements libres de musique médiévale, avant le lot `music` | 6 | — | audio | S | à faire |
 | `music` | Musique adaptative (calme, tension, combat), sous licence libre | 6 | `acestep-trial` | audio | M | à faire |
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
-| `audio-pass` | Passe audio complète sur les vrais soldats | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
-| `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette | 7 | — | ui | M | relecture |
+| `audio-pass` | Passe audio complète sur les vrais soldats ; remplacer le claquement d'ailes synthétique de l'envol des oiseaux par un vrai enregistrement (développeur, 17/12/2026 : « c'est mieux, mais OK pour l'instant ») | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
+| `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette ; décisions du 17/12/2026 : revanche avec une **nouvelle graine**, effectifs de 6 à 75 par armée pour l'instant (plus à terme) | 7 | — | ui | M | relecture |
+| `ui-art-brief` | Direction artistique de l'interface (blasons, cadres, fond de titre, HUD, références) : le développeur la crée et la fournit (17/12/2026) | 7 | — | toi | S | en cours |
+| `ui-art` | Appliquer la direction artistique du développeur aux menus et au HUD : thème, polices, blasons, cadres, fond de titre | 7 | `menus`, `ui-art-brief` | ui | M | à faire |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
 | `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | fait |
