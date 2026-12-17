@@ -146,17 +146,25 @@ func exposure(p: Vector2) -> float:
 
 
 ## 1 when the listener is inside a cave tunnel (under its roof), 0 in the open, with a soft edge of a few metres.
+## The distance is taken to the segments of the tunnel's centre line, with the width interpolated along each (the control
+## points are 18 to 25 m apart, for a tunnel 5 to 7 m wide).
 func enclosure(position: Vector3) -> float:
 	if caves.is_empty():
 		return 0.0
 	var p := Vector2(position.x, position.z)
 	var ground := float(height_fn.call(p))
-	if position.y > ground - 0.8:
+	if position.y > ground - settings.enclosure_depth:
 		return 0.0
 	var best := 0.0
 	for cave in caves:
-		for i in cave.points.size():
-			var c := Vector2(cave.points[i].x, cave.points[i].z)
-			var half := (cave.widths[i] if i < cave.widths.size() else 6.0) * 0.5 + 2.0
-			best = maxf(best, 1.0 - smoothstep(half * 0.6, half * 1.6, p.distance_to(c)))
+		for i in cave.points.size() - 1:
+			var a := Vector2(cave.points[i].x, cave.points[i].z)
+			var b := Vector2(cave.points[i + 1].x, cave.points[i + 1].z)
+			var ab := b - a
+			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+			var wa := cave.widths[i] if i < cave.widths.size() else settings.cave_default_width
+			var wb := cave.widths[i + 1] if i + 1 < cave.widths.size() else settings.cave_default_width
+			var half := lerpf(wa, wb, t) * 0.5 + settings.enclosure_margin
+			var distance := p.distance_to(a + ab * t)
+			best = maxf(best, 1.0 - smoothstep(half * settings.enclosure_edge.x, half * settings.enclosure_edge.y, distance))
 	return best

@@ -78,6 +78,8 @@ func _run(seconds: float, step: float = 0.25) -> void:
 	_director._since_river = 1.0e9
 	var steps := int(round(seconds / step))
 	for i in steps:
+		# One physics tick of the occlusion budget per step.
+		_director.occlusion.begin_tick()
 		_director.advance(step)
 
 
@@ -726,6 +728,86 @@ func test_the_ambience_measures_its_own_sources_through_the_service() -> bool:
 		_run(0.7)
 	check(_director.occlusion.measures > before, "the director measures its emitters (%d measures)" % (_director.occlusion.measures - before))
 	check(_director.occlusion.rays_this_tick <= _director.settings.occlusion.ray_budget_per_tick, "within the budget of a tick")
+	return true
+
+
+# review fixes (Fable) 1 to 3: the river is not hidden by its bank, a trunk does not hide a hill, a cave is closed all along
+
+func test_the_river_is_heard_clear_from_25_metres_and_more_on_both_banks() -> bool:
+	var river := _director.field.river
+	for along: float in [300.0, 520.0, 800.0]:
+		var centre := river.point_at(along)
+		var ahead := river.point_at(along + 6.0)
+		var normal := Vector2(-(ahead - centre).y, (ahead - centre).x).normalized()
+		for side: float in [1.0, -1.0]:
+			for d: float in [12.0, 25.0, 40.0, 60.0]:
+				var at: Vector2 = centre + normal * float(side) * float(d)
+				_fresh_director()
+				_listen(_at(at.x, at.y))
+				_run(3.0)
+				var hidden: float = _director._occlusion[AmbienceDirector.RIVER_MAIN]
+				check(hidden < 0.35, "the river at %.0f m of the axis (side %+d, along %.0f) is not hidden by its bank (%.2f)" % [d, side, along, hidden])
+				check(_director.snapshot()[AmbienceDirector.RIVER_MAIN]["bus"] != "AmbientBlocked", "and not on the blocked bus (%.0f m)" % d)
+	return true
+
+
+func test_a_trunk_in_front_of_the_listener_does_not_hide_a_hill_behind_it() -> bool:
+	var trunks := TreeColliderSet.new()
+	trunks.trunks = PackedVector4Array([Vector4(WALL_ORIGIN.x, 0.0, WALL_ORIGIN.z - 4.0, 0.4)])
+	trunks.heights = PackedFloat32Array([9.0])
+	trunks.minimum_heights = PackedFloat32Array([1.0])
+	var holder := TreeColliders.new()
+	holder.data = trunks
+	_fx.root.add_child(holder)
+	await tree.physics_frame
+	var rays := SoundOcclusion.new(_director.settings.occlusion, _map)
+	var listener := WALL_ORIGIN + Vector3(0.0, 1.7, 0.0)
+	rays.begin_tick()
+	var walled := rays.measure(listener, WALL_ORIGIN + Vector3(0.0, 1.5, -30.0))
+	rays.begin_tick()
+	var trunk_only := rays.measure(listener, WALL_ORIGIN + Vector3(0.0, 1.5, 30.0))
+	holder.queue_free()
+	await tree.physics_frame
+	check(walled > 0.9, "behind the wall, with a trunk 4 m in front of the listener, the sound is still blocked (%.2f)" % walled)
+	check(trunk_only < 0.05, "with nothing behind it, the trunk is not even in the way (%.2f)" % trunk_only)
+	return true
+
+
+func test_a_trunk_alone_only_dulls_a_sound() -> bool:
+	var trunks := TreeColliderSet.new()
+	trunks.trunks = PackedVector4Array([Vector4(WALL_ORIGIN.x, 0.0, WALL_ORIGIN.z + 6.0, 0.5)])
+	trunks.heights = PackedFloat32Array([9.0])
+	trunks.minimum_heights = PackedFloat32Array([1.0])
+	var holder := TreeColliders.new()
+	holder.data = trunks
+	_fx.root.add_child(holder)
+	await tree.physics_frame
+	var rays := SoundOcclusion.new(_director.settings.occlusion, _map)
+	rays.begin_tick()
+	var value := rays.measure(WALL_ORIGIN + Vector3(0.0, 1.7, 0.0), WALL_ORIGIN + Vector3(0.0, 1.5, 30.0))
+	holder.queue_free()
+	await tree.physics_frame
+	check(value > 0.05 and value <= _director.settings.occlusion.trunk_occlusion + 0.001, "a trunk in the way counts for trunk_occlusion at most (%.2f)" % value)
+	return true
+
+
+func test_the_middle_of_every_cave_tunnel_is_closed() -> bool:
+	var field := _director.field
+	var checked := 0
+	for cave in _layout.caves:
+		for i in cave.points.size() - 1:
+			var mid := (cave.points[i] + cave.points[i + 1]) * 0.5
+			var ground := _terrain.data.get_height(Vector3(mid.x, 0.0, mid.z))
+			var inside := Vector3(mid.x, ground - 4.0, mid.z)
+			if ground - 4.0 < 5.0:
+				continue
+			checked += 1
+			check(field.enclosure(inside) > 0.9, "the middle of segment %d of a tunnel (%.0f, %.0f) is closed (%.2f)" % [i, mid.x, mid.z, field.enclosure(inside)])
+	check(checked >= 5, "(%d segment middles checked)" % checked)
+	# The two points the review measured at zero.
+	for spot in [Vector2(-115.0, -274.0), Vector2(-72.0, -350.0)]:
+		var inside := Vector3(spot.x, _terrain.data.get_height(Vector3(spot.x, 0.0, spot.y)) - 4.0, spot.y)
+		check(field.enclosure(inside) > 0.5, "%s under the rock is closed (%.2f)" % [spot, field.enclosure(inside)])
 	return true
 
 

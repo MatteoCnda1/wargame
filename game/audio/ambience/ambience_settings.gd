@@ -22,6 +22,12 @@ extends Resource
 ## metres, makes 0..1 (a summit) or -1..0 (a hollow).
 @export var exposure_radius: float = 70.0
 @export var exposure_range: float = 12.0
+## A cave: the listener counts as inside when more than `enclosure_depth` m under the ground, within the tunnel's half width
+## plus `enclosure_margin` of its centre line; the edge is soft between `enclosure_edge` x and y of that half width.
+@export var enclosure_depth: float = 0.8
+@export var enclosure_margin: float = 2.0
+@export var enclosure_edge: Vector2 = Vector2(0.6, 1.6)
+@export var cave_default_width: float = 6.0
 
 @export_group("Wind")
 ## Level (dB) of each wind layer at full force (force 1) and the force under which it is silent.
@@ -68,6 +74,12 @@ extends Resource
 ## Updates of the emitters' places per second (the places themselves glide: no doppler, no jump).
 @export var river_update_hz: float = 8.0
 @export var river_glide_speed: float = 60.0
+## An emitter farther than this (m) from its new place jumps there (a camera cut) instead of gliding.
+@export var emitter_jump_distance: float = 120.0
+## Height (m) over the water of the emitter at the bank, and of the point the occlusion is measured to: the middle of the
+## water, high enough that the sound passes over a bank of a metre or two (the river is not hidden by its own bank).
+@export var river_emitter_height: float = 0.4
+@export var river_probe_height: float = 1.8
 
 @export_group("Forest")
 ## Level (dB) of the leaves at full canopy in a force-1 wind, and its curve.

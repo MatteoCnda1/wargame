@@ -50,6 +50,9 @@ var _layers: Dictionary[StringName, AmbienceLayer] = {}
 ## Smoothed place of the 3D emitters, and their target.
 var _positions: Dictionary[StringName, Vector3] = {}
 var _targets: Dictionary[StringName, Vector3] = {}
+## Per layer: where the occlusion is measured to, when that is not the emitter itself (a river is measured to the middle
+## of its water, over the banks: the emitter sits at the edge of the water, under the top of the bank).
+var _probes: Dictionary[StringName, Vector3] = {}
 ## Per layer: the occlusion measured, the bus level in use, when to measure again.
 var _occlusion: Dictionary[StringName, float] = {}
 var _levels: Dictionary[StringName, int] = {}
@@ -245,7 +248,12 @@ func advance(delta: float) -> void:
 		if _positions.has(layer_name):
 			# The emitters glide to their new place: no jump (and so no click) when the nearest bank changes.
 			var current: Vector3 = _positions[layer_name]
-			current = _targets[layer_name] if current == Vector3.ZERO else current.move_toward(_targets[layer_name], settings.river_glide_speed * delta)
+			# A cut of the camera (a teleport, a new view): the emitter jumps to its place instead of gliding over hundreds of metres.
+			var goal: Vector3 = _targets[layer_name]
+			if current == Vector3.ZERO or current.distance_to(goal) > settings.emitter_jump_distance:
+				current = goal
+			else:
+				current = current.move_toward(goal, settings.river_glide_speed * delta)
 			_positions[layer_name] = current
 			(l.player as Node3D).global_position = current
 	if places != null:
@@ -385,7 +393,8 @@ func _update_river(_delta: float) -> void:
 		var l := layer(layer_name)
 		var centre := river.point_at(at)
 		var turb := river.turbulence_at(at, settings.river_rapids_depth, settings.river_calm_depth)
-		_targets[layer_name] = _bank_point(p, centre, half_width, river.river.water_level + 0.4)
+		_targets[layer_name] = _bank_point(p, centre, half_width, river.river.water_level + settings.river_emitter_height)
+		_probes[layer_name] = Vector3(centre.x, river.river.water_level + settings.river_probe_height, centre.y)
 		var d := (Vector2(_targets[layer_name].x, _targets[layer_name].z)).distance_to(p)
 		# The deep part is the calm flow; where the water is shallow the calm layer gives way to the white water.
 		var db := line_source_db(settings.river_calm_db + float(entry[2]) + flow_db, d) + _amplitude_db(1.0 - 0.7 * turb) \
@@ -399,13 +408,15 @@ func _update_river(_delta: float) -> void:
 	var best_at := 0.0
 	var best_turb := 0.0
 	var best_target := Vector3.ZERO
+	var best_probe := Vector3.ZERO
 	for k in river.ford_along.size():
 		var at := river.ford_along[k]
 		var centre := river.point_at(at)
 		var turb := river.turbulence_at(at, settings.river_rapids_depth, settings.river_calm_depth)
-		var target := _bank_point(p, centre, half_width, river.river.water_level + 0.4)
+		var target := _bank_point(p, centre, half_width, river.river.water_level + settings.river_emitter_height)
 		var d := Vector2(target.x, target.z).distance_to(p)
 		if d < best_distance:
+			best_probe = Vector3(centre.x, river.river.water_level + settings.river_probe_height, centre.y)
 			best_distance = d
 			best_at = at
 			best_turb = turb
@@ -414,6 +425,7 @@ func _update_river(_delta: float) -> void:
 		return
 	if best_distance < INF:
 		_targets[RIVER_RAPIDS] = best_target
+		_probes[RIVER_RAPIDS] = best_probe
 		rapids.target_db = line_source_db(settings.river_rapids_db + flow_db, best_distance) + _amplitude_db(best_turb) \
 				+ global_db - _occlusion_db(RIVER_RAPIDS)
 		rapids.pitch = lerpf(0.96, 1.04, settings.river_flow)
@@ -443,7 +455,7 @@ func _update_occlusion() -> void:
 		if not l.is_audible() and l.target_db <= AmbienceLayer.SILENT_DB:
 			_next_measure[layer_name] = clock + settings.occlusion.refresh
 			continue
-		var position: Vector3 = _positions[layer_name]
+		var position: Vector3 = _probes.get(layer_name, _positions[layer_name])
 		var value := 0.0
 		if _listener.distance_to(position) >= settings.occlusion.min_distance:
 			value = occlusion.measure(_listener, position)
