@@ -43,7 +43,7 @@ On met la table à jour à chaque lot démarré, fusionné ou décidé.
 ## Où on en est
 
 <!-- ready:start -->
-**En cours ou en relecture** (5) : `weapons-in-hand` (visuel), `blade-clash` (sim), `ambience` (audio), `menus` (ui), `ui-art-brief` (toi)
+**En cours ou en relecture** (4) : `weapons-in-hand` (visuel), `blade-clash` (sim), `ambience` (audio), `menus` (ui)
 
 **Prêts à démarrer, zone libre** (18), du plus prioritaire (chemin critique) au moins prioritaire :
 
@@ -168,8 +168,8 @@ Les numéros entre parenthèses renvoient aux tâches de la ROADMAP. La colonne 
 | `voice-orders` | Cris et ordres à la voix | 6 | `orders` | audio | M | à faire |
 | `audio-pass` | Passe audio complète sur les vrais soldats ; remplacer le claquement d'ailes synthétique de l'envol des oiseaux par un vrai enregistrement (développeur, 17/12/2026 : « c'est mieux, mais OK pour l'instant ») | 6 | `real-soldiers`, `ambience`, `music`, `voice-orders` | audio | M | à faire |
 | `menus` | Menus et déroulement d'une partie, écran de fin, navigation à la manette ; décisions du 17/12/2026 : revanche avec une **nouvelle graine**, effectifs de 6 à 75 par armée pour l'instant (plus à terme) | 7 | — | ui | M | relecture |
-| `ui-art-brief` | Direction artistique de l'interface (blasons, cadres, fond de titre, HUD, références) : le développeur la crée et la fournit (17/12/2026) | 7 | — | toi | S | en cours |
-| `ui-art` | Appliquer la direction artistique du développeur aux menus et au HUD : thème, polices, blasons, cadres, fond de titre | 7 | `menus`, `ui-art-brief` | ui | M | à faire |
+| `ui-art-brief` | Direction artistique de l'interface (blasons, cadres, fond de titre, HUD, références) : le développeur la crée et la fournit (17/12/2026) ; livrée le 17/12/2026 : kit « Castle Reconquest » v2 (fer noirci, cuir, laiton, braise pour le focus ; polices Texturina et EB Garamond, OFL), rangé hors dépôt dans `scratchpad/ui_pack/` jusqu'à son intégration | 7 | — | toi | S | fait |
+| `ui-art` | Appliquer la direction artistique du développeur aux menus et au HUD : thème, polices, blasons, cadres, fond de titre ; kit v2 du développeur (PNG 1× et 2×, marges des 9 tranches, palette, blasons des 5 armées) ; fonds d'écran, de chargement et vignettes rendus depuis le jeu sous ses voiles ; fait par l'auteur de `menus` juste après les corrections de sa relecture, puisque ce sont les mêmes fichiers | 7 | `menus`, `ui-art-brief` | ui | M | à faire |
 | `arena` | Mode Arène 1 contre 1 : carte, deux manches gagnantes | 7 | `unit-scene` | jeu | M | à faire |
 | `map-generator` | Générateur de cartes v1 : relief, rivière, forêts, graine (commencé le 14/12/2026 sur `t3/map-generator`, mis en pause le soir même pour garder le quota de la semaine aux relectures ; reprise après le 16/12/2026, notes dans `scratchpad/reports/2026-12-14/generateur_cartes/REPRISE.md`) | 7 | — | carte | L | reporté |
 | `favor` | Faveur du public : barème et paliers | 7 | — | jeu | M | fait |
