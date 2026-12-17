@@ -51,7 +51,7 @@ func _build() -> void:
 	back_requested.connect(func() -> void: cancel_requested.emit())
 
 
-## A new load: the map's name, a tip (chosen from the seed, so a rematch shows the same one), the bar at zero.
+## A new load: the map's name, a tip (chosen from the seed: a replay of the same game shows the same one, a rematch another), the bar at zero.
 func begin(map_name: String, rng_seed: int) -> void:
 	_map_name.text = map_name
 	bar.value = 0.0

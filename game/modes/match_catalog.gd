@@ -10,6 +10,8 @@ const DEFAULT_PATH: String = "res://game/data/match/match_catalog.tres"
 @export var maps: Array[MapData] = []
 @export var army_templates: Array[ArmyTemplate] = []
 @export var difficulties: Array[DifficultyData] = []
+## What decides a match when its time is up (`MatchSetup.end_rule`).
+@export var end_rules: Array[EndRuleData] = []
 ## The name of each army by `army_id` (the colours are the `ArmyPalette`'s, in the same order).
 ## The layout of an army at the start of a match.
 @export var formation: FormationData
@@ -58,6 +60,13 @@ func difficulty(difficulty_id: StringName) -> DifficultyData:
 	return null
 
 
+func end_rule(rule_id: StringName) -> EndRuleData:
+	for item: EndRuleData in end_rules:
+		if item.id == rule_id:
+			return item
+	return null
+
+
 func army_name(army_id: int) -> String:
 	if army_names.is_empty():
 		return "Armée %d" % (army_id + 1)
@@ -91,6 +100,7 @@ func default_setup(mode_id: StringName, rng_seed: int = 0) -> MatchSetup:
 		setup.map_id = offered[0].id
 	setup.difficulty_id = default_difficulty_id
 	setup.duration_seconds = chosen.default_duration_seconds
+	setup.end_rule = chosen.end_rule_ids[0] if not chosen.end_rule_ids.is_empty() else MatchSetup.DEFAULT_END_RULE
 	var size: int = chosen.default_army_size
 	for i: int in chosen.max_armies:
 		var human: bool = i == 0

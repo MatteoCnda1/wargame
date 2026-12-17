@@ -124,7 +124,9 @@ func _connect_screens() -> void:
 	pause_screen.restart_requested.connect(func() -> void: execute(MatchCommand.restart(local_player_id)))
 	pause_screen.menu_requested.connect(func() -> void: execute(MatchCommand.abandon(local_player_id)))
 	pause_screen.quit_requested.connect(quit_game)
-	end_screen.rematch_requested.connect(func() -> void: execute(MatchCommand.restart(local_player_id)))
+	# The rematch is another game: its seed is drawn here, by the player's side, and travels in the command. « Recommencer » of
+	# the pause menu replays the same one (the same seed gives the same match).
+	end_screen.rematch_requested.connect(func() -> void: execute(MatchCommand.restart(local_player_id, fresh_seed())))
 	end_screen.settings_requested.connect(_on_settings_from_end)
 	end_screen.menu_requested.connect(func() -> void: execute(MatchCommand.abandon(local_player_id)))
 	var devices := get_tree().root.get_node_or_null("InputDevices") as InputDeviceService
@@ -158,7 +160,12 @@ func execute(command: MatchCommand) -> bool:
 		MatchCommand.Kind.RESTART:
 			if last_setup == null:
 				return _reject("RESTART with no match played")
-			_begin_match(last_setup.copy())
+			var again := last_setup.copy()
+			if command.new_seed >= 0:
+				if command.new_seed > MatchSetup.MAX_SEED:
+					return _reject("seed %d outside 0..%d" % [command.new_seed, MatchSetup.MAX_SEED])
+				again.rng_seed = command.new_seed
+			_begin_match(again)
 			return true
 		MatchCommand.Kind.ABANDON:
 			_to_title()
@@ -174,6 +181,13 @@ func execute(command: MatchCommand) -> bool:
 			_resume()
 			return true
 	return _reject("unknown command")
+
+
+## A seed for a new game, from the clock: it is drawn when the command is made and never replayed, only the command's copy counts.
+func fresh_seed() -> int:
+	var generator := RandomNumberGenerator.new()
+	generator.randomize()
+	return generator.randi_range(0, MatchSetup.MAX_SEED)
 
 
 func _is_player_of_the_match(player_id: int) -> bool:

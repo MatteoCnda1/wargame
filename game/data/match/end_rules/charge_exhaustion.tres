@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="EndRuleData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/end_rule_data.gd" id="1_r1ys4"]
+
+[resource]
+script = ExtResource("1_r1ys4")
+id = &"charge_exhaustion"
+display_name = "Charge et épuisement"
+description = "Quand le temps est écoulé, les deux armées chargent et l'endurance ne revient plus : le combat se termine par l'épuisement."
+coming_soon = "Attend le lot « sudden-death »."

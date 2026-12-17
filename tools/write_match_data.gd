@@ -12,13 +12,14 @@ const CROSSBOW := 2
 
 
 func _initialize() -> void:
-	for dir: String in ["", "/modes", "/maps", "/armies", "/difficulties"]:
+	for dir: String in ["", "/modes", "/maps", "/armies", "/difficulties", "/end_rules"]:
 		DirAccess.make_dir_recursive_absolute(ROOT + dir)
 	var catalog := MatchCatalog.new()
 	catalog.modes = _modes()
 	catalog.maps = _maps()
 	catalog.army_templates = _armies()
 	catalog.difficulties = _difficulties()
+	catalog.end_rules = _end_rules()
 	catalog.formation = FormationData.new()
 	_save(catalog.formation, ROOT + "/formation.tres")
 	catalog.army_names = PackedStringArray(["Bleus", "Rouges", "Verts", "Jaunes", "Blancs"])
@@ -68,6 +69,7 @@ func _modes() -> Array[ModeData]:
 	battle.map_ids = _ids(["battle_01", "training_ground", "generated"])
 	battle.durations_seconds = PackedInt32Array([0, 600, 1200, 1800])
 	battle.default_duration_seconds = 0
+	battle.end_rule_ids = _ids(["survivors", "charge_exhaustion"])
 	var training := ModeData.new()
 	training.id = &"training_duel"
 	training.display_name = "Entraînement"
@@ -191,6 +193,25 @@ func _armies() -> Array[ArmyTemplate]:
 func _solo(id: String, title: String, text: String, role_title: String, slot: int, armor_file: String, controller: String = "ai") -> ArmyTemplate:
 	var roles: Array[ArmyRole] = []
 	return _template(id, title, text, roles, _role("lone_" + id, role_title, 1, slot, armor_file, controller))
+
+
+# --- End of time ----------------------------------------------------------------------------------------------
+
+func _end_rules() -> Array[EndRuleData]:
+	var survivors := EndRuleData.new()
+	survivors.id = &"survivors"
+	survivors.display_name = "Survivants"
+	survivors.description = "Quand le temps est écoulé, l'armée qui a le plus de soldats debout gagne ; à égalité, c'est un match nul."
+	survivors.available = true
+	var charge := EndRuleData.new()
+	charge.id = &"charge_exhaustion"
+	charge.display_name = "Charge et épuisement"
+	charge.description = "Quand le temps est écoulé, les deux armées chargent et l'endurance ne revient plus : le combat se termine par l'épuisement."
+	charge.coming_soon = "Attend le lot « sudden-death »."
+	var all: Array[EndRuleData] = [survivors, charge]
+	for rule: EndRuleData in all:
+		_save(rule, "%s/end_rules/%s.tres" % [ROOT, rule.id])
+	return all
 
 
 # --- Difficulties ---------------------------------------------------------------------------------------------

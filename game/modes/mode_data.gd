@@ -28,6 +28,9 @@ extends Resource
 ## The match lengths offered in seconds (0 = no limit) and the one chosen first.
 @export var durations_seconds: PackedInt32Array = PackedInt32Array([0])
 @export var default_duration_seconds: int = 0
+## What decides the match when the time is up (`EndRuleData.id`), the first being the default. A single one hides the choice;
+## empty: the default rule only.
+@export var end_rule_ids: Array[StringName] = []
 @export_group("Rules")
 ## The match is lost the moment the player's army has no soldier left (GDD 3: until then, a dead player takes another
 ## soldier of the army).

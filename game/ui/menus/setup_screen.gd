@@ -16,6 +16,7 @@ var _rows_box: VBoxContainer
 var _summary: VBoxContainer
 var _status: Label
 var _map_choices: Array[MapData] = []
+var _end_rule_choices: Array[EndRuleData] = []
 var _player_choices: Array[StringName] = []
 var _enemy_choices: Array[StringName] = []
 var _difficulties: Array[DifficultyData] = []
@@ -142,6 +143,25 @@ func show_mode(mode_id: StringName, previous: MatchSetup = null) -> void:
 		lengths.changed.connect(func(_i: int) -> void: _read_rows())
 		_add_row("duration", "Durée", lengths)
 
+	if mode.end_rule_ids.size() > 1:
+		var rules_row := OptionSelector.new()
+		var rule_labels := PackedStringArray()
+		var rule_enabled: Array[bool] = []
+		var rule_index: int = 0
+		_end_rule_choices.clear()
+		for rule_id: StringName in mode.end_rule_ids:
+			var rule := catalog.end_rule(rule_id)
+			if rule == null:
+				continue
+			if rule_id == draft.end_rule:
+				rule_index = _end_rule_choices.size()
+			_end_rule_choices.append(rule)
+			rule_labels.append(rule.display_name)
+			rule_enabled.append(rule.available)
+		rules_row.set_options(rule_labels, rule_enabled, PackedStringArray(), rule_index)
+		rules_row.changed.connect(func(_i: int) -> void: _read_rows())
+		_add_row("end_rule", "Quand le temps est écoulé", rules_row)
+
 	first_focus = launch_button
 	_wire_neighbours()
 	_read_rows()
@@ -258,6 +278,9 @@ func _read_rows() -> void:
 	var lengths := rows.get("duration") as OptionSelector
 	if lengths != null:
 		draft.duration_seconds = mode.durations_seconds[lengths.index]
+	var end_rules_row := rows.get("end_rule") as OptionSelector
+	if end_rules_row != null and end_rules_row.index < _end_rule_choices.size():
+		draft.end_rule = _end_rule_choices[end_rules_row.index].id
 	_update_summary()
 
 
@@ -281,21 +304,34 @@ func _update_summary() -> void:
 		else:
 			_summary.add_child(make_label(template.description, GameTheme.DIM_LABEL, true))
 	_summary.add_child(make_label("Même graine, même partie : %d" % draft.rng_seed, GameTheme.DIM_LABEL, true))
+	var rule := catalog.end_rule(draft.end_rule)
+	if rule != null and draft.duration_seconds > 0 and mode.end_rule_ids.size() > 1:
+		_summary.add_child(make_label("Temps écoulé : %s. %s" % [rule.display_name, rule.description if rule.available else "À venir. %s" % rule.coming_soon], GameTheme.DIM_LABEL, true))
 	var playable := is_launchable()
 	launch_button.theme_type_variation = GameTheme.PRIMARY_BUTTON if playable else GameTheme.UNAVAILABLE_BUTTON
-	_status.text = "" if playable else "Cette carte n'est pas encore disponible : choisissez-en une autre."
+	_status.text = "" if playable else _unavailable_text()
 
 
-## False when the map chosen is listed but cannot be loaded yet.
+## False when the map or the end rule chosen is listed but cannot be used yet.
 func is_launchable() -> bool:
-	var map := catalog.map(draft.map_id) if draft != null else null
-	return map != null and map.available
+	if draft == null:
+		return false
+	var map := catalog.map(draft.map_id)
+	var rule := catalog.end_rule(draft.end_rule)
+	return map != null and map.available and rule != null and rule.available
+
+
+func _unavailable_text() -> String:
+	var rule := catalog.end_rule(draft.end_rule)
+	if rule != null and not rule.available:
+		return "Cette règle de fin n'est pas encore disponible : choisissez-en une autre."
+	return "Cette carte n'est pas encore disponible : choisissez-en une autre."
 
 
 func _on_launch() -> void:
 	if draft == null:
 		return
 	if not is_launchable():
-		_status.text = "Cette carte n'est pas encore disponible : choisissez-en une autre."
+		_status.text = _unavailable_text()
 		return
 	launch_requested.emit(draft.copy())

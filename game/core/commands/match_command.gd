@@ -22,6 +22,9 @@ var player_id: int = 1
 var setup: MatchSetup
 ## The tick of the running match when it was given, 0 when none runs.
 var tick: int = 0
+## RESTART only: the seed of the new match, drawn by whoever gives the command (never at the moment it is applied, so that every
+## machine of a network game gets the same one); -1 = the seed of the match that was running.
+var new_seed: int = -1
 
 
 static func start(by_player: int, match_setup: MatchSetup) -> MatchCommand:
@@ -32,10 +35,11 @@ static func start(by_player: int, match_setup: MatchSetup) -> MatchCommand:
 	return cmd
 
 
-static func restart(by_player: int) -> MatchCommand:
+static func restart(by_player: int, seed_for_match: int = -1) -> MatchCommand:
 	var cmd := MatchCommand.new()
 	cmd.kind = Kind.RESTART
 	cmd.player_id = by_player
+	cmd.new_seed = seed_for_match
 	return cmd
 
 
@@ -61,7 +65,7 @@ static func resume(by_player: int) -> MatchCommand:
 
 
 func to_dict() -> Dictionary:
-	return {"kind": int(kind), "player_id": player_id, "tick": tick, "setup": setup.to_dict() if setup != null else {}}
+	return {"kind": int(kind), "player_id": player_id, "tick": tick, "new_seed": new_seed, "setup": setup.to_dict() if setup != null else {}}
 
 
 static func from_dict(data: Dictionary) -> MatchCommand:
@@ -69,6 +73,7 @@ static func from_dict(data: Dictionary) -> MatchCommand:
 	cmd.kind = int(data.get("kind", 0)) as Kind
 	cmd.player_id = int(data.get("player_id", 1))
 	cmd.tick = int(data.get("tick", 0))
+	cmd.new_seed = int(data.get("new_seed", -1))
 	var raw: Dictionary = data.get("setup", {}) as Dictionary
 	if not raw.is_empty():
 		cmd.setup = MatchSetup.from_dict(raw)

@@ -82,12 +82,32 @@ func test_a_bad_setup_says_why() -> bool:
 		"empty army": func(s: MatchSetup) -> void: s.armies[0].size = 0,
 		"army too large": func(s: MatchSetup) -> void: s.armies[0].size = 100000,
 		"negative duration": func(s: MatchSetup) -> void: s.duration_seconds = -1,
+		"unknown end rule": func(s: MatchSetup) -> void: s.end_rule = &"nope",
+		"end rule not made yet": func(s: MatchSetup) -> void: s.end_rule = &"charge_exhaustion",
+		"end rule the mode does not offer": func(s: MatchSetup) -> void: s.mode_id = &"training_duel",
 	}
 	check_eq(good.validate(catalog).size(), 0, "the reference setup is valid")
 	for label: String in tests:
 		var broken := good.copy()
 		(tests[label] as Callable).call(broken)
 		check(broken.validate(catalog).size() > 0, "%s is refused" % label)
+	return true
+
+
+func test_the_end_rule_of_the_time_is_a_choice_of_the_setup() -> bool:
+	var catalog := _catalog()
+	var battle := catalog.default_setup(&"battle", 3)
+	check_eq(battle.end_rule, &"survivors", "the default rule is the survivors")
+	var offered: Array[StringName] = catalog.mode(&"battle").end_rule_ids
+	check(offered.has(&"survivors") and offered.has(&"charge_exhaustion"), "the battle lists both rules")
+	check(catalog.end_rule(&"survivors").available, "the survivors rule exists")
+	var coming := catalog.end_rule(&"charge_exhaustion")
+	check(not coming.available and not coming.coming_soon.is_empty(), "the charge and exhaustion rule is announced, with what it waits for")
+	check_eq(MatchSetup.from_dict(battle.to_dict()).end_rule, &"survivors", "the rule survives a dictionary")
+	var old_format := battle.to_dict()
+	old_format.erase("end_rule")
+	check_eq(MatchSetup.from_dict(old_format).end_rule, &"survivors", "a setup saved before the choice reads as the survivors")
+	check_eq(MatchSetup.from_dict(old_format).validate(catalog).size(), 0, "and is valid")
 	return true
 
 
@@ -160,6 +180,10 @@ func test_command_carries_the_setup() -> bool:
 	check_eq(back.kind, MatchCommand.Kind.START, "kind survives")
 	check_eq(back.player_id, 1, "the player who gave it survives")
 	check_eq(back.setup.to_dict(), setup.to_dict(), "and the setup, seed included")
+	check_eq(back.new_seed, -1, "a command with no new seed keeps -1")
+	var again := MatchCommand.from_dict(MatchCommand.restart(2, 31415).to_dict())
+	check(again.kind == MatchCommand.Kind.RESTART and again.player_id == 2 and again.new_seed == 31415, "a rematch carries the seed it was drawn with")
+	check_eq(MatchCommand.from_dict({"kind": int(MatchCommand.Kind.RESTART), "player_id": 1}).new_seed, -1, "a command without the field reads as 'keep the seed'")
 	return true
 
 

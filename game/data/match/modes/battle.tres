@@ -14,3 +14,4 @@ army_sizes = PackedInt32Array(6, 12, 25, 50, 75)
 default_army_size = 25
 map_ids = Array[StringName]([&"battle_01", &"training_ground", &"generated"])
 durations_seconds = PackedInt32Array(0, 600, 1200, 1800)
+end_rule_ids = Array[StringName]([&"survivors", &"charge_exhaustion"])

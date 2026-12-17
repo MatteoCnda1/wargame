@@ -114,6 +114,24 @@ func test_settings_screen_follows_the_mode_and_the_launch_is_a_command() -> bool
 	map_row.index = generated_index
 	map_row.changed.emit(generated_index)
 	check(not setup_screen.is_launchable(), "a map that is not made cannot be launched")
+	map_row.index = 0
+	map_row.changed.emit(0)
+	check(setup_screen.is_launchable(), "the first map can")
+	# What decides the match when time is up: the survivors, and the rule to come greyed.
+	check(setup_screen.rows.has("end_rule"), "the battle offers the rule of the end of time")
+	var rule_row := setup_screen.rows["end_rule"] as OptionSelector
+	check_eq(setup_screen.draft.end_rule, &"survivors", "the survivors by default")
+	rule_row.step(1)
+	check_eq(setup_screen.draft.end_rule, &"charge_exhaustion", "the draft follows the row")
+	check(rule_row.text.contains("à venir") and rule_row.theme_type_variation == GameTheme.UNAVAILABLE_BUTTON, "the rule to come is greyed and says so")
+	check(not setup_screen.is_launchable(), "and cannot be launched")
+	check(setup_screen.status_text().contains("règle"), "the screen says which choice is the problem")
+	var launched: Array[MatchSetup] = []
+	setup_screen.launch_requested.connect(func(chosen: MatchSetup) -> void: launched.append(chosen))
+	setup_screen.launch_button.pressed.emit()
+	check(launched.is_empty(), "nothing is launched with it")
+	rule_row.step(1)
+	check(setup_screen.is_launchable() and setup_screen.status_text().is_empty(), "back on the survivors the match can go")
 	await _driver.pad(MenuDriver.JOY_B)
 	check_eq(_flow.state, GameFlow.State.MODE, "B goes back from the settings")
 	# The training duel has its own rows: no size, one map.
@@ -185,8 +203,23 @@ func test_a_small_match_from_loading_to_the_end_screen_and_the_way_back() -> boo
 	await _driver.pad(MenuDriver.JOY_A)
 	check(await _wait_state(GameFlow.State.PLAYING), "the rematch starts a new match")
 	check(_flow.session != session, "a new session")
-	check_eq(_flow.last_setup.rng_seed, first_seed, "with the same seed")
+	check(_flow.last_setup.rng_seed != first_seed, "with another seed (a rematch is another game)")
+	check(_flow.last_setup.rng_seed >= 0 and _flow.last_setup.rng_seed <= MatchSetup.MAX_SEED, "inside the range the settings screen accepts")
 	check_eq(_flow.session.soldiers.size(), 6, "and the same armies")
+	# The pause menu's « Recommencer » replays the same game; an explicit seed in the command is the one used.
+	var kept_seed := _flow.last_setup.rng_seed
+	check(_flow.execute(MatchCommand.restart(1)), "a restart with no seed")
+	check(await _wait_state(GameFlow.State.LOADING), "the old match is released first")
+	check(await _wait_state(GameFlow.State.PLAYING), "starts")
+	check_eq(_flow.last_setup.rng_seed, kept_seed, "the same game again, same seed")
+	check(_flow.execute(MatchCommand.restart(1, 271828)), "a restart with a seed")
+	check(await _wait_state(GameFlow.State.LOADING), "the old match is released first, again")
+	check(await _wait_state(GameFlow.State.PLAYING), "starts too")
+	check_eq(_flow.last_setup.rng_seed, 271828, "the seed of the command is the match's")
+	check(not _flow.execute(MatchCommand.restart(1, MatchSetup.MAX_SEED + 1)), "a seed out of range is refused")
+	check_eq(_flow.last_setup.rng_seed, 271828, "and nothing changed")
+	check_eq(_flow.state, GameFlow.State.PLAYING, "the match goes on")
+
 	# Leave by the pause menu.
 	await _driver.key(KEY_ESCAPE)
 	await _driver.walk_to(_flow.pause_screen.menu_button, MenuDriver.JOY_DOWN)

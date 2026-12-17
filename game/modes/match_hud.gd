@@ -210,6 +210,7 @@ func _on_counts(alive: Dictionary) -> void:
 func _on_second(seconds: int) -> void:
 	if _limit_seconds > 0:
 		var left: int = maxi(_limit_seconds - seconds, 0)
-		_clock.text = "Il reste %d:%02d" % [left / 60, left % 60]
+		# A rule of the end of time that goes on fighting (TECH 5.12, lot « sudden-death ») leaves the match running at 0:00.
+		_clock.text = "Il reste %d:%02d" % [left / 60, left % 60] if left > 0 else "Temps écoulé"
 	else:
 		_clock.text = "%d:%02d" % [seconds / 60, seconds % 60]

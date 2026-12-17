@@ -9,6 +9,8 @@ extends Resource
 const FORMAT_VERSION: int = 1
 ## Largest seed the screen lets the player write (nine digits: they fit a line and a controller's `rng_seed`).
 const MAX_SEED: int = 999999999
+## The rule of the end of time that exists today (`EndRuleData.id`): the army with most survivors wins, a tie is a draw.
+const DEFAULT_END_RULE: StringName = &"survivors"
 
 @export var mode_id: StringName = &""
 @export var map_id: StringName = &""
@@ -20,6 +22,8 @@ const MAX_SEED: int = 999999999
 @export var difficulty_id: StringName = &"normal"
 ## Length of the match in seconds of simulation (60 ticks each): 0 is no limit.
 @export var duration_seconds: int = 0
+## What decides the match when the time is up (`EndRuleData.id`): by default the army with most soldiers left wins.
+@export var end_rule: StringName = DEFAULT_END_RULE
 ## The human player of this machine (`Unit.player_id` of the soldiers it controls).
 @export var local_player_id: int = 1
 
@@ -90,6 +94,14 @@ func validate(catalog: MatchCatalog) -> PackedStringArray:
 		errors.append("unknown difficulty '%s'" % difficulty_id)
 	if duration_seconds < 0:
 		errors.append("negative duration")
+	var rule := catalog.end_rule(end_rule)
+	if rule == null:
+		errors.append("unknown end rule '%s'" % end_rule)
+	else:
+		if not rule.available:
+			errors.append("end rule '%s' is not available yet" % end_rule)
+		if not mode.end_rule_ids.is_empty() and not mode.end_rule_ids.has(end_rule):
+			errors.append("end rule '%s' is not offered by mode '%s'" % [end_rule, mode_id])
 	if rng_seed < 0 or rng_seed > MAX_SEED:
 		errors.append("seed %d outside 0..%d" % [rng_seed, MAX_SEED])
 	if armies.size() < mode.min_armies or armies.size() > mode.max_armies:
@@ -121,7 +133,7 @@ func to_dict() -> Dictionary:
 	return {
 		"version": FORMAT_VERSION, "mode_id": String(mode_id), "map_id": String(map_id), "rng_seed": rng_seed,
 		"armies": list, "difficulty_id": String(difficulty_id), "duration_seconds": duration_seconds,
-		"local_player_id": local_player_id,
+		"local_player_id": local_player_id, "end_rule": String(end_rule),
 	}
 
 
@@ -133,6 +145,7 @@ static func from_dict(data: Dictionary) -> MatchSetup:
 	setup.difficulty_id = StringName(str(data.get("difficulty_id", "normal")))
 	setup.duration_seconds = int(data.get("duration_seconds", 0))
 	setup.local_player_id = int(data.get("local_player_id", 1))
+	setup.end_rule = StringName(str(data.get("end_rule", String(DEFAULT_END_RULE)))) # absent in a setup saved before the choice existed
 	var list: Array = data.get("armies", []) as Array
 	for item: Variant in list:
 		setup.armies.append(ArmySetup.from_dict(item as Dictionary))
