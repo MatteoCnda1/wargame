@@ -10,6 +10,7 @@ Les licences non commerciales (NC) sont admises depuis le 16/12/2026 (le jeu n'e
 |---|---|---|---|---|
 | `assets/icon.svg` | Créé pour le projet | — | Propriété du projet | Non |
 | `assets/ui/**` (cadres, barres, médaillons de Faveur, réticule, bandeaux et icônes de fin, logo, blasons, curseur, icône du jeu, voiles d'écran), `assets/ui/palette.json`, `assets/ui/nine_slice_margins.json` | Kit d'interface « Castle Reconquest v2 » créé par le développeur du jeu, importé par `tools/import_ui_kit.py` (noms anglais ; voiles ramenés à 1920 × 1080 ; réticule retouché : repères de chute retirés) | — | Propriété du projet | Non |
+| `assets/ui/backdrops/**` (fonds du titre, des menus et du chargement ; vignettes des cartes) | Captures du jeu lui-même (`tests/ui/backdrop_render.tscn`, convertis par `tools/make_menu_backdrops.py`) : terrain, ciel, arbres et soldats du projet, ou greybox | — | Propriété du projet (les assets de terrain et de végétation gardent leurs licences propres, listées plus haut) | Non |
 | `assets/vfx/effekseer_samples/**` | Effets d'exemple du dépôt [EffekseerForGodot4](https://github.com/effekseer/EffekseerForGodot4) (`Demo/effects/samples`) — servent uniquement à la scène de test de la phase 0 | — | MIT | Conserver la notice MIT si redistribué |
 | `assets/textures/terrain/grass/*` | ambientCG [Grass004](https://ambientcg.com/view?id=Grass004), packé par `tools/pack_terrain_textures.gd` | — | CC0 | Non |
 | `assets/textures/terrain/worn_grass/*` | ambientCG [Ground037](https://ambientcg.com/view?id=Ground037), packé | — | CC0 | Non |
