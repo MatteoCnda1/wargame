@@ -205,3 +205,26 @@ func test_a_watched_match_has_no_victory() -> bool:
 	for unit: Unit in soldiers:
 		unit.free()
 	return true
+
+
+## Three armies: when the player's falls while two others stand, it is a defeat (and there is no winner yet to name).
+func test_player_army_dead_among_three_is_a_defeat() -> bool:
+	var catalog := MatchCatalog.current()
+	var setup := catalog.default_setup(&"battle", 3)
+	setup.armies.append(ArmySetup.make(2, 0, &"balanced", 1))
+	var soldiers: Array[Unit] = [
+		_fx.spawn(Vector3(0, 0, 0), 0.0, 1, null, 0), _fx.spawn(Vector3(10, 0, 0), 0.0, 1001, null, 1), _fx.spawn(Vector3(20, 0, 0), 0.0, 2001, null, 2)]
+	soldiers[0].player_id = 1
+	var rules := MatchRules.new()
+	tree.root.add_child(rules)
+	rules.begin(setup, catalog.mode(&"battle"), soldiers)
+	_kill(soldiers[0], soldiers[1])
+	_ticks(rules, 2)
+	check(rules.result != null, "the match ends")
+	check_eq(rules.result.reason, MatchResult.Reason.PLAYER_ARMY_DEAD, "because the player's army fell")
+	check_eq(rules.result.outcome, MatchResult.Outcome.DEFEAT, "a defeat, not a draw")
+	check_eq(rules.result.winner_army_id, -1, "with no winner named (two armies still stand)")
+	rules.free()
+	for unit: Unit in soldiers:
+		unit.free()
+	return true

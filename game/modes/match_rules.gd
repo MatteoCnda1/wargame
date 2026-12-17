@@ -143,6 +143,8 @@ func _evaluate(limit: int) -> void:
 	if standing.is_empty():
 		_finish(MatchResult.Reason.LAST_ARMY, -1)
 		return
+	# The local player is read from the setup (`local_player_id`): fine for one machine. For a network game the host decides
+	# the end for everybody from the armies alone, and the statistics are kept per `player_id` (TECH 5.12, phase 10).
 	var local := setup.local_army()
 	if local != null and mode.ends_when_player_army_dies and not standing.has(local.army_id):
 		_finish(MatchResult.Reason.PLAYER_ARMY_DEAD, standing[0] if standing.size() == 1 else -1)
@@ -181,6 +183,8 @@ func _finish(reason: MatchResult.Reason, winner: int) -> void:
 	built.local_army_id = local.army_id if local != null else -1
 	if local == null:
 		built.outcome = MatchResult.Outcome.WATCHED
+	elif reason == MatchResult.Reason.PLAYER_ARMY_DEAD:
+		built.outcome = MatchResult.Outcome.DEFEAT # with three armies left standing there is no winner, and still a defeat
 	elif winner < 0:
 		built.outcome = MatchResult.Outcome.DRAW
 	elif winner == local.army_id:
