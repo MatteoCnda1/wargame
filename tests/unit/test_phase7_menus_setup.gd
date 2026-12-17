@@ -235,3 +235,10 @@ func test_menu_actions_are_in_the_project_file() -> bool:
 				check_eq(pad.device, -1, "%s: the button answers on every gamepad" % entry[0])
 		check(found, "%s has its gamepad button in project.godot" % entry[0])
 	return true
+
+
+func test_an_army_is_described_with_plurals() -> bool:
+	var balanced := _catalog().army_template(&"balanced")
+	check_eq(balanced.describe(25), "1 capitaine, 15 épéistes, 6 archers, 3 arbalétriers", "several soldiers of a kind take an s")
+	check_eq(balanced.describe(6), "1 capitaine, 3 épéistes, 1 archer, 1 arbalétrier", "one does not")
+	return true

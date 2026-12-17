@@ -49,8 +49,8 @@ func describe(total: int) -> String:
 	var parts := PackedStringArray()
 	var lead := commander_role()
 	if lead != null:
-		parts.append("1 %s" % lead.display_name.to_lower())
+		parts.append(lead.count_text(1))
 	for i: int in roles.size():
 		if counts[i] > 0:
-			parts.append("%d %s" % [counts[i], roles[i].display_name.to_lower()])
+			parts.append(roles[i].count_text(counts[i]))
 	return ", ".join(parts)
