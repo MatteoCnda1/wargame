@@ -32,11 +32,14 @@ func _build() -> void:
 	centre.add_child(panel)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(640, 0)
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
-	column.add_child(make_label("Pause", GameTheme.HEADING_LABEL))
+	var heading := make_label("Pause", GameTheme.HEADING_LABEL)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
 	column.add_child(make_rule())
 	_caption = make_label("", GameTheme.DIM_LABEL, true)
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_caption)
 	resume_button = make_button("Reprendre", GameTheme.PRIMARY_BUTTON)
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())

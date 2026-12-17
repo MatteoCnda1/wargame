@@ -9,7 +9,7 @@ signal changed(value: int)
 var value: int = 0:
 	set(new_value):
 		value = clampi(new_value, 0, MatchSetup.MAX_SEED)
-		text = "«   %d   »" % value
+		text = "%d" % value
 var _typing: String = ""
 
 
@@ -18,6 +18,7 @@ func _init() -> void:
 	alignment = HORIZONTAL_ALIGNMENT_CENTER
 	theme_type_variation = GameTheme.SELECTOR_BUTTON
 	pressed.connect(draw_new)
+	SelectorArrows.attach(self)
 	focus_exited.connect(func() -> void: _typing = "")
 
 

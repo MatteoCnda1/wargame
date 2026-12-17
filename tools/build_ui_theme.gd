@@ -1,52 +1,54 @@
 extends SceneTree
-## Writes the one Theme of the interface (game/ui/theme/game_theme.tres): colours, the two fonts (Cinzel for titles, Alegreya
-## Sans for text, both under the SIL Open Font License, see assets/LICENSES.md), and the styles of every control the menus
-## and the HUD use. Run it again after changing a colour or a size here; the result is the file the game loads.
+## Writes the one Theme of the interface (game/ui/theme/game_theme.tres) from the kit of the developer (assets/ui/, docs/TECH.md 5.12):
+## its colours (palette.json), its two fonts (Texturina for titles and buttons, EB Garamond for texts and figures, SIL OFL, see
+## assets/LICENSES.md) and the pictures cut in nine slices for the buttons, panels, bars and messages. Run it again after changing
+## a margin or a size here; the result is the file the game loads.
 ##   godot --headless --path . --script res://tools/build_ui_theme.gd
-## Sober and medieval: dark warm ground, parchment text, aged gold for what is chosen, a muted red for danger. The focus
-## is a thick gold frame no other state has, so that a player with a gamepad always sees where he is.
+## The look follows the kit: blackened iron, oxblood leather, patinated brass, and an ember glow for what has the focus (a player with
+## a gamepad must always see where he is: no other state has it).
 
 const OUT: String = "res://game/ui/theme/game_theme.tres"
-const FONT_TITLE: String = "res://assets/fonts/Cinzel-Variable.ttf"
-const FONT_TEXT: String = "res://assets/fonts/AlegreyaSans-Regular.ttf"
-const FONT_MEDIUM: String = "res://assets/fonts/AlegreyaSans-Medium.ttf"
-const FONT_BOLD: String = "res://assets/fonts/AlegreyaSans-Bold.ttf"
+const FONT_TITLE: String = "res://assets/fonts/Texturina-Bold.ttf"
+const FONT_TEXT: String = "res://assets/fonts/EBGaramond-Regular.ttf"
+const FONT_MEDIUM: String = "res://assets/fonts/EBGaramond-Medium.ttf"
+const FONT_SEMIBOLD: String = "res://assets/fonts/EBGaramond-SemiBold.ttf"
+const FONT_BOLD: String = "res://assets/fonts/EBGaramond-Bold.ttf"
 
-const INK := Color("120f0c")
-const PANEL := Color(0.105, 0.092, 0.078, 0.94)
-const PANEL_EDGE := Color("54452c")
-const BUTTON := Color("221d16")
-const BUTTON_HOVER := Color("30291e")
-const BUTTON_PRESSED := Color("17130e")
-const TEXT := Color("e8dec6")
-const TEXT_BRIGHT := Color("fff6dc")
-const TEXT_DIM := Color("b3a583")
-const TEXT_OFF := Color("7d7358")
-const GOLD := Color("e0ab45")
-const GOLD_DEEP := Color("8c6a28")
-const RED := Color("a63a2e")
-const RED_SOFT := Color("d9594a")
+const BASE_SIZE: int = 32
+const SMALL_SIZE: int = 28
+## The buttons are in capitals, with letters spaced by 0.14 em (kit, notes of integration).
+const BUTTON_SIZE: int = 30
+const BUTTON_SPACING: float = 0.14
 
-const BASE_SIZE: int = 30
-const SMALL_SIZE: int = 26
+var _text: Color
+var _dim: Color
+var _accent: Color
+var _focus: Color
+var _off: Color
+var _victory: Color
+var _defeat: Color
+var _ground: Color
+var _panel: Color
 
 
 func _initialize() -> void:
+	_text = UiKit.color("texte")
+	_dim = UiKit.color("texte_grise")
+	_accent = UiKit.color("accent")
+	_focus = UiKit.color("focus")
+	_off = UiKit.color("texte_indisponible")
+	_victory = UiKit.color("victoire")
+	_defeat = UiKit.color("defaite")
+	_ground = UiKit.color("fond")
+	_panel = UiKit.color("panneau")
 	var theme := Theme.new()
-	var title := _title_font(700.0)
-	var heading := _title_font(600.0)
-	var text := load(FONT_TEXT) as Font
-	var medium := load(FONT_MEDIUM) as Font
-	var bold := load(FONT_BOLD) as Font
-	theme.default_font = text
+	theme.default_font = load(FONT_TEXT) as Font
 	theme.default_font_size = BASE_SIZE
-
-	_labels(theme, title, heading, bold)
-	_buttons(theme, medium)
+	_labels(theme)
+	_buttons(theme)
 	_panels(theme)
 	_bars(theme)
 	_misc(theme)
-
 	var error := ResourceSaver.save(theme, OUT)
 	if error != OK:
 		push_error("cannot write %s (error %d)" % [OUT, error])
@@ -56,121 +58,176 @@ func _initialize() -> void:
 	quit(0)
 
 
-func _title_font(weight: float) -> Font:
+## Texturina with the letters spaced by `spacing` em of `size`.
+func _title_font(size: int, spacing: float) -> FontVariation:
 	var variation := FontVariation.new()
 	variation.base_font = load(FONT_TITLE) as Font
-	variation.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	variation.spacing_glyph = int(round(spacing * size))
 	return variation
 
 
-func _box(color: Color, border: Color = Color.TRANSPARENT, border_width: int = 0, radius: int = 4, margin: Vector2 = Vector2(24, 12)) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.border_color = border
-	box.set_border_width_all(border_width)
-	box.set_corner_radius_all(radius)
-	box.content_margin_left = margin.x
-	box.content_margin_right = margin.x
-	box.content_margin_top = margin.y
-	box.content_margin_bottom = margin.y
+func _labels(theme: Theme) -> void:
+	theme.set_color("font_color", "Label", _text)
+	theme.set_font_size("font_size", "Label", BASE_SIZE)
+	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
+	theme.set_constant("shadow_offset_x", "Label", 1)
+	theme.set_constant("shadow_offset_y", "Label", 2)
+	theme.set_color("default_color", "RichTextLabel", _text)
+	theme.set_font_size("normal_font_size", "RichTextLabel", BASE_SIZE)
+	theme.set_font("bold_font", "RichTextLabel", load(FONT_BOLD) as Font)
+	_label_variation(theme, "TitleLabel", _title_font(84, 0.06), 84, _accent)
+	_label_variation(theme, "HeadingLabel", _title_font(46, 0.05), 46, _accent)
+	_label_variation(theme, "VictoryLabel", _title_font(96, 0.06), 96, _victory)
+	_label_variation(theme, "DefeatLabel", _title_font(96, 0.06), 96, _defeat)
+	_label_variation(theme, "DimLabel", null, SMALL_SIZE, _dim)
+	_label_variation(theme, "HudLabel", load(FONT_SEMIBOLD) as Font, BASE_SIZE, _text)
+	# The text of the HUD is read over the battle: a dark outline keeps it legible on grass, sky and steel.
+	theme.set_color("font_outline_color", "HudLabel", Color(_ground, 0.9))
+	theme.set_constant("outline_size", "HudLabel", 5)
+
+
+func _label_variation(theme: Theme, variation: String, font: Font, size: int, color: Color) -> void:
+	theme.set_type_variation(variation, "Label")
+	if font != null:
+		theme.set_font("font", variation, font)
+	theme.set_font_size("font_size", variation, size)
+	theme.set_color("font_color", variation, color)
+
+
+## A picture cut in nine slices as a style box. `margins` are the slices (left, top, right, bottom) in pixels of the 1x picture, `content`
+## the room kept free inside (what the control may not draw over).
+func _nine(folder: String, picture: String, margins: Vector4, content: Vector4) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = UiKit.nine(folder, picture)
+	box.texture_margin_left = margins.x
+	box.texture_margin_top = margins.y
+	box.texture_margin_right = margins.z
+	box.texture_margin_bottom = margins.w
+	box.content_margin_left = content.x
+	box.content_margin_top = content.y
+	box.content_margin_right = content.z
+	box.content_margin_bottom = content.w
 	return box
 
 
-func _labels(theme: Theme, title: Font, heading: Font, bold: Font) -> void:
-	theme.set_color("font_color", "Label", TEXT)
-	theme.set_font_size("font_size", "Label", BASE_SIZE)
-	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.55))
-	theme.set_constant("shadow_offset_x", "Label", 1)
-	theme.set_constant("shadow_offset_y", "Label", 2)
-	theme.set_color("font_color", "RichTextLabel", TEXT)
-	theme.set_font_size("normal_font_size", "RichTextLabel", BASE_SIZE)
-	theme.set_font("bold_font", "RichTextLabel", bold)
-	_label_variation(theme, "TitleLabel", title, 124, GOLD)
-	_label_variation(theme, "HeadingLabel", heading, 46, TEXT_BRIGHT)
-	_label_variation(theme, "VictoryLabel", title, 112, GOLD)
-	_label_variation(theme, "DefeatLabel", title, 112, RED_SOFT)
-	_label_variation(theme, "DimLabel", null, SMALL_SIZE, TEXT_DIM)
-	_label_variation(theme, "HudLabel", bold, BASE_SIZE, TEXT_BRIGHT)
+func _plate(folder: String, picture: String) -> StyleBoxTexture:
+	var m := Vector4(UiKit.BUTTON_MARGIN_X, UiKit.BUTTON_MARGIN_Y, UiKit.BUTTON_MARGIN_X, UiKit.BUTTON_MARGIN_Y)
+	return _nine(folder, picture, m, Vector4(54, 12, 54, 14))
 
 
-func _label_variation(theme: Theme, name: String, font: Font, size: int, color: Color) -> void:
-	theme.set_type_variation(name, "Label")
-	if font != null:
-		theme.set_font("font", name, font)
-	theme.set_font_size("font_size", name, size)
-	theme.set_color("font_color", name, color)
-
-
-func _buttons(theme: Theme, medium: Font) -> void:
-	_button_styles(theme, "Button", BUTTON, BUTTON_HOVER, BUTTON_PRESSED, PANEL_EDGE, TEXT, TEXT_BRIGHT, medium)
-	theme.set_stylebox("disabled", "Button", _box(Color("17140f"), Color("2d261a"), 2))
-	theme.set_color("font_disabled_color", "Button", TEXT_OFF)
-	# The main action of a screen: warmer, with a gold edge.
+func _buttons(theme: Theme) -> void:
+	var button_font := _title_font(BUTTON_SIZE, BUTTON_SPACING)
+	var value_font := load(FONT_SEMIBOLD) as Font
+	# The ordinary button: blackened iron. Hover is the same as the focus (the mouse over a button gives it the focus).
+	_button_type(theme, "Button", _plates("button"), button_font, BUTTON_SIZE, _text, UiKit.color("braise_claire"), _off)
+	# The main action of a screen: oxblood leather with a brass edge.
 	theme.set_type_variation("PrimaryButton", "Button")
-	_button_styles(theme, "PrimaryButton", Color("3b2814"), Color("4a3319"), Color("2a1c0e"), GOLD_DEEP, TEXT_BRIGHT, Color.WHITE, medium)
+	_button_type(theme, "PrimaryButton", _plates("button_primary"), button_font, BUTTON_SIZE, Color("f6eedb"), Color("fff3d6"), _off)
 	# A choice that cannot be taken yet: dim and flat, but it keeps the focus (the player reads what it waits for).
 	theme.set_type_variation("UnavailableButton", "Button")
-	_button_styles(theme, "UnavailableButton", Color("17140f"), Color("1d1912"), Color("17140f"), Color("2d261a"), TEXT_OFF, TEXT_DIM, medium)
-	# A row of the setup screen: a left and a right arrow around the value.
+	var dim := _plates("button")
+	for state: String in ["normal", "pressed", "disabled"]:
+		dim[state] = "button_unavailable"
+	_button_type(theme, "UnavailableButton", dim, button_font, BUTTON_SIZE, _off, Color("b4b6ba"), _off)
+	# A row of the setup screen: the value in the same plate, in the text font, mixed case; the arrows are drawn by the selector. The
+	# row that offers something not made yet (a rule, a map) is dim like the unavailable buttons.
 	theme.set_type_variation("SelectorButton", "Button")
-	_button_styles(theme, "SelectorButton", BUTTON, BUTTON_HOVER, BUTTON_PRESSED, PANEL_EDGE, TEXT, TEXT_BRIGHT, medium)
-	theme.set_stylebox("focus", "Button", _focus())
-	for variation: String in ["PrimaryButton", "UnavailableButton", "SelectorButton"]:
-		theme.set_stylebox("focus", variation, _focus())
+	_button_type(theme, "SelectorButton", _plates("button"), value_font, BASE_SIZE, _text, UiKit.color("braise_claire"), _off)
+	theme.set_type_variation("UnavailableSelector", "Button")
+	_button_type(theme, "UnavailableSelector", dim, value_font, BASE_SIZE, _off, Color("b4b6ba"), _off)
+	for type: String in ["SelectorButton", "UnavailableSelector"]:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var box := theme.get_stylebox(state, type) as StyleBoxTexture
+			box.content_margin_left = 92
+			box.content_margin_right = 92
+			box.content_margin_top = 12
+			box.content_margin_bottom = 14
 
 
-func _button_styles(theme: Theme, type: String, normal: Color, hover: Color, pressed: Color, edge: Color, text: Color, text_hover: Color, font: Font) -> void:
-	theme.set_stylebox("normal", type, _box(normal, edge, 2))
-	theme.set_stylebox("hover", type, _box(hover, edge.lightened(0.25), 2))
-	theme.set_stylebox("pressed", type, _box(pressed, GOLD, 2))
-	theme.set_stylebox("hover_pressed", type, _box(pressed, GOLD, 2))
-	theme.set_color("font_color", type, text)
-	theme.set_color("font_hover_color", type, text_hover)
-	theme.set_color("font_pressed_color", type, text_hover)
-	theme.set_color("font_hover_pressed_color", type, text_hover)
-	theme.set_color("font_focus_color", type, text_hover)
+func _plates(family: String) -> Dictionary:
+	return {
+		"normal": family + "_normal", "hover": family + "_focus", "pressed": family + "_pressed", "hover_pressed": family + "_pressed",
+		"focus": family + "_focus", "disabled": family + "_unavailable",
+	}
+
+
+func _button_type(theme: Theme, type: String, pictures: Dictionary, font: Font, size: int, color: Color, color_focus: Color, color_off: Color) -> void:
+	for state: String in pictures:
+		theme.set_stylebox(state, type, _plate("frames", str(pictures[state])))
+	theme.set_color("font_color", type, color)
+	theme.set_color("font_hover_color", type, color_focus)
+	theme.set_color("font_focus_color", type, color_focus)
+	theme.set_color("font_pressed_color", type, color_focus)
+	theme.set_color("font_hover_pressed_color", type, color_focus)
+	theme.set_color("font_disabled_color", type, color_off)
+	theme.set_color("font_outline_color", type, Color(0, 0, 0, 0.6))
+	theme.set_constant("outline_size", type, 0)
 	theme.set_font("font", type, font)
-	theme.set_font_size("font_size", type, BASE_SIZE)
+	theme.set_font_size("font_size", type, size)
 	theme.set_constant("h_separation", type, 14)
 
 
-## The focus frame: a gold line (4 px) drawn outside the button, on a transparent ground. No other state has it.
-func _focus() -> StyleBoxFlat:
-	var box := _box(Color.TRANSPARENT, GOLD, 4, 6)
-	box.expand_margin_left = 4
-	box.expand_margin_right = 4
-	box.expand_margin_top = 4
-	box.expand_margin_bottom = 4
-	box.draw_center = false
+func _panels(theme: Theme) -> void:
+	var big := UiKit.PANEL_MENU_MARGIN
+	var menu := _nine("frames", "panel_menu", Vector4(big, big, big, big), Vector4(52, 44, 52, 44))
+	theme.set_stylebox("panel", "PanelContainer", menu)
+	theme.set_type_variation("MenuPanel", "PanelContainer")
+	theme.set_stylebox("panel", "MenuPanel", menu)
+	var small := UiKit.PANEL_HUD_MARGIN
+	theme.set_type_variation("HudPanel", "PanelContainer")
+	theme.set_stylebox("panel", "HudPanel", _nine("frames", "panel_hud", Vector4(small, small, small, small), Vector4(22, 12, 22, 12)))
+	# The message of the HUD sits on its own picture.
+	theme.set_type_variation("MessagePanel", "PanelContainer")
+	theme.set_stylebox("panel", "MessagePanel", _nine("hud", "message_back", Vector4(UiKit.MESSAGE_MARGIN_X, UiKit.MESSAGE_MARGIN_Y, UiKit.MESSAGE_MARGIN_X, UiKit.MESSAGE_MARGIN_Y), Vector4(40, 14, 40, 14)))
+	var scrim := StyleBoxFlat.new()
+	scrim.bg_color = Color(_ground, 0.8)
+	theme.set_type_variation("ScrimPanel", "Panel")
+	theme.set_stylebox("panel", "ScrimPanel", scrim)
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = _panel
+	theme.set_stylebox("panel", "Panel", flat)
+
+
+## A bar: the bed (nine slices stretched in width), the fill cropped to the part of the picture that may be lit, the frame over them.
+func _bars(theme: Theme) -> void:
+	_bar_type(theme, "HealthBar", "bar_health", "bar_health_low", "bar_frame", "bar_frame_low")
+	_bar_type(theme, "StaminaBar", "bar_stamina", "", "bar_frame", "")
+	theme.set_type_variation("LoadingBar", "ProgressBar")
+	var back := _nine("frames", "loading_back", Vector4(40, 0, 40, 0), Vector4(UiKit.LOADING_USEFUL.x, 0, 1024 - UiKit.LOADING_USEFUL.y, 0))
+	theme.set_stylebox("background", "LoadingBar", back)
+	theme.set_stylebox("fill", "LoadingBar", _fill("frames", "loading_fill", UiKit.LOADING_USEFUL, 1024))
+	theme.set_font_size("font_size", "ProgressBar", SMALL_SIZE)
+
+
+func _bar_type(theme: Theme, type: String, fill: String, fill_low: String, frame: String, frame_low: String) -> void:
+	theme.set_type_variation(type, "ProgressBar")
+	var margin := UiKit.BAR_MARGIN
+	var useful := UiKit.BAR_USEFUL
+	theme.set_stylebox("background", type, _nine("hud", "bar_back", Vector4(margin, 0, margin, 0), Vector4(useful.x, 0, 512 - useful.y, 0)))
+	theme.set_stylebox("fill", type, _fill("hud", fill, useful, 512))
+	if fill_low != "":
+		theme.set_stylebox("fill_low", type, _fill("hud", fill_low, useful, 512))
+	var frame_box := _nine("hud", frame, Vector4(margin, 0, margin, 0), Vector4.ZERO)
+	theme.set_stylebox("frame", type, frame_box)
+	if frame_low != "":
+		theme.set_stylebox("frame_low", type, _nine("hud", frame_low, Vector4(margin, 0, margin, 0), Vector4.ZERO))
+
+
+## The fill: only the useful part of the picture, stretched to the length that is lit (the ends of the picture are empty frame room).
+func _fill(folder: String, picture: String, useful: Vector2i, full_width: int) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = UiKit.nine(folder, picture)
+	box.region_rect = Rect2(useful.x, 0, useful.y - useful.x, box.texture.get_height())
 	return box
 
 
-func _panels(theme: Theme) -> void:
-	theme.set_stylebox("panel", "PanelContainer", _box(PANEL, PANEL_EDGE, 2, 8, Vector2(32, 26)))
-	theme.set_stylebox("panel", "Panel", _box(PANEL, PANEL_EDGE, 2, 8))
-	theme.set_type_variation("MenuPanel", "PanelContainer")
-	theme.set_stylebox("panel", "MenuPanel", _box(PANEL, PANEL_EDGE, 2, 8, Vector2(32, 26)))
-	theme.set_type_variation("HudPanel", "PanelContainer")
-	theme.set_stylebox("panel", "HudPanel", _box(Color(0.05, 0.04, 0.035, 0.55), Color(0.33, 0.27, 0.17, 0.7), 1, 6, Vector2(16, 10)))
-	theme.set_type_variation("ScrimPanel", "Panel")
-	theme.set_stylebox("panel", "ScrimPanel", _box(Color(0.03, 0.025, 0.02, 0.8), Color.TRANSPARENT, 0, 0))
-
-
-func _bars(theme: Theme) -> void:
-	theme.set_stylebox("background", "ProgressBar", _box(Color("0b0907"), PANEL_EDGE, 1, 3, Vector2.ZERO))
-	theme.set_stylebox("fill", "ProgressBar", _box(GOLD, Color.TRANSPARENT, 0, 3, Vector2.ZERO))
-	theme.set_font_size("font_size", "ProgressBar", SMALL_SIZE)
-	theme.set_type_variation("HealthBar", "ProgressBar")
-	theme.set_stylebox("fill", "HealthBar", _box(RED, Color.TRANSPARENT, 0, 3, Vector2.ZERO))
-	theme.set_type_variation("StaminaBar", "ProgressBar")
-	theme.set_stylebox("fill", "StaminaBar", _box(Color("c9a43c"), Color.TRANSPARENT, 0, 3, Vector2.ZERO))
-	theme.set_type_variation("LoadingBar", "ProgressBar")
-	theme.set_stylebox("fill", "LoadingBar", _box(GOLD, Color.TRANSPARENT, 0, 3, Vector2.ZERO))
-
-
 func _misc(theme: Theme) -> void:
-	theme.set_stylebox("separator", "HSeparator", _box(PANEL_EDGE, Color.TRANSPARENT, 0, 0, Vector2.ZERO))
-	theme.set_constant("separation", "HSeparator", 18)
+	var rule := StyleBoxTexture.new()
+	rule.texture = UiKit.nine("frames", "rule")
+	rule.content_margin_top = 8
+	rule.content_margin_bottom = 8
+	theme.set_stylebox("separator", "HSeparator", rule)
+	theme.set_constant("separation", "HSeparator", 24)
 	theme.set_constant("separation", "VBoxContainer", 14)
 	theme.set_constant("separation", "HBoxContainer", 16)
 	theme.set_constant("h_separation", "GridContainer", 36)

@@ -21,6 +21,7 @@ func _init() -> void:
 	alignment = HORIZONTAL_ALIGNMENT_CENTER
 	theme_type_variation = GameTheme.SELECTOR_BUTTON
 	pressed.connect(func() -> void: step(1))
+	SelectorArrows.attach(self)
 
 
 ## `labels` are what is shown; `enabled` (same length, or empty = all) says which can be used; `hints` are short notes
@@ -84,5 +85,5 @@ func _refresh() -> void:
 	if not ok:
 		var note: String = notes[index] if index < notes.size() and notes[index] != "" else "à venir"
 		shown += " — " + note
-	text = "«   %s   »" % shown if options.size() > 1 else shown
-	theme_type_variation = GameTheme.SELECTOR_BUTTON if ok else GameTheme.UNAVAILABLE_BUTTON
+	text = shown
+	theme_type_variation = GameTheme.SELECTOR_BUTTON if ok else GameTheme.UNAVAILABLE_SELECTOR

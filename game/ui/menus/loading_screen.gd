@@ -6,7 +6,7 @@ extends MenuScreen
 signal cancel_requested
 
 var cancel_button: Button
-var bar: ProgressBar
+var bar: KitBar
 var _map_name: Label
 var _status: Label
 var _tip: Label
@@ -17,16 +17,13 @@ func _build() -> void:
 	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation", 18)
 	frame().add_child(column)
-	column.add_child(make_label("Chargement", GameTheme.TITLE_LABEL))
-	column.add_child(make_rule())
+	make_header("Chargement", column)
 	_map_name = make_label("", GameTheme.HEADING_LABEL)
 	column.add_child(_map_name)
-	bar = ProgressBar.new()
+	bar = KitBar.new()
 	bar.theme_type_variation = GameTheme.LOADING_BAR
-	bar.custom_minimum_size = Vector2(0, 22)
+	bar.custom_minimum_size = Vector2(0, 32)
 	bar.max_value = 1.0
-	bar.show_percentage = false
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(bar)
 	_status = make_label("", GameTheme.DIM_LABEL)
 	column.add_child(_status)
@@ -44,7 +41,7 @@ func _build() -> void:
 	tip_box.add_child(_tip)
 	cancel_button = make_button("Annuler")
 	cancel_button.custom_minimum_size = Vector2(320, 0)
-	cancel_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cancel_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cancel_button.pressed.connect(func() -> void: cancel_requested.emit())
 	column.add_child(cancel_button)
 	first_focus = cancel_button

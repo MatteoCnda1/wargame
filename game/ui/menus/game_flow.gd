@@ -45,7 +45,7 @@ var overlay_layer: CanvasLayer
 var world: Node
 
 var _stack: Array[MenuScreen] = []
-var _backdrop: Control
+var _backdrop: MenuBackdrop
 var _footer: Label
 var _load_path: String = ""
 var _load_started_msec: int = 0
@@ -70,7 +70,7 @@ func _ready() -> void:
 	menu_layer.name = "Menus"
 	menu_layer.layer = 10
 	add_child(menu_layer)
-	_backdrop = _make_backdrop()
+	_backdrop = MenuBackdrop.new()
 	menu_layer.add_child(_backdrop)
 	title_screen = _add_screen(TitleScreen.new(), menu_layer) as TitleScreen
 	mode_screen = _add_screen(ModeScreen.new(), menu_layer) as ModeScreen
@@ -266,6 +266,13 @@ func quit_game() -> void:
 
 func _set_state(new_state: State) -> void:
 	state = new_state
+	match new_state:
+		State.TITLE:
+			_backdrop.show_kind(MenuBackdrop.Kind.TITLE)
+		State.LOADING:
+			_backdrop.show_kind(MenuBackdrop.Kind.LOADING)
+		State.MODE, State.SETUP, State.DEBUG:
+			_backdrop.show_kind(MenuBackdrop.Kind.MENUS)
 	state_changed.emit(new_state)
 
 
@@ -497,36 +504,6 @@ func _to_title() -> void:
 
 
 # --- Dressing ---------------------------------------------------------------------------------------------------
-
-func _make_backdrop() -> Control:
-	var root := Control.new()
-	root.name = "Backdrop"
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	var base := ColorRect.new()
-	base.color = Color("0d0b08")
-	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(base)
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(0.20, 0.155, 0.095, 1.0))
-	gradient.set_color(1, Color(0.045, 0.036, 0.026, 1.0))
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.3, 0.45)
-	texture.fill_to = Vector2(1.1, 1.0)
-	texture.width = 512
-	texture.height = 288
-	var glow := TextureRect.new()
-	glow.texture = texture
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(glow)
-	return root
-
 
 func _make_footer() -> Label:
 	var label := Label.new()

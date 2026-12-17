@@ -11,13 +11,12 @@ func _build() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	frame().add_child(root)
-	root.add_child(make_label("Débogage", GameTheme.HEADING_LABEL))
-	root.add_child(make_rule())
+	make_header("Débogage", root)
 	root.add_child(make_label("Scènes de test : elles remplacent le menu, il faut relancer le jeu pour y revenir.", GameTheme.DIM_LABEL, true))
 	var list := VBoxContainer.new()
 	list.custom_minimum_size = Vector2(900, 0)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	list.add_theme_constant_override("separation", 12)
+	list.add_theme_constant_override("separation", 6)
 	root.add_child(list)
 	var scenes := catalog.debug_scenes
 	for i: int in range(0, scenes.size() - 1, 2):

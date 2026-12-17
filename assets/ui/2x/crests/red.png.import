@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d163mrga7vqum"
-path="res://.godot/imported/army_0.png-1fd8177660a679aae7ec1c19a1ebaba1.ctex"
+uid="uid://ddyfk4xwh0nwu"
+path="res://.godot/imported/red.png-4d4d289e3e9c207d4449ff727c390da8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/2x/crests/army_0.png"
-dest_files=["res://.godot/imported/army_0.png-1fd8177660a679aae7ec1c19a1ebaba1.ctex"]
+source_file="res://assets/ui/2x/crests/red.png"
+dest_files=["res://.godot/imported/red.png-4d4d289e3e9c207d4449ff727c390da8.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

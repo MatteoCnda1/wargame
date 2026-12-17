@@ -6,7 +6,7 @@ extends MenuScreen
 signal mode_chosen(mode_id: StringName)
 
 var buttons: Dictionary = {} # mode id -> Button
-var _title: Label
+var vignette: Vignette
 var _text: Label
 var _status: Label
 
@@ -15,15 +15,14 @@ func _build() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 18)
 	frame().add_child(root)
-	root.add_child(make_label("Choisir un mode", GameTheme.HEADING_LABEL))
-	root.add_child(make_rule())
+	make_header("Choisir un mode", root)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 48)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
 	var list := VBoxContainer.new()
-	list.custom_minimum_size = Vector2(620, 0)
-	list.add_theme_constant_override("separation", 12)
+	list.custom_minimum_size = Vector2(600, 0)
+	list.add_theme_constant_override("separation", 6)
 	body.add_child(list)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = GameTheme.PANEL
@@ -31,12 +30,13 @@ func _build() -> void:
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	body.add_child(panel)
 	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 16)
+	info.add_theme_constant_override("separation", 14)
 	panel.add_child(info)
-	_title = make_label("", GameTheme.HEADING_LABEL, true)
+	vignette = Vignette.make(660)
+	vignette.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	info.add_child(vignette)
 	_text = make_label("", &"", true)
 	_status = make_label("", GameTheme.DIM_LABEL, true)
-	info.add_child(_title)
 	info.add_child(_text)
 	info.add_child(_status)
 	for mode: ModeData in catalog.modes:
@@ -53,7 +53,8 @@ func _build() -> void:
 
 
 func _show(mode: ModeData) -> void:
-	_title.text = mode.display_name
+	var maps := catalog.maps_for(mode)
+	vignette.show_place(maps[0].id if mode.available and not maps.is_empty() else &"", mode.display_name)
 	_text.text = mode.description
 	if mode.available:
 		_status.text = "Entrée ou A : régler la partie."

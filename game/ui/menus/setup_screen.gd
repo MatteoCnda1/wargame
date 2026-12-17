@@ -11,6 +11,7 @@ var mode: ModeData
 var rows: Dictionary = {} # key -> OptionSelector or SeedSelector
 var launch_button: Button
 var back_button: Button
+var vignette: Vignette
 var _heading: Label
 var _rows_box: VBoxContainer
 var _summary: VBoxContainer
@@ -26,9 +27,7 @@ func _build() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 16)
 	frame().add_child(root)
-	_heading = make_label("Réglages de la partie", GameTheme.HEADING_LABEL)
-	root.add_child(_heading)
-	root.add_child(make_rule())
+	_heading = make_header("Réglages de la partie", root)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 44)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -39,7 +38,7 @@ func _build() -> void:
 	left.size_flags_stretch_ratio = 1.15
 	body.add_child(left)
 	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 10)
+	_rows_box.add_theme_constant_override("separation", 4)
 	left.add_child(_rows_box)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 8)
@@ -62,9 +61,15 @@ func _build() -> void:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	body.add_child(panel)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 14)
+	panel.add_child(side)
+	vignette = Vignette.make(640)
+	vignette.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	side.add_child(vignette)
 	_summary = VBoxContainer.new()
-	_summary.add_theme_constant_override("separation", 10)
-	panel.add_child(_summary)
+	_summary.add_theme_constant_override("separation", 8)
+	side.add_child(_summary)
 	_status = make_label("", GameTheme.DIM_LABEL, true)
 	left.add_child(_status)
 	first_focus = launch_button
@@ -289,9 +294,8 @@ func _update_summary() -> void:
 		_summary.remove_child(child)
 		child.free()
 	var map := catalog.map(draft.map_id)
-	_summary.add_child(make_label(mode.display_name, GameTheme.HEADING_LABEL, true))
+	vignette.show_place(draft.map_id if map != null and map.available else &"", map.display_name if map != null else mode.display_name)
 	if map != null:
-		_summary.add_child(make_label(map.display_name, GameTheme.HUD_LABEL, true))
 		_summary.add_child(make_label(map.description if map.available else "À venir. %s" % map.coming_soon, GameTheme.DIM_LABEL, true))
 	for entry: ArmySetup in draft.armies:
 		var template := catalog.army_template(entry.template_id)

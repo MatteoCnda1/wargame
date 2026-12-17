@@ -121,11 +121,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 
-## A button of the screen's column: the shared look, a left-aligned label, the hover that moves the focus.
+## A button of the screen's column: the shared look, the label in capitals (the kit's buttons are), the hover that moves the focus.
 func make_button(text: String, variation: StringName = &"") -> Button:
 	var button := Button.new()
-	button.text = text
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.text = text.to_upper()
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.focus_mode = Control.FOCUS_ALL
 	if variation != &"":
 		button.theme_type_variation = variation
@@ -153,10 +153,32 @@ func make_label(text: String, variation: StringName = &"", wrap: bool = false) -
 	return label
 
 
-## A thin gold rule under a title.
-func make_rule() -> ColorRect:
-	var rule := ColorRect.new()
-	rule.color = Color("8c6a28")
-	rule.custom_minimum_size = Vector2(0, 3)
+## The brass rule of the kit under a title (it is stretched in width).
+func make_rule() -> TextureRect:
+	var rule := TextureRect.new()
+	rule.texture = UiKit.nine("frames", "rule")
+	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rule.stretch_mode = TextureRect.STRETCH_SCALE
+	rule.custom_minimum_size = Vector2(0, 16)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rule
+
+
+## The head of a screen, added to `parent`: its title on the left, the small logo on the right, the rule under them. Returns the title.
+func make_header(title: String, parent: Control) -> Label:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(row)
+	var heading := make_label(title, GameTheme.HEADING_LABEL)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(heading)
+	var logo := UiKit.picture(UiKit.fixed("identity", "logo_small"), 0.42)
+	logo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(logo)
+	box.add_child(make_rule())
+	parent.add_child(box)
+	return heading

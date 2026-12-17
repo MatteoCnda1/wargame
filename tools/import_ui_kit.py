@@ -6,9 +6,13 @@
 The kit comes with French file names; the game's files are named in English (CLAUDE.md). The table below is the one place
 that says which is which. Two sizes are kept: `1x/` for the pieces cut in nine slices (their margins are in pixels of the
 reference size 1920 x 1080, see game/ui/theme/ui_kit.gd) and `2x/` for the pieces drawn at a fixed size, so that they stay sharp on
-a 4K screen. The full-screen veils are brought down to 1920 x 1080 (they are soft gradients). The reticle is retouched: the
+a 4K screen (their import has mipmaps, see below). The full-screen veils are brought down to 1920 x 1080 (they are soft gradients). The reticle is retouched: the
 three drop marks under its centre are removed (decision of the developer, 17/12/2026: no aim help, GDD 14); the same
 retouch is written next to the sources (svg and 2x) when `--sources` is given.
+
+After it: `godot --headless --path . --import` twice, then `python3 -I tools/import_ui_kit.py --mipmaps` and `godot --headless --path . --import`
+once more. The pictures of 2x/ are shown at a fraction of their size (a shield at 56 px, a logo at 1000 px): without mipmaps they would shimmer,
+so their `.import` files get `mipmaps/generate=true` (the `.import` files are committed, the setting stays).
 """
 import shutil
 import sys
@@ -66,15 +70,16 @@ TABLE = {
     "fin/duree": ("end", "duration", FIXED),
     "identite/logo_1600x400": ("identity", "logo_large", FIXED),
     "identite/logo_600x150": ("identity", "logo_small", FIXED),
-    "identite/blason_titre_512": ("identity", "crest", FIXED),
     "ecrans/vignette_cadre_1024x576": ("screens", "vignette_frame", FIXED),
     "optionnel/curseur_64": ("misc", "cursor", NINE_SLICE),
     "optionnel/icone_jeu_256": ("misc", "game_icon", NINE_SLICE),
 }
 for tier in range(9):
     TABLE["hud/faveur_palier_%d" % tier] = ("hud", "favor_tier_%d" % tier, FIXED)
-for number in range(1, 6):
-    TABLE["blasons/armee%d_ecu" % number] = ("crests", "army_%d" % (number - 1), FIXED)
+# the kit's five shields by number: red, blue, green, yellow, purple (named by colour: which army wears which is in game/ui/theme/ui_kit.gd)
+for number, colour in enumerate(["red", "blue", "green", "yellow", "purple"], start=1):
+    TABLE["blasons/armee%d_ecu" % number] = ("crests", colour, FIXED)
+CREST_SIDE = 256  # the shields are shown at 40 to 64 px: the 1x file (512 px) is already larger than needed
 VEILS = {
     "ecrans/voile_titre_3840x2160": "veil_title",
     "ecrans/voile_menus_3840x2160": "veil_menus",
@@ -105,7 +110,20 @@ def retouch_reticle_svg(text: str) -> str:
     return text
 
 
+def set_mipmaps() -> None:
+    changed = 0
+    for path in sorted((OUT / FIXED).rglob("*.png.import")):
+        text = path.read_text()
+        if "mipmaps/generate=false" in text:
+            path.write_text(text.replace("mipmaps/generate=false", "mipmaps/generate=true"))
+            changed += 1
+    print("mipmaps switched on in", changed, "import files")
+
+
 def main() -> None:
+    if sys.argv[1] == "--mipmaps":
+        set_mipmaps()
+        return
     kit = Path(sys.argv[1])
     sources = "--sources" in sys.argv
     for key, (folder, name, tier) in TABLE.items():
@@ -115,6 +133,8 @@ def main() -> None:
         image = Image.open(source)
         if key == "hud/reticule_normal":
             image = retouch_reticle(image)
+        if folder == "crests":
+            image = Image.open(kit / "png" / (key + ".png")).convert("RGBA").resize((CREST_SIDE, CREST_SIDE), Image.LANCZOS)
         image.save(target, optimize=True)
     for key, name in VEILS.items():
         image = Image.open(kit / "png" / (key + ".png")).convert("RGBA").resize((1920, 1080), Image.LANCZOS)

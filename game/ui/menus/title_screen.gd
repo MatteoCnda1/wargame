@@ -15,22 +15,26 @@ var _note: Label
 
 
 func _build() -> void:
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame().add_child(centre)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
-	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame().add_child(column)
-	var title := make_label("WARGAME", GameTheme.TITLE_LABEL)
-	column.add_child(title)
-	column.add_child(make_rule())
-	column.add_child(make_label("Batailles médiévales", GameTheme.HEADING_LABEL))
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centre.add_child(column)
+	var logo := UiKit.picture(UiKit.fixed("identity", "logo_large"), 0.62)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(logo)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 54)
+	spacer.custom_minimum_size = Vector2(0, 40)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(spacer)
 
 	var buttons := VBoxContainer.new()
-	buttons.custom_minimum_size = Vector2(620, 0)
-	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	buttons.add_theme_constant_override("separation", 12)
+	buttons.custom_minimum_size = Vector2(560, 0)
+	buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	buttons.add_theme_constant_override("separation", 6)
 	column.add_child(buttons)
 	play_button = make_button("Jouer", GameTheme.PRIMARY_BUTTON)
 	play_button.pressed.connect(func() -> void: play_pressed.emit())
@@ -47,6 +51,7 @@ func _build() -> void:
 	buttons.add_child(quit_button)
 	_note = make_label("", GameTheme.DIM_LABEL, true)
 	_note.custom_minimum_size = Vector2(900, 0)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_note)
 	first_focus = play_button
 	for button: Button in [options_button]:

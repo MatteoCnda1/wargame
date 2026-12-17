@@ -80,7 +80,7 @@ func test_gamepad_walks_title_modes_and_back() -> bool:
 	check(await _driver.walk_to(buttons[&"siege"] as Control, MenuDriver.JOY_DOWN), "the focus reaches the last mode, greyed or not")
 	var siege := buttons[&"siege"] as Button
 	check(siege.theme_type_variation == GameTheme.UNAVAILABLE_BUTTON, "an unavailable mode is greyed")
-	check(siege.text.contains("à venir"), "and says so")
+	check(siege.text.to_lower().contains("à venir"), "and says so (in capitals, like every button)")
 	await _driver.pad(MenuDriver.JOY_A)
 	check_eq(_flow.state, GameFlow.State.MODE, "A on a mode that is not made does not leave the screen")
 	await _driver.pad(MenuDriver.JOY_B)
@@ -123,7 +123,7 @@ func test_settings_screen_follows_the_mode_and_the_launch_is_a_command() -> bool
 	check_eq(setup_screen.draft.end_rule, &"survivors", "the survivors by default")
 	rule_row.step(1)
 	check_eq(setup_screen.draft.end_rule, &"charge_exhaustion", "the draft follows the row")
-	check(rule_row.text.contains("à venir") and rule_row.theme_type_variation == GameTheme.UNAVAILABLE_BUTTON, "the rule to come is greyed and says so")
+	check(rule_row.text.contains("à venir") and rule_row.theme_type_variation == GameTheme.UNAVAILABLE_SELECTOR, "the rule to come is greyed and says so")
 	check(not setup_screen.is_launchable(), "and cannot be launched")
 	check(setup_screen.status_text().contains("règle"), "the screen says which choice is the problem")
 	var launched: Array[MatchSetup] = []
