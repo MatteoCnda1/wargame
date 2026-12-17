@@ -1547,6 +1547,38 @@ func test_no_crow_lands_among_men_who_stand_still_and_they_leave_when_men_arrive
 	return true
 
 
+func test_a_crow_perches_high_only_where_there_are_trees() -> bool:
+	var settings := _director.settings
+	var heights := {}
+	for place in [["plain", PLAIN], ["forest", Vector3(-340.0, 0.0, -40.0)]]:
+		_fresh_director()
+		var spot: Vector3 = _at((place[1] as Vector3).x, (place[1] as Vector3).z) - Vector3(0.0, 1.7, 0.0)
+		_listen(spot + Vector3(40.0, 1.7, 0.0))
+		_director.carrion.log.clear()
+		for round in 4:
+			_bodies(_director, spot, 18, 9100 + round * 20)
+			_run(settings.carrion_delay + settings.carrion_arrival_interval * 8.0)
+			_director.carrion._scatter(_director.carrion.sites[0], _director.clock, &"approach")
+			_director.carrion.sites[0].return_at = 0.0
+		var high := 0
+		var total := 0
+		for entry in _director.carrion.log:
+			if entry["kind"] != &"arrive":
+				continue
+			var at: Vector3 = entry["position"]
+			var over := at.y - float(_director.field.height_fn.call(Vector2(at.x, at.z)))
+			total += 1
+			if over > 2.0:
+				high += 1
+		heights[place[0]] = [high, total]
+		_fresh_director()
+		_director.carrion.sites.clear()
+		_director.carrion._body_site.clear()
+	check(heights["plain"][1] >= 8 and heights["plain"][0] == 0, "on the plain no crow is in the air: %s (high, arrivals)" % [heights["plain"]])
+	check(heights["forest"][1] >= 8 and heights["forest"][0] >= 1, "in the forest some perch in the trees: %s" % [heights["forest"]])
+	return true
+
+
 func test_the_crows_leave_when_the_bodies_are_gone_and_one_body_is_one_crow() -> bool:
 	_fresh_director()
 	var spot := _site_position()

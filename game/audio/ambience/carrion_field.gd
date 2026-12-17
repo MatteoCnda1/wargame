@@ -180,15 +180,21 @@ func _arrive(site: Site, time: float) -> void:
 	var species := _pick_species(rng.randf())
 	var angle := rng.randf() * TAU
 	var radius := lerpf(settings.carrion_perch_min_radius, settings.carrion_spread, sqrt(rng.randf()))
-	var on_ground := rng.randf() < settings.carrion_ground_share
-	var height_range := settings.carrion_ground_height if on_ground else settings.carrion_tree_height
-	var height := rng.randf_range(height_range.x, height_range.y)
+	var wants_ground := rng.randf() < settings.carrion_ground_share
+	var height_draw := rng.randf()
 	var next_call := time + rng.randf_range(settings.carrion_first_call.x, settings.carrion_first_call.y)
 	var bird := Bird.new()
 	bird.species = species
+	var spot := Vector2(site.centre.x + cos(angle) * radius, site.centre.z + sin(angle) * radius)
 	var ground: float = site.centre.y
+	var in_trees := false
 	if chorus != null and chorus.field != null:
-		ground = float(chorus.field.height_fn.call(Vector2(site.centre.x + cos(angle) * radius, site.centre.z + sin(angle) * radius)))
+		ground = float(chorus.field.height_fn.call(spot))
+		in_trees = chorus.field.forest_density(spot) >= settings.carrion_tree_min_density
+	# A bird perches high only where there are trees (on the plain, where men fight, it stands on the ground).
+	var on_ground := wants_ground or not in_trees
+	var height_range := settings.carrion_ground_height if on_ground else settings.carrion_tree_height
+	var height := lerpf(height_range.x, height_range.y, height_draw)
 	bird.perch = Vector3(site.centre.x + cos(angle) * radius, ground + height, site.centre.z + sin(angle) * radius)
 	bird.next_call = next_call
 	site.birds.append(bird)

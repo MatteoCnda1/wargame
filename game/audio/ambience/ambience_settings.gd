@@ -251,6 +251,8 @@ extends Resource
 @export var carrion_spread: float = 12.0
 @export var carrion_ground_share: float = 0.65
 @export var carrion_ground_height: Vector2 = Vector2(0.3, 0.7)
+## A crow takes a high perch only where the forest density is at least this (else it stands on the ground).
+@export var carrion_tree_min_density: float = 0.12
 @export var carrion_tree_height: Vector2 = Vector2(5.0, 9.0)
 @export var carrion_call_interval: Vector2 = Vector2(5.0, 18.0)
 ## They fly off when a fight starts within `carrion_scare_radius` m of the group, or when `carrion_flee_soldiers` men
