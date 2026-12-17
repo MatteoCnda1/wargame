@@ -30,3 +30,22 @@ enum ShieldMaterial { WOOD, METAL }
 @export var stance: ShieldStance
 ## Stamina regeneration multiplier while blocking.
 @export var stamina_regen_mult: float = 0.4
+
+@export_group("Model and shape (phase 2b, weapons-in-hand)")
+## Id of the modelled shield in assets/models/weapons/ (`shield_round` or `shield_heater`). Empty: the grey disc of the greybox.
+@export var model_id: StringName = &""
+## The outline of the face the simulation counts as solid, a CONVEX polygon in metres around the centre of the face (x right and y up
+## as seen from the front, counter-clockwise). Empty: an ellipse of `width` x `height` (the round shield). The pointed shield is not a
+## disc: its width is that of the top, it narrows to a point (see game/data/combat/scutcheon_shield.tres for the choice). The box of the
+## outline is `width` x `height`, centred on the face (a test checks it, and checks the outline against the collision hull of the model).
+@export var outline: PackedVector2Array = PackedVector2Array()
+## Where the face centre (the middle of the box of the outline, in the thickness of the plank) is in the frame of the model.
+@export var face_in_model: Vector3 = Vector3.ZERO
+## Where the face centre of THIS shield is, relative to the one of the round shield, when both are held by the same hand (the hand holds the
+## model by its `Grip`, whose place in the face differs): in the frame of the shield (x right, y up, z out of the face). The baked blows hold
+## the pose of the round shield; the simulation adds this offset, turned with the shield, to follow the other (tools/bake_blades.gd). A test
+## recomputes it from the `Grip` markers of the two models.
+@export var hold_offset: Vector3 = Vector3.ZERO
+## Where the fist closes on the shield, in the frame of its face (x right along the face, y up it, z out of it, m): the handle behind the face.
+## The hand of the soldier is there (`UnitVisual._hold_shield_grip`), and so is the end of the volume of his shield arm (`HitVolumes`).
+@export var grip_in_face: Vector3 = Vector3.ZERO

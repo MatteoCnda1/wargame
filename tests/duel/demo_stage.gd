@@ -82,8 +82,8 @@ func _build_environment() -> void:
 
 
 ## A mannequin with the default visual, ticking by itself.
-func spawn(at: Vector3, yaw: float, unit_id: int, army_id: int = 0, controller: UnitController = null, health: float = 100.0) -> Unit:
-	var stats := UnitStats.new()
+func spawn(at: Vector3, yaw: float, unit_id: int, army_id: int = 0, controller: UnitController = null, health: float = 100.0, base_stats: UnitStats = null) -> Unit:
+	var stats: UnitStats = base_stats.duplicate() as UnitStats if base_stats != null else UnitStats.new()
 	stats.max_health = health
 	var unit := UnitSpawner.spawn(self, at, yaw, unit_id, army_id, controller, 0, true, stats)
 	return unit

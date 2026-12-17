@@ -18,6 +18,7 @@ var _lane: int = 0
 func before_all() -> void:
 	fx = Phase2Fixture.new()
 	fx.greybox = false # the mannequin: the slung shield and its materials are the real ones
+	fx.grey_shield = true # the dither of a BaseMaterial3D (the grey shield); the one of the shaders of the modelled shields is in test_phase2b_weapons_in_hand.gd
 	await fx.setup(tree)
 
 
@@ -419,8 +420,9 @@ func test_the_proximity_fade_sets_the_uniforms_of_a_realistic_weapon_and_shares_
 	for i: int in faded.size():
 		check(faded[i] != sources[i], "surface %d: a faded variant of its own" % i)
 		check(ProximityFade.original_of(faded[i]) == sources[i], "...made from the shared source (surface %d)" % i)
-		check_eq(float(faded[i].get_shader_parameter(&"proximity_fade_min")), 0.25, "min distance on surface %d" % i)
-		check_eq(float(faded[i].get_shader_parameter(&"proximity_fade_max")), 0.6, "max distance on surface %d" % i)
+		# (the variant is shared by every unit that fades at the same distances to the fourth decimal: the ones of the tuning are float32)
+		check(absf(float(faded[i].get_shader_parameter(&"proximity_fade_min")) - 0.25) < 0.0001, "min distance on surface %d" % i)
+		check(absf(float(faded[i].get_shader_parameter(&"proximity_fade_max")) - 0.6) < 0.0001, "max distance on surface %d" % i)
 		check(sources[i].get_shader_parameter(&"proximity_fade_max") == null, "the source material is untouched (surface %d)" % i)
 	check(faded == _shader_materials(b), "two shields share the variants (the draw calls stay batched)")
 	# Other distances start from the source again; 0 puts the source back.

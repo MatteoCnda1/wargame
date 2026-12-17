@@ -29,6 +29,12 @@ func _fades(visual: UnitVisual, part: String) -> Array:
 		if part == "body" and (visual.get_socket(&"weapon_r").is_ancestor_of(mesh_instance) or visual.get_socket(&"shield_l").is_ancestor_of(mesh_instance)):
 			continue # the gear is on sockets under the skeleton
 		for surface: int in mesh_instance.mesh.get_surface_count():
+			var shader_material := mesh_instance.get_active_material(surface) as ShaderMaterial
+			if shader_material != null and ProximityFade.shader_fades(shader_material):
+				# A modelled weapon: the same pixel dither, by the parameters of its shader (weapon_fade.gdshaderinc).
+				out.append([BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, float(shader_material.get_shader_parameter(&"proximity_fade_min")),
+						float(shader_material.get_shader_parameter(&"proximity_fade_max"))])
+				continue
 			var material := mesh_instance.get_active_material(surface) as StandardMaterial3D
 			if material == null:
 				out.append(null)
@@ -48,7 +54,7 @@ func test_every_surface_of_a_unit_fades_near_the_camera() -> bool:
 		var fades: Array = _fades(visual, part)
 		check(not fades.is_empty(), "%s has surfaces" % part)
 		for fade: Variant in fades:
-			check(fade != null, "%s: every surface is a StandardMaterial3D" % part)
+			check(fade != null, "%s: every surface is a StandardMaterial3D or a shader that fades" % part)
 			if fade != null:
 				check_eq(fade[0], BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "%s: pixel dither" % part)
 				check(absf(fade[1] - tuning.fade_min_distance) < 0.0001, "%s: min distance of the tuning" % part)

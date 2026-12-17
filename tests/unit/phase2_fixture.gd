@@ -9,6 +9,10 @@ var root: Node3D
 ## Spawn the greybox variant (capsule-and-boxes visual) instead of the mannequin. Suites that check
 ## the greybox geometry set it; contract tests leave it off and run on the default unit.
 var greybox: bool = false
+## The mannequin carries the grey disc of the greybox as its shield (no `model_id`): for the suites that test what the grey shield is made of
+## (materials of BaseMaterial3D, first person overdraw of the flags of a StandardMaterial3D). The modelled shields have their own tests
+## (test_phase2b_weapons_in_hand.gd).
+var grey_shield: bool = false
 
 
 func setup(scene_tree: SceneTree) -> void:
@@ -38,6 +42,9 @@ func teardown() -> void:
 func spawn(position: Vector3, yaw: float, unit_id: int, controller: UnitController = null,
 		army_id: int = 0, stats: UnitStats = null, manual: bool = true) -> Unit:
 	var scene: PackedScene = UnitSpawner.GREYBOX_SCENE if greybox else UnitSpawner.UNIT_SCENE
+	if grey_shield and not greybox and (stats == null or stats.shield == null):
+		stats = stats if stats != null else (load("res://game/data/units/infantry_stats.tres") as UnitStats).duplicate() as UnitStats
+		stats.shield = grey_shield_data()
 	return UnitSpawner.spawn(root, position, yaw, unit_id, army_id, controller, 0, not manual, stats, scene)
 
 
@@ -76,3 +83,12 @@ static func runs(states: Array[int]) -> Array:
 		else:
 			out.append([state, 1])
 	return out
+
+
+## The round shield of the data without its model: the grey disc.
+static func grey_shield_data() -> ShieldData:
+	var data := (load("res://game/data/combat/round_shield.tres") as ShieldData).duplicate() as ShieldData
+	data.model_id = &""
+	data.width = 0.66
+	data.height = 0.66
+	return data

@@ -12,6 +12,9 @@ extends Node3D
 ## shapes (shape keys) on every level of detail: `set_blend` moves them all.
 
 const LOD_COUNT: int = 3
+const MODEL_DIR: String = "res://assets/models/weapons/%s/%s.tscn"
+
+static var _scenes: Dictionary = {}
 
 ## Id in weapons_catalog.json.
 @export var weapon_id: StringName = &""
@@ -119,3 +122,29 @@ func has_army_param() -> bool:
 		if material != null and material.shader != null and material.shader.code.contains("instance uniform vec4 army_color"):
 			return true
 	return false
+
+
+## The scene of a modelled weapon (cached), or null for an unknown id.
+static func scene_of(id: StringName) -> PackedScene:
+	if id == &"":
+		return null
+	var found: Variant = _scenes.get(id)
+	if found == null:
+		var path := MODEL_DIR % [id, id]
+		found = load(path) if ResourceLoader.exists(path) else null
+		_scenes[id] = found
+	return found as PackedScene
+
+
+## An instance for a soldier: the model without its `Collision` body (the simulation owns the collision of a unit; a static body per
+## sword and shield of 150 soldiers would be 300 bodies in the physics server for nothing).
+static func instantiate_for_unit(id: StringName) -> WeaponModel:
+	var scene := scene_of(id)
+	if scene == null:
+		return null
+	var model := scene.instantiate() as WeaponModel
+	var body := model.get_node_or_null("Collision")
+	if body != null:
+		model.remove_child(body)
+		body.free()
+	return model

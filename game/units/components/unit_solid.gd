@@ -21,6 +21,15 @@ var yaw_degrees: float = 0.0
 var pitch_degrees: float = 0.0
 var half_width: float = 0.33
 var half_height: float = 0.33
+## The face is an ellipse of half_width x half_height, or a convex polygon (ShieldData.outline): one (nx, ny, d) per edge, the outward
+## normal and the distance of the edge from the centre of the face (`face_contains`, `face_entry`).
+var edges: PackedFloat32Array = PackedFloat32Array()
+## Where the face centre of the shield is relative to the shield the baked blows were made with (ShieldData.hold_offset).
+var hold_offset: Vector3 = Vector3.ZERO
+## The fist on the shield, in the frame of its face (`ShieldData.grip_in_face`): where the shield arm of the soldier ends.
+var grip_in_face: Vector3 = Vector3.ZERO
+## True when the soldier holds a modelled shield by its handle (the volume of his shield arm ends at it, `grip_point`).
+var holds_handle: bool = false
 var _shield: ShieldData
 var _aim_position: Vector3 = Vector3.ZERO
 var _aim_yaw: float = 0.0
@@ -56,9 +65,17 @@ func _refresh() -> void:
 	slung = has_shield and unit.equipment.slot != 0
 	_aimed_state = -1 # the pose has to be worked out again
 	stance = _shield.stance if has_shield and _shield.stance != null else DEFAULT_STANCE
+	edges = PackedFloat32Array()
+	hold_offset = Vector3.ZERO
+	grip_in_face = Vector3.ZERO
+	holds_handle = false
 	if has_shield:
 		half_width = maxf(_shield.width, 0.05) * 0.5
 		half_height = maxf(_shield.height, 0.05) * 0.5
+		hold_offset = _shield.hold_offset
+		grip_in_face = _shield.grip_in_face
+		holds_handle = _shield.model_id != &"" and not slung
+		edges = outline_edges(_shield.outline)
 
 
 ## Moves the shield one step towards the pose of the current combat state. Called at the end of the tick of the unit.
@@ -139,7 +156,90 @@ func _baked_aim(state: int) -> bool:
 	_aim_position = blow.landmark(state, tick, BakedBlow.Pose.SHIELD_POSITION)
 	_aim_yaw = angles.x
 	_aim_pitch = angles.y
+	if hold_offset != Vector3.ZERO:
+		# The blows were baked with the round shield in the hand: the shield of this unit is held by the same hand, its centre is where
+		# the round one's is, shifted by the (turned) difference between the two grips.
+		_aim_position += shield_basis_offset(hold_offset, _aim_yaw, _aim_pitch)
 	return true
+
+
+## The handle of the shield in the frame of the unit (x right, y up, z forward): where the fist closes, on the solid as it stands now.
+func grip_point() -> Vector3:
+	return position + shield_basis_offset(grip_in_face, yaw_degrees, pitch_degrees)
+
+
+## A vector given in the frame of a shield (x along its face to the right, y up its face, z out of its face) turned to the frame of the unit
+## (x right, y up, z forward) for a shield that looks along `yaw_degrees` (to the left when positive) and is tilted up by `pitch_degrees`.
+static func shield_basis_offset(local: Vector3, yaw_degrees_value: float, pitch_degrees_value: float) -> Vector3:
+	var yaw := deg_to_rad(yaw_degrees_value)
+	var pitch := deg_to_rad(pitch_degrees_value)
+	var tangent := Vector3(cos(yaw), 0.0, sin(yaw))
+	var flat := Vector3(-sin(yaw), 0.0, cos(yaw))
+	var normal := flat * cos(pitch) + Vector3.UP * sin(pitch)
+	var up := Vector3.UP * cos(pitch) - flat * sin(pitch)
+	return tangent * local.x + up * local.y + normal * local.z
+
+
+## The edges (nx, ny, d per edge) of a convex outline given counter-clockwise, or none for an empty one. A polygon that is not convex or
+## is clockwise is a data error (a test reads every shield): the normals would point inward.
+static func outline_edges(outline: PackedVector2Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var count := outline.size()
+	if count < 3:
+		return out
+	for i: int in count:
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % count]
+		var edge := b - a
+		var length := edge.length()
+		if length < 0.000001:
+			continue
+		var normal := Vector2(edge.y, -edge.x) / length
+		out.append(normal.x)
+		out.append(normal.y)
+		out.append(normal.dot(a))
+	return out
+
+
+## Whether the point (x along the face, y up the face, metres from the centre) lies on the face, `margin` larger all round (a polygon is
+## grown by moving every edge out, which also rounds nothing: the corners grow a little more than `margin`, on the safe side).
+func face_contains(x: float, y: float, margin: float) -> bool:
+	if edges.is_empty():
+		var across := x / (half_width + margin)
+		var along := y / (half_height + margin)
+		return across * across + along * along <= 1.0
+	var i := 0
+	var count := edges.size()
+	while i < count:
+		if edges[i] * x + edges[i + 1] * y > edges[i + 2] + margin:
+			return false
+		i += 3
+	return true
+
+
+## The part of the segment (x0, y0) + t (xd, yd), t in [lo, hi], inside the outline grown by `margin`: the first t where it is inside, or -1.
+## Only for a polygon face (Cyrus-Beck: the segment is clipped by every edge).
+func face_entry(x0: float, y0: float, xd: float, yd: float, lo: float, hi: float, margin: float) -> float:
+	var i := 0
+	var count := edges.size()
+	while i < count:
+		var nx := edges[i]
+		var ny := edges[i + 1]
+		var room := edges[i + 2] + margin - (nx * x0 + ny * y0) # >= 0 when the start is inside this edge
+		var rate := nx * xd + ny * yd
+		if absf(rate) < 0.0000001:
+			if room < 0.0:
+				return -1.0
+		else:
+			var t := room / rate
+			if rate > 0.0:
+				hi = minf(hi, t)
+			else:
+				lo = maxf(lo, t)
+			if lo > hi:
+				return -1.0
+		i += 3
+	return lo
 
 
 ## The horizontal footprint of the shield in the frame of the unit: the centre (a to the right, f forward), the

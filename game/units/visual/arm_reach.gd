@@ -171,6 +171,40 @@ static func straight_hand(forearm: Vector3, across: Vector3, fallback: Basis) ->
 	return Basis(x, y, x.cross(y))
 
 
+## The turn (radians, about the line shoulder-wrist) of an elbow that lies at `toward` (a unit vector square to the line) to the nearest place where
+## the forearm, of length `lower_length`, is no further than `skew` (a sine) from square to `bar`. `wrist_from_circle` is the wrist less the centre
+## of the circle the elbow turns on (of radius `height`), `sideways` is the unit vector that turns `toward` a quarter turn. 0 when `toward` is fine.
+static func elbow_turn(wrist_from_circle: Vector3, toward: Vector3, sideways: Vector3, height: float, bar: Vector3, lower_length: float, skew: float) -> float:
+	# The forearm is the wrist less the elbow: its dot with the bar is a - r cos(turn - phi).
+	var a: float = wrist_from_circle.dot(bar)
+	var bu: float = toward.dot(bar)
+	var bw: float = sideways.dot(bar)
+	var r: float = height * sqrt(bu * bu + bw * bw)
+	var m: float = skew * lower_length
+	if r < 0.000001:
+		return 0.0
+	var phi: float = atan2(bw, bu)
+	var lo: float = (a - m) / r
+	var hi: float = (a + m) / r
+	if lo > 1.0:
+		return phi # not reachable: the nearest to square is the turn that makes cos = 1
+	if hi < -1.0:
+		return wrapf(phi + PI, -PI, PI)
+	var t1: float = acos(clampf(hi, -1.0, 1.0))
+	var t2: float = acos(clampf(lo, -1.0, 1.0))
+	var theta0: float = wrapf(-phi, -PI, PI)
+	if (theta0 >= t1 and theta0 <= t2) or (theta0 >= -t2 and theta0 <= -t1):
+		return 0.0
+	var best: float = 0.0
+	var best_gap: float = 1.0e9
+	for edge: float in [t1, t2, -t1, -t2]:
+		var gap: float = absf(wrapf(edge - theta0, -PI, PI))
+		if gap < best_gap:
+			best_gap = gap
+			best = edge
+	return wrapf(best + phi, -PI, PI)
+
+
 ## `to` as far as `from` turns towards it by at most `most` radians (the hand never flips between two ticks, however the elbow jumps).
 static func turned_towards(from: Basis, to: Basis, most: float) -> Basis:
 	var q_from: Quaternion = from.get_rotation_quaternion()
