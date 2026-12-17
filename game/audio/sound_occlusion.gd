@@ -9,7 +9,7 @@ extends RefCounted
 ## and remembered for a moment, so that 150 soldiers cost no more than the budget.
 ## Presentation only: it casts rays and reads their hits.
 
-var settings: AmbienceSettings
+var settings: OcclusionSettings
 ## A node of the world whose physics space is the one measured.
 var anchor: Node3D
 
@@ -31,7 +31,7 @@ var _cache: Dictionary[int, Vector2] = {}
 var _lateral := Vector3.ZERO
 
 
-func _init(ambience: AmbienceSettings, world_anchor: Node3D) -> void:
+func _init(ambience: OcclusionSettings, world_anchor: Node3D) -> void:
 	settings = ambience
 	anchor = world_anchor
 	_query.collide_with_areas = false
@@ -69,7 +69,7 @@ func measure(listener: Vector3, source: Vector3, combat: bool = false) -> float:
 	var started := Time.get_ticks_usec()
 	var direction := source - listener
 	var flat := Vector3(direction.x, 0.0, direction.z)
-	_lateral = Vector3(-flat.z, 0.0, flat.x).normalized() * settings.occlusion_spread if flat.length_squared() > 0.0001 else Vector3.RIGHT * settings.occlusion_spread
+	_lateral = Vector3(-flat.z, 0.0, flat.x).normalized() * settings.spread if flat.length_squared() > 0.0001 else Vector3.RIGHT * settings.spread
 	var main := _ray(space, listener, source, combat)
 	var left := _ray(space, listener, source + _lateral, combat)
 	var right := _ray(space, listener, source - _lateral, combat)
@@ -102,7 +102,7 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, combat: 
 ## Combat sounds: the occlusion of a sound at `position`, from the cache of its cell when it is fresh, else measured while
 ## the budget lasts, else 0 (nothing is hidden what was not measured). `now_msec` is the hub's clock.
 func combat(listener: Vector3, position: Vector3, now_msec: int) -> float:
-	if listener.distance_squared_to(position) < settings.occlusion_min_distance * settings.occlusion_min_distance:
+	if listener.distance_squared_to(position) < settings.min_distance * settings.min_distance:
 		return 0.0
 	var cell := settings.combat_cell
 	var key := _cell_key(position, cell) * 31 + _cell_key(listener, cell * 2.0)

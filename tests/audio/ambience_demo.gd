@@ -122,7 +122,7 @@ func _ready() -> void:
 	_director.noise.settings = _director.settings
 	_director.chorus.settings = _director.settings
 	_director.places.settings = _director.settings
-	_director.occlusion.settings = _director.settings
+	_director.occlusion.settings = _director.settings.occlusion
 	_director.field.settings = _director.settings
 	_occlusion_service = _director.occlusion
 	for i in 4:

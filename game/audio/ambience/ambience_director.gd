@@ -99,7 +99,7 @@ func _ready() -> void:
 	field = AmbienceField.new(settings, layout, tree_set)
 	if _terrain != null:
 		field.height_fn = _terrain_height
-	occlusion = SoundOcclusion.new(settings, _sources)
+	occlusion = SoundOcclusion.new(settings.occlusion, _sources)
 	noise = NoiseMemory.new(settings)
 	places = AmbiencePlaces.new(settings)
 	chorus = BirdChorus.new(settings, sound_set, field, noise, occlusion, _sources)
@@ -200,7 +200,7 @@ func _add_source(layer_name: StringName, stream: AudioStream, trim_db: float) ->
 	_layers[layer_name] = AmbienceLayer.new(layer_name, player, trim_db)
 	_levels[layer_name] = AmbienceBuses.Level.CLEAR
 	_occlusion[layer_name] = 0.0
-	_next_measure[layer_name] = float(_layers.size()) * settings.occlusion_refresh / 8.0
+	_next_measure[layer_name] = float(_layers.size()) * settings.occlusion.refresh / 8.0
 	_positions[layer_name] = Vector3.ZERO
 	_targets[layer_name] = Vector3.ZERO
 
@@ -348,7 +348,7 @@ func _update_canopy(_delta: float) -> void:
 
 
 func _occlusion_db(layer_name: StringName) -> float:
-	return -AmbienceBuses.attenuation_db(float(_occlusion.get(layer_name, 0.0)), settings)
+	return -AmbienceBuses.attenuation_db(float(_occlusion.get(layer_name, 0.0)), settings.occlusion)
 
 
 ## Gain (dB) of a point source at `distance` from the listener, `reference` being the distance of its nominal level.
@@ -441,20 +441,20 @@ func _update_occlusion() -> void:
 			continue
 		var l := _layers[layer_name]
 		if not l.is_audible() and l.target_db <= AmbienceLayer.SILENT_DB:
-			_next_measure[layer_name] = clock + settings.occlusion_refresh
+			_next_measure[layer_name] = clock + settings.occlusion.refresh
 			continue
 		var position: Vector3 = _positions[layer_name]
 		var value := 0.0
-		if _listener.distance_to(position) >= settings.occlusion_min_distance:
+		if _listener.distance_to(position) >= settings.occlusion.min_distance:
 			value = occlusion.measure(_listener, position)
 			if value < 0.0:
 				continue
 		_occlusion[layer_name] = value
-		_next_measure[layer_name] = clock + settings.occlusion_refresh
+		_next_measure[layer_name] = clock + settings.occlusion.refresh
 
 
 func _apply_occlusion_bus(layer_name: StringName, l: AmbienceLayer) -> void:
-	var level := AmbienceBuses.level_for(float(_occlusion.get(layer_name, 0.0)), int(_levels.get(layer_name, 0)), settings)
+	var level := AmbienceBuses.level_for(float(_occlusion.get(layer_name, 0.0)), int(_levels.get(layer_name, 0)), settings.occlusion)
 	_levels[layer_name] = level
 	l.set_bus(AmbienceBuses.bus_for(AmbienceBuses.AMBIENT, level))
 

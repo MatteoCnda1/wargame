@@ -183,10 +183,10 @@ func _play(species: BirdSpecies, place: Vector3, listener: Vector3, variant_draw
 		return false
 	var index := mini(int(variant_draw * species.calls.size()), species.calls.size() - 1)
 	var occ := 0.0
-	if occlusion != null and distance >= settings.occlusion_min_distance:
+	if occlusion != null and distance >= settings.occlusion.min_distance:
 		occ = maxf(occlusion.measure(listener, place), 0.0)
-	var level := AmbienceBuses.level_for(occ, AmbienceBuses.Level.CLEAR, settings)
-	var db := species.volume_db + extra_db + lerpf(-2.0, 1.0, db_draw) + AmbienceBuses.attenuation_db(occ, settings)
+	var level := AmbienceBuses.level_for(occ, AmbienceBuses.Level.CLEAR, settings.occlusion)
+	var db := species.volume_db + extra_db + lerpf(-2.0, 1.0, db_draw) + AmbienceBuses.attenuation_db(occ, settings.occlusion)
 	player.stream = species.calls[index]
 	player.bus = AmbienceBuses.bus_for(AmbienceBuses.AMBIENT, level)
 	player.volume_db = db

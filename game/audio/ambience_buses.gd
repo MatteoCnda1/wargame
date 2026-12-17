@@ -29,10 +29,10 @@ static func bus_for(base: StringName, level: int) -> StringName:
 
 
 ## The level of an occlusion value with hysteresis: a source changes level only when it goes `hysteresis` past the limit.
-static func level_for(occlusion: float, previous: int, settings: AmbienceSettings) -> int:
+static func level_for(occlusion: float, previous: int, settings: OcclusionSettings) -> int:
 	var muffled := settings.muffled_from
 	var blocked := settings.blocked_from
-	var h := settings.occlusion_hysteresis
+	var h := settings.hysteresis
 	match previous:
 		Level.CLEAR:
 			if occlusion >= blocked + h:
@@ -53,7 +53,7 @@ static func level_for(occlusion: float, previous: int, settings: AmbienceSetting
 
 
 ## Level (dB) of the occlusion, on top of the bus filter: occlusion 0 = 0 dB, 1 = settings.occlusion_db.
-static func attenuation_db(occlusion: float, settings: AmbienceSettings) -> float:
+static func attenuation_db(occlusion: float, settings: OcclusionSettings) -> float:
 	return settings.occlusion_db * clampf(occlusion, 0.0, 1.0)
 
 

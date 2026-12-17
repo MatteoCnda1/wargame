@@ -128,30 +128,8 @@ extends Resource
 @export var battle_duck_db: float = -9.0
 
 @export_group("Occlusion")
-## Rays per physics tick: for the ambience's own sources, and for the combat sounds (a measure is 3 rays).
-@export var ray_budget_per_tick: int = 6
-@export var combat_ray_budget_per_tick: int = 6
-## The ambience re-measures a source after this long (s).
-@export var occlusion_refresh: float = 0.6
-## Source of a ray: lateral offsets (m) of the extra rays around the source, in the horizontal plane.
-@export var occlusion_spread: float = 1.6
-## Full occlusion lowers the level by this much (dB).
-@export var occlusion_db: float = -16.0
-## Share of occlusion for a ray that meets a tree trunk (the rest of the ray is not followed): leaves and trunks only dull a sound.
-@export var trunk_occlusion: float = 0.2
-## Occlusion above which a source plays on the muffled bus, and on the blocked bus.
-@export var muffled_from: float = 0.2
-@export var blocked_from: float = 0.6
-## Hysteresis (a source does not flip between buses for a small change).
-@export var occlusion_hysteresis: float = 0.08
-## A sound closer than this to the listener is never measured (what is next to you is heard).
-@export var occlusion_min_distance: float = 12.0
-## Combat sounds: a measured cell is kept this long (s) and has this side (m).
-@export var combat_cache_seconds: float = 0.5
-@export var combat_cell: float = 3.0
-## Layers of the physics world a ray meets: terrain, rocks and walls (world), trunks (vegetation).
-@export_flags_3d_physics var world_mask: int = 1
-@export_flags_3d_physics var trunk_mask: int = 2
+## Rays, budgets and bus levels of the occlusion (shared with the combat sounds).
+@export var occlusion := OcclusionSettings.new()
 
 @export_group("Places and reverb")
 @export var reverb_open: ReverbPreset
