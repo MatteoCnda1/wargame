@@ -9,6 +9,8 @@ var buttons: Dictionary = {} # mode id -> Button
 var vignette: Vignette
 var _text: Label
 var _status: Label
+## « [Enter] / [A] set up the game »: shown instead of the status text for a mode that can be played (it follows the last device).
+var _accept_line: PromptLine
 
 
 func _build() -> void:
@@ -39,6 +41,10 @@ func _build() -> void:
 	_status = make_label("", GameTheme.DIM_LABEL, true)
 	info.add_child(_text)
 	info.add_child(_status)
+	_accept_line = PromptLine.new()
+	_accept_line.setup([PromptLine.prompt(["keyboard/enter"], ["gamepad/a"], "régler la partie")], GameTheme.DIM_LABEL, 26.0)
+	_accept_line.alignment = BoxContainer.ALIGNMENT_BEGIN
+	info.add_child(_accept_line)
 	for mode: ModeData in catalog.modes:
 		var label := mode.display_name if mode.available else "%s — à venir" % mode.display_name
 		var button := make_button(label, &"" if mode.available else GameTheme.UNAVAILABLE_BUTTON)
@@ -57,8 +63,12 @@ func _show(mode: ModeData) -> void:
 	vignette.show_place(maps[0].id if mode.available and not maps.is_empty() else &"", mode.display_name)
 	_text.text = mode.description
 	if mode.available:
-		_status.text = "Entrée ou A : régler la partie."
+		_status.text = ""
+		_status.visible = false
+		_accept_line.visible = true
 	else:
+		_status.visible = true
+		_accept_line.visible = false
 		_status.text = "À venir. %s" % mode.coming_soon
 
 
@@ -67,4 +77,5 @@ func _on_pressed(mode: ModeData) -> void:
 	if mode.available:
 		mode_chosen.emit(mode.id)
 	else:
+		_status.visible = true
 		_status.text = "À venir : ce mode n'est pas encore jouable. %s" % mode.coming_soon

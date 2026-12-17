@@ -22,7 +22,7 @@ var _medallion: TextureRect
 var _clock: Label
 var _message: Label
 var _message_panel: PanelContainer
-var _hint: Label
+var _hint: PromptLine
 var _counts: Dictionary = {} # army_id -> Label
 var _unit: Unit
 var _rules: MatchRules
@@ -138,15 +138,15 @@ func setup(match_setup: MatchSetup, _catalog: MatchCatalog, rules: MatchRules) -
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message_panel.add_child(_message)
 
-	_hint = Label.new()
-	_hint.theme_type_variation = GameTheme.HINT_LABEL
+	_hint = PromptLine.new()
+	_hint.setup([
+		PromptLine.prompt(["keyboard/escape"], ["gamepad/menu"], "pause"),
+		PromptLine.prompt(["keyboard/tab"], ["gamepad/view"], "vue tactique"),
+	], GameTheme.HINT_LABEL, 26.0)
+	_hint.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	layout.add_child(_hint)
-	var devices := get_tree().root.get_node_or_null("InputDevices") as InputDeviceService
-	_set_hint(devices.last_device if devices != null else InputDeviceService.Device.KEYBOARD_MOUSE)
-	if devices != null:
-		devices.device_changed.connect(func(device: int) -> void: _set_hint(device))
 
 	rules.counts_changed.connect(_on_counts)
 	rules.second_elapsed.connect(_on_second)
@@ -193,13 +193,6 @@ func _bar(variation: StringName, low_ratio: float) -> KitBar:
 	bar.custom_minimum_size = BAR_SIZE
 	bar.max_value = 100.0
 	return bar
-
-
-func _set_hint(device: int) -> void:
-	if device == InputDeviceService.Device.GAMEPAD:
-		_hint.text = "Menu : pause   ·   Affichage : vue tactique"
-	else:
-		_hint.text = "Échap : pause   ·   Tab : vue tactique"
 
 
 func _on_health(value: float, max_value: float) -> void:

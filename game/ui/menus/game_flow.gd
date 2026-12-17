@@ -46,7 +46,7 @@ var world: Node
 
 var _stack: Array[MenuScreen] = []
 var _backdrop: MenuBackdrop
-var _footer: Label
+var _footer: PromptLine
 var _load_path: String = ""
 var _load_started_msec: int = 0
 var _loading_phase: int = 0 # 0 not loading, 1 reading the map, 2 building the session
@@ -96,6 +96,8 @@ func _ready() -> void:
 ## The children have already left the tree here (they exit before their parent's signal), and some of them listen to the
 ## window's size: the scale goes back to plain pixels once they are gone, on the next idle step.
 func _on_tree_exiting() -> void:
+	if get_window().size_changed.is_connected(_apply_cursor):
+		get_window().size_changed.disconnect(_apply_cursor)
 	var tree := get_tree()
 	if tree != null and tree.paused:
 		tree.paused = false
@@ -129,10 +131,13 @@ func _connect_screens() -> void:
 	end_screen.rematch_requested.connect(func() -> void: execute(MatchCommand.restart(local_player_id, fresh_seed())))
 	end_screen.settings_requested.connect(_on_settings_from_end)
 	end_screen.menu_requested.connect(func() -> void: execute(MatchCommand.abandon(local_player_id)))
-	var devices := get_tree().root.get_node_or_null("InputDevices") as InputDeviceService
-	_set_footer(devices.last_device if devices != null else InputDeviceService.Device.KEYBOARD_MOUSE)
-	if devices != null:
-		devices.device_changed.connect(func(device: int) -> void: _set_footer(device))
+	get_window().size_changed.connect(_apply_cursor)
+	_apply_cursor()
+
+
+## The cursor of the kit, at the size that suits the window (docs/TECH.md 5.13).
+func _apply_cursor() -> void:
+	GameMouse.apply_cursor(float(get_window().size.y))
 
 
 # --- Commands ------------------------------------------------------------------------------------------------
@@ -505,21 +510,15 @@ func _to_title() -> void:
 
 # --- Dressing ---------------------------------------------------------------------------------------------------
 
-func _make_footer() -> Label:
-	var label := Label.new()
-	label.theme = GameTheme.current()
-	label.theme_type_variation = GameTheme.DIM_LABEL
-	label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	label.offset_top = -64
-	label.offset_bottom = -20
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
-
-
-func _set_footer(device: int) -> void:
-	if device == InputDeviceService.Device.GAMEPAD:
-		_footer.text = "Croix ou stick : choisir   ·   A : valider   ·   B : retour"
-	else:
-		_footer.text = "Flèches ou souris : choisir   ·   Entrée ou clic : valider   ·   Échap : retour"
+func _make_footer() -> PromptLine:
+	var line := PromptLine.new()
+	line.setup([
+		PromptLine.prompt(["keyboard/arrows", "mouse/move"], ["gamepad/dpad", "gamepad/stick_left"], "choisir"),
+		PromptLine.prompt(["keyboard/enter", "mouse/left"], ["gamepad/a"], "valider"),
+		PromptLine.prompt(["keyboard/escape"], ["gamepad/b"], "retour"),
+	], GameTheme.DIM_LABEL)
+	line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	line.offset_top = -66
+	line.offset_bottom = -20
+	return line

@@ -112,7 +112,10 @@ def retouch_reticle_svg(text: str) -> str:
 
 def set_mipmaps() -> None:
     changed = 0
-    for path in sorted((OUT / FIXED).rglob("*.png.import")):
+    paths = sorted((OUT / FIXED).rglob("*.png.import")) + sorted((OUT / "prompts" / FIXED).rglob("*.png.import"))
+    for path in paths:
+        if path.parent.name == "misc" and path.name.startswith("cursor"):
+            continue # the cursor is resized by the code and handed to the engine as a plain image: no mipmaps
         text = path.read_text()
         if "mipmaps/generate=false" in text:
             path.write_text(text.replace("mipmaps/generate=false", "mipmaps/generate=true"))
@@ -141,6 +144,10 @@ def main() -> None:
         target = OUT / NINE_SLICE / "screens" / (name + ".png")
         target.parent.mkdir(parents=True, exist_ok=True)
         image.save(target, optimize=True)
+    # The mouse cursor is also kept at 2x (128 px): the game draws it at the size that suits the window (game/ui/menus/game_mouse.gd).
+    cursor_2x = OUT / FIXED / "misc" / "cursor.png"
+    cursor_2x.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(kit / "png@2x" / "optionnel" / "curseur_64.png", cursor_2x)
     shutil.copy(kit / "png" / "optionnel" / "icone_jeu.ico", OUT / NINE_SLICE / "misc" / "game_icon.ico")
     shutil.copy(kit / "palette.json", OUT / "palette.json")
     shutil.copy(kit / "decoupe_9_tranches.json", OUT / "nine_slice_margins.json")
