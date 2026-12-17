@@ -397,3 +397,32 @@ func test_a_map_read_that_was_given_up_is_collected() -> bool:
 	await tree.process_frame
 	check_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "and the loader holds nothing at the end")
 	return true
+
+
+## Pause, resume and the rest are commands of a player of the match: stamped with the tick, refused from a stranger.
+func test_pause_and_the_other_commands_come_from_a_player_of_the_match() -> bool:
+	await _new_flow()
+	_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 2)))
+	check(await _wait_state(GameFlow.State.PLAYING), "the match starts")
+	for i: int in 30:
+		await tree.physics_frame
+	var rejected: Array[String] = []
+	_flow.command_rejected.connect(func(reason: String) -> void: rejected.append(reason))
+	var stranger := MatchCommand.pause(7)
+	check(not _flow.execute(stranger), "a player who is not in the match cannot pause it")
+	check_eq(_flow.state, GameFlow.State.PLAYING, "and nothing paused")
+	check_eq(rejected.size(), 1, "the refusal is announced")
+	check(not _flow.execute(MatchCommand.abandon(7)), "nor can he abandon it")
+	check(not _flow.execute(MatchCommand.restart(0)), "nor a command with no player")
+	var pause := MatchCommand.pause(1)
+	check(_flow.execute(pause), "the player pauses")
+	check_eq(_flow.state, GameFlow.State.PAUSED, "paused")
+	check(pause.tick >= 30, "the command carries the tick it reached (%d)" % pause.tick)
+	var round_trip := MatchCommand.from_dict(pause.to_dict())
+	check(round_trip.kind == MatchCommand.Kind.PAUSE and round_trip.player_id == 1 and round_trip.tick == pause.tick, "and survives a dictionary")
+	check(not _flow.execute(MatchCommand.pause(1)), "a second pause does nothing")
+	check(_flow.execute(MatchCommand.resume(1)), "the player resumes")
+	check_eq(_flow.state, GameFlow.State.PLAYING, "playing again")
+	await _driver.key(KEY_ESCAPE)
+	check_eq(_flow.state, GameFlow.State.PAUSED, "Esc still pauses (it goes through the same command)")
+	return true

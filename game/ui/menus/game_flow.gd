@@ -120,7 +120,7 @@ func _connect_screens() -> void:
 	for screen: MenuScreen in [mode_screen, setup_screen, debug_screen]:
 		screen.back_requested.connect(back)
 	loading_screen.cancel_requested.connect(_on_cancel_loading)
-	pause_screen.resume_requested.connect(resume)
+	pause_screen.resume_requested.connect(func() -> void: execute(MatchCommand.resume(local_player_id)))
 	pause_screen.restart_requested.connect(func() -> void: execute(MatchCommand.restart(local_player_id)))
 	pause_screen.menu_requested.connect(func() -> void: execute(MatchCommand.abandon(local_player_id)))
 	pause_screen.quit_requested.connect(quit_game)
@@ -135,9 +135,17 @@ func _connect_screens() -> void:
 
 # --- Commands ------------------------------------------------------------------------------------------------
 
-## Applies a command of a player (docs/TECH.md 2.7): the only way a match starts, restarts or stops. Returns false (and
-## says why in `command_rejected`) when the command cannot be applied.
+## Applies a command of a player (docs/TECH.md 2.7): the only way a match starts, restarts, pauses or stops. Returns false (and
+## says why in `command_rejected`) when the command cannot be applied. The command is stamped with the tick of the match
+## it reached (when it carries none), and refused when its author is not a player of the match: a START needs a player id, the others
+## come from a human of the match being played (or, with none played, from the local player).
 func execute(command: MatchCommand) -> bool:
+	if command.tick <= 0 and session != null and session.rules != null:
+		command.tick = session.rules.elapsed_ticks
+	if command.player_id <= 0:
+		return _reject("command %d without a player" % command.kind)
+	if command.kind != MatchCommand.Kind.START and not _is_player_of_the_match(command.player_id):
+		return _reject("player %d takes no part in the match" % command.player_id)
 	match command.kind:
 		MatchCommand.Kind.START:
 			if command.setup == null:
@@ -155,7 +163,26 @@ func execute(command: MatchCommand) -> bool:
 		MatchCommand.Kind.ABANDON:
 			_to_title()
 			return true
+		MatchCommand.Kind.PAUSE:
+			if state != State.PLAYING:
+				return false # a late Esc (the match just ended, a screen is up): nothing to pause
+			_pause()
+			return true
+		MatchCommand.Kind.RESUME:
+			if state != State.PAUSED:
+				return false
+			_resume()
+			return true
 	return _reject("unknown command")
+
+
+func _is_player_of_the_match(player_id: int) -> bool:
+	if last_setup == null:
+		return player_id == local_player_id
+	for entry: ArmySetup in last_setup.armies:
+		if entry.is_human() and entry.player_id == player_id:
+			return true
+	return player_id == last_setup.local_player_id
 
 
 func _reject(reason: String) -> bool:
@@ -328,7 +355,7 @@ func _enter_play() -> void:
 	overlay_layer.visible = false
 	get_tree().paused = false
 	session.match_ended.connect(_on_match_ended)
-	session.pause_requested.connect(pause)
+	session.pause_requested.connect(func() -> void: execute(MatchCommand.pause(local_player_id)))
 	_set_state(State.PLAYING)
 	session.start_play()
 	match_started.emit(session)
@@ -400,7 +427,7 @@ func _release(old: MatchSession) -> void:
 
 # --- Pause and end ---------------------------------------------------------------------------------------------
 
-func pause() -> void:
+func _pause() -> void:
 	if state != State.PLAYING or session == null:
 		return
 	get_tree().paused = true
@@ -413,7 +440,7 @@ func pause() -> void:
 	_set_state(State.PAUSED)
 
 
-func resume() -> void:
+func _resume() -> void:
 	if state != State.PAUSED:
 		return
 	pause_screen.close()

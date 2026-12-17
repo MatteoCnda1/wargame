@@ -1,6 +1,6 @@
 class_name MatchCommand
 extends RefCounted
-## What a player asks of the match as a whole: start it, start it again, leave it. Like `UnitCommand` and `TacticalCommand`
+## What a player asks of the match as a whole: start it, start it again, leave it, pause it, go on. Like `UnitCommand` and `TacticalCommand`
 ## it is plain data carrying a `player_id`, so that the host of a network game can receive it from any player and
 ## apply it for everybody (docs/TECH.md 2.7 and 5.12). The menus never start a match any other way: they build a
 ## command and hand it to the game flow.
@@ -12,6 +12,9 @@ enum Kind {
 	RESTART,
 	## Leave the match for the main menu.
 	ABANDON,
+	## Stop the running match where it is (the tick counter and the soldiers freeze) / go on.
+	PAUSE,
+	RESUME,
 }
 
 var kind: Kind = Kind.START
@@ -39,6 +42,20 @@ static func restart(by_player: int) -> MatchCommand:
 static func abandon(by_player: int) -> MatchCommand:
 	var cmd := MatchCommand.new()
 	cmd.kind = Kind.ABANDON
+	cmd.player_id = by_player
+	return cmd
+
+
+static func pause(by_player: int) -> MatchCommand:
+	var cmd := MatchCommand.new()
+	cmd.kind = Kind.PAUSE
+	cmd.player_id = by_player
+	return cmd
+
+
+static func resume(by_player: int) -> MatchCommand:
+	var cmd := MatchCommand.new()
+	cmd.kind = Kind.RESUME
 	cmd.player_id = by_player
 	return cmd
 
