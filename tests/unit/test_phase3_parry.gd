@@ -40,16 +40,17 @@ class Exchange extends RefCounted:
 	var states: Array[int] = []
 
 
-## The heavy blow of an attacker at tick 2 (`hold` ticks), at a defender 1.3 m away (the modelled sword reaches 1.4 m) who guards with his sword alone (the blow meets the end of
-## the ward, with its strong, as seen in step 1). `attacker_weapon` and `defender_weapon` change what each holds; `defender_stamina` (>= 0)
+## The heavy blow of an attacker at tick 2 (`hold` ticks), at a defender 1.3 m away (the modelled sword reaches 1.4 m) who guards with his sword alone (the blow meets the ward at its middle: table below). `attacker_weapon` and `defender_weapon` change what each holds; `defender_stamina` (>= 0)
 ## sets his stamina at the start.
 func _exchange(attacker_weapon: WeaponData = null, defender_weapon: WeaponData = null, defender_stamina: float = -1.0, hold: int = 40,
-		ticks: int = 80, shield: bool = false, guard: bool = true, distance: float = 1.3, behind: bool = false) -> Exchange:
+		ticks: int = 80, shield: bool = false, guard: bool = true, distance: float = 1.3, combo: int = -1) -> Exchange:
 	var out := Exchange.new()
 	var origin := _origin()
 	out.attacker = fx.spawn(origin, 0.0, 10 + _lane * 2, ScriptedController.new().attack(2, hold), 0)
-	# `behind`: the defender has his back to the attacker (he guards the other way).
-	out.defender = fx.spawn(origin + Vector3(0.0, 0.0, -distance), 0.0 if behind else PI, 11 + _lane * 2, ScriptedController.new().look(0, 0.0 if behind else PI).block(0, guard), 1)
+	# `combo` (0 to 2, with `hold` 1): the light blow of the chain the attacker throws; -1: the blow of `hold`.
+	out.defender = fx.spawn(origin + Vector3(0.0, 0.0, -distance), PI, 11 + _lane * 2, ScriptedController.new().look(0, PI).block(0, guard), 1)
+	if combo >= 0:
+		out.attacker.combat._next_combo = combo
 	if not shield:
 		out.defender.equipment.shield = null
 	if attacker_weapon != null:
@@ -84,19 +85,19 @@ func _strong_guard(force: float = 4.5) -> WeaponData:
 	return sword
 
 
-func test_a_heavy_blow_on_the_weak_of_a_light_guard_carries_the_parry_away_and_goes_on_weaker() -> bool:
+func test_a_heavy_blow_on_the_middle_of_a_light_guard_carries_the_parry_away_and_goes_on_weaker() -> bool:
 	var rules := load(RULES_PATH) as ParryRules
 	var out := _exchange()
 	check_eq(out.contacts.size(), 1, "the blades met once")
 	if out.contacts.is_empty():
 		return true
 	var c := out.contacts[0]
-	check_eq(c.outcome, ParryJudge.Outcome.OVERPOWER, "a heavy blow (power %.2f) on the weak (%.2f) carries the guard away (ratio %.2f)" % [c.power_attacker, c.power_target, c.ratio])
+	check_eq(c.outcome, ParryJudge.Outcome.OVERPOWER, "a heavy blow (power %.2f) on the middle (%.2f) carries the guard away (ratio %.2f)" % [c.power_attacker, c.power_target, c.ratio])
 	check(c.ratio > rules.overpower_ratio, "the ratio is over the limit")
 	check(out.defender.stamina_value < 100.0 - rules.overpower_stamina, "the defender pays for it (%.1f left)" % out.defender.stamina_value)
-	# The guard is thrown off: the shock of the parry, or, when the blow that goes on lands in the same tick (the contact is now at the middle of the ward, close to
-	# the body, 1.3 m away from a sword that reaches 1.4 m), the stagger of that blow, which replaces the shock.
-	check(out.states.has(Unit.CombatState.BLOCK_IMPACT) or out.states.has(Unit.CombatState.STAGGERED), "and is thrown off his guard")
+	# The blow that goes on lands in the same tick as the meeting (the contact is at the middle of the ward, close to the body): its stagger replaces the shock of
+	# the parry, which a lighter blow (next test) leaves.
+	check(out.states.has(Unit.CombatState.STAGGERED), "and he staggers under the blow that goes on")
 	check(out.hits_on_defender.size() >= 1, "the blow goes on and lands (%d hits)" % out.hits_on_defender.size())
 	if not out.hits_on_defender.is_empty():
 		var info := out.hits_on_defender[0]
@@ -104,6 +105,19 @@ func test_a_heavy_blow_on_the_weak_of_a_light_guard_carries_the_parry_away_and_g
 				info.attack_kind, info.combo_index, info.zone, false, info.thrust, false)
 		check(absf(info.damage - full.damage * rules.overpower_damage_mult) < 0.001, "with only %.0f %% of its force (%.2f of %.2f)" % [rules.overpower_damage_mult * 100.0, info.damage, full.damage])
 		check(not info.blocked, "no shield: it is not a blocked blow")
+	_free(out)
+	return true
+
+
+func test_a_carried_away_parry_of_a_light_blow_is_a_shock_and_the_guard_is_thrown_off() -> bool:
+	# The third light blow at 1.2 m meets the middle of the ward with its own strong: the guard is carried away, and the state of the parry (BLOCK_IMPACT, the shock the
+	# sword arm draws) is the one that shows it, before the blow that goes on lands.
+	var out := _exchange(null, null, -1.0, 1, 80, false, true, 1.2, 2)
+	check_eq(out.contacts.size(), 1, "the blades met once")
+	if not out.contacts.is_empty():
+		check_eq(out.contacts[0].outcome, ParryJudge.Outcome.OVERPOWER, "the guard is carried away (ratio %.2f)" % out.contacts[0].ratio)
+	check(out.states.has(Unit.CombatState.BLOCK_IMPACT), "the defender feels the shock of the parry")
+	check(out.hits_on_defender.size() >= 1, "and the blow goes on and lands")
 	_free(out)
 	return true
 
@@ -219,14 +233,33 @@ func test_both_units_hear_of_the_blades_that_met() -> bool:
 	return true
 
 
-func test_the_ward_meets_the_heavy_blow_at_its_strong_or_its_middle_at_every_distance_of_the_reach() -> bool:
-	# The pose of the ward (`parry_grip`, `parry_axis`, tools/measure_parry_ward.gd) is the one that meets the blows before the body, at the strong or the middle
-	# of the blade, not at its tip: a guard that only meets the weak has no leverage.
-	for distance: float in [1.2, 1.3, 1.4]:
-		var out := _exchange(null, null, -1.0, 40, 80, false, true, distance)
-		check_eq(out.contacts.size(), 1, "the blades meet once at %.1f m" % distance)
+## What the guard of the sword alone does against each blow of the sword, blow by blow (tools/measure_parry_ward.gd, TECH 5.13: no fixed ward covers them all, the
+## directional parry of `sword-blows` is the answer). [name, hold, combo, distance, the guard holds, lowest, highest lever of the guard at the meeting]:
+## the first light blow passes under the ward (not in the table); the second meets the ward at its strong whatever the distance; the third and the heavy blow
+## meet its middle (lever about 0.38): carried away when the blow meets the guard with its own strong (close), held when the blow has come to its weak (1.4 m).
+const WARD_TABLE: Array[Array] = [
+	["light 2", 1, 1, 1.0, true, 0.95, 1.0],
+	["light 2", 1, 1, 1.2, true, 0.95, 1.0],
+	["light 2", 1, 1, 1.4, true, 0.95, 1.0],
+	["light 3", 1, 2, 1.0, false, 0.3, 0.5],
+	["light 3", 1, 2, 1.2, false, 0.3, 0.5],
+	["light 3", 1, 2, 1.4, true, 0.3, 0.5],
+	["heavy", 40, -1, 1.0, false, 0.3, 0.5],
+	["heavy", 40, -1, 1.2, false, 0.3, 0.5],
+	["heavy", 40, -1, 1.4, false, 0.3, 0.5],
+]
+
+
+func test_the_ward_of_the_sword_alone_does_what_the_table_says_against_each_blow_and_distance() -> bool:
+	for row: Array in WARD_TABLE:
+		var out := _exchange(null, null, -1.0, row[1], 90, false, true, row[3], row[2])
+		var label: String = "%s at %.1f m" % [row[0], row[3]]
+		check_eq(out.contacts.size(), 1, "%s: the blades meet once" % label)
 		if not out.contacts.is_empty():
-			check(out.contacts[0].part_target <= 1, "at the strong or the middle of the ward, not at its weak (part %d at %.1f m)" % [out.contacts[0].part_target, distance])
+			var c := out.contacts[0]
+			check(c.lever_target >= float(row[5]) and c.lever_target <= float(row[6]), "%s: the lever of the guard is %.2f (%.2f to %.2f)" % [label, c.lever_target, row[5], row[6]])
+			var held: bool = c.outcome != ParryJudge.Outcome.OVERPOWER and out.hits_on_defender.is_empty()
+			check_eq(held, row[4], "%s: the guard %s (ratio %.2f)" % [label, "holds" if row[4] else "is carried away", c.ratio])
 		_free(out)
 	return true
 
@@ -234,10 +267,19 @@ func test_the_ward_meets_the_heavy_blow_at_its_strong_or_its_middle_at_every_dis
 func test_a_guard_does_not_stop_a_blade_whose_hand_is_behind_the_fighter() -> bool:
 	# The blade of a blow that is on the ward in front of the fighter but whose hand end is behind him reaches the ward through his body, which it hits first:
 	# the guard stops what comes at its front (the rule of the shield). Played on a blade made by hand (a real blow meets the body first, and the case is
-	# rare), moving across the ward, with the hand end in front (control) and then behind.
+	# rare), moving across the ward, with the hand end in front (control) and then behind. "In front" is in the frame of the fighter: he is turned every way and
+	# stands on both sides of the origin of the world, so that a rule read on a world axis does not pass.
+	for yaw: float in [0.0, PI * 0.5, PI, -PI * 0.5, 2.4]:
+		for depth: float in [-5.0, 5.0]:
+			_hand_behind_the_fighter(yaw, depth)
+	return true
+
+
+## The sweep works in a frame whose origin is `MeleeSweep._anchor` (the points are small numbers): here the anchor is a few metres from the fighter, not on him.
+func _hand_behind_the_fighter(yaw: float, depth: float) -> void:
 	var origin := _origin()
 	var attacker := fx.spawn(origin, 0.0, 10 + _lane * 2, null, 0)
-	var defender := fx.spawn(origin + Vector3(0.0, 0.0, -5.0), 0.0, 11 + _lane * 2, ScriptedController.new().look(0, 0.0).block(0, true), 1)
+	var defender := fx.spawn(origin + Vector3(0.0, 0.0, depth), yaw, 11 + _lane * 2, ScriptedController.new().look(0, yaw).block(0, true), 1)
 	attacker.equipment.shield = null
 	defender.equipment.shield = null
 	var units: Array[Unit] = [attacker, defender]
@@ -245,30 +287,29 @@ func test_a_guard_does_not_stop_a_blade_whose_hand_is_behind_the_fighter() -> bo
 	var weapon := attacker.equipment.weapon
 	var blow := weapon.baked_blows.blow(Unit.AttackKind.HEAVY, 0)
 	var ward := defender.equipment.weapon.parry_grip + defender.equipment.weapon.parry_axis.normalized() * 0.5 # a point of the ward, in the frame of the defender
-	var anchor := defender.global_position
+	MeleeSweep._anchor = defender.global_position + Vector3(3.0, 0.0, -7.0)
+	var at := defender.global_position - MeleeSweep._anchor # where the fighter stands in the frame of the sweep
 	for hand_in_front: bool in [true, false]:
-		MeleeSweep._anchor = anchor
 		MeleeSweep._candidates.clear()
 		MeleeSweep._guards.clear()
 		MeleeSweep._tips.clear()
-		var hand_z := -0.1 if hand_in_front else 0.3 # (the unit looks towards -z: a smaller z is in front; the ward is at z = -0.37, the blade crosses it)
+		var hand_z := -0.1 if hand_in_front else 0.3 # (the unit looks towards -z of its frame: a smaller z is in front; the blade crosses the ward)
 		for n: int in 2:
 			var side := float(n) * 0.06
-			# The blade runs along the line of sight across the ward (a hand end, then a tip 1 m further on).
-			MeleeSweep._guards.append(Vector3(ward.x + side, ward.y, hand_z))
-			MeleeSweep._tips.append(Vector3(ward.x + side, ward.y, hand_z - 1.0))
+			# The blade runs along the line of sight across the ward (a hand end, then a tip 1 m further on), made in the frame of the fighter, then put in the frame of the sweep.
+			MeleeSweep._guards.append(at + defender.global_basis * Vector3(ward.x + side, ward.y, hand_z))
+			MeleeSweep._tips.append(at + defender.global_basis * Vector3(ward.x + side, ward.y, hand_z - 1.0))
 		defender.tick_start_transform = defender.global_transform
 		MeleeSweep._test_blades(attacker, defender, weapon, blow, 0, 0, 2)
 		var met := MeleeSweep._candidates.size()
 		if hand_in_front:
-			check(met > 0, "control: a blade with its hand in front of the fighter meets the ward")
+			check(met > 0, "control (yaw %.2f, depth %.0f): a blade with its hand in front of the fighter meets the ward" % [yaw, depth])
 		else:
-			check_eq(met, 0, "a blade whose hand is behind the fighter does not meet the ward in front of him")
+			check_eq(met, 0, "(yaw %.2f, depth %.0f) a blade whose hand is behind the fighter does not meet the ward in front of him" % [yaw, depth])
 	MeleeSweep._candidates.clear()
 	attacker.free()
 	defender.free()
 	CombatResolver.reset()
-	return true
 
 
 func test_a_unit_that_does_not_guard_is_hit_by_the_blow() -> bool:

@@ -91,9 +91,6 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: i
 	out.cb.delay = delay_b
 	out.cb.look_yaw = PI + CROSS_YAW
 	out.cb.fidget = fidget
-	# Once the bind is over each fighter faces the other (a player aims his blow at the one he means to hit).
-	out.ca.aim_after_bind = atan2(-CROSS_SIDE, CROSS_DISTANCE)
-	out.cb.aim_after_bind = atan2(CROSS_SIDE, -CROSS_DISTANCE)
 	out.a = fx.spawn(origin, 0.0, id_a if id_a > 0 else 10 + _lane * 2, out.ca, 0)
 	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, id_b if id_b > 0 else 11 + _lane * 2, out.cb, army_b)
 	out.a.equipment.shield = null

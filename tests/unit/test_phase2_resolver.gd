@@ -202,21 +202,29 @@ func test_hit_info_carries_the_global_tick_and_the_health_really_lost() -> bool:
 	return true
 
 
-func test_targets_sharing_a_unit_id_are_each_hit_by_their_own_blow() -> bool:
-	var origin := _origin()
-	var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
-	# Two units with the same id, each in front of its own attacker (another id each): a blow stops at the first body it meets (docs/TECH.md 5.13), so two
-	# targets in the same sweep would be one blow's one victim; here each blow has its own.
-	var near := fx.spawn(origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
-	var far_origin := origin + Vector3(40.0, 0.0, 0.0)
-	var other := fx.spawn(far_origin, 0.0, 41, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
-	var far := fx.spawn(far_origin + Vector3(0.0, 0.0, -0.9), PI, 777, null, 1, _stats(1000.0))
-	var units: Array[Unit] = [attacker, other, near, far]
-	fx.step(units, 90)
-	check(near.health_value < 1000.0, "the first target is hit")
-	check(far.health_value < 1000.0, "and the other one, which has the same unit_id, by its own attacker")
-	for unit: Unit in units:
-		unit.free()
+func test_of_two_targets_sharing_a_unit_id_in_one_sweep_the_blow_hits_one_and_always_the_same() -> bool:
+	# Two targets side by side, both in reach of the same blow and with the same unit_id: the blow stops at the first body it meets (docs/TECH.md 5.13), so one is
+	# hit, never both, and the same one whatever the order in which they were created (the order of the candidates is by time, then place, never by id or by
+	# the order of the list).
+	var sides: Array[int] = []
+	for flip: bool in [false, true]:
+		var origin := _origin()
+		var attacker := fx.spawn(origin, 0.0, 40, ScriptedController.new().attack(2, 40), 0, _stats(1000.0))
+		var left_position := origin + Vector3(-0.2, 0.0, -0.9)
+		var right_position := origin + Vector3(0.2, 0.0, -0.9)
+		var first := fx.spawn(right_position if flip else left_position, PI, 777, null, 1, _stats(1000.0))
+		var second := fx.spawn(left_position if flip else right_position, PI, 777, null, 1, _stats(1000.0))
+		var left := second if flip else first
+		var right := first if flip else second
+		var units: Array[Unit] = [attacker, first, second]
+		fx.step(units, 90)
+		var hit_left := left.health_value < 1000.0
+		var hit_right := right.health_value < 1000.0
+		check(hit_left != hit_right, "one of the two is hit, not both and not none (left %s, right %s)" % [hit_left, hit_right])
+		sides.append(0 if hit_left else 1)
+		for unit: Unit in units:
+			unit.free()
+	check_eq(sides[0], sides[1], "the same side is hit whichever of the two was created first")
 	return true
 
 
