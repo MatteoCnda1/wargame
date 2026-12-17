@@ -305,7 +305,7 @@ static func _test_target(attacker: Unit, target: Unit, blow: BakedBlow, weapon: 
 	hit.thrust = thrust
 	hit.flat = flat
 	var candidate := Candidate.new()
-	candidate.n = _contact_step
+	candidate.n = first + _contact_step # the absolute sub-step, the same frame as a crossing of blades (`CrossHit.n`)
 	candidate.kind = KIND_SHIELD if _contact_shield else KIND_BODY
 	candidate.u = _contact_u
 	candidate.target = target
@@ -570,7 +570,7 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 			if _scenery_between(attacker, _anchor + point_a.lerp(point_t, 0.5)):
 				continue # the blades would meet through a wall or a trunk
 			var candidate := Candidate.new()
-			candidate.n = n
+			candidate.n = j # the absolute sub-step (see `_test_target`)
 			candidate.kind = KIND_BLADE
 			candidate.u = u_a
 			candidate.target = target

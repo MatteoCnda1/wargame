@@ -656,6 +656,17 @@ func _meeting(b_strikes: bool, walled: bool) -> Dictionary:
 		wall = StaticBody3D.new()
 		wall.collision_layer = 1
 		var shape := CollisionShape3D.new()
+func test_at_the_same_sub_step_a_meeting_of_blades_comes_before_a_blow_on_the_body() -> bool:
+	# The order is shield, blade, body (TECH 5.11), at the same sub-step of the swing, wherever in the tick it is found: the example of the second
+	# review (light blows, Q two ticks early, 1.4 m, 0.6 m to the side, turned -0.3 rad): the blades meet, the body is not hit first.
+	var result := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 10, 11)
+	check(result[0], "the blades bind (%s)" % [result])
+	check_eq(result[2], 0.0, "and the fighter whose blade met the other is not hit in the same sub-step")
+	var swapped := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 11, 10)
+	check_eq(swapped, result, "the same with the ids swapped")
+	return true
+
+
 		var box := BoxShape3D.new()
 		box.size = Vector3(6.0, 3.0, 0.1)
 		shape.shape = box
