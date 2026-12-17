@@ -12,6 +12,9 @@ extends RefCounted
 
 var nodes: Array[Hitbox] = []
 var active: bool = false
+## The uniform scale of the model the skeleton is under (a taller or a shorter soldier, `SoldierBody`). The zones are the simulation's volumes: they stay
+## where and as large as they are on the base height body, whatever the height drawn for this soldier.
+var model_scale: float = 1.0
 
 var _skeleton: Skeleton3D
 var _bones: PackedInt32Array = PackedInt32Array()
@@ -69,7 +72,8 @@ func update() -> void:
 	for i: int in nodes.size():
 		var pose: Transform3D = _skeleton.get_bone_global_pose(_bones[i])
 		# Physics shapes cannot be scaled (and the first person head is scaled down on purpose).
-		nodes[i].transform = Transform3D(pose.basis.orthonormalized(), pose.origin)
+		var inverse: float = 1.0 / model_scale
+		nodes[i].transform = Transform3D(pose.basis.orthonormalized() * inverse, pose.origin * inverse)
 
 
 func set_active(on: bool, force: bool = false) -> void:

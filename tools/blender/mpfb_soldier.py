@@ -124,6 +124,33 @@ def bake_pose_as_rest(armature: bpy.types.Object, meshes: list) -> None:
 	bpy.context.view_layer.update()
 
 
+def centre_spine_pivots(armature: bpy.types.Object, body: bpy.types.Object, report: dict) -> None:
+	"""The spine bones of the `game_engine` rig lie 4 to 7 cm behind the middle of the trunk (they follow the vertebral column). The animations turn
+	and lean the upper body about them, which swings the shoulders sideways by 6 to 9 cm when the trunk turns by 40 degrees (the mannequin's spine runs
+	through the middle of its trunk: the shield arm, the bow arm and the volumes of the simulation were set for that). Each spine bone is moved, head and
+	tail together (so its axes stay the same), to the middle of the trunk at its height; the mesh and the weights do not change (the rest pose is the pose)."""
+	bpy.context.view_layer.update()
+	coords = numpy.array([tuple(body.matrix_world @ v.co) for v in body.data.vertices])
+	moved = {}
+	bpy.context.view_layer.objects.active = armature
+	bpy.ops.object.mode_set(mode="EDIT")
+	for name in ("spine_01", "spine_02", "spine_03"):
+		bone = armature.data.edit_bones[name]
+		height = bone.head.z
+		slab = coords[(abs(coords[:, 2] - height) < 0.03) & (abs(coords[:, 0]) < 0.14)]
+		if not len(slab):
+			raise SystemExit(f"no trunk at the height of {name}")
+		middle = (float(slab[:, 1].min()) + float(slab[:, 1].max())) * 0.5
+		shift = mathutils.Vector((0.0, middle - bone.head.y, 0.0))
+		bone.use_connect = False
+		moved[name] = round(shift.y, 4)
+		bone.head += shift
+		bone.tail += shift
+	bpy.ops.object.mode_set(mode="OBJECT")
+	bpy.context.view_layer.update()
+	report["spine_pivot_shift_m"] = moved
+
+
 # ---------------------------------------------------------------- measurements and helpers
 
 def bone_names(armature: bpy.types.Object) -> set:
@@ -414,6 +441,7 @@ def main() -> None:
 	meshes = [basemesh] + parts
 	report["t_pose"] = to_t_pose(armature)
 	bake_pose_as_rest(armature, meshes)
+	centre_spine_pivots(armature, basemesh, report)
 	shirt, braies, skin = make_clothes(basemesh, armature, report)
 	report["triangles_high"] = {"body": triangles(basemesh), "skin_visible": triangles(skin), "shirt": triangles(shirt), "braies": triangles(braies)}
 

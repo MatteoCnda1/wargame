@@ -86,10 +86,11 @@ func test_the_faded_materials_are_shared_and_the_source_is_untouched() -> bool:
 	var a := fx.spawn(Vector3(-3060, 0, 0), 0.0, 3, null, 0, null, false)
 	var b := fx.spawn(Vector3(-3090, 0, 0), 0.0, 4, null, 0, null, false) # same army: the army colour is shared too
 	await fx.run_ticks(2)
-	var mesh_a := ((a.visual as UnitVisual).find_child("GeneralSkeleton", true, false) as Node).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	var mesh_b := ((b.visual as UnitVisual).find_child("GeneralSkeleton", true, false) as Node).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	# The clothes: the skin is drawn per soldier (seeded), the linen is shared by the army.
+	var mesh_a: MeshInstance3D = ((a.visual as UnitVisual).find_child("Model", true, false) as SoldierBody).mesh_of("Cloth", 0)
+	var mesh_b: MeshInstance3D = ((b.visual as UnitVisual).find_child("Model", true, false) as SoldierBody).mesh_of("Cloth", 0)
 	check(mesh_a.get_active_material(0) == mesh_b.get_active_material(0), "two units share the faded material (the draw calls stay batched)")
-	var source := mesh_a.mesh.surface_get_material(0) as StandardMaterial3D
+	var source := SoldierBody.PROFILE.cloth_material as StandardMaterial3D # the mesh carries it as an override, painted per army
 	check_eq(source.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_DISABLED, "the material of the mesh itself is not faded")
 	# Switching the fade off restores the mesh's own materials.
 	ProximityFade.apply(mesh_a.get_parent(), 0.0, 0.0)

@@ -142,6 +142,11 @@
  "rig": "game_engine",
  "skin": "young_caucasian_male",
  "skin_faces_hidden": 2658,
+ "spine_pivot_shift_m": {
+  "spine_01": -0.0622,
+  "spine_02": -0.0568,
+  "spine_03": -0.0617
+ },
  "t_pose": {
   "hand_l_roll_deg": 2.23,
   "hand_l_to_T_deg": 5.37,

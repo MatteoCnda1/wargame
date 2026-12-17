@@ -865,6 +865,9 @@ func test_a_low_wall_between_the_eye_and_the_muzzle_blocks_what_the_camera_sees_
 	for slot: int in [Unit.WeaponSlot.BOW, Unit.WeaponSlot.CROSSBOW]:
 		var label := _label(slot)
 		var shooter := _shooter(0, slot, 40.0)
+		# The test needs the camera above the line from the eye to the muzzle. The simulation's eye is at 1.62 m, the camera follows the head of the 1.72 m MPFB2 body
+		# in its stance (about 12 cm lower than the eye of the simulation): the aim pivot is raised here so that the camera is above that line again.
+		shooter.rig.settings.aim_pivot_above_head += 0.15
 		var hud := RangedHud.new()
 		fx.root.add_child(hud)
 		hud.bind(shooter.unit)

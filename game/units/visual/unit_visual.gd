@@ -87,7 +87,7 @@ var _shield_id: StringName = &""
 ## Where the grip of the modelled shield is in the frame of its face centre.
 var _shield_grip_local: Vector3 = Vector3.ZERO
 ## The middle of the closed left fist in the frame of the hand bone (measured on the fist of the grip pose), what the arm puts on the handle.
-var _grip_profile_fist: Vector3 = Vector3(-0.004, 0.060, 0.010)
+var _grip_profile_fist: Vector3 = Vector3(0.0137, 0.0620, 0.0067)
 var _grip_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
 var _fists: Dictionary = {}
 ## ShieldData.hold_offset of the shield on the arm.
@@ -803,6 +803,7 @@ func hitbox_bones() -> Dictionary:
 ## The `Hitbox` areas on collision layer 4 (built at bind, or on first call).
 func create_hitboxes() -> Array[Hitbox]:
 	if _zones.nodes.is_empty():
+		_zones.model_scale = _model.scale.x
 		_zones.build(_skeleton, tuning.hit_zones, _unit)
 	return _zones.nodes
 

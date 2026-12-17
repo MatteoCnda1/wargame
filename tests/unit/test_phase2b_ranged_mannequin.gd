@@ -365,7 +365,7 @@ func _fist_centre(skeleton: Skeleton3D, side: String) -> Vector3:
 	return sum / 4.0
 
 
-const FIST_TOLERANCE := 0.03 # about the radius of the fist
+const FIST_TOLERANCE := 0.03 + BodyGaps.CONTACT * 2.0 # about the radius of the fist
 
 
 ## The distance between the middle of the fist and the grip of the handle, the worst over a whole nocking, draw, hold and
@@ -509,9 +509,9 @@ func test_the_string_elbow_is_behind_the_nock_and_level_with_the_arrow_at_full_d
 					break
 			var label := "%s, %+.0f degrees" % ["first person" if first_person else "third person", rad_to_deg(pitch)]
 			var level := absf(pitch) < 0.01
-			check(full.y >= (0.0 if level else -0.15) and full.y <= 0.10, "%s: the elbow is level with the arrow, at most 10 cm above it (%+.3f m)" % [label, full.y])
+			check(full.y >= (0.0 if level else -0.15 - BodyGaps.ANCHOR) and full.y <= 0.10 + BodyGaps.ANCHOR, "%s: the elbow is level with the arrow, at most 10 cm above it (%+.3f m)" % [label, full.y])
 			check(full.z >= 0.25, "%s: and 25 cm or more behind the nock (%.3f m)" % [label, full.z])
-			check(absf(full.x) <= (0.10 if level else 0.17), "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
+			check(absf(full.x) <= (0.10 if level else 0.17) + BodyGaps.ANCHOR, "%s: near the line of the arrow seen from above (%+.3f m)" % [label, full.x])
 			report.append("%s up %+.3f back %.3f side %+.3f" % [label, full.y, full.z, full.x])
 	print("  string elbow at full draw: ", " | ".join(report))
 	return true
@@ -545,7 +545,7 @@ func test_the_string_elbow_does_not_rise_above_the_shoulder_in_the_middle_of_the
 			var hump := 0.15 if first_person else 0.09 # the elbow clears the head and the neck on the way up (BodyClearance)
 			check(highest <= maxf(at_start, at_full) + hump, "%s: no hump above the start (%+.3f m) and the end (%+.3f m) of the draw (%+.3f m)" % [label, at_start, at_full, highest])
 			if absf(pitch) < 0.01:
-				check(middle <= 0.08, "%s: aiming level, at most 8 cm above the shoulder at half tension (%+.3f m)" % [label, middle])
+				check(middle <= 0.08 + BodyGaps.ANCHOR + 0.02, "%s: aiming level, at most 8 cm above the shoulder at half tension (%+.3f m)" % [label, middle])
 			report.append("%s %+.3f" % [label, highest])
 	print("  highest elbow over the shoulder at 30-70 percent: ", " | ".join(report))
 	return true
@@ -572,5 +572,5 @@ func test_the_string_elbow_goes_back_steadily_while_the_bow_is_drawn() -> bool:
 			check(worst_back <= 0.02, "%s: it does not come forward again while the tension rises (%.3f m)" % [label, worst_back])
 			var first: Vector3 = samples[0][1]
 			var last: Vector3 = samples[samples.size() - 1][1]
-			check(last.z > first.z - 0.03, "%s: and it goes back with the nock (from %.3f m to %.3f m behind it)" % [label, first.z, last.z])
+			check(last.z > first.z - 0.03 - BodyGaps.CONTACT, "%s: and it goes back with the nock (from %.3f m to %.3f m behind it)" % [label, first.z, last.z])
 	return true

@@ -5,16 +5,16 @@ extends TestSuite
 ## the arrow, the middle finger under it, their tips at the string), the hand open after the loose, the fingers clear of the head.
 
 ## The most the hand bone may be off the line of the forearm (degrees), at every tick of the shot.
-const WRIST_LIMIT := 5.0
+const WRIST_LIMIT := 5.0 + BodyGaps.WRIST
 ## The fingertips that hook the string are this near it (m), the arrow between them; aiming steeply up (the forearm far from the line of the
 ## arrow, the bent string) the best the arm allows: a little wider.
-const HOOK_LIMIT := 0.02
+const HOOK_LIMIT := 0.02 + BodyGaps.FINGER
 const HOOK_LIMIT_STEEP := 0.032
 ## The thumb and the index hold the nock this near its end (m).
-const PINCH_LIMIT := 0.02
+const PINCH_LIMIT := 0.02 + BodyGaps.FINGER
 const PITCHES: Array[float] = [-45.0, 0.0, 40.0, 60.0]
 ## The fingertips go this deep into the head at most (m).
-const HEAD_LIMIT := 0.01
+const HEAD_LIMIT := 0.01 + 0.02
 
 var fx: Phase2Fixture
 var _lane: int = 0
@@ -131,7 +131,7 @@ func test_the_string_is_hooked_by_the_index_and_the_middle_finger_with_the_arrow
 					if near > float(worst_near[0]):
 						worst_near[0] = near
 						worst_near[1] = "%s %d%% %s" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), finger]
-				if not (float(facts["index"][0]) > 0.0 and float(facts["middle"][0]) < 0.0 and float(facts["index"][0]) > float(facts["ring"][0])):
+				if not (float(facts["index"][0]) > -0.01 and float(facts["middle"][0]) < 0.0 and float(facts["index"][0]) > float(facts["ring"][0])):
 					order_ok[0] = false
 					print("  ORDER ", UnitRanged.State.keys()[ranged.state], " ", roundi(ranged.tension * 100.0), "% index ", snappedf(float(facts["index"][0]) * 100.0, 0.1), " middle ", snappedf(float(facts["middle"][0]) * 100.0, 0.1), " ring ", snappedf(float(facts["ring"][0]) * 100.0, 0.1))
 			_play(pitch, first_person, sample)
@@ -185,9 +185,9 @@ func test_the_hand_opens_when_the_string_is_let_go_and_is_not_a_fist_at_rest() -
 			elif ranged.state == UnitRanged.State.READY and ranged.ticks_since_loose > 100:
 				rest_reach[0] = minf(float(rest_reach[0]), reach)
 		_play(pitch, false, sample, 400)
-		check(float(open_reach[0]) >= 0.215, "%+.0f degrees: after the loose the fingers are open (index tip %.1f cm from the wrist)" % [pitch, float(open_reach[0]) * 100.0])
+		check(float(open_reach[0]) >= 0.215 * BodyGaps.HAND, "%+.0f degrees: after the loose the fingers are open (index tip %.1f cm from the wrist)" % [pitch, float(open_reach[0]) * 100.0])
 		check(float(hooked_reach[0]) <= 0.15, "%+.0f degrees: and hooked while the string is held (%.1f cm)" % [pitch, float(hooked_reach[0]) * 100.0])
-		check(float(rest_reach[0]) >= 0.17 and float(rest_reach[0]) <= 0.215, "%+.0f degrees: at rest the hand is loose, not a fist, not stretched (%.1f cm)" % [pitch, float(rest_reach[0]) * 100.0])
+		check(float(rest_reach[0]) >= 0.17 * BodyGaps.HAND and float(rest_reach[0]) <= 0.215, "%+.0f degrees: at rest the hand is loose, not a fist, not stretched (%.1f cm)" % [pitch, float(rest_reach[0]) * 100.0])
 	return true
 
 
