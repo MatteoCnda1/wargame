@@ -5,7 +5,6 @@ extends TestSuite
 
 var _flow: GameFlow
 var _own_devices: InputDeviceService
-var _clock: int = -1
 
 
 func after_all() -> void:
@@ -101,10 +100,11 @@ func test_a_line_follows_the_last_device() -> bool:
 	return true
 
 
-## A fake clock that always moves on, so that the service does not take the next switch for a flicker.
+## The service ignores a switch that follows another one too closely (a flicker); other suites leave its clock anywhere, so the test forgets
+## the last switch each time.
 func _note(devices: InputDeviceService, event: InputEvent) -> void:
-	_clock = (Time.get_ticks_msec() + 3600000 if _clock < 0 else _clock) + 10000
-	devices.clock_msec_override = _clock
+	devices.clock_msec_override = 1000000
+	devices._last_switch_msec = -1000000000
 	devices.note_event(event)
 
 
