@@ -60,7 +60,7 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 - **Il incarne le commandant de son armée.** C'est un combattant comme les autres, mieux équipé, avec des compétences de commandement.
 - **Trois vues**, avec une touche pour passer de l'une à l'autre :
-  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête (garde couvrante par défaut, validée le 13/12/2026). L'épée et la main restent visibles à droite.
+  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête. Par défaut, la garde de 1re personne garde le bord du bouclier **sous les yeux** (choix du développeur du 13/12/2026, qui remplace la garde couvrante validée le même jour) ; la garde couvrante reste disponible (F10 en démo, préférence du joueur en phase 9). L'épée et la main restent visibles à droite.
   - **3e personne**, caméra à l'épaule : lisibilité de la mêlée.
   - **Vue tactique** : caméra haute pour donner des ordres au clic. Le temps continue de s'écouler, avec un ralenti en option en solo.
 - **Mouvements** : marcher, courir (consomme de l'endurance), sauter, s'accroupir, ramasser, interagir. Les montures viendront plus tard.
