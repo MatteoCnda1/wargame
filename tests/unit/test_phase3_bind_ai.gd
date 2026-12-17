@@ -281,6 +281,33 @@ func test_the_ai_with_the_initiative_of_a_break_decides_to_follow_by_its_difficu
 	return true
 
 
+func test_what_a_guard_of_the_bare_sword_costs_the_ai_is_the_parry_cost_and_decides_if_it_can_pay() -> bool:
+	var setup := _bound(1.0, 1.0)
+	var me: Unit = setup[0]
+	me.equipment.shield = null
+	var cfg := _difficulty("hard")
+	var decision := DuelDecision.new()
+	decision.setup(me, cfg, RandomNumberGenerator.new(), DuelPerception.new())
+	me.equipment.armor = null
+	var plain := decision._block_cost(Unit.AttackKind.LIGHT, 0)
+	check_eq(plain, me.combat.parry.parry_stamina_cost, "the bare blade pays what a parry costs")
+	check(plain > 0.0, "and it is not free (%.1f)" % plain)
+	# The armour makes every effort dearer: the guard too.
+	var armor := ArmorData.new()
+	armor.stamina_cost_mult = 1.5
+	me.equipment.armor = armor
+	check(is_equal_approx(decision._block_cost(Unit.AttackKind.LIGHT, 0), plain * 1.5), "heavier armour makes it dearer (x1.5)")
+	me.equipment.armor = null
+	# It guards only if it can pay the parry (and a little more).
+	me.stamina.value = plain + 1.5
+	check(decision._can_afford_block(Unit.AttackKind.LIGHT, 0), "with the parry and a little more it can afford the guard")
+	me.stamina.value = plain + 0.5
+	check(not decision._can_afford_block(Unit.AttackKind.LIGHT, 0), "with a little less it cannot")
+	(setup[0] as Unit).free()
+	(setup[1] as Unit).free()
+	return true
+
+
 func test_the_controller_sends_the_choice_as_a_command_and_nothing_else() -> bool:
 	var setup := _bound(1.0, 0.35)
 	var me: Unit = setup[0]

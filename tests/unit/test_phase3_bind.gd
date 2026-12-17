@@ -890,3 +890,39 @@ func test_a_death_frees_the_bind() -> bool:
 	a.free()
 	b.free()
 	return true
+
+
+
+## The lowest share of its force each blow kept while two blows crossed (P, Q): 1.0 is a blow that went through nothing.
+func _crossing_mult(distance: float, side: float, yaw: float, hold_p: int, hold_q: int, at_q: int, id_p: int, id_q: int) -> Array:
+	var origin := _origin()
+	var p := fx.spawn(origin, 0.0, id_p, ScriptedController.new().attack(60, hold_p), 0)
+	var q := fx.spawn(origin + Vector3(side, 0.0, -distance), PI + yaw, id_q, ScriptedController.new().look(0, PI + yaw).attack(at_q, hold_q), 1)
+	p.equipment.shield = null
+	q.equipment.shield = null
+	var bound := [false]
+	p.bind_started.connect(func(_o: Unit, _pt: Vector3) -> void: bound[0] = true)
+	var units: Array[Unit] = [p, q]
+	var lowest := [1.0, 1.0]
+	for i: int in 130:
+		fx.step(units, 1)
+		if p.combat_state == Unit.CombatState.ACTIVE:
+			lowest[0] = minf(lowest[0], p.combat.blow_mult)
+		if q.combat_state == Unit.CombatState.ACTIVE:
+			lowest[1] = minf(lowest[1], q.combat.blow_mult)
+	p.free()
+	q.free()
+	CombatResolver.reset()
+	return [bound[0], lowest[0], lowest[1]]
+
+
+func test_the_stronger_of_two_crossed_blows_goes_on_with_a_share_of_its_force() -> bool:
+	# A heavy blow crosses a light one without binding (far over the ratio): it ends nothing, but the iron it went through took some of its force.
+	for geometry: Array in [[1.7, -0.3, -0.3], [2.0, -0.3, -0.3], [2.0, 0.0, -0.3]]:
+		var result := _crossing_mult(geometry[0], geometry[1], geometry[2], 1, 40, 24, 10, 11)
+		check(not result[0], "no bind %s" % [geometry])
+		check(is_equal_approx(result[2], rules.overpower_damage_mult), "the heavy blow goes on with %.0f %% of its force %s: %.2f" % [rules.overpower_damage_mult * 100.0, geometry, result[2]])
+		check_eq(result[1], 1.0, "the light one, which was crossed, kept all of its force until it ended (it went through nothing)")
+		var swapped := _crossing_mult(geometry[0], geometry[1], geometry[2], 1, 40, 24, 11, 10)
+		check_eq(swapped, result, "the same with the ids swapped %s" % [geometry])
+	return true
