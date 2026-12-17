@@ -18,6 +18,12 @@ extends Resource
 ## Share of occlusion for a ray that meets a tree trunk (leaves and trunks only dull a sound). A ray that meets a trunk
 ## is cast again over the relief alone, so a trunk in front of the listener cannot hide a hill behind it.
 @export var trunk_occlusion: float = 0.2
+## A ray that meets the ground is graded by how much ground rises above the line (a ridge that barely grazes it hides little):
+## `relief_samples` points along the ray are compared with the height of the ground; an excess of `relief_full_excess` m or more is a
+## full occlusion. A hit more than `relief_ground_tolerance` m above the ground at that spot is a wall or a rock: full.
+@export var relief_full_excess: float = 4.0
+@export var relief_samples: int = 10
+@export var relief_ground_tolerance: float = 1.0
 ## Occlusion above which a source plays on the muffled bus, and on the blocked bus.
 @export var muffled_from: float = 0.2
 @export var blocked_from: float = 0.6

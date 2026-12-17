@@ -12,6 +12,9 @@ extends RefCounted
 var settings: OcclusionSettings
 ## A node of the world whose physics space is the one measured.
 var anchor: Node3D
+## Height of the ground at (x, z) (a Callable taking a Vector2): with it, the occlusion of the ground is graded by the relief that rises over
+## the line; without, any hit of the ground is full.
+var height_fn: Callable = Callable()
 
 ## Counters of the cost, for the benches and the tests.
 var rays_total: int = 0
@@ -59,7 +62,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 ## 0..1: the occlusion of `source` heard from `listener`. Returns -1.0 when there is no space or no budget (the caller keeps
-## what it had). Costs three rays.
+## what it had). Costs three rays, up to three more over trunks.
 func measure(listener: Vector3, source: Vector3, combat: bool = false) -> float:
 	var space := _space()
 	if space == null or not has_budget(3, combat):
@@ -93,10 +96,29 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, combat: 
 		return 0.0
 	var collider: Variant = hit.get("collider")
 	if not (collider is TreeColliders):
-		return 1.0
+		return _ground_occlusion(from, to, hit["position"] as Vector3)
+	if not has_budget(1, combat):
+		# No ray left for the second look: the trunk's share (the weaker of the two answers).
+		return settings.trunk_occlusion
 	_count_ray(combat)
 	_query.collision_mask = settings.world_mask
-	return 1.0 if not space.intersect_ray(_query).is_empty() else settings.trunk_occlusion
+	var again := space.intersect_ray(_query)
+	if again.is_empty():
+		return settings.trunk_occlusion
+	return _ground_occlusion(from, to, again["position"] as Vector3)
+
+
+## 1 for a wall or a rock, else the share of `relief_full_excess` that the ground rises over the line (0 at a graze).
+func _ground_occlusion(from: Vector3, to: Vector3, point: Vector3) -> float:
+	if not height_fn.is_valid() or settings.relief_full_excess <= 0.0:
+		return 1.0
+	if absf(point.y - float(height_fn.call(Vector2(point.x, point.z)))) > settings.relief_ground_tolerance:
+		return 1.0
+	var excess := 0.0
+	for i in range(1, settings.relief_samples + 1):
+		var p := from.lerp(to, float(i) / float(settings.relief_samples + 1))
+		excess = maxf(excess, float(height_fn.call(Vector2(p.x, p.z))) - p.y)
+	return clampf(excess / settings.relief_full_excess, 0.0, 1.0)
 
 
 func _count_ray(combat: bool) -> void:

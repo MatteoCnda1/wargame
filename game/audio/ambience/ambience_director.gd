@@ -124,6 +124,7 @@ func _ready() -> void:
 	if _terrain != null:
 		field.height_fn = _terrain_height
 	occlusion = SoundOcclusion.new(settings.occlusion, _sources)
+	occlusion.height_fn = field.height_fn
 	noise = NoiseMemory.new(settings)
 	places = AmbiencePlaces.new(settings)
 	chorus = BirdChorus.new(settings, sound_set, field, noise, occlusion, _sources)

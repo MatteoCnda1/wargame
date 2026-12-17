@@ -1670,6 +1670,58 @@ func _calm_horses() -> void:
 		line.checked = -1000.0
 
 
+func test_the_ground_hides_a_sound_by_how_much_of_it_rises_over_the_line() -> bool:
+	var occ := _director.occlusion
+	var shape := {"ridge": 0.0}
+	var saved := occ.height_fn
+	# A flat world at y = 0 with a ridge (height `ridge`) half-way between a listener and a source, both 1.7 m up.
+	occ.height_fn = func(p: Vector2) -> float: return float(shape["ridge"]) if absf(p.x - 50.0) < 6.0 else 0.0
+	var from := Vector3(0.0, 1.7, 0.0)
+	var to := Vector3(100.0, 1.7, 0.0)
+	shape["ridge"] = 1.8
+	var graze := occ._ground_occlusion(from, to, Vector3(50.0, 1.8, 0.0))
+	check(graze < 0.05, "a ridge that barely grazes the line (10 cm) hides almost nothing (%.3f)" % graze)
+	shape["ridge"] = 3.7
+	var half := occ._ground_occlusion(from, to, Vector3(50.0, 3.7, 0.0))
+	check(half > 0.3 and half < 0.7, "a ridge 2 m over the line hides a part (%.2f)" % half)
+	shape["ridge"] = 9.0
+	check_eq(occ._ground_occlusion(from, to, Vector3(50.0, 9.0, 0.0)), 1.0, "a high one hides it all")
+	check_eq(occ._ground_occlusion(from, to, Vector3(50.0, 9.0 + 3.0, 0.0)), 1.0, "a hit well above the ground is a wall or a rock: full")
+	occ.height_fn = Callable()
+	check_eq(occ._ground_occlusion(from, to, Vector3(50.0, 1.8, 0.0)), 1.0, "without a height function any hit is full (the old behaviour)")
+	occ.height_fn = saved
+	# The real river: a gentle graze of the ground by the line is no longer all or nothing: the values between exist.
+	var values := {}
+	for d in [60.0, 80.0, 100.0]:
+		for k in 12:
+			var p := _at(262.0 + float(k) * 3.0, -120.0 + float(k) * 7.0)
+			var q := p + Vector3(d, 0.0, 0.0)
+			occ.begin_tick()
+			var v := occ.measure(p, Vector3(q.x, _at(q.x, q.z).y - 1.7, q.z))
+			if v >= 0.0:
+				values[snappedf(v, 0.05)] = true
+	var graded := 0
+	for v: float in values:
+		if v > 0.05 and v < 0.95:
+			graded += 1
+	check(graded >= 1, "on the real map some measures are between clear and blocked (%d distinct values: %s)" % [values.size(), values.keys()])
+	return true
+
+
+func test_a_measure_never_spends_more_rays_than_the_budget_even_among_trunks() -> bool:
+	var occ := _director.occlusion
+	var budget := occ.settings.ray_budget_per_tick
+	var worst := 0
+	for k in 12:
+		occ.begin_tick()
+		for n in 4:
+			var from := _at(-262.0 - float(k) * 3.0, -40.0 + float(n) * 4.0)
+			occ.measure(from, _at(-380.0, -40.0 + float(k)))
+		worst = maxi(worst, occ.rays_this_tick)
+	check(worst <= budget, "the rays of a tick never pass the budget in the forest (%d of %d)" % [worst, budget])
+	return true
+
+
 func test_the_horse_lines_are_data_of_the_map_behind_each_army() -> bool:
 	check(_director.horses != null and _director.horses.is_active(), "the map has horse lines")
 	var lines := _director.horses.lines
