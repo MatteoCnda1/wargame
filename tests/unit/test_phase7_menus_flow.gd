@@ -348,3 +348,52 @@ func get_tree_wait(seconds: float) -> void:
 	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await tree.process_frame
+
+
+## A map that does not load: the player is back on the settings and is told so (not just a warning in a log).
+func test_a_map_that_does_not_load_is_announced() -> bool:
+	await _new_flow()
+	var map := MatchCatalog.current().map(&"training_ground")
+	var saved := map.scene_path
+	map.scene_path = "res://maps/nope/nope.tscn"
+	await _driver.pad(MenuDriver.JOY_A)
+	await _driver.pad(MenuDriver.JOY_A)
+	var rejected: Array[String] = []
+	_flow.command_rejected.connect(func(reason: String) -> void: rejected.append(reason))
+	_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 2)))
+	var back := await wait_until(func() -> bool: return _flow.state == GameFlow.State.SETUP, 10.0)
+	map.scene_path = saved
+	check(back, "the flow is back on the settings")
+	check_eq(rejected.size(), 1, "the failure was announced as a signal")
+	check(_flow.setup_screen.status_text().contains("n'a pas pu démarrer"), "and on the screen: '%s'" % _flow.setup_screen.status_text())
+	check(_flow.session == null and _flow.world.get_child_count() == 0, "nothing of the match stays")
+	return true
+
+
+## Giving up while the map is being read leaves nothing with the loader: the result is collected when it arrives, and a restart
+## of the same map takes the reading over (one request, one collection).
+func test_a_map_read_that_was_given_up_is_collected() -> bool:
+	await _new_flow()
+	var path := MatchCatalog.current().map(&"battle_01").scene_path
+	await _driver.pad(MenuDriver.JOY_A)
+	await _driver.pad(MenuDriver.JOY_A)
+	_flow.execute(MatchCommand.start(1, MatchCatalog.current().default_setup(&"battle", 1)))
+	check_eq(_flow.state, GameFlow.State.LOADING, "the real map is loading")
+	await _driver.pad(MenuDriver.JOY_B)
+	check(await wait_until(func() -> bool: return _flow.state == GameFlow.State.SETUP, 5.0), "B gives up")
+	check(await wait_until(func() -> bool: return _flow._draining.is_empty(), 120.0), "the reading that went on was collected")
+	check_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "the loader holds nothing")
+	# Give up and start again at once: the second start takes the reading over and plays.
+	var small := MatchCatalog.current().default_setup(&"battle", 2)
+	for entry: ArmySetup in small.armies:
+		entry.size = 2
+	_flow.execute(MatchCommand.start(1, small))
+	await _driver.pad(MenuDriver.JOY_B)
+	await tree.process_frame
+	_flow.execute(MatchCommand.start(1, small))
+	check(await _wait_state(GameFlow.State.PLAYING, 120.0), "the second start plays")
+	check_eq(_flow.session.soldiers.size(), 4, "with its soldiers")
+	_flow.execute(MatchCommand.abandon(1))
+	await tree.process_frame
+	check_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "and the loader holds nothing at the end")
+	return true

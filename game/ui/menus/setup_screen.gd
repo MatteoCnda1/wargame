@@ -218,6 +218,15 @@ func _wire_neighbours() -> void:
 	back_button.focus_neighbor_right = back_button.get_path_to(launch_button)
 
 
+func status_text() -> String:
+	return _status.text
+
+
+## A line under the buttons (a match that could not start says why).
+func show_notice(text: String) -> void:
+	_status.text = text
+
+
 ## Rows -> draft, then the panel.
 func _read_rows() -> void:
 	if draft == null:

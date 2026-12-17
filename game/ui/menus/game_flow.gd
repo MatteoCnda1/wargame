@@ -50,6 +50,8 @@ var _footer: Label
 var _load_path: String = ""
 var _load_started_msec: int = 0
 var _loading_phase: int = 0 # 0 not loading, 1 reading the map, 2 building the session
+## Maps whose reading was given up while it ran: they are collected when they arrive, or the loader keeps them.
+var _draining: Array[String] = []
 var _token: int = 0
 
 
@@ -246,7 +248,11 @@ func _begin_match(setup: MatchSetup) -> void:
 	_set_state(State.LOADING)
 	_load_path = map.scene_path
 	_load_started_msec = Time.get_ticks_msec()
-	var error := ResourceLoader.load_threaded_request(_load_path, "PackedScene", true)
+	var error: Error = OK
+	if _draining.has(_load_path):
+		_draining.erase(_load_path) # its reading is still under way: take it over, one request and one collection
+	else:
+		error = ResourceLoader.load_threaded_request(_load_path, "PackedScene", true)
 	if error != OK:
 		_fail("la carte %s ne se charge pas (erreur %d)" % [_load_path, error])
 		return
@@ -255,7 +261,9 @@ func _begin_match(setup: MatchSetup) -> void:
 
 
 func _process(_delta: float) -> void:
+	_collect_abandoned_maps()
 	if _loading_phase != 1:
+		_update_processing()
 		return
 	var progress: Array = []
 	var status := ResourceLoader.load_threaded_get_status(_load_path, progress)
@@ -267,6 +275,28 @@ func _process(_delta: float) -> void:
 			_make_session(ResourceLoader.load_threaded_get(_load_path) as PackedScene)
 		_:
 			_fail("la carte %s ne se charge pas" % _load_path)
+
+
+## A reading the player gave up stays with the loader until someone asks for its result: collect it (and drop it) once it is in.
+func _collect_abandoned_maps() -> void:
+	for path: String in _draining.duplicate():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(path)
+		_draining.erase(path)
+
+
+func _abandon_reading() -> void:
+	if _loading_phase == 1 and not _draining.has(_load_path):
+		_draining.append(_load_path)
+	_loading_phase = 0
+	_update_processing()
+
+
+func _update_processing() -> void:
+	set_process(_loading_phase == 1 or not _draining.is_empty())
 
 
 func _make_session(scene: PackedScene) -> void:
@@ -292,7 +322,7 @@ func _make_session(scene: PackedScene) -> void:
 
 func _enter_play() -> void:
 	_loading_phase = 0
-	set_process(false)
+	_update_processing()
 	_hide_menu_screens()
 	menu_layer.visible = false
 	overlay_layer.visible = false
@@ -307,22 +337,21 @@ func _enter_play() -> void:
 func _fail(reason: String) -> void:
 	push_warning("match not started: %s" % reason)
 	command_rejected.emit(reason)
-	_loading_phase = 0
-	set_process(false)
+	_abandon_reading()
 	_token += 1
 	if session != null:
 		var broken := session
 		session = null
 		await _release(broken)
 	_return_to_settings()
+	setup_screen.show_notice("La partie n'a pas pu démarrer : %s." % reason)
 
 
 func _on_cancel_loading() -> void:
 	if state != State.LOADING:
 		return
 	_token += 1
-	_loading_phase = 0
-	set_process(false)
+	_abandon_reading()
 	if session != null:
 		var cancelled := session
 		session = null
@@ -344,9 +373,8 @@ func _return_to_settings() -> void:
 
 ## Frees the running match, whatever stage it is at: nothing of it stays in the tree, the mouse is free, time runs at its own speed.
 func _dispose_session() -> void:
-	_loading_phase = 0
+	_abandon_reading()
 	_token += 1
-	set_process(false)
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	if session == null:
