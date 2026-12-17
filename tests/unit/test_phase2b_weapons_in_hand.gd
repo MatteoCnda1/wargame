@@ -796,6 +796,8 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 	var last_basis := Basis.IDENTITY
 	var last_clean_basis := Basis.IDENTITY
 	var deepest := 0.0
+	var grip_rest := -1.0
+	var grip_off := 0.0
 	var deepest_whole := 0.0
 	var step_max := 0.0
 	var clean_step := 0.0
@@ -819,6 +821,10 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 		visual._process(1.0 / 60.0)
 		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand")).origin
 		var offset: float = hand.distance_to(clean_hand)
+		var grip_gap: float = hand.distance_to((visual._sword.get_node("Grip") as Node3D).global_position)
+		if grip_rest < 0.0:
+			grip_rest = grip_gap
+		grip_off = maxf(grip_off, absf(grip_gap - grip_rest))
 		var unit_basis: Basis = attacker.global_transform.basis.orthonormalized().inverse()
 		var drawn_basis: Basis = unit_basis * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))).basis.orthonormalized()
 		if i > 0 and visual._blade_reaction != null:
@@ -867,7 +873,7 @@ func _blade_run(script: ScriptedController, victim_yaw_script: ScriptedControlle
 		last_hand = hand
 	attacker.free()
 	victim.free()
-	return {"turn_step": turn_step, "clean_turn": clean_turn, "hold_error": hold_error, "deepest": deepest, "deepest_whole": deepest_whole, "step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
+	return {"grip_off": grip_off, "turn_step": turn_step, "clean_turn": clean_turn, "hold_error": hold_error, "deepest": deepest, "deepest_whole": deepest_whole, "step": step_max, "clean_step": clean_step, "first_step": first_step, "windup_offset": windup_offset, "end_offset": end_offset, "held": held_max, "landed": landed}
 
 
 func test_a_chain_of_blows_draws_each_wind_up_and_never_jumps() -> bool:
@@ -884,6 +890,10 @@ func test_a_chain_of_blows_draws_each_wind_up_and_never_jumps() -> bool:
 
 ## The sword does not go through the target seen from afar (LOD 1: the sword alone goes back, the whole way) nor through the player's own view (first person: the arm
 ## is the view's, the sword goes back with it). Measured with the blow held at the surface: 112 to 132 cm past it before, now what the arm gave in the first frame.
+func first_person_is_far(case: Array) -> bool:
+	return case[1] != 0 # a far unit has no arm to see: its sword goes back alone, the whole way
+
+
 func test_the_sword_stops_at_the_target_in_first_person_and_at_a_distance() -> bool:
 	for case: Array in [["LOD 1", 1, false], ["first person", 0, true]]:
 		for hold_ticks: int in [1, 45]:
@@ -893,6 +903,8 @@ func test_the_sword_stops_at_the_target_in_first_person_and_at_a_distance() -> b
 			check(result["landed"] >= 1, "%s: the blow lands" % label)
 			check(result["deepest_whole"] < 0.16, "%s: the blade is drawn %.1f cm past the surface at most" % [label, result["deepest_whole"] * 100.0])
 			check(result["deepest"] < 0.38, "%s: and %.1f cm through the withdrawal" % [label, result["deepest"] * 100.0])
+			if not first_person_is_far(case):
+				check(result["grip_off"] < 0.05, "%s: the sword stays in the fist (%.1f cm off at most)" % [label, result["grip_off"] * 100.0])
 	return true
 
 
