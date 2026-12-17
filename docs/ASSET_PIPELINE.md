@@ -1,6 +1,6 @@
-# Wargame — Pipeline d'assets
+# Castle Reconquest — Pipeline d'assets
 
-> Version 0.1 — 11/12/2026. Règle de base : **aucun asset payant**. Tout est généré par IA ou récupéré sous licence libre, et **chaque asset est inscrit dans `assets/LICENSES.md`**. Le jeu est pour un usage perso, mais ce registre évite de tout refaire si un jour on le publie. **Licences non commerciales (NC) permises depuis le 16/12/2026**, audio compris (le jeu n'est pas vendu) : chaque asset NC est marqué « NC » dans le registre, pour être remplacé si le jeu était un jour vendu.
+> Version 0.1 — 11/12/2026. Règle de base : **aucun asset acheté**. Tout est généré par IA ou récupéré sous licence libre ; un outil de génération sous abonnement payé par le développeur est permis si ses conditions lui laissent les droits sur ce qu'il génère (**Tripo depuis le 17/12/2026**, voir §3.8), et **chaque asset est inscrit dans `assets/LICENSES.md`**. Le jeu est pour un usage perso, mais ce registre évite de tout refaire si un jour on le publie. **Licences non commerciales (NC) permises depuis le 16/12/2026**, audio compris (le jeu n'est pas vendu) : chaque asset NC est marqué « NC » dans le registre, pour être remplacé si le jeu était un jour vendu.
 
 ## 1. Rôle des machines
 
@@ -145,7 +145,7 @@ Le skill [dream-loop](https://github.com/achimala/dream-loop) (MIT) est install�
 
 **Adaptations au projet** :
 - **Capture cible** : générée par **Forge** sur le PC maison, en img2img à partir d'une capture de `tools/render_offscreen.sh`. Ainsi la cible améliore la scène existante au lieu d'en inventer une autre. L'utilisateur peut aussi fournir lui-même l'image cible.
-- **Modèles 3D** : le skill passe par fal.ai, qui est payant, ce qui est exclu. On utilise **TRELLIS.2 en local** à la place, en suivant le même découpage : une image de l'objet isolé, extraite de la cible, puis la conversion image → 3D.
+- **Modèles 3D** : le skill passe par fal.ai, payé à l'appel, qu'on n'utilise pas. On utilise **Tripo** (abonnement du développeur, §3.8) ou **TRELLIS.2 en local** à la place, en suivant le même découpage : une image de l'objet isolé, extraite de la cible, puis la conversion image → 3D.
 - **Organisation** : la session principale (Opus ou Sonnet) orchestre, et des sous-agents Fable font les passes. Le skill déconseille de prendre un très gros modèle comme orchestrateur.
 - **Contraintes** : headless uniquement, et la performance est vérifiée au bench à chaque passe. Une passe qui fait perdre le budget de la RTX 2050 en réglages bas est refusée.
 - **Prérequis** : Forge accessible à distance sur le PC maison (Wake-on-LAN), à mettre en place avant la première boucle.
@@ -230,6 +230,16 @@ Sources : Oakeshott, *Records of the Medieval Sword* (1991) ; Royal Armouries (�
 | Couleur d'armée *(fait : `WeaponModel.set_army`, `ArmyPalette.charge_*`, fondu par paramètre d'instance)* | `ArmyTint` duplique le `BaseMaterial3D` et mélange l'albédo ; `ProximityFade` suppose un `StandardMaterial3D` | `ShaderMaterial` à paramètres d'instance : adapter `ArmyTint` (appeler `WeaponModel.set_army()`) et `ProximityFade` (le fondu de proximité doit passer par un paramètre d'instance ou un second matériau) |
 | Première personne *(fait : `WeaponOverdraw`, copies des `ShaderMaterial` sans test de profondeur)* | le joueur voit le **dos** du bouclier, dessiné sans test de profondeur (`own_shield_overdraw`, matériaux copiés et éclaircis) | le dos du modèle a ses sangles et sa poignée : prévoir le même traitement (matériaux du dos à copier et éclaircir comme aujourd'hui) |
 | Collision *(fait : le soldat reçoit le modèle sans son corps `Collision`, `WeaponModel.instantiate_for_unit`)* | boîtes et capsules calculées | hulls convexes dans `Collision` ; la simulation continue de piloter les traces de lame (`TraceGuard`/`TraceTip` donnent seulement la ligne) |
+
+### 3.8 Modèles générés par Tripo (depuis le 17/12/2026)
+
+Le développeur a un abonnement Tripo (Tripo Studio). C'est un outil de génération sous abonnement, permis par la règle de base ; aucun modèle n'est acheté à l'unité.
+
+- **Réglages convenus** : Modèle HD (maillage « Ultra »), « Compléter avec l'IA » désactivé, textures 4K, éclairage supprimé, PBR, **1 million de polygones**. Le GLB sort avec un seul maillage, un matériau et trois cartes : couleur, rugosité et métal (`_rm`, G = rugosité, B = métal), normales. Il est normalisé à 1 m.
+- **Images de départ** : photos du développeur, ou photos des musées en accès ouvert (lot `museum-refs`, CC0 vérifié objet par objet). Une génération par objet, en multi-vues quand le musée a plusieurs vues du même objet.
+- **Réduction** : le modèle de 1 million de polygones est la source haute définition, gardée hors dépôt. Un script Blender le met à l'échelle réelle, le réduit au budget du §3.3 et cuit les cartes. Pour un objet statique, la décimation garde les UV : on garde alors les cartes de Tripo et on ne cuit que les normales. Les modèles animés (armure, cheval) passent par Smart Mesh de Tripo ou par une retopologie, puis par le transfert des poids (lot `scripted-armour`).
+- **Défauts vus le 17/12/2026 sur les premières réductions** : fissures noires (cheval) et coutures claires (hache) dues à la cuisson. Corrections prévues : cage et distance des rayons plus grandes, marge de 16 à 32 px, cuisson en 4K puis réduction de l'image (lot `tripo-pipeline`).
+- **Registre** : une ligne par modèle dans `assets/LICENSES.md`, avec l'outil (Tripo, version du modèle), la date, l'image de départ et sa licence.
 
 ## 4. Squelette et animations
 

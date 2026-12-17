@@ -46,7 +46,7 @@ Lis d'abord CLAUDE.md, puis les docs qui concernent le changement (docs/TECH.md,
 
 Points à vérifier :
 1. Exactitude : le code fait ce que dit le but, y compris les cas limites (bords de carte, NaN, tableaux vides, divisions par zéro) et le déterminisme (même graine, même résultat).
-2. Règles du projet : GDScript typé, réglages dans des .tres, pas de fenêtre à l'écran, licences dans assets/LICENSES.md (NC permis s'il y est marqué « NC », pas de ND pour un asset retouché), pas d'asset payant.
+2. Règles du projet : GDScript typé, réglages dans des .tres, pas de fenêtre à l'écran, licences dans assets/LICENSES.md (NC permis s'il y est marqué « NC », pas de ND pour un asset retouché), pas d'asset acheté (Tripo, sous abonnement du développeur, est permis ; sa ligne de licence cite l'image de départ).
 3. Tests : ils couvrent le changement et passent : godot --headless --path . --script res://tests/run_tests.gd
 4. Performance, si le rendu ou la carte change. Bench :
    flock /tmp/wargame-gpu.lock env RESOLUTION=320x180 tools/render_offscreen.sh run res://tests/bench/battle_01_bench.tscn 100000 -- --graphics low

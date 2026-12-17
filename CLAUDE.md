@@ -1,4 +1,4 @@
-# Wargame — instructions projet
+# Castle Reconquest (dépôt wargame) — instructions projet
 
 Jeu PC de batailles médiévales réalistes (Godot 4). Un développeur et Claude, sans deadline.
 
@@ -45,7 +45,7 @@ Il travaille sur la même machine. Tout se lance en headless ou hors écran :
 - Des tâches bien délimitées (shader, import d'assets, outil) peuvent être confiées à Codex ou Gemini pour économiser la session Claude.
 
 ## Règles d'assets
-- Aucun asset payant. Chaque asset ajouté a sa ligne dans `assets/LICENSES.md`.
+- Aucun asset acheté. Un outil de génération sous abonnement payé par le développeur est permis si ses conditions lui laissent les droits sur ce qu'il génère (Tripo depuis le 17/12/2026). Chaque asset ajouté a sa ligne dans `assets/LICENSES.md` (pour un modèle généré : outil, date, image de départ et sa licence).
 - Licences non commerciales (NC) permises, audio compris : le jeu n'est pas vendu (décision du développeur, 16/12/2026). Chaque asset NC est marqué « NC » dans `assets/LICENSES.md`, pour pouvoir le remplacer si le jeu était un jour vendu. Pas de licence ND (sans modification) pour un asset qu'on retouche.
 - Pas de Hunyuan3D (licence non valable dans l'UE).
 - Binaires dans Git LFS ; sources brutes (générations IA, .blend de travail) hors du dépôt.

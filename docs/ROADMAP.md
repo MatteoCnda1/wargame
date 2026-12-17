@@ -1,4 +1,4 @@
-# Wargame — Plan d'action
+# Castle Reconquest — Plan d'action
 
 > Version 0.1 — 11/12/2026. Pas de deadline : on avance phase par phase, et **chaque phase se termine par quelque chose de jouable**, vérifié selon ses critères de fin.
 >

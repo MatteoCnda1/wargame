@@ -1,6 +1,6 @@
-# Wargame — Game Design Document
+# Castle Reconquest — Game Design Document
 
-> Version 0.1 — 11/12/2026. Titre de travail : **Wargame**.
+> Version 0.1 — 11/12/2026. Titre du jeu : **Castle Reconquest** (décision du 17/12/2026 ; « Wargame » reste le nom du dépôt et du projet Godot).
 > Rédigé à partir du cadrage du 11/12/2026. Les choix faits par défaut, validés le même jour, sont listés à la fin (§14).
 
 ## 1. Vision
@@ -15,7 +15,7 @@ Un jeu PC de batailles médiévales réalistes. Tu commandes une armée d'une ci
 2. **Commander son armée.** Des ordres simples qui changent vraiment l'issue de la bataille, et des soldats IA crédibles.
 3. **Le spectacle paie.** La Faveur du public récompense le risque et le style. Les largages créent des retournements.
 
-**Cadre du projet** : un développeur et Claude, sans deadline, sans asset payant (tout est généré par IA ou récupéré gratuitement), PC Linux d'abord. Solo contre l'IA d'abord, multijoueur ensuite.
+**Cadre du projet** : un développeur et Claude, sans deadline, sans asset acheté (tout est généré par IA, y compris par Tripo, outil sous abonnement du développeur depuis le 17/12/2026, ou récupéré gratuitement), PC Linux d'abord. Solo contre l'IA d'abord, multijoueur ensuite.
 
 ## 2. Modes de jeu
 
@@ -337,3 +337,5 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Taille des soldats | 1,72 m en moyenne (squelettes de la fosse de Towton, 1461), environ ±6 cm d'un soldat à l'autre, tirés par graine ; peaux variées (pack MakeHuman CC0 `skins02`) (décision du 16/12/2026) | Une seule taille (1,75 m du corps MPFB2, ou 1,83 m du mannequin) |
 | Nature : saison de `battle_01` | Fin de printemps, verte : herbe grasse et dense, trèfle et fleurs, feuillage plein ; herbe sèche en petites plaques sur les crêtes exposées (décision du 17/12/2026, ROADMAP phase 1b) | Été sec ; saison au choix par carte |
 | Rendu « cinéma » | Léger en partie (brume, rayons de soleil, halo, flou seulement très loin) ; fort hors partie (écran titre, ralentis, caméra libre) (décision du 17/12/2026) | Fort partout ; image nette |
+| Titre du jeu | **Castle Reconquest** (décision du 17/12/2026) | « Wargame », titre de travail |
+| Assets générés sous abonnement | Permis : Tripo, payé par le développeur depuis le 17/12/2026 (Modèle HD, textures 4K PBR, éclairage supprimé, 1 million de polygones, puis réduction par script) ; aucun asset acheté à l'unité (décision du 17/12/2026) | Rien de payant du tout |
