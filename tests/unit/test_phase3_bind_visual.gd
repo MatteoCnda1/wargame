@@ -3,7 +3,7 @@ extends TestSuite
 ## blade is held through the point of contact in a bind, a shield guard keeps the animation's sword, a burst of sparks per clash (not one per unit), the ring
 ## and the keys of the bind on the HUD, and the sound of iron once per clash.
 
-const HAND_TOLERANCE := 0.14
+const HAND_TOLERANCE := 0.04
 
 var fx: Phase2Fixture
 var _lane: int = 0

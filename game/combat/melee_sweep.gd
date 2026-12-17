@@ -561,6 +561,10 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 	for n: int in count:
 		var j := first + n
 		var place := start.interpolate_with(now, float(j) / float(samples))
+		# A guard stops what comes at its front (the shield's rule, `_shield_contact`): a blade whose hand end is behind the fighter who holds it (the
+		# attacker is behind him, or beside him and behind his shoulder) reaches the sword through his body, which it hits first, not through the guard.
+		if (place.affine_inverse() * _guards[n]).z > 0.0:
+			continue
 		for k: int in target_weapon.parry_segments.size():
 			var segment := target_weapon.parry_segments[k]
 			var end_a := place * (grip + axis * target_weapon.segment_from(segment))

@@ -40,15 +40,16 @@ class Exchange extends RefCounted:
 	var states: Array[int] = []
 
 
-## The heavy blow of an attacker at tick 2 (`hold` ticks), at a defender 1.6 m away who guards with his sword alone (the blow meets the end of
+## The heavy blow of an attacker at tick 2 (`hold` ticks), at a defender 1.3 m away (the modelled sword reaches 1.4 m) who guards with his sword alone (the blow meets the end of
 ## the ward, with its strong, as seen in step 1). `attacker_weapon` and `defender_weapon` change what each holds; `defender_stamina` (>= 0)
 ## sets his stamina at the start.
 func _exchange(attacker_weapon: WeaponData = null, defender_weapon: WeaponData = null, defender_stamina: float = -1.0, hold: int = 40,
-		ticks: int = 80, shield: bool = false, guard: bool = true) -> Exchange:
+		ticks: int = 80, shield: bool = false, guard: bool = true, distance: float = 1.3, behind: bool = false) -> Exchange:
 	var out := Exchange.new()
 	var origin := _origin()
 	out.attacker = fx.spawn(origin, 0.0, 10 + _lane * 2, ScriptedController.new().attack(2, hold), 0)
-	out.defender = fx.spawn(origin + Vector3(0.0, 0.0, -1.6), PI, 11 + _lane * 2, ScriptedController.new().block(0, guard), 1)
+	# `behind`: the defender has his back to the attacker (he guards the other way).
+	out.defender = fx.spawn(origin + Vector3(0.0, 0.0, -distance), 0.0 if behind else PI, 11 + _lane * 2, ScriptedController.new().look(0, 0.0 if behind else PI).block(0, guard), 1)
 	if not shield:
 		out.defender.equipment.shield = null
 	if attacker_weapon != null:
@@ -77,7 +78,7 @@ func _free(out: Exchange) -> void:
 
 
 ## A guard that holds: a stronger ward (the force of a guard is data).
-func _strong_guard(force: float = 6.0) -> WeaponData:
+func _strong_guard(force: float = 4.5) -> WeaponData:
 	var sword := _sword()
 	sword.parry_force = force
 	return sword
@@ -93,7 +94,9 @@ func test_a_heavy_blow_on_the_weak_of_a_light_guard_carries_the_parry_away_and_g
 	check_eq(c.outcome, ParryJudge.Outcome.OVERPOWER, "a heavy blow (power %.2f) on the weak (%.2f) carries the guard away (ratio %.2f)" % [c.power_attacker, c.power_target, c.ratio])
 	check(c.ratio > rules.overpower_ratio, "the ratio is over the limit")
 	check(out.defender.stamina_value < 100.0 - rules.overpower_stamina, "the defender pays for it (%.1f left)" % out.defender.stamina_value)
-	check(out.states.has(Unit.CombatState.BLOCK_IMPACT), "and feels the shock")
+	# The guard is thrown off: the shock of the parry, or, when the blow that goes on lands in the same tick (the contact is now at the middle of the ward, close to
+	# the body, 1.3 m away from a sword that reaches 1.4 m), the stagger of that blow, which replaces the shock.
+	check(out.states.has(Unit.CombatState.BLOCK_IMPACT) or out.states.has(Unit.CombatState.STAGGERED), "and is thrown off his guard")
 	check(out.hits_on_defender.size() >= 1, "the blow goes on and lands (%d hits)" % out.hits_on_defender.size())
 	if not out.hits_on_defender.is_empty():
 		var info := out.hits_on_defender[0]
@@ -213,6 +216,58 @@ func test_both_units_hear_of_the_blades_that_met() -> bool:
 		check_eq(out.met_by_attacker[0][2], out.met_by_defender[0][3], "u_self of one is u_other of the other (attacker)")
 		check_eq(out.met_by_attacker[0][3], out.met_by_defender[0][2], "and the other way round")
 	_free(out)
+	return true
+
+
+func test_the_ward_meets_the_heavy_blow_at_its_strong_or_its_middle_at_every_distance_of_the_reach() -> bool:
+	# The pose of the ward (`parry_grip`, `parry_axis`, tools/measure_parry_ward.gd) is the one that meets the blows before the body, at the strong or the middle
+	# of the blade, not at its tip: a guard that only meets the weak has no leverage.
+	for distance: float in [1.2, 1.3, 1.4]:
+		var out := _exchange(null, null, -1.0, 40, 80, false, true, distance)
+		check_eq(out.contacts.size(), 1, "the blades meet once at %.1f m" % distance)
+		if not out.contacts.is_empty():
+			check(out.contacts[0].part_target <= 1, "at the strong or the middle of the ward, not at its weak (part %d at %.1f m)" % [out.contacts[0].part_target, distance])
+		_free(out)
+	return true
+
+
+func test_a_guard_does_not_stop_a_blade_whose_hand_is_behind_the_fighter() -> bool:
+	# The blade of a blow that is on the ward in front of the fighter but whose hand end is behind him reaches the ward through his body, which it hits first:
+	# the guard stops what comes at its front (the rule of the shield). Played on a blade made by hand (a real blow meets the body first, and the case is
+	# rare), moving across the ward, with the hand end in front (control) and then behind.
+	var origin := _origin()
+	var attacker := fx.spawn(origin, 0.0, 10 + _lane * 2, null, 0)
+	var defender := fx.spawn(origin + Vector3(0.0, 0.0, -5.0), 0.0, 11 + _lane * 2, ScriptedController.new().look(0, 0.0).block(0, true), 1)
+	attacker.equipment.shield = null
+	defender.equipment.shield = null
+	var units: Array[Unit] = [attacker, defender]
+	fx.step(units, 20) # the ward is up
+	var weapon := attacker.equipment.weapon
+	var blow := weapon.baked_blows.blow(Unit.AttackKind.HEAVY, 0)
+	var ward := defender.equipment.weapon.parry_grip + defender.equipment.weapon.parry_axis.normalized() * 0.5 # a point of the ward, in the frame of the defender
+	var anchor := defender.global_position
+	for hand_in_front: bool in [true, false]:
+		MeleeSweep._anchor = anchor
+		MeleeSweep._candidates.clear()
+		MeleeSweep._guards.clear()
+		MeleeSweep._tips.clear()
+		var hand_z := -0.1 if hand_in_front else 0.3 # (the unit looks towards -z: a smaller z is in front; the ward is at z = -0.37, the blade crosses it)
+		for n: int in 2:
+			var side := float(n) * 0.06
+			# The blade runs along the line of sight across the ward (a hand end, then a tip 1 m further on).
+			MeleeSweep._guards.append(Vector3(ward.x + side, ward.y, hand_z))
+			MeleeSweep._tips.append(Vector3(ward.x + side, ward.y, hand_z - 1.0))
+		defender.tick_start_transform = defender.global_transform
+		MeleeSweep._test_blades(attacker, defender, weapon, blow, 0, 0, 2)
+		var met := MeleeSweep._candidates.size()
+		if hand_in_front:
+			check(met > 0, "control: a blade with its hand in front of the fighter meets the ward")
+		else:
+			check_eq(met, 0, "a blade whose hand is behind the fighter does not meet the ward in front of him")
+	MeleeSweep._candidates.clear()
+	attacker.free()
+	defender.free()
+	CombatResolver.reset()
 	return true
 
 
@@ -351,3 +406,4 @@ func _stub_unit(id: int) -> Unit:
 	var unit := Unit.new()
 	unit.unit_id = id
 	return unit
+

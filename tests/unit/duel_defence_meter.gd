@@ -3,7 +3,7 @@ extends RefCounted
 ## Counts what becomes of each swing of an attacker against a defender, for the duel AI tests.
 ## A swing is counted when the attacker presses (attack_started: once per attack, heavy upgrades
 ## are signalled apart), then classified when its ACTIVE phase ends:
-##  - parried: the hit landed on a raised shield;
+##  - parried: the hit landed on a raised shield, or the blow was stopped by the blade of the defender (a parry with the sword, docs/TECH.md 5.13);
 ##  - dodged: the defender was invulnerable (dodge i-frames) while the blade was out, and the swing
 ##    had been aimed at it (the attacker came within REACH during the windup or the swing);
 ##  - hit: the hit landed unblocked;
@@ -31,6 +31,9 @@ func _init(attacking_unit: Unit, defending_unit: Unit) -> void:
 	attacker.attack_upgraded.connect(func(_kind: int) -> void:
 		counts[Unit.AttackKind.LIGHT]["swings"] -= 1 # the press turned out to be a heavy one
 		counts[Unit.AttackKind.HEAVY]["swings"] += 1)
+	attacker.blades_met.connect(func(other: Unit, _point: Vector3, _strength: float, _u_self: float, _u_other: float) -> void:
+		if other == defender and _result == 0:
+			_result = 1)
 	attacker.hit_landed.connect(func(info: HitInfo) -> void:
 		if info.target == defender:
 			_result = 1 if info.blocked else 2)

@@ -11,7 +11,7 @@ const DISENGAGE := Bind.Choice.DISENGAGE
 const BREAK := Bind.Choice.BREAK
 ## Later than the first ticks of a bind, in which no choice is heard.
 const CHOICE_DELAY := 6
-const CROSS_DISTANCE := 1.6
+const CROSS_DISTANCE := 1.3
 const CROSS_SIDE := -0.3
 const CROSS_YAW := 0.6
 
@@ -91,6 +91,9 @@ func _pair(choice_a: int, choice_b: int, delay_a: int = CHOICE_DELAY, delay_b: i
 	out.cb.delay = delay_b
 	out.cb.look_yaw = PI + CROSS_YAW
 	out.cb.fidget = fidget
+	# Once the bind is over each fighter faces the other (a player aims his blow at the one he means to hit).
+	out.ca.aim_after_bind = atan2(-CROSS_SIDE, CROSS_DISTANCE)
+	out.cb.aim_after_bind = atan2(CROSS_SIDE, -CROSS_DISTANCE)
 	out.a = fx.spawn(origin, 0.0, id_a if id_a > 0 else 10 + _lane * 2, out.ca, 0)
 	out.b = fx.spawn(origin + Vector3(CROSS_SIDE, 0.0, -CROSS_DISTANCE), PI + CROSS_YAW, id_b if id_b > 0 else 11 + _lane * 2, out.cb, army_b)
 	out.a.equipment.shield = null
@@ -714,7 +717,7 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 	var binds := 0
 	# [hold of P, hold of Q, tick at which Q strikes]: P strikes at tick 60 (a heavy blow is 32 ticks longer to land than a light one).
 	var timings: Array = [[1, 1, 60], [1, 1, 58], [40, 40, 60], [40, 1, 92], [1, 40, 28], [1, 40, 26], [1, 40, 30]]
-	for distance: float in [1.4, 2.0]:
+	for distance: float in [1.2, 1.4, 1.8]:
 		for side: float in [-0.3, 0.6]:
 			for yaw: float in [-0.3, 0.0, 0.3]:
 				for timing: Array in timings:
@@ -734,11 +737,11 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 
 func test_at_the_same_sub_step_a_meeting_of_blades_comes_before_a_blow_on_the_body() -> bool:
 	# The order is shield, blade, body (TECH 5.13), at the same sub-step of the swing, wherever in the tick it is found: the example of the second
-	# review (light blows, Q two ticks early, 1.4 m, 0.6 m to the side, turned -0.3 rad): the blades meet, the body is not hit first.
-	var result := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 10, 11)
+	# review (light blows, Q two ticks early, 0.6 m to the side, turned -0.3 rad; at 1.4 m for the first sword, 1.2 m for the modelled one, 13.5 cm shorter): the blades meet, the body is not hit first.
+	var result := _crossing(1.2, -0.6, -0.3, 1, 1, 58, 10, 11)
 	check(result[0], "the blades bind (%s)" % [result])
 	check_eq(result[2], 0.0, "and the fighter whose blade met the other is not hit in the same sub-step")
-	var swapped := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 11, 10)
+	var swapped := _crossing(1.2, -0.6, -0.3, 1, 1, 58, 11, 10)
 	check_eq(swapped, result, "the same with the ids swapped")
 	return true
 
@@ -1023,3 +1026,4 @@ func test_meetings_of_blades_at_the_same_sub_step_are_ordered_by_what_they_are_b
 	for fighter: Unit in fighters:
 		fighter.free()
 	return true
+
