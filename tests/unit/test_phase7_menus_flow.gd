@@ -279,3 +279,30 @@ func test_real_map_battle_has_no_friendly_fire_at_the_start() -> bool:
 	var local := _flow.session.local_unit
 	check(local != null and local.health.value > 50.0, "the player's soldier is whole")
 	return true
+
+
+## Giving up while the soldiers are being made (the session exists and is building): it is freed once, nothing of it stays, and a
+## new match made at once has its own soldiers (a duplicate unit_id would be refused by the spawner).
+func test_giving_up_while_the_armies_are_being_made() -> bool:
+	for use_cancel: bool in [true, false]:
+		await _new_flow()
+		_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 30)))
+		var building := await wait_until(func() -> bool: return _flow.session != null and _flow.session.state == MatchSession.State.BUILDING, 30.0)
+		check(building, "the session is being built (cancel %s)" % use_cancel)
+		if not building:
+			continue
+		if use_cancel:
+			await _driver.pad(MenuDriver.JOY_B)
+			var back := await wait_until(func() -> bool: return _flow.state != GameFlow.State.LOADING, 10.0)
+			check(back, "B gives up the loading")
+			check(_flow.session == null, "the session is gone")
+			check_eq(_flow.world.get_child_count(), 0, "nothing of it stays in the world")
+			check_eq(UnitContacts.units().size(), 0, "and none of its soldiers is registered")
+		else:
+			# A new start while building replaces the match being made.
+			_flow.execute(MatchCommand.start(1, _small_setup(&"battle", 2)))
+			check(await _wait_state(GameFlow.State.PLAYING), "the second match starts")
+			check_eq(_flow.world.get_child_count(), 1, "only one match in the world")
+			check_eq(_flow.session.soldiers.size(), 4, "with its own soldiers")
+			check_eq(UnitContacts.units().size(), 4, "and no soldier of the first one")
+	return true

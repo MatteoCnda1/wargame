@@ -313,10 +313,7 @@ func _fail(reason: String) -> void:
 	if session != null:
 		var broken := session
 		session = null
-		broken.abort()
-		if broken.state == MatchSession.State.BUILDING:
-			await broken.build_finished
-		broken.free()
+		await _release(broken)
 	_return_to_settings()
 
 
@@ -329,10 +326,7 @@ func _on_cancel_loading() -> void:
 	if session != null:
 		var cancelled := session
 		session = null
-		cancelled.abort()
-		if cancelled.state == MatchSession.State.BUILDING:
-			await cancelled.build_finished
-		cancelled.free()
+		await _release(cancelled)
 	_return_to_settings()
 
 
@@ -359,12 +353,21 @@ func _dispose_session() -> void:
 		return
 	var old := session
 	session = null
+	await _release(old)
+	GameMouse.show_cursor()
+
+
+## Stops a session and frees it. A session that is still building is woken up by its own `build_finished`: it cannot be
+## freed from that very emission (Godot locks an object that is emitting), so the free waits one frame. The soldiers'
+## ids are free again when this returns, before a new match makes its own.
+func _release(old: MatchSession) -> void:
 	if old.state == MatchSession.State.BUILDING:
 		old.abort()
 		await old.build_finished
-	world.remove_child(old)
-	old.free() # at once: its soldiers' ids must be free before a new match makes its own
-	GameMouse.show_cursor()
+		await get_tree().process_frame
+	if old.get_parent() != null:
+		old.get_parent().remove_child(old)
+	old.free()
 
 
 # --- Pause and end ---------------------------------------------------------------------------------------------
