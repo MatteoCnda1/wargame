@@ -27,6 +27,25 @@ const BUDGET_SETTING: StringName = &"wargame/audio/budget"
 @export var ranged_sounds: RangedSoundSet = preload("res://game/data/audio/ranged_sounds.tres")
 ## Emitted for every sound actually started (tests and debug overlays listen to it).
 signal played(role: SoundRole, position: Vector3, volume_db: float, pitch: float, local: bool)
+## A loud noise of the fight, at a position, heard or not (the sound itself may be too far to be played): the birds of the
+## ambience listen to it (AmbienceDirector). `kind` is a NoiseKind. Presentation only.
+signal noise_made(position: Vector3, kind: int)
+## A soldier took a step at `position` (the steps are not "noises": the birds do not mind one man, they mind a troop): the
+## ambience counts them to know where men walk and how fast. `running` is a sprint, `crouching` a sneak. Presentation only.
+signal footstep_made(position: Vector3, running: bool, crouching: bool)
+## A body lies somewhere, or is gone (`present` false): a death, a unit freed, a unit back on its feet. `id` identifies the
+## body (the unit's instance id). The carrion birds of the ambience gather on bodies; the simulation is not asked anything
+## (docs/TECH.md 5.12: the sound keeps its own list, `game/units/` has no signal for a body leaving).
+signal body_changed(id: int, position: Vector3, present: bool)
+
+## What made the noise: the ambience maps each kind to a loudness (AmbienceSettings.loudness_*).
+enum NoiseKind { HIT, HEAVY, DEATH, SHOT, CLASH }
+
+## The ambience's ray service, set by AmbienceDirector. With it, a sound hidden by the relief or a wall is attenuated and
+## low-passed (a muffled or blocked twin of its bus). Null: no occlusion, the sound plays as before.
+var occlusion: SoundOcclusion = null
+## Sounds played behind something, since the start (for the benches).
+var occluded_count: int = 0
 
 ## Tests and tools without a camera set the listener here; the current Camera3D wins otherwise.
 var listener_override: Variant = null:
@@ -81,11 +100,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	if AudioServer.get_bus_index(BUS_SFX) == -1:
-		# `--script` runs do not load the project's default layout.
-		var layout := load(ProjectSettings.get_setting(&"audio/buses/default_bus_layout", "res://default_bus_layout.tres")) as AudioBusLayout
-		if layout != null:
-			AudioServer.set_bus_layout(layout)
+	# `--script` runs do not load the project's default layout.
+	AmbienceBuses.ensure_layout()
+	AudioMix.apply_default()
 	for bus: StringName in [BUS_AMBIENT, BUS_MUSIC]:
 		var index := AudioServer.get_bus_index(bus)
 		if index == -1:
@@ -121,6 +138,59 @@ func _on_projectile_impact(contact: ProjectileSystem.Contact, _info: HitInfo) ->
 			var plate := contact.unit != null and contact.unit.equipment.armor != null \
 					and contact.unit.equipment.armor.resistance(Unit.DamageType.PIERCE, contact.zone) >= 0.4
 			request(ranged_sounds.hit_metal if plate else ranged_sounds.hit_body, contact.point, 0.0, 1.0, false, 0.0, null)
+
+
+## Tells the ambience that something loud happened at `position` (a blade hit, a death, a shot, a clash).
+func report_noise(position: Vector3, kind: int) -> void:
+	noise_made.emit(position, kind)
+
+
+## Tells the ambience that a soldier took a step.
+func report_step(position: Vector3, running: bool, crouching: bool) -> void:
+	footstep_made.emit(position, running, crouching)
+
+
+## The units that exist (registered by their UnitAudio): the ambience asks where living men stand, read only. A man who does not
+## move takes no steps, so only this list tells that he is there (the crows do not land among men who stand still).
+var _living: Array[Unit] = []
+
+
+func register_unit(unit: Unit) -> void:
+	if unit != null and not _living.has(unit):
+		_living.append(unit)
+
+
+func unregister_unit(unit: Unit) -> void:
+	_living.erase(unit)
+
+
+## How many living men stand within `radius` m (on the ground plane) of `position`. `army_id` >= 0 keeps one army only,
+## `other_armies` keeps every army but that one.
+func count_living_near(position: Vector3, radius: float, army_id: int = -1, other_armies: bool = false) -> int:
+	var count := 0
+	var r2 := radius * radius
+	for unit in _living:
+		if not is_instance_valid(unit) or unit.is_dead:
+			continue
+		if army_id >= 0 and (unit.army_id == army_id) == other_armies:
+			continue
+		var d := unit.global_position - position
+		if d.x * d.x + d.z * d.z <= r2:
+			count += 1
+	return count
+
+
+## True when at least one living man of the army exists (anywhere).
+func army_present(army_id: int) -> bool:
+	for unit in _living:
+		if is_instance_valid(unit) and not unit.is_dead and unit.army_id == army_id:
+			return true
+	return false
+
+
+## Tells the ambience that a body lies at `position` (`present`), or is gone.
+func report_body(id: int, position: Vector3, present: bool) -> void:
+	body_changed.emit(id, position, present)
 
 
 func listener_position() -> Vector3:
@@ -216,9 +286,19 @@ func _request(role: SoundRole, position: Vector3, volume_db: float, pitch: float
 		victim.stop()
 		counters["stolen"] += 1
 		player = victim
+	var base_bus: StringName = BUS_VOICE if category == SoundRole.Category.VOICE else BUS_SFX
+	var occlusion_db := 0.0
+	if occlusion != null:
+		var hidden := occlusion.combat(listener_position(), position, _now_msec())
+		if hidden > 0.0:
+			var level := AmbienceBuses.level_for(hidden, AmbienceBuses.Level.CLEAR, occlusion.settings)
+			base_bus = AmbienceBuses.bus_for(base_bus, level)
+			occlusion_db = AmbienceBuses.attenuation_db(hidden, occlusion.settings)
+			if level != AmbienceBuses.Level.CLEAR:
+				occluded_count += 1
 	player.stream = role.stream
-	player.bus = BUS_VOICE if category == SoundRole.Category.VOICE else BUS_SFX
-	player.volume_db = role.volume_db + volume_db
+	player.bus = base_bus
+	player.volume_db = role.volume_db + volume_db + occlusion_db
 	player.pitch_scale = maxf(0.05, pitch)
 	player.max_distance = role.max_distance
 	player.unit_size = role.unit_size

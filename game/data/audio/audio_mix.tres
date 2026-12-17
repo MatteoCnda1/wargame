@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AudioMix" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/audio/audio_mix.gd" id="1_mix"]
+
+[resource]
+script = ExtResource("1_mix")
+master_db = 0.0
+sfx_db = 0.0
+voice_db = 0.0
+ambient_db = -4.0
+music_db = -10.0
+ui_db = 0.0
