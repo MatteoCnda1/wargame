@@ -134,6 +134,7 @@ func _ready() -> void:
 	troop_memory = NoiseMemory.new(settings, settings.troop_hold, settings.troop_return)
 	chorus.troops = troop_memory
 	carrion = CarrionField.new(settings, sound_set, chorus, troops)
+	carrion.living_near = func(position: Vector3, radius: float) -> int: return hub.count_living_near(position, radius)
 	if sound_set != null and sound_set.horses != null and not settings.horse_lines.is_empty():
 		horses = HorseLines.new(settings, sound_set.horses, hub, field.height_fn)
 	_build_layers()

@@ -42,6 +42,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	hub = CombatAudio.of(get_tree())  # (the getter would do it; this makes the hub exist as early as possible)
+	hub.register_unit(unit)
 	_rng.seed = 7919 + unit.unit_id * 104729
 	unit.footstep.connect(_on_footstep)
 	unit.combat_state_changed.connect(_on_state_changed)
@@ -354,16 +355,19 @@ func _on_health_changed(_value: float, _max_value: float) -> void:
 
 
 func _exit_tree() -> void:
+	# The hub that exists, never a new one (the scene is leaving).
+	var tree := get_tree()
+	var shared: CombatAudio = null
+	if tree != null and tree.root.has_meta(&"combat_audio_hub"):
+		shared = tree.root.get_meta(&"combat_audio_hub") as CombatAudio
+	if not is_instance_valid(shared):
+		return
+	if unit != null:
+		shared.unregister_unit(unit)
 	# A unit freed with its body: the dead are no longer on the field.
 	if _body_reported and unit != null:
 		_body_reported = false
-		# The hub that exists, never a new one (the scene is leaving).
-		var tree := get_tree()
-		var shared: CombatAudio = null
-		if tree != null and tree.root.has_meta(&"combat_audio_hub"):
-			shared = tree.root.get_meta(&"combat_audio_hub") as CombatAudio
-		if is_instance_valid(shared):
-			shared.report_body(unit.get_instance_id(), Vector3.ZERO, false)
+		shared.report_body(unit.get_instance_id(), Vector3.ZERO, false)
 
 
 ## The body hits the ground, unless the unit was respawned (or died again) in the meantime.

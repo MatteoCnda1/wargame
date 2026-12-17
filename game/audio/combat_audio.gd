@@ -150,6 +150,44 @@ func report_step(position: Vector3, running: bool, crouching: bool) -> void:
 	footstep_made.emit(position, running, crouching)
 
 
+## The units that exist (registered by their UnitAudio): the ambience asks where living men stand, read only. A man who does not
+## move takes no steps, so only this list tells that he is there (the crows do not land among men who stand still).
+var _living: Array[Unit] = []
+
+
+func register_unit(unit: Unit) -> void:
+	if unit != null and not _living.has(unit):
+		_living.append(unit)
+
+
+func unregister_unit(unit: Unit) -> void:
+	_living.erase(unit)
+
+
+## How many living men stand within `radius` m (on the ground plane) of `position`. `army_id` >= 0 keeps one army only,
+## `other_armies` keeps every army but that one.
+func count_living_near(position: Vector3, radius: float, army_id: int = -1, other_armies: bool = false) -> int:
+	var count := 0
+	var r2 := radius * radius
+	for unit in _living:
+		if not is_instance_valid(unit) or unit.is_dead:
+			continue
+		if army_id >= 0 and (unit.army_id == army_id) == other_armies:
+			continue
+		var d := unit.global_position - position
+		if d.x * d.x + d.z * d.z <= r2:
+			count += 1
+	return count
+
+
+## True when at least one living man of the army exists (anywhere).
+func army_present(army_id: int) -> bool:
+	for unit in _living:
+		if is_instance_valid(unit) and not unit.is_dead and unit.army_id == army_id:
+			return true
+	return false
+
+
 ## Tells the ambience that a body lies at `position` (`present`), or is gone.
 func report_body(id: int, position: Vector3, present: bool) -> void:
 	body_changed.emit(id, position, present)

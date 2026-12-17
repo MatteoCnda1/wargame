@@ -1507,6 +1507,46 @@ func test_no_crow_lands_while_men_are_still_about_and_none_lands_to_leave_at_onc
 	return true
 
 
+func test_no_crow_lands_among_men_who_stand_still_and_they_leave_when_men_arrive_without_steps() -> bool:
+	_fresh_director()
+	var spot := _site_position()
+	_listen(spot + Vector3(50.0, 0.0, 0.0))
+	var settings := _director.settings
+	_director.carrion.log.clear()
+	_bodies(_director, spot, 9)
+	# Twenty men stand still 3 m from the dead (a unit that does not move takes no step: only the hub's list knows it).
+	var men: Array[Unit] = []
+	for i in 20:
+		var at := spot + Vector3(3.0 + float(i % 5) * 1.2, 0.0, float(i / 5) * 1.2)
+		men.append(_fx.spawn(at, 0.0, 9400 + i, ScriptedController.new(), 0))
+	check_eq(_hub.count_living_near(spot, settings.carrion_flee_radius), 20, "the hub knows the twenty men about the site")
+	check_eq(_hub.count_living_near(spot, settings.carrion_flee_radius, 1), 0, "(none of army 1)")
+	check_eq(_hub.count_living_near(spot, settings.carrion_flee_radius, 0, true), 0, "(none of another army than 0)")
+	check(_hub.army_present(0) and not _hub.army_present(7), "and which armies are there")
+	_run(settings.carrion_delay + settings.carrion_arrival_interval * 3.0)
+	check_eq(_carrion_kinds(_director, &"arrive"), 0, "no crow lands among men who stand still")
+	check_eq(_carrion_kinds(_director, &"scatter"), 0, "none lands to leave at once")
+	# They go (freed): the crows come, and none lands near a man.
+	for unit in men:
+		unit.queue_free()
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(_hub.count_living_near(spot, settings.carrion_flee_radius), 0, "the men are gone from the hub's list")
+	_run(settings.carrion_arrival_interval * 2.0 + 10.0)
+	check(_carrion_kinds(_director, &"arrive") >= 1, "once they have gone the first crow lands")
+	# A man (no step) walks up to the crows: they leave.
+	var gathered := _director.carrion.bird_count()
+	var visitor := _fx.spawn(spot + Vector3(6.0, 0.0, 0.0), 0.0, 9450, ScriptedController.new(), 0)
+	_run(settings.carrion_presence_interval * 3.0)
+	check_eq(_director.carrion.bird_count(), 0, "a man standing 6 m from them (no step heard): the %d crows leave" % gathered)
+	visitor.queue_free()
+	await tree.process_frame
+	_fresh_director()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	return true
+
+
 func test_the_crows_leave_when_the_bodies_are_gone_and_one_body_is_one_crow() -> bool:
 	_fresh_director()
 	var spot := _site_position()

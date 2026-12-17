@@ -258,6 +258,13 @@ extends Resource
 @export var carrion_scare_radius: float = 45.0
 @export var carrion_flee_radius: float = 30.0
 @export var carrion_flee_soldiers: float = 0.5
+## Living men (read from the hub's list of units, standing still or not) within `carrion_flee_radius` count this much each, and are
+## looked for every `carrion_presence_interval` s: crows neither land among them nor stay.
+@export var carrion_men_weight: float = 1.0
+@export var carrion_presence_interval: float = 0.5
+## A crow's first call after landing comes between these many seconds; the bird's place on the site is drawn from this nearest radius (m).
+@export var carrion_first_call: Vector2 = Vector2(0.5, 3.0)
+@export var carrion_perch_min_radius: float = 2.0
 @export var carrion_return_delay: float = 120.0
 ## Simultaneous calls of these birds (a pool of their own: the songbirds keep theirs).
 @export var scavenger_voices: int = 2

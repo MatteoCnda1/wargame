@@ -34,10 +34,15 @@ class Site extends RefCounted:
 	var return_at: float = 0.0
 	var next_arrival: float = 0.0
 	var birds: Array[Bird] = []
+	## The living men near the site and when they were last counted (s of the director's clock).
+	var men_near: float = 0.0
+	var men_checked: float = -1000.0
 
 var settings: AmbienceSettings
 var chorus: BirdChorus
 var troops: TroopField
+## Living men within a radius of a position (the hub's list of units); empty: only the steps tell where men are.
+var living_near: Callable = Callable()
 var rng := RandomNumberGenerator.new()
 var sites: Array[Site] = []
 ## Every arrival, call and take-off: {time, kind: &"arrive"/&"call"/&"scatter", site, position, species, cause}. For the tests.
@@ -144,14 +149,12 @@ func target_birds(site: Site) -> int:
 ## Advances by one step at `time` (the director's clock): arrivals, calls, flight from men.
 func step(time: float, listener: Vector3) -> void:
 	for site in sites.duplicate():
-		if not site.birds.is_empty() and troops != null \
-				and troops.soldiers_near(site.centre, settings.carrion_flee_radius, time) >= settings.carrion_flee_soldiers:
+		if not site.birds.is_empty() and _men_near(site, time) >= settings.carrion_flee_soldiers:
 			_scatter(site, time, &"approach")
 			continue
 		if time - site.last_fight >= settings.carrion_delay and time >= site.return_at and not _species.is_empty():
 			# No crow lands while men are still about (it would fly off at once and wait `carrion_return_delay` for nothing).
-			var men_near := 0.0 if troops == null else troops.soldiers_near(site.centre, settings.carrion_flee_radius, time)
-			if site.birds.size() < target_birds(site) and time >= site.next_arrival and men_near < settings.carrion_flee_soldiers:
+			if site.birds.size() < target_birds(site) and time >= site.next_arrival and _men_near(site, time) < settings.carrion_flee_soldiers:
 				_arrive(site, time)
 		for bird in site.birds:
 			if time >= bird.next_call:
@@ -161,14 +164,26 @@ func step(time: float, listener: Vector3) -> void:
 					_log(time, &"call", site, bird.perch, bird.species.species_name, &"")
 
 
+## The men about a site: those whose steps were heard a moment ago, or the living men standing there (counted every
+## `carrion_presence_interval` s), whichever is more.
+func _men_near(site: Site, time: float) -> float:
+	var men := 0.0 if troops == null else troops.soldiers_near(site.centre, settings.carrion_flee_radius, time)
+	if living_near.is_valid():
+		if time - site.men_checked >= settings.carrion_presence_interval:
+			site.men_checked = time
+			site.men_near = float(living_near.call(site.centre, settings.carrion_flee_radius)) * settings.carrion_men_weight
+		men = maxf(men, site.men_near)
+	return men
+
+
 func _arrive(site: Site, time: float) -> void:
 	var species := _pick_species(rng.randf())
 	var angle := rng.randf() * TAU
-	var radius := lerpf(2.0, settings.carrion_spread, sqrt(rng.randf()))
+	var radius := lerpf(settings.carrion_perch_min_radius, settings.carrion_spread, sqrt(rng.randf()))
 	var on_ground := rng.randf() < settings.carrion_ground_share
 	var height_range := settings.carrion_ground_height if on_ground else settings.carrion_tree_height
 	var height := rng.randf_range(height_range.x, height_range.y)
-	var next_call := time + rng.randf_range(0.5, 3.0)
+	var next_call := time + rng.randf_range(settings.carrion_first_call.x, settings.carrion_first_call.y)
 	var bird := Bird.new()
 	bird.species = species
 	var ground: float = site.centre.y
