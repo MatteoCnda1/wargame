@@ -21,7 +21,9 @@ extends Node3D
 ##   AMBIENCE_RECORD=/path/out.wav godot --headless --audio-driver Dummy --path . res://tests/audio/ambience_tour.tscn -- --clip river_ford
 
 @export var map_scene: PackedScene
-@export_enum("free", "tour", "fight", "shadow") var mode: String = "free"
+@export_enum("free", "tour", "fight", "shadow", "event") var mode: String = "free"
+## One shot of the event clips (EVENTS), for the films (the audio clips take it from `-- --clip` instead).
+@export var event_clip: String = ""
 @export var eye: float = 1.7
 @export var walk_speed: float = 4.0
 @export var run_speed: float = 14.0
@@ -58,6 +60,23 @@ const TOUR := {
 	"forest_still": [-340.0, -40.0, -340.0, -40.0, 14.0, "In the forest, standing still: leaves, a little wind, birds", 0.28, 0.6, 90.0],
 	"forest_walk": [-205.0, -40.0, -330.0, -40.0, 24.0, "Into the forest: leaves rustle with the trees and the wind, the wind itself drops, birds sing", 0.28, 0.6, 90.0],
 }
+## Event clips (17/12/2026 review): [listener x, z, yaw in degrees, seconds, wind strength, wind gust, first caption].
+## birds_field / birds_forest: the European species alone; ridge_windward / ridge_lee: the same wind on the two faces of a
+## ridge; troops: a column marches past the edge of the forest; crows: a fight, then the crows come to the dead (film
+## timing: the game waits 75 s); horses: the line of the first army, calm, then agitated by a fight 130 m away.
+const EVENTS := {
+	"birds_field": [0.0, 80.0, 0.0, 30.0, 0.28, 0.6, "Open field: the birds of the fields (lark, yellowhammer, partridge) and of the hedges"],
+	"birds_forest": [-255.0, -40.0, 90.0, 30.0, 0.28, 0.6, "Edge of the forest: tits, finch, robin, wren, blackbird, woodpecker, cuckoo, crows"],
+	"ridge_windward": [-152.0, -296.0, 110.0, 10.0, 0.7, 0.85, "On the ridge, the face the wind hits (same height as the other side): loud"],
+	"ridge_lee": [-112.0, -304.0, 110.0, 10.0, 0.7, 0.85, "40 m further, the sheltered slope of the same ridge (same height, same wind): quieter"],
+	"troops": [-255.0, -40.0, 90.0, 50.0, 0.28, 0.6, "Edge of the forest: the birds sing"],
+	"crows": [-255.0, -40.0, 90.0, 70.0, 0.28, 0.6, "Edge of the forest, quiet"],
+	"horses": [-232.0, 95.0, 270.0, 60.0, 0.28, 0.6, "Behind the first army: the line of horses, calm"],
+}
+## Film timing of the crows (the game: 75 s, one more every 22 s, a call every 5 to 18 s).
+const FILM_CARRION_DELAY: float = 8.0
+const FILM_CARRION_INTERVAL: float = 5.0
+const FILM_CARRION_CALL: Vector2 = Vector2(2.0, 6.0)
 const TOUR_ORDER := ["plain_calm", "plain_wind", "ridge_wind", "river_walk", "river_ford", "forest_walk"]
 ## The same fight seen from the shadow of a relief, and in the clear: [listener x, z, fight x, z].
 const SHADOW_PAIR := [-5.15, -329.35, -25.1, -364.64]
@@ -97,7 +116,10 @@ func _ready() -> void:
 	var clip_index := args.find("--clip")
 	if clip_index >= 0 and clip_index + 1 < args.size():
 		_clip = args[clip_index + 1]
-		mode = "shadow" if _clip.begins_with("shadow") else "tour"
+		mode = "shadow" if _clip.begins_with("shadow") else ("event" if EVENTS.has(_clip) else "tour")
+	if _clip == "" and event_clip != "":
+		_clip = event_clip
+		mode = "event"
 	CombatResolver.new_game()
 	var map := map_scene.instantiate()
 	add_child(map)
@@ -116,13 +138,26 @@ func _ready() -> void:
 		_director.settings.noise_hold = FILM_NOISE_HOLD
 		_director.settings.noise_return = FILM_NOISE_RETURN
 		_director.settings.bird_calls_per_minute = FILM_BIRD_RATE
-	elif mode == "tour":
+	elif mode == "tour" or (mode == "event" and _clip.begins_with("birds")):
+		_director.settings.bird_calls_per_minute = FILM_BIRD_RATE
+	elif mode == "event" and _clip == "crows":
+		_director.settings.carrion_delay = FILM_CARRION_DELAY
+		_director.settings.carrion_arrival_interval = FILM_CARRION_INTERVAL
+		_director.settings.carrion_call_interval = FILM_CARRION_CALL
+		_director.settings.noise_hold = FILM_NOISE_HOLD
+		_director.settings.noise_return = FILM_NOISE_RETURN
+	elif mode == "event" and _clip == "troops":
 		_director.settings.bird_calls_per_minute = FILM_BIRD_RATE
 	# The director reads its settings in _ready (already run): rebuild what depends on them.
 	_director.noise.settings = _director.settings
 	_director.chorus.settings = _director.settings
 	_director.places.settings = _director.settings
 	_director.occlusion.settings = _director.settings.occlusion
+	_director.troops.settings = _director.settings
+	_director.troop_memory.settings = _director.settings
+	_director.carrion.settings = _director.settings
+	if _director.horses != null:
+		_director.horses.settings = _director.settings
 	_director.field.settings = _director.settings
 	_occlusion_service = _director.occlusion
 	for i in 4:
@@ -136,15 +171,24 @@ func _ready() -> void:
 		"shadow":
 			_apply_wind(WIND_CALM)
 			_hub.occlusion = null if _clip == "shadow_off" else _occlusion_service
+		"event":
+			var event: Array = EVENTS[_clip]
+			_apply_wind(Vector2(float(event[4]), float(event[5])))
+			_place(float(event[0]), float(event[1]), float(event[2]))
+			_caption.text = String(event[6])
 		_:
 			pass
+	_director.birds_flushed.connect(func(at: Vector3, count: int) -> void: _flushes.append([_time, count, at]))
 	_ready_done = true
 	_record_path = OS.get_environment("AMBIENCE_RECORD")
 	if _record_path != "" and (_clip != "" or mode == "fight"):
 		_record = AudioEffectRecord.new()
 		AudioServer.add_bus_effect(0, _record)
 		_record.set_recording_active(true)
-		_record_seconds = 60.0 if mode == "fight" else (16.0 if _clip.begins_with("shadow") else float((TOUR[_clip] as Array)[4]))
+		if mode == "event":
+			_record_seconds = float((EVENTS[_clip] as Array)[3])
+		else:
+			_record_seconds = 60.0 if mode == "fight" else (16.0 if _clip.begins_with("shadow") else float((TOUR[_clip] as Array)[4]))
 
 
 func _build_hud() -> void:
@@ -221,6 +265,18 @@ func _process(delta: float) -> void:
 		var times := PackedStringArray()
 		for call in _director.chorus.calls:
 			times.append("%.0f" % (float(call["time"]) - _director.clock + _time))
+		if mode == "event":
+			var kinds := {}
+			for entry in _director.carrion.log:
+				kinds[entry["kind"]] = int(kinds.get(entry["kind"], 0)) + 1
+			var horse_kinds := {}
+			if _director.horses != null:
+				for entry in _director.horses.events:
+					horse_kinds[entry["kind"]] = int(horse_kinds.get(entry["kind"], 0)) + 1
+			for entry in _director.carrion.log:
+				print("  carrion: ", entry)
+			print("take-offs [time s, birds, place]: ", _flushes)
+			print("carrion log %s | horse events %s | bodies %d, crows now %d" % [kinds, horse_kinds, _director.carrion.body_count(), _director.carrion.bird_count()])
 		print("bird calls at (s): ", ", ".join(times), " | fight %.0f s .. %.0f s" % [_fight_started_at, _fight_ended_at])
 		_stop_fight()
 		_director.chorus.stop_all()
@@ -236,6 +292,8 @@ func _process(delta: float) -> void:
 			_fight()
 		"shadow":
 			_shadow()
+		"event":
+			_event()
 	if mode != "free" and not _warmed_up:
 		_warmed_up = true
 		# The layers of the film are already at their level at the first frame (they would take a few seconds to rise).
@@ -362,6 +420,68 @@ func _shadow() -> void:
 		_start_fight(at)
 
 
+# --- The event clips ------------------------------------------------------------------------------------------
+
+var _flushes: Array = []
+var _event_step_carry: float = 0.0
+var _event_bodies: bool = false
+
+
+func _event() -> void:
+	var event: Array = EVENTS[_clip]
+	var t := _time
+	match _clip:
+		"troops":
+			if t < 15.0:
+				_caption.text = "Edge of the forest: the birds sing"
+			elif t < 36.0:
+				_caption.text = "A column of 60 men marches past, 15 m away: the birds near it fall silent and take off"
+				# The march: 60 men over a 12 m front, 1.8 steps a second each, from the north to the south at 4 m/s.
+				var centre := Vector3(-240.0, 0.0, -90.0 + (t - 15.0) * 4.0)
+				_event_step_carry += 60.0 * 1.8 * get_process_delta_time()
+				while _event_step_carry >= 1.0:
+					_event_step_carry -= 1.0
+					var k := randi() % 60
+					var at := centre + Vector3(sin(float(k) * 2.4) * 6.0, 0.0, cos(float(k) * 1.7) * 6.0)
+					at.y = _ground(at.x, at.z)
+					_hub.report_step(at, false, false)
+			else:
+				_caption.text = "The column has gone: the birds come back (a short memory: 6 s then 45 s)"
+		"crows":
+			if t < 3.0:
+				_caption.text = "Edge of the forest, quiet"
+			elif t < 13.0:
+				_caption.text = "A melee 27 m away: the birds fall silent"
+				if t >= 3.0 and not _fight_active and _fight_started_at < 0.0:
+					_start_fight(Vector3(-228.0, 0.0, -40.0))
+			else:
+				if _fight_active:
+					_stop_fight()
+				if not _event_bodies:
+					_event_bodies = true
+					# The dead stay where they fell (the demo's duellists are freed with the fight).
+					for i in 12:
+						var at := Vector3(-228.0 + float(i % 4) * 2.0, 0.0, -44.0 + float(i / 4) * 2.0)
+						at.y = _ground(at.x, at.z)
+						_hub.report_body(9000 + i, at, true)
+				_caption.text = "The fight is over, 12 dead on the ground: crows arrive one by one and call (film timing: the game waits 75 s)"
+		"horses":
+			if t < 20.0:
+				_caption.text = "Behind the first army, 18 m from the line of 14 horses: calm (breath, a hoof, a harness)"
+			elif t < 45.0:
+				_caption.text = "A melee starts 115 m away: the line gets agitated (neighs, stamping, much more often)"
+				if not _fight_active and _fight_started_at < 0.0:
+					_start_fight(Vector3(-120.0, 0.0, 95.0))
+			else:
+				if _fight_active:
+					_stop_fight()
+				_caption.text = "The fight is over: the horses calm down again (70 s in the game)"
+		"ridge_windward", "ridge_lee":
+			_caption.text = String(event[6])
+		_:
+			pass
+
+
 # --- The melee -------------------------------------------------------------------------------------------
 
 ## The fight film: the birds sing, then a melee starts 30 m ahead and later ends.
@@ -450,6 +570,13 @@ func _update_hud() -> void:
 		if l.current_db > AmbienceLayer.SILENT_DB:
 			layers += "%s %.0f dB  " % [name, l.current_db]
 	lines.append("layers: " + (layers if layers != "" else "(silent)"))
+	if mode == "event":
+		var horses := ""
+		if _director.horses != null:
+			for line in _director.horses.lines:
+				horses += "army %d %.2f  " % [line.data.army_id, line.agitation]
+		lines.append("horses agitation (0 calm .. 1): %s| crows on the dead: %d (%d bodies) | troop clusters: %d | wind from the ridge face: %+.2f" % [
+			horses if horses != "" else "-", _director.carrion.bird_count(), _director.carrion.body_count(), _director.troops.clusters(_director.clock).size(), s["windward"]])
 	if mode == "free" and _help_shown:
 		lines.append("WASD walk, shift run, space/ctrl fly, mouse look (click), 1-7 places, B noise, K melee, L stop, O occlusion, V wind, F1 this text")
 	_label.text = "\n".join(lines)

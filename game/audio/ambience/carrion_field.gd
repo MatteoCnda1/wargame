@@ -149,7 +149,9 @@ func step(time: float, listener: Vector3) -> void:
 			_scatter(site, time, &"approach")
 			continue
 		if time - site.last_fight >= settings.carrion_delay and time >= site.return_at and not _species.is_empty():
-			if site.birds.size() < target_birds(site) and time >= site.next_arrival:
+			# No crow lands while men are still about (it would fly off at once and wait `carrion_return_delay` for nothing).
+			var men_near := 0.0 if troops == null else troops.soldiers_near(site.centre, settings.carrion_flee_radius, time)
+			if site.birds.size() < target_birds(site) and time >= site.next_arrival and men_near < settings.carrion_flee_soldiers:
 				_arrive(site, time)
 		for bird in site.birds:
 			if time >= bird.next_call:

@@ -1486,6 +1486,27 @@ func test_crows_fly_off_when_the_fight_comes_back_or_when_men_come_near_and_retu
 	return true
 
 
+func test_no_crow_lands_while_men_are_still_about_and_none_lands_to_leave_at_once() -> bool:
+	_fresh_director()
+	var spot := _site_position()
+	_listen(spot + Vector3(50.0, 0.0, 0.0))
+	var settings := _director.settings
+	_director.carrion.log.clear()
+	_bodies(_director, spot, 9)
+	# Men keep walking about the dead for longer than the delay: no crow comes (and none lands only to fly off at once).
+	_march(_director, spot + Vector3(8.0, 0.0, 4.0), 8, settings.carrion_delay + settings.carrion_arrival_interval * 2.0)
+	check_eq(_carrion_kinds(_director, &"arrive"), 0, "no crow lands among the men")
+	check_eq(_carrion_kinds(_director, &"scatter"), 0, "so none flies off either (and the %.0f s of return delay are not spent)" % settings.carrion_return_delay)
+	# The men go: the memory of their steps fades (%.0f s) and the crows come.
+	_run(settings.troop_memory * 6.0 + settings.carrion_arrival_interval + 5.0)
+	check(_carrion_kinds(_director, &"arrive") >= 1, "once they have gone the first crow lands")
+	check_eq(_carrion_kinds(_director, &"scatter"), 0, "and stays")
+	_fresh_director()
+	_director.carrion.sites.clear()
+	_director.carrion._body_site.clear()
+	return true
+
+
 func test_the_crows_leave_when_the_bodies_are_gone_and_one_body_is_one_crow() -> bool:
 	_fresh_director()
 	var spot := _site_position()
