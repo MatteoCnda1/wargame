@@ -80,13 +80,11 @@ func measure(listener: Vector3, source: Vector3, combat: bool = false) -> float:
 	return clampf(main * 0.5 + left * 0.25 + right * 0.25, 0.0, 1.0)
 
 
-## What one ray meets: 1 for the world, `trunk_occlusion` for a trunk, 0 for nothing.
+## What one ray meets: 1 for the world, `trunk_occlusion` for a trunk, 0 for nothing. A trunk does not end the look: the
+## ray is cast again over the relief alone (one more ray, counted), and the stronger of the two wins, so that a trunk in
+## front of the listener cannot hide the hill behind it.
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, combat: bool) -> float:
-	if combat:
-		combat_rays_this_tick += 1
-	else:
-		rays_this_tick += 1
-	rays_total += 1
+	_count_ray(combat)
 	_query.from = from
 	_query.to = to
 	_query.collision_mask = settings.world_mask | settings.trunk_mask
@@ -94,9 +92,19 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, combat: 
 	if hit.is_empty():
 		return 0.0
 	var collider: Variant = hit.get("collider")
-	if collider is TreeColliders:
-		return settings.trunk_occlusion
-	return 1.0
+	if not (collider is TreeColliders):
+		return 1.0
+	_count_ray(combat)
+	_query.collision_mask = settings.world_mask
+	return 1.0 if not space.intersect_ray(_query).is_empty() else settings.trunk_occlusion
+
+
+func _count_ray(combat: bool) -> void:
+	if combat:
+		combat_rays_this_tick += 1
+	else:
+		rays_this_tick += 1
+	rays_total += 1
 
 
 ## Combat sounds: the occlusion of a sound at `position`, from the cache of its cell when it is fresh, else measured while
