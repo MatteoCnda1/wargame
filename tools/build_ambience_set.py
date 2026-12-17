@@ -14,16 +14,32 @@ import re
 OUT = "game/data/audio/ambience_sounds.tres"
 ROOT = "assets/ambience"
 
-# Starting values of the species. affinity = (open ground, forest edge, deep forest, river bank).
+# Starting values of the species (their files are birds/<id>_NN.wav, made by tools/prepare_bird_audio.py).
+# affinity = (open ground, forest edge, deep forest, river bank); perch = calls from one perch (min, max);
+# alarm: heard when the birds take off; scavenger: gathers on the dead after a fight.
+def _bird(volume_db, affinity, weight, height, unit_size, max_distance, perch, alarm=False, scavenger=False, pitch=(0.97, 1.03)):
+    return {"alarm": alarm, "scavenger": scavenger, "volume_db": volume_db, "pitch": pitch, "affinity": affinity, "weight": weight,
+            "height": height, "unit_size": unit_size, "max_distance": max_distance, "perch": perch}
+
+
 SPECIES = {
-    "songbird_low": {"alarm": False, "volume_db": -5.0, "pitch": (0.95, 1.05), "affinity": (0.10, 0.8, 1.0, 0.3), "weight": 1.0,
-                     "height": (3.0, 12.0), "unit_size": 7.0, "max_distance": 140.0},
-    "songbird_mid": {"alarm": False, "volume_db": -6.0, "pitch": (0.95, 1.05), "affinity": (0.25, 1.0, 0.6, 0.3), "weight": 1.3,
-                     "height": (3.0, 10.0), "unit_size": 6.0, "max_distance": 125.0},
-    "songbird_high": {"alarm": False, "volume_db": -8.0, "pitch": (0.96, 1.04), "affinity": (0.30, 1.0, 0.7, 0.2), "weight": 1.1,
-                      "height": (2.0, 9.0), "unit_size": 5.0, "max_distance": 100.0},
-    "crow": {"alarm": True, "volume_db": -3.0, "pitch": (0.92, 1.06), "affinity": (0.5, 1.0, 0.4, 0.2), "weight": 1.0,
-             "height": (6.0, 14.0), "unit_size": 9.0, "max_distance": 200.0},
+    # open ground and hedges
+    "skylark": _bird(-9.0, (1.0, 0.25, 0.0, 0.10), 0.9, (25.0, 60.0), 9.0, 170.0, (1, 1)),
+    "yellowhammer": _bird(-8.0, (0.50, 1.0, 0.10, 0.20), 0.8, (2.5, 6.0), 5.0, 110.0, (4, 9)),
+    "grey_partridge": _bird(-7.0, (1.0, 0.30, 0.0, 0.10), 0.5, (0.3, 0.8), 5.0, 110.0, (2, 4)),
+    # edge and forest
+    "blackbird": _bird(-5.0, (0.20, 1.0, 0.80, 0.40), 1.3, (3.0, 10.0), 7.0, 150.0, (3, 6)),
+    "robin": _bird(-9.0, (0.10, 0.80, 1.0, 0.30), 1.2, (1.0, 4.0), 5.0, 100.0, (3, 7)),
+    "chaffinch": _bird(-8.0, (0.10, 1.0, 0.90, 0.20), 1.2, (5.0, 14.0), 6.0, 130.0, (4, 8)),
+    "wren": _bird(-7.0, (0.05, 0.60, 1.0, 0.50), 0.9, (0.5, 2.5), 5.0, 120.0, (2, 4)),
+    "great_tit": _bird(-8.0, (0.10, 1.0, 0.80, 0.20), 1.0, (4.0, 12.0), 5.0, 110.0, (4, 10)),
+    "great_spotted_woodpecker": _bird(-6.0, (0.0, 0.40, 1.0, 0.10), 0.45, (3.0, 10.0), 8.0, 160.0, (1, 2)),
+    "cuckoo": _bird(-3.0, (0.10, 0.70, 1.0, 0.20), 0.35, (8.0, 16.0), 12.0, 220.0, (4, 10)),
+    # corvids: the take-off cries, and (carrion crow, raven) the birds that come to the dead
+    "carrion_crow": _bird(-3.0, (0.70, 1.0, 0.50, 0.30), 1.0, (6.0, 14.0), 9.0, 200.0, (1, 1), True, True, (0.94, 1.05)),
+    "raven": _bird(-2.0, (0.60, 0.80, 0.50, 0.20), 0.3, (8.0, 18.0), 11.0, 240.0, (1, 1), True, True, (0.94, 1.04)),
+    "rook": _bird(-4.0, (0.90, 0.70, 0.20, 0.10), 0.5, (6.0, 14.0), 9.0, 190.0, (1, 1), True, False, (0.94, 1.05)),
+    "jackdaw": _bird(-5.0, (0.80, 0.80, 0.30, 0.20), 0.5, (6.0, 14.0), 8.0, 170.0, (1, 1), True, False, (0.95, 1.06)),
 }
 # Trim (dB) of each bed: brings a file that was peak-limited under -20 LUFS back to the project's reference level.
 TRIMS = {"wind_body_trim_db": 7.7, "wind_gust_trim_db": 3.5, "wind_hiss_trim_db": 0.0, "canopy_trim_db": 4.8,
@@ -54,6 +70,9 @@ def previous_values() -> dict[str, float]:
             m = re.search(rf"^{field} = Vector2\(([-\d., ]+)\)", block, re.M)
             if m:
                 values[f"{name.group(1)}.{field}"] = m.group(1)
+        m = re.search(r"^calls_per_perch = Vector2i\(([-\d., ]+)\)", block, re.M)
+        if m:
+            values[f"{name.group(1)}.calls_per_perch"] = m.group(1)
         m = re.search(r"^affinity = Vector4\(([-\d., ]+)\)", block, re.M)
         if m:
             values[f"{name.group(1)}.affinity"] = m.group(1)
@@ -87,6 +106,7 @@ def main() -> int:
         pitch = previous.get(f"{name}.pitch_range", f"{spec['pitch'][0]}, {spec['pitch'][1]}")
         height = previous.get(f"{name}.height_range", f"{spec['height'][0]}, {spec['height'][1]}")
         affinity = previous.get(f"{name}.affinity", ", ".join(str(a) for a in spec["affinity"]))
+        perch = previous.get(f"{name}.calls_per_perch", f"{spec['perch'][0]}, {spec['perch'][1]}")
         species_ids.append(f"species_{name}")
         species_blocks.append(
             f'[sub_resource type="Resource" id="species_{name}"]\n'
@@ -100,7 +120,9 @@ def main() -> int:
             f'height_range = Vector2({height})\n'
             f'unit_size = {num("unit_size")}\n'
             f'max_distance = {num("max_distance")}\n'
-            f'alarm = {"true" if spec["alarm"] else "false"}\n')
+            f'alarm = {"true" if spec["alarm"] else "false"}\n'
+            f'calls_per_perch = Vector2i({perch})\n'
+            f'scavenger = {"true" if spec["scavenger"] else "false"}\n')
 
     wings = sorted(f for f in os.listdir(os.path.join(ROOT, "flight")) if f.endswith(".wav"))
     wing_refs = ", ".join(ref(f"res://{ROOT}/flight/{f}") for f in wings)

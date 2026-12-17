@@ -573,8 +573,16 @@ func test_the_sound_set_has_birds_and_wings() -> bool:
 	for species in set.birds:
 		variants += species.calls.size()
 		for stream in species.calls:
-			check(stream != null and stream.get_length() > 0.1 and stream.get_length() < 4.0, "%s: a call is a short clip" % species.species_name)
-	check(variants >= 18, "a varied repertoire (%d clips)" % variants)
+			check(stream != null and stream.get_length() > 0.1 and stream.get_length() < 6.0, "%s: a call is a short clip" % species.species_name)
+	check(variants >= 60, "a varied repertoire (%d clips)" % variants)
+	var names: Array[String] = []
+	for species in set.birds:
+		names.append(String(species.species_name))
+		check(species.calls.size() >= 3, "%s: at least three variants of the call" % species.species_name)
+	for wanted: String in ["skylark", "yellowhammer", "grey_partridge", "blackbird", "robin", "chaffinch", "wren", "great_tit",
+			"great_spotted_woodpecker", "cuckoo", "carrion_crow", "raven", "rook", "jackdaw"]:
+		check(names.has(wanted), "the European species %s is in the set" % wanted)
+	check(not names.has("songbird_low") and not names.has("crow"), "no anonymous songbird of the first version is left")
 	check(set.wing_clatter.size() >= 3, "several take-off clatters")
 	for stream: AudioStream in [set.wind_body, set.wind_gust, set.wind_hiss, set.canopy, set.river_calm, set.river_rapids]:
 		check(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop, "the beds are looping Oggs")
@@ -1056,4 +1064,27 @@ func test_the_director_is_cheap() -> bool:
 	var mean := float(_director.advance_usec) / float(_director.advance_calls)
 	print("ambience: advance() %.1f us per frame over %d frames" % [mean, _director.advance_calls])
 	check(mean < 800.0, "the ambience costs under 0.8 ms a frame on average (%.0f us)" % mean)
+	return true
+
+
+func test_every_bird_clip_has_its_source_in_the_manifest() -> bool:
+	var path := "res://assets/ambience/birds/manifest.json"
+	check(FileAccess.file_exists(path), "the bird clips have a manifest")
+	var entries: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var listed: Dictionary = {}
+	for entry: Dictionary in entries:
+		listed[String(entry["file"])] = true
+		check(FileAccess.file_exists("res://assets/ambience/birds/" + String(entry["file"])), "%s exists" % entry["file"])
+		check(int(entry["xc"]) > 0 and String(entry["recordist"]) != "" and String(entry["licence_url"]) != "", "%s: XC number, author and licence" % entry["file"])
+		var url := String(entry["licence_url"])
+		check(not url.contains("-nd"), "%s: no 'no derivatives' licence (the clips are cut): %s" % [entry["file"], url])
+		check(bool(entry["nc"]) == (url.contains("-nc")), "%s: the NC flag follows the licence" % entry["file"])
+	var set := load(SOUNDS_PATH) as AmbienceSoundSet
+	for species in set.birds:
+		for stream in species.calls:
+			var file := stream.resource_path.get_file()
+			check(listed.has(file), "%s is in the manifest" % file)
+	var licences := FileAccess.get_file_as_string("res://assets/LICENSES.md")
+	for entry: Dictionary in entries:
+		check(licences.contains("XC%d" % int(entry["xc"])), "XC%d is in assets/LICENSES.md" % int(entry["xc"]))
 	return true

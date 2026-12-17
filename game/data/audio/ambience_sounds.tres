@@ -2,107 +2,349 @@
 
 [ext_resource type="Script" path="res://game/audio/ambience/ambience_sound_set.gd" id="set_script"]
 [ext_resource type="Script" path="res://game/audio/ambience/bird_species.gd" id="species_script"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_00.wav" id="s1"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_01.wav" id="s2"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_02.wav" id="s3"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_03.wav" id="s4"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_04.wav" id="s5"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_low_05.wav" id="s6"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_00.wav" id="s7"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_01.wav" id="s8"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_02.wav" id="s9"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_03.wav" id="s10"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_04.wav" id="s11"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_mid_05.wav" id="s12"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_00.wav" id="s13"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_01.wav" id="s14"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_02.wav" id="s15"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_03.wav" id="s16"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_04.wav" id="s17"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_05.wav" id="s18"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_06.wav" id="s19"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/songbird_high_07.wav" id="s20"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_00.wav" id="s21"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_01.wav" id="s22"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_02.wav" id="s23"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_03.wav" id="s24"]
-[ext_resource type="AudioStream" path="res://assets/ambience/birds/crow_04.wav" id="s25"]
-[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_00.wav" id="s26"]
-[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_01.wav" id="s27"]
-[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_02.wav" id="s28"]
-[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_03.wav" id="s29"]
-[ext_resource type="AudioStream" path="res://assets/ambience/wind/body.ogg" id="s30"]
-[ext_resource type="AudioStream" path="res://assets/ambience/wind/gust.ogg" id="s31"]
-[ext_resource type="AudioStream" path="res://assets/ambience/wind/hiss.ogg" id="s32"]
-[ext_resource type="AudioStream" path="res://assets/ambience/forest/canopy.ogg" id="s33"]
-[ext_resource type="AudioStream" path="res://assets/ambience/river/calm.ogg" id="s34"]
-[ext_resource type="AudioStream" path="res://assets/ambience/river/rapids.ogg" id="s35"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/skylark_00.wav" id="s1"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/skylark_01.wav" id="s2"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/skylark_02.wav" id="s3"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/skylark_03.wav" id="s4"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_00.wav" id="s5"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_01.wav" id="s6"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_02.wav" id="s7"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_03.wav" id="s8"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_04.wav" id="s9"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_05.wav" id="s10"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_06.wav" id="s11"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/yellowhammer_07.wav" id="s12"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/grey_partridge_00.wav" id="s13"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/grey_partridge_01.wav" id="s14"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/grey_partridge_02.wav" id="s15"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/grey_partridge_03.wav" id="s16"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/grey_partridge_04.wav" id="s17"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/grey_partridge_05.wav" id="s18"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_00.wav" id="s19"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_01.wav" id="s20"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_02.wav" id="s21"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_03.wav" id="s22"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_04.wav" id="s23"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_05.wav" id="s24"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_06.wav" id="s25"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_07.wav" id="s26"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/blackbird_08.wav" id="s27"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_00.wav" id="s28"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_01.wav" id="s29"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_02.wav" id="s30"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_03.wav" id="s31"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_04.wav" id="s32"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_05.wav" id="s33"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_06.wav" id="s34"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/robin_07.wav" id="s35"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_00.wav" id="s36"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_01.wav" id="s37"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_02.wav" id="s38"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_03.wav" id="s39"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_04.wav" id="s40"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_05.wav" id="s41"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_06.wav" id="s42"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/chaffinch_07.wav" id="s43"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_00.wav" id="s44"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_01.wav" id="s45"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_02.wav" id="s46"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_03.wav" id="s47"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_04.wav" id="s48"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_05.wav" id="s49"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_06.wav" id="s50"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/wren_07.wav" id="s51"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_00.wav" id="s52"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_01.wav" id="s53"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_02.wav" id="s54"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_03.wav" id="s55"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_04.wav" id="s56"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_05.wav" id="s57"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_06.wav" id="s58"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_07.wav" id="s59"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_tit_08.wav" id="s60"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_00.wav" id="s61"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_01.wav" id="s62"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_02.wav" id="s63"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_03.wav" id="s64"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_04.wav" id="s65"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_05.wav" id="s66"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_06.wav" id="s67"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/great_spotted_woodpecker_07.wav" id="s68"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_00.wav" id="s69"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_01.wav" id="s70"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_02.wav" id="s71"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_03.wav" id="s72"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_04.wav" id="s73"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_05.wav" id="s74"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_06.wav" id="s75"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/cuckoo_07.wav" id="s76"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_00.wav" id="s77"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_01.wav" id="s78"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_02.wav" id="s79"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_03.wav" id="s80"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_04.wav" id="s81"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_05.wav" id="s82"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_06.wav" id="s83"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_07.wav" id="s84"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/carrion_crow_08.wav" id="s85"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_00.wav" id="s86"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_01.wav" id="s87"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_02.wav" id="s88"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_03.wav" id="s89"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_04.wav" id="s90"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_05.wav" id="s91"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_06.wav" id="s92"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/raven_07.wav" id="s93"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_00.wav" id="s94"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_01.wav" id="s95"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_02.wav" id="s96"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_03.wav" id="s97"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_04.wav" id="s98"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_05.wav" id="s99"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_06.wav" id="s100"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/rook_07.wav" id="s101"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_00.wav" id="s102"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_01.wav" id="s103"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_02.wav" id="s104"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_03.wav" id="s105"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_04.wav" id="s106"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_05.wav" id="s107"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_06.wav" id="s108"]
+[ext_resource type="AudioStream" path="res://assets/ambience/birds/jackdaw_07.wav" id="s109"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_00.wav" id="s110"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_01.wav" id="s111"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_02.wav" id="s112"]
+[ext_resource type="AudioStream" path="res://assets/ambience/flight/wing_clatter_03.wav" id="s113"]
+[ext_resource type="AudioStream" path="res://assets/ambience/wind/body.ogg" id="s114"]
+[ext_resource type="AudioStream" path="res://assets/ambience/wind/gust.ogg" id="s115"]
+[ext_resource type="AudioStream" path="res://assets/ambience/wind/hiss.ogg" id="s116"]
+[ext_resource type="AudioStream" path="res://assets/ambience/forest/canopy.ogg" id="s117"]
+[ext_resource type="AudioStream" path="res://assets/ambience/river/calm.ogg" id="s118"]
+[ext_resource type="AudioStream" path="res://assets/ambience/river/rapids.ogg" id="s119"]
 
-[sub_resource type="Resource" id="species_songbird_low"]
+[sub_resource type="Resource" id="species_skylark"]
 script = ExtResource("species_script")
-species_name = &"songbird_low"
-calls = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6")])
-volume_db = -5.0
-pitch_range = Vector2(0.95, 1.05)
-affinity = Vector4(0.1, 0.8, 1.0, 0.3)
-weight = 1.0
-height_range = Vector2(3.0, 12.0)
-unit_size = 7.0
-max_distance = 140.0
+species_name = &"skylark"
+calls = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4")])
+volume_db = -9.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(1.0, 0.25, 0.0, 0.1)
+weight = 0.9
+height_range = Vector2(25.0, 60.0)
+unit_size = 9.0
+max_distance = 170.0
 alarm = false
+calls_per_perch = Vector2i(1, 1)
+scavenger = false
 
-[sub_resource type="Resource" id="species_songbird_mid"]
+[sub_resource type="Resource" id="species_yellowhammer"]
 script = ExtResource("species_script")
-species_name = &"songbird_mid"
-calls = Array[AudioStream]([ExtResource("s7"), ExtResource("s8"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12")])
-volume_db = -6.0
-pitch_range = Vector2(0.95, 1.05)
-affinity = Vector4(0.25, 1.0, 0.6, 0.3)
+species_name = &"yellowhammer"
+calls = Array[AudioStream]([ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12")])
+volume_db = -8.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.5, 1.0, 0.1, 0.2)
+weight = 0.8
+height_range = Vector2(2.5, 6.0)
+unit_size = 5.0
+max_distance = 110.0
+alarm = false
+calls_per_perch = Vector2i(4, 9)
+scavenger = false
+
+[sub_resource type="Resource" id="species_grey_partridge"]
+script = ExtResource("species_script")
+species_name = &"grey_partridge"
+calls = Array[AudioStream]([ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16"), ExtResource("s17"), ExtResource("s18")])
+volume_db = -7.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(1.0, 0.3, 0.0, 0.1)
+weight = 0.5
+height_range = Vector2(0.3, 0.8)
+unit_size = 5.0
+max_distance = 110.0
+alarm = false
+calls_per_perch = Vector2i(2, 4)
+scavenger = false
+
+[sub_resource type="Resource" id="species_blackbird"]
+script = ExtResource("species_script")
+species_name = &"blackbird"
+calls = Array[AudioStream]([ExtResource("s19"), ExtResource("s20"), ExtResource("s21"), ExtResource("s22"), ExtResource("s23"), ExtResource("s24"), ExtResource("s25"), ExtResource("s26"), ExtResource("s27")])
+volume_db = -5.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.2, 1.0, 0.8, 0.4)
 weight = 1.3
 height_range = Vector2(3.0, 10.0)
-unit_size = 6.0
-max_distance = 125.0
+unit_size = 7.0
+max_distance = 150.0
 alarm = false
+calls_per_perch = Vector2i(3, 6)
+scavenger = false
 
-[sub_resource type="Resource" id="species_songbird_high"]
+[sub_resource type="Resource" id="species_robin"]
 script = ExtResource("species_script")
-species_name = &"songbird_high"
-calls = Array[AudioStream]([ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16"), ExtResource("s17"), ExtResource("s18"), ExtResource("s19"), ExtResource("s20")])
-volume_db = -8.0
-pitch_range = Vector2(0.96, 1.04)
-affinity = Vector4(0.3, 1.0, 0.7, 0.2)
-weight = 1.1
-height_range = Vector2(2.0, 9.0)
+species_name = &"robin"
+calls = Array[AudioStream]([ExtResource("s28"), ExtResource("s29"), ExtResource("s30"), ExtResource("s31"), ExtResource("s32"), ExtResource("s33"), ExtResource("s34"), ExtResource("s35")])
+volume_db = -9.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.1, 0.8, 1.0, 0.3)
+weight = 1.2
+height_range = Vector2(1.0, 4.0)
 unit_size = 5.0
 max_distance = 100.0
 alarm = false
+calls_per_perch = Vector2i(3, 7)
+scavenger = false
 
-[sub_resource type="Resource" id="species_crow"]
+[sub_resource type="Resource" id="species_chaffinch"]
 script = ExtResource("species_script")
-species_name = &"crow"
-calls = Array[AudioStream]([ExtResource("s21"), ExtResource("s22"), ExtResource("s23"), ExtResource("s24"), ExtResource("s25")])
+species_name = &"chaffinch"
+calls = Array[AudioStream]([ExtResource("s36"), ExtResource("s37"), ExtResource("s38"), ExtResource("s39"), ExtResource("s40"), ExtResource("s41"), ExtResource("s42"), ExtResource("s43")])
+volume_db = -8.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.1, 1.0, 0.9, 0.2)
+weight = 1.2
+height_range = Vector2(5.0, 14.0)
+unit_size = 6.0
+max_distance = 130.0
+alarm = false
+calls_per_perch = Vector2i(4, 8)
+scavenger = false
+
+[sub_resource type="Resource" id="species_wren"]
+script = ExtResource("species_script")
+species_name = &"wren"
+calls = Array[AudioStream]([ExtResource("s44"), ExtResource("s45"), ExtResource("s46"), ExtResource("s47"), ExtResource("s48"), ExtResource("s49"), ExtResource("s50"), ExtResource("s51")])
+volume_db = -7.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.05, 0.6, 1.0, 0.5)
+weight = 0.9
+height_range = Vector2(0.5, 2.5)
+unit_size = 5.0
+max_distance = 120.0
+alarm = false
+calls_per_perch = Vector2i(2, 4)
+scavenger = false
+
+[sub_resource type="Resource" id="species_great_tit"]
+script = ExtResource("species_script")
+species_name = &"great_tit"
+calls = Array[AudioStream]([ExtResource("s52"), ExtResource("s53"), ExtResource("s54"), ExtResource("s55"), ExtResource("s56"), ExtResource("s57"), ExtResource("s58"), ExtResource("s59"), ExtResource("s60")])
+volume_db = -8.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.1, 1.0, 0.8, 0.2)
+weight = 1.0
+height_range = Vector2(4.0, 12.0)
+unit_size = 5.0
+max_distance = 110.0
+alarm = false
+calls_per_perch = Vector2i(4, 10)
+scavenger = false
+
+[sub_resource type="Resource" id="species_great_spotted_woodpecker"]
+script = ExtResource("species_script")
+species_name = &"great_spotted_woodpecker"
+calls = Array[AudioStream]([ExtResource("s61"), ExtResource("s62"), ExtResource("s63"), ExtResource("s64"), ExtResource("s65"), ExtResource("s66"), ExtResource("s67"), ExtResource("s68")])
+volume_db = -6.0
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.0, 0.4, 1.0, 0.1)
+weight = 0.45
+height_range = Vector2(3.0, 10.0)
+unit_size = 8.0
+max_distance = 160.0
+alarm = false
+calls_per_perch = Vector2i(1, 2)
+scavenger = false
+
+[sub_resource type="Resource" id="species_cuckoo"]
+script = ExtResource("species_script")
+species_name = &"cuckoo"
+calls = Array[AudioStream]([ExtResource("s69"), ExtResource("s70"), ExtResource("s71"), ExtResource("s72"), ExtResource("s73"), ExtResource("s74"), ExtResource("s75"), ExtResource("s76")])
 volume_db = -3.0
-pitch_range = Vector2(0.92, 1.06)
-affinity = Vector4(0.5, 1.0, 0.4, 0.2)
+pitch_range = Vector2(0.97, 1.03)
+affinity = Vector4(0.1, 0.7, 1.0, 0.2)
+weight = 0.35
+height_range = Vector2(8.0, 16.0)
+unit_size = 12.0
+max_distance = 220.0
+alarm = false
+calls_per_perch = Vector2i(4, 10)
+scavenger = false
+
+[sub_resource type="Resource" id="species_carrion_crow"]
+script = ExtResource("species_script")
+species_name = &"carrion_crow"
+calls = Array[AudioStream]([ExtResource("s77"), ExtResource("s78"), ExtResource("s79"), ExtResource("s80"), ExtResource("s81"), ExtResource("s82"), ExtResource("s83"), ExtResource("s84"), ExtResource("s85")])
+volume_db = -3.0
+pitch_range = Vector2(0.94, 1.05)
+affinity = Vector4(0.7, 1.0, 0.5, 0.3)
 weight = 1.0
 height_range = Vector2(6.0, 14.0)
 unit_size = 9.0
 max_distance = 200.0
 alarm = true
+calls_per_perch = Vector2i(1, 1)
+scavenger = true
+
+[sub_resource type="Resource" id="species_raven"]
+script = ExtResource("species_script")
+species_name = &"raven"
+calls = Array[AudioStream]([ExtResource("s86"), ExtResource("s87"), ExtResource("s88"), ExtResource("s89"), ExtResource("s90"), ExtResource("s91"), ExtResource("s92"), ExtResource("s93")])
+volume_db = -2.0
+pitch_range = Vector2(0.94, 1.04)
+affinity = Vector4(0.6, 0.8, 0.5, 0.2)
+weight = 0.3
+height_range = Vector2(8.0, 18.0)
+unit_size = 11.0
+max_distance = 240.0
+alarm = true
+calls_per_perch = Vector2i(1, 1)
+scavenger = true
+
+[sub_resource type="Resource" id="species_rook"]
+script = ExtResource("species_script")
+species_name = &"rook"
+calls = Array[AudioStream]([ExtResource("s94"), ExtResource("s95"), ExtResource("s96"), ExtResource("s97"), ExtResource("s98"), ExtResource("s99"), ExtResource("s100"), ExtResource("s101")])
+volume_db = -4.0
+pitch_range = Vector2(0.94, 1.05)
+affinity = Vector4(0.9, 0.7, 0.2, 0.1)
+weight = 0.5
+height_range = Vector2(6.0, 14.0)
+unit_size = 9.0
+max_distance = 190.0
+alarm = true
+calls_per_perch = Vector2i(1, 1)
+scavenger = false
+
+[sub_resource type="Resource" id="species_jackdaw"]
+script = ExtResource("species_script")
+species_name = &"jackdaw"
+calls = Array[AudioStream]([ExtResource("s102"), ExtResource("s103"), ExtResource("s104"), ExtResource("s105"), ExtResource("s106"), ExtResource("s107"), ExtResource("s108"), ExtResource("s109")])
+volume_db = -5.0
+pitch_range = Vector2(0.95, 1.06)
+affinity = Vector4(0.8, 0.8, 0.3, 0.2)
+weight = 0.5
+height_range = Vector2(6.0, 14.0)
+unit_size = 8.0
+max_distance = 170.0
+alarm = true
+calls_per_perch = Vector2i(1, 1)
+scavenger = false
 
 [resource]
 script = ExtResource("set_script")
-wind_body = ExtResource("s30")
-wind_gust = ExtResource("s31")
-wind_hiss = ExtResource("s32")
-canopy = ExtResource("s33")
-river_calm = ExtResource("s34")
-river_rapids = ExtResource("s35")
+wind_body = ExtResource("s114")
+wind_gust = ExtResource("s115")
+wind_hiss = ExtResource("s116")
+canopy = ExtResource("s117")
+river_calm = ExtResource("s118")
+river_rapids = ExtResource("s119")
 wind_body_trim_db = 7.7
 wind_gust_trim_db = 3.5
 wind_hiss_trim_db = 0.0
 canopy_trim_db = 4.8
 river_calm_trim_db = 0.0
 river_rapids_trim_db = 0.0
-birds = Array[ExtResource("species_script")]([SubResource("species_songbird_low"), SubResource("species_songbird_mid"), SubResource("species_songbird_high"), SubResource("species_crow")])
-wing_clatter = Array[AudioStream]([ExtResource("s26"), ExtResource("s27"), ExtResource("s28"), ExtResource("s29")])
+birds = Array[ExtResource("species_script")]([SubResource("species_skylark"), SubResource("species_yellowhammer"), SubResource("species_grey_partridge"), SubResource("species_blackbird"), SubResource("species_robin"), SubResource("species_chaffinch"), SubResource("species_wren"), SubResource("species_great_tit"), SubResource("species_great_spotted_woodpecker"), SubResource("species_cuckoo"), SubResource("species_carrion_crow"), SubResource("species_raven"), SubResource("species_rook"), SubResource("species_jackdaw")])
+wing_clatter = Array[AudioStream]([ExtResource("s110"), ExtResource("s111"), ExtResource("s112"), ExtResource("s113")])

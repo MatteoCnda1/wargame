@@ -10,10 +10,8 @@ Options: --beds-only rewrites the six beds and nothing else.
 Needs ffmpeg (libvorbis) and numpy + scipy. Two kinds of output:
   * beds and followers (OGG, looping): wind (body, gust, hiss), the leaves of a canopy, the river (calm and rapids).
     Each is a stretch of a long recording, filtered, and made loopable with an equal-power crossfade of its tail into its head.
-  * bird calls (WAV, mono): one clip per call, found in long recordings by their energy in the bird band (no hand-picking:
-    the thresholds below decide), cleaned by spectral subtraction of the quiet stretch before the call, then sorted into
-    low / mid / high songbirds by their spectral centroid. Crow caws are the alarm calls of the take-off. The wing clatter
-    of the take-off is synthesised here (noise bursts, fixed seeds): it has no third-party licence.
+  * the wing clatter of the take-off, synthesised here (noise bursts, fixed seeds): it has no third-party licence.
+The bird calls are in tools/fetch_birds.py (xeno-canto) and tools/prepare_bird_audio.py (cut with the detection below).
 Every clip is brought to -20 LUFS (the project's reference, as prepare_audio_assets.py), unless the true peak would pass
 -1 dBFS: the levels between roles are in game/data/audio/ambience_sounds.tres and ambience_battle_01.tres, not in the files.
 None of this was auditioned by the script: it prints numbers (duration, loudness, spectral centroid) for a check, and the
@@ -37,13 +35,8 @@ PEAK_LIMIT_DB = -1.0
 
 PARK_WIND = "oga_park_wind/park_ambience_wind.wav"
 PARK_RIVER = "oga_park_river/park_ambience_river.wav"
-PARK_BIRDS = "oga_park_birds/park_ambience_birds.wav"
 STORM = "oga_storm_arwen/storm_arwen_2022.flac"
 WIND_SYNTH = "oga_wind_synth/wind1.wav"
-AMBIENT_BIRDS = "oga_ambient_birds/birds-isaiah658_0.ogg"
-CROWS = "oga_crows/Crows.ogg"
-CROW_CAW = "oga_crow_caw/crow_caw.wav"
-BIRDS_CRICKETS = "oga_birds_crickets/birdsCrickets/"
 
 # name -> recipe. seg: seconds of the source; band: (high-pass Hz, low-pass Hz) applied before the loop; speed < 1 slows
 # the recording down (a deeper, calmer flow); stereo keeps two channels (beds that fill the head).
@@ -63,11 +56,7 @@ BEDS: dict[str, dict] = {
 }
 LOOP_CROSSFADE = 3.0
 
-# Detection of the bird calls.
-BAND = (2000, 9000)
-CROW_BAND = (400, 3500)
-# The crow recording is a loud close-up: its calls stand less above its own floor.
-CROW_MIN_SNR_DB = 8.0
+# Detection of the bird calls (used by tools/prepare_bird_audio.py, which overrides these limits per species).
 MIN_SNR_DB = 13.0
 MERGE_GAP = 0.22
 MIN_DUR, MAX_DUR = 0.22, 2.6
@@ -150,12 +139,6 @@ def encode_wav(x: np.ndarray, dest: str) -> None:
                     "-ar", str(OUT_RATE), "-c:a", "pcm_s16le", dest], input=pcm, check=True)
 
 
-def centroid(x: np.ndarray) -> float:
-    f, p = signal.welch(x, SR, nperseg=2048)
-    keep = (f >= 800) & (f <= 12000)
-    return float((f[keep] * p[keep]).sum() / (p[keep].sum() + 1e-20))
-
-
 def build_beds(raw_dir: str, wanted: set) -> None:
     print(f"{'bed':20s} {'dur s':>6s} {'ch':>3s} {'LUFS':>7s} {'peak dB':>8s}  note")
     for name, recipe in BEDS.items():
@@ -226,22 +209,6 @@ def detect_calls(x: np.ndarray, band: tuple, min_snr: float = MIN_SNR_DB) -> lis
     return out
 
 
-def clip_call(x: np.ndarray, call: dict) -> np.ndarray:
-    """The call with a little silence around it, cleaned: the quiet stretch before it gives the noise profile."""
-    a = max(int((call["a"] - PRE) * SR), 0)
-    b = min(int((call["b"] + POST) * SR), len(x))
-    clip = x[a:b].copy()
-    noise_end = int((call["a"] - 0.05) * SR)
-    noise_start = noise_end - int(0.45 * SR)
-    if noise_start >= 0 and noise_end - noise_start > int(0.3 * SR):
-        clip = base.reduce_noise(x, x[noise_start:noise_end])[a:b].copy()
-    clip = band_filter(clip, 900, None, 2)
-    n_in, n_out = int(0.008 * SR), int(0.06 * SR)
-    clip[:n_in] *= np.linspace(0.0, 1.0, n_in)
-    clip[-n_out:] *= np.linspace(1.0, 0.0, n_out)
-    return clip
-
-
 def pick_calls(calls: list[dict], count: int, separation: float = PICK_SEPARATION) -> list[dict]:
     """The clearest calls (signal over noise, and alone), at least PICK_SEPARATION s apart."""
     ranked = sorted(calls, key=lambda c: c["snr"] + min(c["isolation"], 1.5) * 6.0, reverse=True)
@@ -252,62 +219,6 @@ def pick_calls(calls: list[dict], count: int, separation: float = PICK_SEPARATIO
         if len(chosen) >= count:
             break
     return sorted(chosen, key=lambda c: c["a"])
-
-
-def build_birds(raw_dir: str, wanted: set) -> None:
-    clips: list[tuple[str, np.ndarray, float]] = []  # (origin, clip, centroid)
-    for origin, rel, count in (("park", PARK_BIRDS, 10), ("ambient", AMBIENT_BIRDS, 8)):
-        x = decode(rel, raw_dir, 1)
-        found = detect_calls(x, BAND)
-        for call in pick_calls(found, count):
-            clip = clip_call(x, call)
-            clips.append((f"{origin}@{call['a']:.1f}s snr {call['snr']:.0f} dB", clip, centroid(clip)))
-    for name in ("bird.wav", "bird2.wav"):
-        x = decode(BIRDS_CRICKETS + name, raw_dir, 1)
-        x = band_filter(x, 900, None, 2)
-        n_in, n_out = int(0.006 * SR), int(0.05 * SR)
-        x = np.concatenate([x, np.zeros(int(0.1 * SR))])
-        x[:n_in] *= np.linspace(0.0, 1.0, n_in)
-        x[-n_out:] *= np.linspace(1.0, 0.0, n_out)
-        clips.append((name, x, centroid(x)))
-    clips.sort(key=lambda c: c[2])
-    third = max(len(clips) // 3, 1)
-    groups = {"songbird_low": clips[:third], "songbird_mid": clips[third:2 * third], "songbird_high": clips[2 * third:]}
-    print(f"\n{'bird clip':26s} {'origin':28s} {'dur s':>6s} {'LUFS':>7s} {'peak dB':>8s} {'centroid Hz':>11s}")
-    for group, members in groups.items():
-        for k, (origin, clip, cen) in enumerate(members):
-            gain = loudness_gain_db(clip)
-            clip = clip * 10 ** (gain / 20)
-            name = f"birds/{group}_{k:02d}.wav"
-            dest = os.path.join(OUT_DIR, name)
-            encode_wav(clip, dest)
-            wanted.add(os.path.normpath(dest))
-            print(f"{name:26s} {origin:28s} {len(clip) / SR:6.2f} {base.active_lufs(clip) + 0:7.1f} {base.true_peak_db(clip):8.1f} {cen:11.0f}")
-    # Alarm calls: the crows.
-    crow_clips: list[tuple[str, np.ndarray]] = []
-    x = decode(CROWS, raw_dir, 1)
-    for call in pick_calls(detect_calls(x, CROW_BAND, CROW_MIN_SNR_DB), 4, 0.9):
-        crow_clips.append((f"crows@{call['a']:.1f}s", clip_call_crow(x, call)))
-    x = decode(CROW_CAW, raw_dir, 1)
-    crow_clips.append(("crow_caw", clip_call_crow(x, {"a": 0.05, "b": len(x) / SR - 0.05})))
-    for k, (origin, clip) in enumerate(crow_clips):
-        gain = loudness_gain_db(clip)
-        clip = clip * 10 ** (gain / 20)
-        name = f"birds/crow_{k:02d}.wav"
-        dest = os.path.join(OUT_DIR, name)
-        encode_wav(clip, dest)
-        wanted.add(os.path.normpath(dest))
-        print(f"{name:26s} {origin:28s} {len(clip) / SR:6.2f} {base.active_lufs(clip):7.1f} {base.true_peak_db(clip):8.1f}")
-
-
-def clip_call_crow(x: np.ndarray, call: dict) -> np.ndarray:
-    a = max(int((call["a"] - 0.05) * SR), 0)
-    b = min(int((call["b"] + 0.15) * SR), len(x))
-    clip = band_filter(x[a:b].copy(), 250, None, 2)
-    n_in, n_out = int(0.006 * SR), int(0.08 * SR)
-    clip[:n_in] *= np.linspace(0.0, 1.0, n_in)
-    clip[-n_out:] *= np.linspace(1.0, 0.0, n_out)
-    return clip
 
 
 # --- The take-off -------------------------------------------------------------------------------
@@ -358,9 +269,10 @@ def main() -> int:
     build_beds(raw_dir, wanted)
     if "--beds-only" in sys.argv:
         return 0
-    build_birds(raw_dir, wanted)
     build_wings(wanted)
     for folder, _, files in os.walk(OUT_DIR):
+        if os.path.basename(folder) == "birds":
+            continue  # written (and cleaned) by tools/prepare_bird_audio.py
         for file in files:
             path = os.path.normpath(os.path.join(folder, file))
             if file.endswith((".ogg", ".wav")) and path not in wanted:

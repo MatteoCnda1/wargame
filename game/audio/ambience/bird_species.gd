@@ -19,3 +19,8 @@ extends Resource
 @export var max_distance: float = 130.0
 ## An alarm call: used when the birds take off (not for the ordinary song).
 @export var alarm: bool = false
+## How many calls a bird gives from one perch before it flies to another (min, max). A skylark sings its whole song at once,
+## a cuckoo calls a dozen times from the same branch.
+@export var calls_per_perch: Vector2i = Vector2i(2, 5)
+## A bird that gathers on the dead after a fight (carrion crow, raven).
+@export var scavenger: bool = false
