@@ -1,6 +1,6 @@
 class_name Bind
 extends RefCounted
-## Two blades held against each other (docs/TECH.md 5.11): a state of the simulation between two fighters, with a short window in which each
+## Two blades held against each other (docs/TECH.md 5.13): a state of the simulation between two fighters, with a short window in which each
 ## chooses what comes next. The choices are commands (`UnitCommand.bind_choice`); the bind is resolved at the end of the round, in a stable order,
 ## once both have chosen, a little after the first has, or when the window is over. Nothing is automatic and nothing is shown that says which
 ## choice wins.
@@ -94,7 +94,7 @@ func ready(rules: ParryRules) -> bool:
 	return first >= 0 and age - maxi(first, rules.bind_read_ticks) >= rules.commit_grace_ticks
 
 
-## [result of a, result of b] for the choices and the powers: the whole matrix of the bind (docs/TECH.md 5.11), read from `ParryRules.bind_table`.
+## [result of a, result of b] for the choices and the powers: the whole matrix of the bind (docs/TECH.md 5.13), read from `ParryRules.bind_table`.
 ## Symmetric by construction: the result of one is the entry of the other read the other way round.
 static func results(choice_one: int, choice_two: int, power_one: float, power_two: float, rules: ParryRules) -> Array[int]:
 	var table := rules.bind_table

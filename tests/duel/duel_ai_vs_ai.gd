@@ -14,7 +14,7 @@ const SPAWN_B: Vector3 = Vector3(0.0, 0.0, -4.0)
 ## shows how the first AI answers attacks, dodges and feints (see duel_ai_showcase.tscn).
 @export var scripted_attacker: bool = false
 @export var base_seed: int = 7
-## Both fighters without a shield: the swords parry and bind each other (docs/TECH.md 5.11, `duel_ai_swords.tscn`).
+## Both fighters without a shield: the swords parry and bind each other (docs/TECH.md 5.13, `duel_ai_swords.tscn`).
 @export var sword_only: bool = false
 ## Radians per second around the fighters (0 = fixed side view).
 @export var orbit_speed: float = 0.1

@@ -131,6 +131,17 @@ extends Resource
 ## Shield on the outside of the left forearm: offset along the bone and rotation.
 @export var shield_offset: Vector3 = Vector3(-0.075, 0.13, 0.0)
 @export var shield_rotation_degrees: Vector3 = Vector3(0.0, -90.0, 0.0)
+## Where the `Grip` marker of the ROUND shield is in the frame of its face (x right, y up, z out of the face): the shield the baked blows and the
+## stance were measured with, so that the face of the round shield is where the grey disc was and ShieldData.hold_offset is the difference of the
+## grips for another shield (a test recomputes it from the markers of the two models).
+@export var shield_hold_point: Vector3 = Vector3(0.0, 0.02, -0.0333)
+## First person: the FirstPersonView places the shield by its centre, tuned for a shield of this half height (the grey disc of 0.66 m). A taller shield
+## (the pointed one) is lowered by the difference, a smaller one raised: the upper edge stays where the view put it, just under the eyes, whatever
+## the shield (the roadmap asks for the rim under the eyes; the guard of the simulation, 9 cm above the eyes, is another matter, see docs/TECH.md 5.2).
+@export var first_person_reference_half_height: float = 0.33
+## The modelled sword is held by its `Grip` marker, which sits this far along the blade from the pommel in the hand (the grey sword had its grip centre
+## at 0.1 m): the model moves along the blade so that its grip is where the grey one was, and the hand does not move.
+@export var weapon_hold_along: float = 0.1
 ## First person: the Head bone is scaled down to this (the arms and the weapon stay).
 @export var first_person_head_scale: float = 0.001
 
@@ -143,6 +154,41 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var aimed_slung_shield_opacity: float = 0.35
 ## Seconds the shield takes to go from opaque to `aimed_slung_shield_opacity` when the aim starts, and back when it ends (0 = at once).
 @export_range(0.0, 1.0, 0.01) var slung_shield_fade_seconds: float = 0.15
+
+@export_group("Shield carried, sword held")
+## The shield arm: the elbow turns about the line shoulder-wrist by this much a second at most (degrees).
+@export var elbow_turn_degrees_per_second: float = 540.0
+## The shield drawn as carried (at the carry pose of the solid) rises in this long (s) once the soldier only carries it, and falls in this long when he uses it.
+@export var carry_rise_seconds: float = 0.25
+@export var carry_fall_seconds: float = 0.0334
+## What the stride adds to the carried shield: the trunk moves it by this much (m) and this much (degrees) at most from the mean pose of the trunk,
+## averaged over `carry_mean_seconds`.
+@export var carry_follow_metres: float = 0.04
+@export var carry_follow_degrees: float = 5.0
+@export var carry_mean_seconds: float = 0.3
+## The follow of the trunk is held back while the solid moves (crouching, standing up: it moves by its own stance): above `carry_follow_still_metres` a tick it goes in `carry_follow_fall_seconds` and comes back in `carry_follow_rise_seconds` once it is still.
+@export var carry_follow_still_metres: float = 0.01
+@export var carry_follow_fall_seconds: float = 0.05
+@export var carry_follow_rise_seconds: float = 0.3
+## The blade that stopped: the hand gives by this much (m) while the clip goes on (after the first frame), the first frame brings the blade back by this
+## much at most, a unit that does not solve the arm moves the sword by `blade_shift_far` at most, and the hand is held for this long (s) at most.
+@export var blade_shift_max: float = 0.25
+@export var blade_shift_first: float = 0.6
+@export var blade_shift_far: float = 0.04
+@export var blade_hold_max_seconds: float = 1.2
+## The hand is held through the ACTIVE ticks of the blow that landed and, easing out, through its RECOVERY; it is let go over this long (s) when something else happens.
+@export var blade_release_seconds: float = 0.1
+## The share of the RECOVERY (0 to 1) through which the hand is held whole before it eases back onto the animation (the animation has the blade past the surface until about 40 % of a heavy blow's RECOVERY).
+@export_range(0.0, 0.95) var blade_hold_ease_start: float = 0.4
+## How long (s) the shield arm keeps the body clearance pass after a dodge, a jump, a crouch, a blow or a stagger (landing and standing up).
+@export var shield_clearance_seconds: float = 0.5
+## The share of the arm's length (0 to 1) the fist may be from the shoulder: a handle farther than that is brought towards the shoulder.
+@export_range(0.5, 1.0) var shield_reach_share: float = 0.97
+## After a change of animation level the shield drawn goes to its other pose (the arm solved or not) by this much (m) a tick at most, for this many ticks.
+@export var lod_shield_travel_per_tick: float = 0.06
+## A soldier who moves faster than this (m/s) when he strikes has the shield drawn kept to the speed of its solid (`ShieldStance.move_per_tick`); slower, it is not limited (the baked blows).
+@export var blow_travel_min_speed: float = 0.5
+@export var lod_shield_travel_ticks: int = 40
 
 @export_group("Proximity fade")
 ## What comes nearer than `min` to the camera disappears (dithered up to `max`, opaque beyond): the lens

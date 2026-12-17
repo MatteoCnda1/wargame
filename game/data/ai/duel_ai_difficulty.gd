@@ -208,7 +208,7 @@ extends Resource
 @export_range(0.0, 1.0) var close_in_sprint_stamina_ratio: float = 0.35
 
 
-@export_group("In a bind (docs/TECH.md 5.11)")
+@export_group("In a bind (docs/TECH.md 5.13)")
 ## Ticks it takes to feel the iron and decide, from the start of the bind (the window is 24).
 @export var bind_read_ticks: int = 9
 ## How badly it reads the lever: the ratio of its power to the other's is estimated with a log-normal error of this spread (0 = exact).

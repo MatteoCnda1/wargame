@@ -1,6 +1,6 @@
 # Wargame — Pipeline d'assets
 
-> Version 0.1 — 11/12/2026. Règle de base : **aucun asset payant**. Tout est généré par IA ou récupéré sous licence libre, et **chaque asset est inscrit dans `assets/LICENSES.md`**. Le jeu est pour un usage perso, mais ce registre évite de tout refaire si un jour on le publie.
+> Version 0.1 — 11/12/2026. Règle de base : **aucun asset payant**. Tout est généré par IA ou récupéré sous licence libre, et **chaque asset est inscrit dans `assets/LICENSES.md`**. Le jeu est pour un usage perso, mais ce registre évite de tout refaire si un jour on le publie. **Licences non commerciales (NC) permises depuis le 16/12/2026**, audio compris (le jeu n'est pas vendu) : chaque asset NC est marqué « NC » dans le registre, pour être remplacé si le jeu était un jour vendu.
 
 ## 1. Rôle des machines
 
@@ -54,7 +54,7 @@ Une image générée n'est qu'une couleur de base. Il faut produire les autres m
 ### 3.1 Personnages
 
 - **Base humaine réaliste unique** : **MPFB2**, le plugin MakeHuman pour Blender (gratuit). On l'utilise pour tous les soldats : même squelette, donc animations partagées. Des variations du visage et du corps évitent l'effet clones.
-- **Licence MakeHuman** : le logiciel est sous licence libre (AGPL pour l'application, GPL pour MPFB2), mais les modèles qu'il exporte sont **CC0** : on peut les mettre dans le jeu sans contrainte. L'application MakeHuman seule (export FBX/glTF) convient aussi si MPFB2 pose problème. **Attention aux assets de la communauté** (vêtements, peaux, cheveux) : leur licence varie (CC0, CC-BY, parfois non commerciale). On ne garde que CC0 et CC-BY, et chacun a sa ligne dans `assets/LICENSES.md`.
+- **Licence MakeHuman** : le logiciel est sous licence libre (AGPL pour l'application, GPL pour MPFB2), mais les modèles qu'il exporte sont **CC0** : on peut les mettre dans le jeu sans contrainte. L'application MakeHuman seule (export FBX/glTF) convient aussi si MPFB2 pose problème. **Attention aux assets de la communauté** (vêtements, peaux, cheveux) : leur licence varie (CC0, CC-BY, parfois non commerciale). On préfère CC0 et CC-BY ; le NC est admis depuis le 16/12/2026, marqué « NC ». Chacun a sa ligne dans `assets/LICENSES.md`.
 - **Vêtements et armures** : concept dans Forge → modèle 3D par TRELLIS.2 → ajustement sur le corps dans Blender (shrinkwrap, transfert des poids de peau). **C'est l'étape la plus longue du pipeline**, à rôder en phase 4 sur un seul soldat avant de produire en série.
 - **Variantes par armée** : la couleur du tabard et du bouclier et le blason sont des paramètres de matériau, pas des modèles différents.
 
@@ -89,7 +89,50 @@ Une image générée n'est qu'une couleur de base. Il faut produire les autres m
 
 ### 3.4 Blender
 
-Blender 4.3.2 est installé sur le portable. Le skill `cc-blender-skill`, qui permet à Claude de piloter Blender, vise Blender 5.x : il faudra mettre Blender à jour avant de l'utiliser (phase 4).
+**Toujours en arrière-plan, jamais de fenêtre** : `-b --factory-startup --python-exit-code 1` (mode d'emploi court : compétence `.claude/skills/blender/SKILL.md`).
+
+| Commande | Version | Installation | Rôle |
+|---|---|---|---|
+| `blender` | 4.3.2 | paquet du système (`/usr/bin/blender`) | **armes de la phase 2b** : il reproduit les `.glb` à l'octet (vérifié le 16/12/2026 : les seize armes sont identiques aux fichiers du dépôt) |
+| `blender5` | **5.2.6 LTS** | `~/.local/opt/blender-5.2.6/`, lien `~/.local/bin/blender5` | tout le nouveau : MPFB2, armures, engins de siège, arbres |
+
+**Blender 5.2.6.** C'est la LTS de la série 5 (sortie le 14/07/2026, supportée jusqu'en 07/2028 ; la 5.3 est la version courante de décembre 2026, la prochaine LTS serait la 5.5). Archive `blender-5.2.6-linux-x64.tar.xz`, SHA-256 `cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e` (identique à `blender-5.2.6.sha256` publié sur download.blender.org ; la somme vient du même serveur que l'archive, elle protège d'un fichier corrompu, pas d'un serveur piraté). Installation sans droits : `tar -xf` dans `~/.local/opt/`, renommer en `blender-5.2.6`, `ln -sfn ~/.local/opt/blender-5.2.6/blender ~/.local/bin/blender5`. Ne touche pas au paquet système.
+
+**Quel Blender pour les armes (décision du développeur, 16/12/2026) : on garde la 4.3 pour les seize armes existantes, et la 5.2 pour tout le neuf.** `tools/build_weapons.sh` lit la variable `BLENDER` (défaut `blender`, la 4.3, qui reproduit les fichiers du dépôt). Mesure du 16/12/2026, les seize armes reconstruites avec la 5.2.6 (`BLENDER=blender5`, dans une copie jetable ; contrôle indépendant par un relecteur) :
+
+- **identique** : sommets, indices, UV, **normales** (écart absolu 0, bit à bit), **couleurs de sommet cuites** (occlusion, usure, saleté : écart 0), les 33 cibles de forme (arc, arbalète), triangles par niveau, tailles, volumes, catalogue JSON ;
+- **différent dans le `.glb`** : le champ `generator` (4.3.47 → 5.2.42), l'ordre des nœuds (même contenu ; les `-convcolonly` et les repères `Grip`, `TraceGuard`… changent de place), la rugosité par défaut des matériaux du glb (0,4 → 0,5, sans effet : le constructeur de scènes les remplace par les matériaux partagés), la taille du fichier (−32 à −104 octets), et `meshes[].weights` qui passe de `[0]` à `[1]` sur les six maillages de l'arc et de l'arbalète (sans effet dans Godot : tests `phase2b` et rendu identiques ; cause non cherchée) ;
+- **côté Godot** : les `.res` des trois LOD sont **identiques**, les `.tscn` ne diffèrent que par l'ordre des enfants de `Collision` et des marqueurs, les tests `phase2b` passent (3 468 réussis, 0 échec), et le rendu de la rangée d'armes (mannequin, seize armes) est identique à l'œil et au pixel près : écart moyen 0,011 sur 255, 0,003 % des pixels au-delà de 8 (bruit du GPU et du JPEG) ;
+- la 5.2 est reproductible avec elle-même (deux exécutions, mêmes octets).
+
+**Règle.** Les armes du dépôt restent celles de la 4.3 : un changement de version ne se mélange pas dans un lot (un `.glb` régénéré à moitié par chaque version rendrait le diff illisible). Un nouveau modèle par script (engins de siège, armures) se fait avec `blender5`. Le jour où une arme passera en 5.2 : mettre `sk.value = 0.0` après `ob.shape_key_add` dans `wl_lib.make_object` (vers la ligne 585) pour garder `weights = [0]`, et reconstruire les seize d'un coup. `tools/blender/compare_glb.py <dossier A> <dossier B>` mesure ce qu'un changement de version a modifié (attributs, angle des normales par `atan2`, cibles de forme, `weights`, nœuds par nom, fichiers présents d'un seul côté ; code 2 si rien n'est comparé).
+
+**MPFB2.** Extension « MPFB » 2.0.18 de extensions.blender.org (Blender ≥ 4.2), installée pour la 5.2 seulement :
+
+1. `blender5 -b --offline-mode --factory-startup --command extension install-file -r user_default --enable add-on-mpfb-v2.0.18.zip` (archive SHA-256 `c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad`, celle de l'index de l'extension) ; elle se range dans `~/.config/blender/5.2/extensions/user_default/mpfb/`.
+2. Pack d'assets système `makehuman_system_assets_cc0.zip` (280 Mo, SHA-256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`, calculée le 16/12/2026, MakeHuman ne publie pas de somme), décompressé dans `~/.config/blender/5.2/extensions/.user/user_default/mpfb/data/` (c'est ce que fait le bouton « install asset pack »). Contenu : 94 assets, tous marqués `CC0`, auteur « makehuman_system » (peaux, yeux, sourcils, cils, dents, langue, cheveux, vêtements d'exemple, proxys).
+3. Script : `tools/blender/mpfb_body.py` (corps masculin adulte de 1,72 m par défaut (moyenne retenue par le développeur le 16/12/2026, environ ±6 cm d'un soldat à l'autre, tirés par graine : `--height`), squelette `game_engine`, hauteur exacte au millimètre (dichotomie sur le curseur, puis échelle résiduelle de moins de 0,5 %), peau, yeux, sourcils, cils, dents, langue ; export glTF). Il active l'extension avec `addon_utils.enable("bl_ext.user_default.mpfb", default_set=True, persistent=False)`.
+4. Commande : `blender5 -b --factory-startup --python-exit-code 1 --python tools/blender/mpfb_body.py -- --out <dossier>/mpfb_body_male.glb [--height 1.72 --age 30 --skin young_caucasian_male ...]`. Le glTF reste **hors du dépôt** jusqu'au lot `mpfb2-body`.
+5. Rendu de comparaison avec le mannequin : `BODY_GLB=<glb> flock /tmp/wargame-gpu.lock tools/render_offscreen.sh capture res://tools/preview/body_stage.tscn <dossier> 25 30`, puis `tools/preview/make_sheet.py`.
+
+**Licences MPFB2** (vérifiées le 16/12/2026 sur [`LICENSE.md` du dépôt MPFB](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md), `blender_manifest.toml` de l'extension et le [catalogue des packs](https://static.makehumancommunity.org/assets/assetpacks.html)) : code de l'extension **GPL-3.0 ou plus** (c'est l'outil, il n'entre pas dans le jeu) ; assets livrés dans l'extension (maillage de base `base.obj`, cibles, textures, rigs, poses) **CC0 1.0** (l'en-tête de `base.obj` le dit : publié en CC0 en septembre 2020) ; **sorties** (fichiers exportés, rendus, scripts qui pilotent MPFB) : l'équipe de MakeHuman ne revendique rien (§D de `LICENSE.md`) ; pack d'assets système : 94 assets CC0. Les autres packs sont CC0 **ou CC-BY** selon l'asset (le catalogue les sépare en deux listes) : lire `license` dans le `.json` du pack avant d'en installer un, et ne garder que CC0, CC-BY ou NC marqué.
+
+**Skill `cc-blender-skill`** (RobLe3, MIT, [dépôt](https://github.com/RobLe3/cc-blender-skill), v1.4.0, commit `a2634b5`) : **refusé** le 16/12/2026. Il fait piloter à Claude un **Blender déjà ouvert**, relié par un add-on à socket à un processus MCP séparé. Sources, dans le dépôt du skill :
+
+- `README.md` l. 288 : « Both backends use a separate MCP process connected to an add-on socket » ; l. 35 : le MCP officiel exige « Blender 5.1+, its add-on and a separate MCP process » ;
+- `skill/README.md` l. 57 : le MCP historique (ahujasid) demande « BlenderMCP addon running on port 9876 » ;
+- `plugin/skills/text-to-blender/SKILL.md` l. 72-74 : dernière étape « Set viewport to Material Preview mode » parce que « the user is often looking at Blender's viewport » ; ses outils autorisés incluent `get_viewport_screenshot` ;
+- `docs/process/MCP_COVERAGE_ASSESSMENT.md` l. 110 : « Headless Blender + subprocess » est écarté (❌).
+
+Il exige donc une interface Blender ouverte. À la place : la compétence de projet `.claude/skills/blender/SKILL.md`.
+
+**À savoir pour `mpfb2-body` et `rig-retarget`** (relecture du 16/12/2026, à traiter dans ces lots, rien n'est fait ici) :
+
+- **Carrure** : muscle 0,55 et poids 0,45 (valeurs par défaut du script) donnent un civil mince ; un homme d'armes ou un archer demande 0,65 à 0,75.
+- **Pose de repos** : le squelette `game_engine` est en pose A avec le coude plié d'environ 46° ; le profil humanoïde de Godot est en T. Le reciblage doit en tenir compte.
+- **Squelette** : pas d'os de torsion de l'avant-bras.
+- **Bras** : l'os du bras ne mesure que 0,269 m pour un corps de 1,83 m, contre environ 0,34 m dans les tables anthropométriques ; à vérifier sur le maillage avant d'y brancher les gardes et les prises d'armes.
+- **Poids** : 26 756 triangles pour le corps, 7 120 pour les dents, six matériaux en double face, textures 2048² (peau, dents) : il faudra des LOD, un atlas et des dents allégées.
 
 ### 3.5 Rendus de qualité : la boucle dream-loop
 
@@ -178,15 +221,15 @@ Sources : Oakeshott, *Records of the Medieval Sword* (1991) ; Royal Armouries (�
 - **Usure cuite dans la couleur de sommet** plutôt que dans de grandes textures : trois valeurs par sommet, pas de dépliage unique à maintenir, et le script reste rejouable ; les textures PBR sont tuilées en mètres (1K).
 - **LOD construits, pas décimés** : chaque niveau est refait par le script avec moins de segments, ce qui garde les arêtes dures et les repères.
 
-#### Écarts avec les formes simples (à lire avant l'étape 2)
+#### Écarts avec les formes simples (lus et traités par le lot `weapons-in-hand`, 15/12/2026, TECH §5.11)
 
 | Pièce | Forme simple actuelle | Modèle réaliste |
 |---|---|---|
-| Épée | 1,10 m (poignée 0,20, lame 0,90), `TraceGuard` y = 0,20, `TraceTip` y = 1,10 ; `DroppedGear.fit_sword` redimensionne selon `WeaponData.grip_length` (0,2) et `blade_length` (0,9) | 0,961 m (poignée 0,099 + pommeau, garde en y = 0,142, lame 0,823) ; `grip_length` passe à ≈ 0,14 et `blade_length` à ≈ 0,82 dans `arming_sword.tres`, sinon `fit_sword` étire le modèle. Même origine (pommeau) et même axe (lame +Y) : `weapon_offset` et `weapon_rotation` de `UnitVisual` restent valables |
-| Bouclier | disque de 1 m mis à l'échelle de `ShieldData.width`/`height` (rond 0,66 × 0,66), face vers +Z | écu 0,526 × 0,77 m, rondache ⌀ 0,644 m (profondeur 0,08 et 0,15 m avec la bosse). La largeur × hauteur de `UnitSolid` et la couverture de la garde en première personne changent si l'on garde l'écu (0,50 × 0,72 au lieu de 0,66 × 0,66) ; la rondache de 0,644 est au plus près de l'existant. Épaisseur du modèle 0,08 m contre `ShieldStance` 0,06 |
-| Couleur d'armée | `ArmyTint` duplique le `BaseMaterial3D` et mélange l'albédo ; `ProximityFade` suppose un `StandardMaterial3D` | `ShaderMaterial` à paramètres d'instance : adapter `ArmyTint` (appeler `WeaponModel.set_army()`) et `ProximityFade` (le fondu de proximité doit passer par un paramètre d'instance ou un second matériau) |
-| Première personne | le joueur voit le **dos** du bouclier, dessiné sans test de profondeur (`own_shield_overdraw`, matériaux copiés et éclaircis) | le dos du modèle a ses sangles et sa poignée : prévoir le même traitement (matériaux du dos à copier et éclaircir comme aujourd'hui) |
-| Collision | boîtes et capsules calculées | hulls convexes dans `Collision` ; la simulation continue de piloter les traces de lame (`TraceGuard`/`TraceTip` donnent seulement la ligne) |
+| Épée *(fait : `grip_length` 0,142 et `blade_length` 0,823, lame recuite, écart cuite / dessinée 0,00 cm)* | 1,10 m (poignée 0,20, lame 0,90), `TraceGuard` y = 0,20, `TraceTip` y = 1,10 ; `DroppedGear.fit_sword` redimensionne selon `WeaponData.grip_length` (0,2) et `blade_length` (0,9) | 0,961 m (poignée 0,099 + pommeau, garde en y = 0,142, lame 0,823) ; `grip_length` passe à ≈ 0,14 et `blade_length` à ≈ 0,82 dans `arming_sword.tres`, sinon `fit_sword` étire le modèle. Même origine (pommeau) et même axe (lame +Y) : `weapon_offset` et `weapon_rotation` de `UnitVisual` restent valables |
+| Bouclier *(fait : `ShieldData.model_id`, `outline`, `face_in_model`, `hold_offset`, `grip_in_face` ; forme de l'écu en polygone de 16 sommets)* | disque de 1 m mis à l'échelle de `ShieldData.width`/`height` (rond 0,66 × 0,66), face vers +Z | écu 0,526 × 0,77 m, rondache ⌀ 0,644 m (profondeur 0,08 et 0,15 m avec la bosse). La largeur × hauteur de `UnitSolid` et la couverture de la garde en première personne changent si l'on garde l'écu (0,50 × 0,72 au lieu de 0,66 × 0,66) ; la rondache de 0,644 est au plus près de l'existant. Épaisseur du modèle 0,08 m contre `ShieldStance` 0,06 |
+| Couleur d'armée *(fait : `WeaponModel.set_army`, `ArmyPalette.charge_*`, fondu par paramètre d'instance)* | `ArmyTint` duplique le `BaseMaterial3D` et mélange l'albédo ; `ProximityFade` suppose un `StandardMaterial3D` | `ShaderMaterial` à paramètres d'instance : adapter `ArmyTint` (appeler `WeaponModel.set_army()`) et `ProximityFade` (le fondu de proximité doit passer par un paramètre d'instance ou un second matériau) |
+| Première personne *(fait : `WeaponOverdraw`, copies des `ShaderMaterial` sans test de profondeur)* | le joueur voit le **dos** du bouclier, dessiné sans test de profondeur (`own_shield_overdraw`, matériaux copiés et éclaircis) | le dos du modèle a ses sangles et sa poignée : prévoir le même traitement (matériaux du dos à copier et éclaircir comme aujourd'hui) |
+| Collision *(fait : le soldat reçoit le modèle sans son corps `Collision`, `WeaponModel.instantiate_for_unit`)* | boîtes et capsules calculées | hulls convexes dans `Collision` ; la simulation continue de piloter les traces de lame (`TraceGuard`/`TraceTip` donnent seulement la ligne) |
 
 ## 4. Squelette et animations
 
@@ -245,12 +288,12 @@ Sources : Oakeshott, *Records of the Medieval Sword* (1991) ; Royal Armouries (�
 
 | Source | Licence | Usage |
 |---|---|---|
-| Freesound | CC0 ou CC-BY (attribution). **Éviter CC-BY-NC.** | Effets sonores et ambiances |
+| Freesound | CC0 ou CC-BY (attribution) de préférence ; CC-BY-NC admis depuis le 16/12/2026, marqué « NC » | Effets sonores et ambiances |
 | Sonniss, *GameAudioGDC Bundle* (gratuit, chaque année) | Libre de droits | Gros volume d'effets sonores de qualité pro |
 | OpenGameArt | CC0 ou CC-BY | Musiques et effets |
 
 - **Formats** : `.wav` mono 16 bits (44,1 kHz) pour tous les effets courts. **Pas d'Ogg pour un effet joué souvent** : démarrer une lecture Ogg Vorbis coûte environ 300 µs de CPU dans Godot (mesuré), contre moins de 1 µs pour un WAV, et 150 soldats lancent plusieurs sons par tick. `.ogg` seulement pour la musique et les ambiances longues.
-- **Licences admises** : CC0 de préférence, CC-BY avec attribution exacte dans `assets/LICENSES.md`. **Refusés** : toute licence NC, le payant, une licence floue (« libre d'usage » sans texte). Sur Freesound, on vérifie la licence **de chaque fichier** et on évite le téléchargement qui demande un compte ; sur OpenGameArt, une page à double licence (par exemple OGA-BY ou CC0) est utilisée sous CC0.
+- **Licences admises** : CC0 de préférence, CC-BY avec attribution exacte dans `assets/LICENSES.md`, et **NC depuis le 16/12/2026** (décision du développeur : le jeu n'est pas vendu), avec l'attribution exacte et la mention « NC » dans le registre. **Refusés** : le payant, une licence ND pour un fichier qu'on retouche (découpe, mixage, normalisation), une licence floue (« libre d'usage » sans texte). Sur Freesound, on vérifie la licence **de chaque fichier** et on évite le téléchargement qui demande un compte ; sur OpenGameArt, une page à double licence (par exemple OGA-BY ou CC0) est utilisée sous CC0.
 
 - **Placeholders** dès la phase 2, vraie passe audio en phase 6.
 
@@ -281,6 +324,35 @@ Les niveaux relatifs entre rôles (un pas plus discret qu'un impact, un souffle 
 
 **Limite connue** : les voix n'ont pas été étiquetées à l'oreille. Le rôle de chaque cri (effort, saut, douleur, mort) vient de la description des packs et de la durée et du timbre mesurés. À réécouter et à réaffecter dans `build_recipes()` si un son tombe dans le mauvais rôle.
 
+### 6.2 Ambiances des cartes (phase 6, lot `ambience`)
+
+Les sons de `assets/ambience/` (vent, feuillage, rivière, chants d'oiseaux, envol, chevaux) sont **hors** de `assets/audio/` : `prepare_audio_assets.py` supprime tout fichier de ce dossier qu'aucune de ses recettes ne produit, et `test_phase2_audio.gd` exige que chaque WAV de `assets/audio/` serve au set d'infanterie. Même principe que 6.1 (jamais à la main), en six étapes :
+
+1. `python3 -I tools/fetch_audio_assets.py scratchpad/raw_assets` : en plus des sources de 6.1, télécharge quatre enregistrements OpenGameArt **CC0** (Park Ambiences : vent et rivière ; Storm Arwen 2022 ; wind1), SHA-256 vérifié. Les oiseaux n'y sont plus (voir « Oiseaux d'Europe » ci-dessous). Aucune source Freesound : le téléchargement y demande un compte.
+2. `python3 -I tools/prepare_ambience_audio.py scratchpad/raw_assets` (numpy, scipy, ffmpeg) :
+   - **six lits en boucle**, en **Ogg Vorbis 44,1 kHz** (une ambiance longue démarre une fois, pas 150 fois par tick : le coût de démarrage de l'Ogg signalé en 6 ne compte pas ici) : `wind/body` (vent régulier), `wind/gust` (vent fort, bande médium : le souffle des rafales), `wind/hiss` (bande haute : herbe et petites feuilles), `forest/canopy` (vent dans les arbres), `river/calm` (courant profond : l'enregistrement est ralenti à 0,85 et passé en passe-bas), `river/rapids` (eau blanche). Chaque lit est découpé (60 s environ), filtré par bande, **bouclé par un fondu enchaîné de 3 s à puissance égale**, normalisé vers **−20 LUFS** sans dépasser −1 dBFS de crête vraie (la crête l'emporte : les lits sortent entre −26 et −20 LUFS) ;
+   - **claquement d'ailes** de l'envol : synthétisé (quatre graines), WAV.
+3. **Oiseaux d'Europe** (décision du développeur le 17/12/2026 : le jeu se passe en France au XIVe siècle, on n'entend ni oiseaux australiens ni synthèse) :
+   - `python3 -I tools/fetch_birds.py scratchpad/raw_birds` (`--list` pour voir le choix sans rien télécharger) lit la page publique de recherche de **xeno-canto** (l'API v3 demande une clé de compte : non utilisée, non contournée) et télécharge, à une requête par seconde, trois enregistrements par espèce parmi : alouette des champs, bruant jaune, perdrix grise, merle noir, rouge-gorge, pinson des arbres, troglodyte, mésange charbonnière, pic épeiche, coucou gris, corneille noire, grand corbeau, corbeau freux, choucas des tours. Règles : qualité A, France, 8 à 90 s (sinon Europe, puis qualité B : le manifeste le dit) ; licences CC0, CC BY, CC BY-SA, CC BY-NC, CC BY-NC-SA, **jamais ND** (les clips sont coupés) ; CC0 et CC BY d'abord, un auteur différent par fichier tant que possible. Le dossier reçoit les fichiers tels que déposés (WAV, MP3…) et `manifest.json` (espèce, auteur, numéro XC, lieu, licence, SHA-256).
+   - `python3 -I tools/prepare_bird_audio.py scratchpad/raw_birds` : détection **propre à chaque espèce** (bande, durée mini et maxi du cri, silence qui sépare deux notes : un troglodyte trille quatre secondes, un pic frappe un dixième), nettoyage par soustraction spectrale du silence qui précède, fondus, normalisation −20 LUFS ; l'alouette, qui chante sans s'arrêter, est coupée en fenêtres de 5 s. Écrit `assets/ambience/birds/<espèce>_NN.wav`, **`assets/ambience/birds/manifest.json`** (un enregistrement par clip : espèce, auteur, XC, lieu, licence, indicateur NC, seconde de la source) et le bloc d'`assets/LICENSES.md` entre ses repères : les lignes de licence viennent du manifeste, jamais de la main. Il est le seul à écrire ce dossier (il supprime le reste).
+   - **Licences** : la plupart des enregistrements de xeno-canto sont CC BY-NC-SA ; les clips concernés sont marqués **NC** (admis depuis le 16/12/2026, à remplacer si le jeu était vendu). `test_phase6_ambience` vérifie que chaque clip du set est dans le manifeste, sans licence ND, avec son numéro XC dans `LICENSES.md`.
+4. **Chevaux** (lot `ambience`, 17/12/2026) :
+   - `python3 -I tools/fetch_horses.py scratchpad/raw_horses` (dossier neuf et vide) télécharge **23 WAV** de trois items archive.org déclarés **CC0** (`licenseurl` de l'item) : *Red Library Horses 1* et *2*, *Gold Tape 38 Horses* (USC Sunset Editorial), chacun épinglé par son **SHA-256** (un fichier dont la somme change est refusé).
+   - `python3 -I tools/prepare_horse_audio.py scratchpad/raw_horses` coupe les enregistrements en **six sortes** (souffle, hennissement bas, hennissement, piaffement, piétinement, harnais), nettoie, normalise (−20 LUFS) et écrit `assets/ambience/horses/*.wav` (39 clips), `manifest.json` et le bloc d'`assets/LICENSES.md` entre `<!-- horses:begin -->` et `<!-- horses:end -->`. Il est le seul à écrire ce dossier.
+   - `python3 -I tools/build_horse_set.py` écrit `game/data/audio/horse_sounds.tres` (`HorseSoundSet` : une liste de clips par rôle).
+5. `python3 -I tools/build_ambience_set.py` : écrit `game/data/audio/ambience_sounds.tres` (`AmbienceSoundSet` : lits avec leur niveau de calage, espèces d'oiseaux avec portée, hauteur et affinité d'habitat). Comme `build_sound_set.py`, il ne réécrit que les listes de fichiers : les réglages à la main sont conservés.
+6. `godot --headless --path . --import`, puis **`loop=true` dans les six `.ogg.import`** des lits (l'import par défaut ne boucle pas ; sans cela le lit s'arrête au bout d'une minute) et un nouvel import.
+
+**Niveaux** : les lits sont proches de −20 LUFS dans leur fichier ; leur niveau réel est dans `AmbienceSettings` (`wind_body_db`, `canopy_db`, `river_calm_db`…), en décibels, et le calage du fichier (« trim ») est dans le set. Les volumes des groupes sont dans `game/data/audio/audio_mix.tres` (bus Ambiances −4 dB, Musique −10 dB).
+
+**Limites connues**
+- **Écoute** : la machine n'a pas de haut-parleur ; les prises du 16 et du 17/12/2026 ont été écoutées par le développeur (« parfaites »), le reste a été vérifié par spectrogramme (trille du troglodyte, « tea-cher » de la mésange, trois croassements du corbeau, notes graves du coucou, bruit des lits) et par mesure de sonie, pas à l'oreille. Un humain doit écouter `REVUE_HUMAINE.md` avant de les croire.
+- La rivière calme et les rapides viennent du **même enregistrement** (deux passages), le feuillage et les rafales de **la même tempête** (deux passages) : à varier avec d'autres sources si on les trouve trop semblables.
+- **Clips écartés après relecture** : `REJECTED` dans `tools/prepare_bird_audio.py` (XC904390, premier clip : ronflement grave d'avion sous les notes du coucou, vu au spectrogramme le 17/12/2026).
+- Les `affinity` du `.tres` (lisière, forêt, rivière) et le niveau relatif des quatorze espèces sont des réglages d'oreille à faire ; les recordings xeno-canto sont en majorité NC (clips marqués dans le manifeste). L'API v3 de xeno-canto demande une clé de compte : le lot a utilisé la page publique ; une clé du développeur permettrait un choix plus large.
+- Le claquement d'ailes est synthétique et régulier : provisoire, à remplacer par un enregistrement d'envol (accepté tel quel par le développeur le 17/12/2026, à refaire avec le lot `audio-pass`).
+- **Chevaux** : les trois items archive.org (*Red Library Horses 1* et *2*, *Gold Tape 38 Horses*, collection « USC Optical Sound Effects Library », déposés le 19/05/2023 par le compte jscott@archive.org) sont des **bruitages optiques 35 mm de studios d'Hollywood des années 1930–1950** (Paramount, Warner Brothers…), numérisés par Craig Smith (USC), qui les a publiés en CC0 sur Freesound (compte `craigsmith`, billets [2020](https://blog.freesound.org/?p=901) et [2023](https://blog.freesound.org/?p=1064)) en s'appuyant sur son avis que ces sons n'ont jamais été traités comme des propriétés séparées. Les studios n'ont rien libéré : ayants droit inconnus, risque jugé faible pour un jeu non vendu. **Les 39 clips sont « à remplacer si le jeu est vendu »**, comme les NC (décision du développeur en attente : garder ou remplacer).
+
 ## 7. Registre des licences (`assets/LICENSES.md`)
 
 Une ligne par asset ou par lot :
@@ -289,3 +361,19 @@ Une ligne par asset ou par lot :
 |---|---|---|---|---|
 | `assets/textures/ground/mud_01/*` | ambientCG | — | CC0 | Non |
 | `assets/models/weapons/sword_01.glb` | Forge → TRELLIS.2 → Blender | SDXL (nom du checkpoint), TRELLIS.2 | Selon le checkpoint ; MIT | Non |
+
+## 8. Sources vérifiées le 16/12/2026
+
+Recherche faite sur les pages officielles, pour les pistes d'assets du développeur. Le rapport complet, avec liens et dates, est hors dépôt : `scratchpad/reports/2026-12-16/pistes_assets/LICENCES.md`.
+
+| Source | Licence lue | Verdict | Lot |
+|---|---|---|---|
+| Bandai Namco Research Motion Dataset (jeux 1 et 2, BVH) | CC BY-NC 4.0 (le fichier `LICENSE` de chaque jeu ; les README disent à tort « All Rights Reserved ») | Admis, mention NC ; reciblage permis avec attribution et mention de la modification | `bandai-locomotion` |
+| FreeMoCap | AGPL-3.0 (outil, hors dépôt) | Admis comme outil ; nos captures sont à nous | `freemocap-trial`, `fencing-capture` |
+| Met, Cleveland, Rijksmuseum, Smithsonian Open Access | CC0, à vérifier **objet par objet** (certains objets 3D de Cleveland sont « Copyrighted ») | Admis pour les références ; presque aucun scan 3D du XIVe–XVe siècle | `museum-refs` |
+| Meshroom 2025.1 (AliceVision), Open Camera | MPL-2.0, GPL-3.0+ (outils) | Admis ; les scans de nos objets sont à nous | `photogrammetry-n4` |
+| ambientCG, Poly Haven, cgbookcase, 3DTextures.me | CC0 | Admis | `pbr-textures-pack` |
+| ShareTextures | « CC0 » contredit par des conditions qui interdisent la redistribution | **Refusé** (dépôt public) | — |
+| EZ-Tree | MIT (code), écorces CC0 d'ambientCG ; origine des feuilles à vérifier | Admis | `eztree-trial` |
+| ACE-Step 1.5 | MIT (code et poids) ; composants annexes à vérifier | Admis, ligne « généré par IA » au registre | `acestep-trial` |
+

@@ -60,7 +60,7 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 - **Il incarne le commandant de son armée.** C'est un combattant comme les autres, mieux équipé, avec des compétences de commandement.
 - **Trois vues**, avec une touche pour passer de l'une à l'autre :
-  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête (garde couvrante par défaut, validée le 13/12/2026). L'épée et la main restent visibles à droite.
+  - **1re personne** : immersion, précision au tir. L'équipement se voit et pèse sur la vue : le bouclier occupe le bas et la gauche de l'écran selon sa taille, et, levé en parade, il cache une grande partie de la vue, tête comprise : c'est son rôle, protéger la tête. Par défaut, la garde de 1re personne garde le bord du bouclier **sous les yeux** (choix du développeur du 13/12/2026, qui remplace la garde couvrante validée le même jour) ; la garde couvrante reste disponible (F10 en démo, préférence du joueur en phase 9). L'épée et la main restent visibles à droite.
   - **3e personne**, caméra à l'épaule : lisibilité de la mêlée.
   - **Vue tactique** : caméra haute pour donner des ordres au clic. Le temps continue de s'écouler, avec un ralenti en option en solo.
 - **Mouvements** : marcher, courir (consomme de l'endurance), sauter, s'accroupir, ramasser, interagir. Les montures viendront plus tard.
@@ -79,7 +79,12 @@ Le budget de 150 combattants reste la limite. Les murs permettent de défendre �
 
 - **Parade à l'arme et lames liées** (décidé le 15/12/2026, lot `blade-clash`) : toute arme pare, épée contre épée comme hampe ou fer d'une autre arme, et pas seulement le bouclier. Quand deux lames se rencontrent (deux coups qui se croisent, ou un coup arrêté par l'arme de l'autre), elles restent **liées** un court instant (le *lié* des escrimes médiévales, *Anbinden* chez Liechtenauer). **Le joueur choisit la suite**, en secret et sans aide, parmi quatre voies qui forment **le cycle des maîtres** (décidé le 16/12/2026) : *forcer* bat *tenir* (par le levier, la force du coup et l'endurance) ; *tenir* (ne rien faire, c'est un choix) bat *se dégager* (qui quitte le fer devant un adversaire resté en ligne est touché) ; *se dégager* bat *forcer* (*Durchwechseln*, *Zucken*, *Abnehmen* : on cède à celui qui presse et on frappe ailleurs) ; *rompre* est sûr mais **donne l'initiative** et coûte plus d'endurance. **L'initiative est une avance de temps, pas un coup automatique** (décidé le 17/12/2026) : celui qui a rompu a reculé et doit retrouver ses appuis (0,3 s hors de tempo), l'autre est libre tout de suite et **choisit** : suivre d'un pas et frapper (le *Nachreisen*, « suivre après » : le coup part avancé, le pas le rapproche) ou revenir en garde sans rien perdre. Le joueur garde la main ; l'IA décide selon sa difficulté. Les trois autres voies gagnantes donnent un coup qui porte. **Le temps de décision** : rien n'est résolu avant 0,2 s (le temps de sentir le fer, personne ne gagne par réflexe), la fenêtre dure 0,6 s, et deux choix pris à 0,2 s l'un de l'autre sont simultanés ; un choix pris dans les premiers 0,07 s n'est pas entendu. Les lames de deux alliés ne se lient pas. L'IA choisit selon sa difficulté (elle lit le levier, et la plus lente décide encore à temps). Aucune aide : c'est la maîtrise du joueur.
 
-**Plus tard (version 3)** : combat directionnel, avec 4 directions d'attaque et de parade.
+- **Coups variés, choisis par la direction de la souris** (décidé le 15/12/2026, lot `sword-blows` ; avancé de la version 3). Au moment du clic, la direction du mouvement de la souris (du stick à la manette) choisit le coup ; le clic bref ou maintenu ne règle que sa force (léger ou chargé). Répertoire visé, d'après les maîtres allemands et italiens :
+  - les **taillades** des deux côtés : par le haut (*Oberhau*), à l'horizontale (*Mittelhau*) et en remontant (*Unterhau*) ;
+  - l'**estoc** (*Stich*), qui vise les défauts de l'armure ;
+  - plus tard, la **feinte**, puis les coups de bouclier et de pommeau.
+
+  Il n'y a pas d'indicateur de direction : le joueur lit le geste de l'adversaire. Chaque coup a sa trajectoire de lame cuite, et l'IA choisit ses coups selon sa difficulté. Le bouclier se lève vers un coup haut, dans la simulation comme à l'écran : au repos son bord reste sous les yeux, et il couvre la tête quand le coup vient haut (décision du développeur du 17/12/2026 ; c'est aussi ce qui accorde le bouclier dessiné en 1re personne avec le bouclier qui pare). Restent à confirmer au début du lot : la parade directionnelle à l'épée (garde placée par la direction de la souris) et la disposition à la manette. Le développeur peut retirer des groupes de coups.
 
 ### 4.2 Distance
 
@@ -263,7 +268,7 @@ Le jeu se joue **au clavier-souris ou à la manette**, au choix, avec la même q
 | Attaque (maintenir = attaque lourde ; à l'arc : encocher puis tendre, relâcher pour tirer) | Clic gauche |
 | Bloquer | Clic droit |
 | Esquive | Alt + direction |
-| **Au lié** (deux lames liées, [§4](#4-le-combat), TECH §5.11) : forcer / se dégager / rompre | Clic gauche (la touche de l'attaque : on appuie) / Espace (la touche du saut : le pas qui change de ligne) / Alt (la touche de l'esquive : on recule). Trois actions à part, reconfigurables : `bind_force`, `bind_disengage`, `bind_break` |
+| **Au lié** (deux lames liées, [§4](#4-le-combat), TECH §5.13) : forcer / se dégager / rompre | Clic gauche (la touche de l'attaque : on appuie) / Espace (la touche du saut : le pas qui change de ligne) / Alt (la touche de l'esquive : on recule). Trois actions à part, reconfigurables : `bind_force`, `bind_disengage`, `bind_break` |
 | Courir / Sauter / S'accroupir | Maj / Espace / Ctrl |
 | Ramasser, interagir (reprendre les flèches plantées) | E |
 | Changer d'arme (épée et bouclier, arc, arbalète) | Molette de la souris (bas = suivante, haut = précédente) |
@@ -310,7 +315,7 @@ Pas de progression entre les parties pour l'instant : chaque partie se joue jusq
 
 ## 13. Hors périmètre pour l'instant
 
-Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, le jour/nuit et la météo, le combat directionnel, les builds Windows et consoles, la personnalisation poussée.
+Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, le jour/nuit et la météo, les builds Windows et consoles, la personnalisation poussée.
 
 ## 14. Choix par défaut (validés le 11/12/2026)
 
@@ -330,3 +335,7 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Faveur : « gagner un combat » | Tuer. Un système d'**assistance** viendra plus tard (suite à prévoir, non codé) | Récompenser aussi la mise en fuite |
 | Faveur : plafonds, crédit posthume, flèches | Comme codé : fenêtres de 60 s, flèche tardive d'un mort non payée, flèches hors engagement, fuite et combat long | — |
 | Faveur : seuils | Les seuils dépendent du **nombre de combattants** et du **mode de jeu** ; à régler par mode et par effectif (voir TECH §5.7) | Une seule échelle pour tous les modes |
+| Arc et arbalète : mire fixe | Gardée : la flèche croise le réticule à 28 m (arc) et 32 m (arbalète), `zero_distance` ; au-delà ou en deçà, le joueur compense lui-même (décision du 16/12/2026) | Trajectoire brute depuis l'axe, sans réglage de l'arme |
+| Taille des soldats | 1,72 m en moyenne (squelettes de la fosse de Towton, 1461), environ ±6 cm d'un soldat à l'autre, tirés par graine ; peaux variées (pack MakeHuman CC0 `skins02`) (décision du 16/12/2026) | Une seule taille (1,75 m du corps MPFB2, ou 1,83 m du mannequin) |
+| Nature : saison de `battle_01` | Fin de printemps, verte : herbe grasse et dense, trèfle et fleurs, feuillage plein ; herbe sèche en petites plaques sur les crêtes exposées (décision du 17/12/2026, ROADMAP phase 1b) | Été sec ; saison au choix par carte |
+| Rendu « cinéma » | Léger en partie (brume, rayons de soleil, halo, flou seulement très loin) ; fort hors partie (écran titre, ralentis, caméra libre) (décision du 17/12/2026) | Fort partout ; image nette |

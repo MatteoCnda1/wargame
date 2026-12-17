@@ -1,6 +1,6 @@
 class_name ParrySegment
 extends Resource
-## A part of a weapon that can stop another blade (docs/TECH.md 5.11): the blade of a sword, later the shaft or the iron of a
+## A part of a weapon that can stop another blade (docs/TECH.md 5.13): the blade of a sword, later the shaft or the iron of a
 ## polearm. Distances run along the baked axis of the weapon from its origin (the hand), the way `grip_length` does. Along the
 ## segment `u` goes from 0 (the end nearest the hand: the strong, the *forte* of Fiore) to 1 (the far end: the weak, the *debole*).
 

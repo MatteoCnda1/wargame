@@ -1,5 +1,5 @@
 extends TestSuite
-## Phase 3, blade against blade (docs/TECH.md 5.11, step 1): the sweep of a blow also tests the blade of the one it strikes (a guard that is
+## Phase 3, blade against blade (docs/TECH.md 5.13, step 1): the sweep of a blow also tests the blade of the one it strikes (a guard that is
 ## raised, or a blow that crosses its own) and reports where on each blade the two met, at what angle and how fast. Nothing here changes what
 ## happens to the fighters: the rules of the parry and of the bind come with the next steps.
 

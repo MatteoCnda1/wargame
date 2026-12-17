@@ -1,6 +1,6 @@
 class_name BladeContact
 extends RefCounted
-## Two blades met in the sweep of a blow (docs/TECH.md 5.11): who, when (sub-step), where on each blade (0 at the guard, 1 at the tip),
+## Two blades met in the sweep of a blow (docs/TECH.md 5.13): who, when (sub-step), where on each blade (0 at the guard, 1 at the tip),
 ## how the two met (the angle between the blades, the speed of one against the other) and what each part of each blade is worth.
 
 var attacker: Unit

@@ -1,6 +1,6 @@
 class_name BladeClashView
 extends Node
-## The sparks of two blades that meet (provisional greybox look, docs/TECH.md 5.11): a short burst of small hot points at the point of
+## The sparks of two blades that meet (provisional greybox look, docs/TECH.md 5.13): a short burst of small hot points at the point of
 ## contact, more and faster with the strength of the clash. Presentation only: it reads `Unit.blades_met`, never writes to the unit.
 ## Both units emit the signal for the same clash; the unit with the lower id draws it. The number of bursts alive at once is limited
 ## (a battle of 150 does not pay for a hundred bursts).

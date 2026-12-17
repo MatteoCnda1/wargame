@@ -360,7 +360,7 @@ func produce(unit: Unit, tick: int) -> UnitCommand:
 		cmd.look_yaw = aimed.x
 		cmd.look_pitch = aimed.y
 	if unit.combat.state == Unit.CombatState.BOUND:
-		# In a bind the buttons of the blow, the dodge and the jump mean nothing: the same physical buttons choose (docs/TECH.md 5.11). The press
+		# In a bind the buttons of the blow, the dodge and the jump mean nothing: the same physical buttons choose (docs/TECH.md 5.13). The press
 		# that is read here is the one of this tick; a button held since before the bind chooses nothing until it is pressed again.
 		cmd.attack_pressed = false
 		cmd.jump = false

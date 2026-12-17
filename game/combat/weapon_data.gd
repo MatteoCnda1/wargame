@@ -43,6 +43,9 @@ const KIND_HEAVY: int = 1  ## Same value as Unit.AttackKind.HEAVY (checked by a 
 @export var heavy_move_mult: float = 0.35
 
 @export_group("Geometry (reach and trace length)")
+## Id of the modelled weapon in assets/models/weapons/ (`arming_sword`). Empty: the grey box sword of the greybox, sized from the two
+## lengths below. With a model, the lengths must be those of the model (a test compares them with its markers and its mesh).
+@export var model_id: StringName = &""
 ## Distance from the hand to the guard. The visual places TraceGuard here along the blade axis.
 @export var grip_length: float = 0.2
 ## Distance from the guard to the tip (TraceTip). Reach is balance data: the visual follows it.
@@ -67,7 +70,7 @@ const KIND_HEAVY: int = 1  ## Same value as Unit.AttackKind.HEAVY (checked by a 
 ## A cut that lands with the flat of the blade (the blade moves across its width, not along its edge) does this share of its damage.
 @export_range(0.0, 1.0) var flat_damage_mult: float = 1.0
 
-@export_group("Parry (docs/TECH.md 5.11)")
+@export_group("Parry (docs/TECH.md 5.13)")
 ## The parts of the weapon that stop another blade (the blade of a sword, the shaft and the iron of a polearm). The first one is the part
 ## that strikes: its leverage is the one of a blow. A weapon with none does not parry and meets no blade.
 @export var parry_segments: Array[ParrySegment] = []

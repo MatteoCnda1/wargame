@@ -38,19 +38,19 @@ var _stagger_duration: int = 1
 var _reaction: int = -1
 ## Instance ids of the units already hit by the current swing (one hit per target and swing); a negative id: a blade already met.
 var _hit_set: Dictionary = {}
-## The blow of this unit met something (a body, a shield, a blade that held it) and is over: it goes through nothing (docs/TECH.md 5.11).
+## The blow of this unit met something (a body, a shield, a blade that held it) and is over: it goes through nothing (docs/TECH.md 5.13).
 ## Cleared when the next blow becomes active.
 var blow_spent: bool = false
-## The share of its force the blow still has (a parry that carried it away took some, docs/TECH.md 5.11). Cleared when the next blow becomes active.
+## The share of its force the blow still has (a parry that carried it away took some, docs/TECH.md 5.13). Cleared when the next blow becomes active.
 var blow_mult: float = 1.0
-## The bind this unit is in (docs/TECH.md 5.11), or null.
+## The bind this unit is in (docs/TECH.md 5.13), or null.
 var bind: Bind
 ## The blade of the unit with this instance id does not stop the blow that is coming (a won force, a disengagement); 0 for none.
 var blade_ignore_id: int = 0
 ## Ticks the next blow starts ahead in its preparation, from a bind won: applied when the unit leaves the bind.
 var _follow_skip: int = 0
 var _follow_ignore: int = 0
-## Ticks left of the initiative a break gave (docs/TECH.md 5.11): a light blow pressed in this window follows the other with a step, ahead in its
+## Ticks left of the initiative a break gave (docs/TECH.md 5.13): a light blow pressed in this window follows the other with a step, ahead in its
 ## preparation. 0: none. `_initiative_over` is the instance id of the one who broke.
 var initiative_ticks_left: int = 0
 var _initiative_over: int = 0
@@ -101,7 +101,7 @@ func is_blocking() -> bool:
 	return state == Unit.CombatState.BLOCKING or state == Unit.CombatState.BLOCK_IMPACT
 
 
-## Whether this unit can put up a guard: with a shield, or with a weapon whose parts stop a blade (docs/TECH.md 5.11).
+## Whether this unit can put up a guard: with a shield, or with a weapon whose parts stop a blade (docs/TECH.md 5.13).
 func can_guard() -> bool:
 	if unit.equipment.shield != null:
 		return true
@@ -512,7 +512,7 @@ func receive_hit(attacker: Unit, zone: int, point: Vector3, direction: Vector3,
 	return info
 
 
-## Two blades met (docs/TECH.md 5.11): a blow against the blade this unit holds in guard, or two blows that cross (the pair was decided once, in the
+## Two blades met (docs/TECH.md 5.13): a blow against the blade this unit holds in guard, or two blows that cross (the pair was decided once, in the
 ## detection, `MeleeSweep._cross_pairs`). Called on `contact.target` in the resolution of the round, in a stable order, so nothing here depends on
 ## who ticked first; for two blows that cross both fighters are given the same treatment, whichever of them is the `attacker` of the contact.
 func receive_blade_clash(contact: BladeContact) -> void:

@@ -1,6 +1,6 @@
 class_name DuelBind
 extends RefCounted
-## What the duel AI chooses in a bind (docs/TECH.md 5.11): it feels the iron for `bind_read_ticks`, estimates who has the lever (the place of the
+## What the duel AI chooses in a bind (docs/TECH.md 5.13): it feels the iron for `bind_read_ticks`, estimates who has the lever (the place of the
 ## contact on both blades and the force of both blows are things a fighter sees and feels), then forces, holds, disengages or breaks. The choices
 ## are a cycle (force beats hold, hold beats disengage, disengage beats force), so nothing is certain: the stronger leans on force, the weaker on
 ## breaking or slipping, the middle on holding, and the taste for the unexpected (the difficulty's) slips a disengagement into the middle. Surprise at the extremes

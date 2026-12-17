@@ -31,7 +31,7 @@ const FIRST_PERSON_VIEWS: Array[String] = [
 ## manage their own rounds turn it off.
 @export var auto_respawn: bool = true
 @export_enum("easy", "normal", "hard") var ai_difficulty: int = 1
-## Both fighters without a shield: the swords parry and bind each other (docs/TECH.md 5.11, `duel_swords_player.tscn`).
+## Both fighters without a shield: the swords parry and bind each other (docs/TECH.md 5.13, `duel_swords_player.tscn`).
 @export var sword_only: bool = false
 
 @onready var player: Unit = $Player

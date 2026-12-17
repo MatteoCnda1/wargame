@@ -1,5 +1,5 @@
 extends DemoStage
-## Two swordsmen without shields: the sword parry (a heavy blow carries a lone sword away), two heavy blows that cross, then the ways out of the bind (docs/TECH.md 5.11). Each case is
+## Two swordsmen without shields: the sword parry (a heavy blow carries a lone sword away), two heavy blows that cross, then the ways out of the bind (docs/TECH.md 5.13). Each case is
 ## staged again on its own lane; the caption tells what the signals said. Provisional sparks and the iron sound play at each meeting.
 ##   flock /tmp/wargame-gpu.lock tools/render_video.sh res://tests/duel/blade_clash_demo.tscn 600 <dir> <name> 30 4
 

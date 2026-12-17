@@ -1,5 +1,5 @@
 extends TestSuite
-## Phase 3, the look of the parry and the bind (docs/TECH.md 5.11, step 5): the sword hand holds the authored ward of a guard made with the weapon alone, the
+## Phase 3, the look of the parry and the bind (docs/TECH.md 5.13, step 5): the sword hand holds the authored ward of a guard made with the weapon alone, the
 ## blade is held through the point of contact in a bind, a shield guard keeps the animation's sword, a burst of sparks per clash (not one per unit), the ring
 ## and the keys of the bind on the HUD, and the sound of iron once per clash.
 

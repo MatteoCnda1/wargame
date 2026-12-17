@@ -1229,7 +1229,7 @@ func test_the_wheel_and_the_dpad_with_rb_change_the_weapon() -> bool:
 	return true
 
 
-# --- The choices of a bind (docs/TECH.md 5.11) ------------------------------------------------------------------------------------
+# --- The choices of a bind (docs/TECH.md 5.13) ------------------------------------------------------------------------------------
 
 ## The command of a fighter in a bind after `press` has injected its events.
 func _bound_command(press: Callable, bound: bool = true) -> UnitCommand:

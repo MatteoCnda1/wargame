@@ -1,5 +1,5 @@
 extends TestSuite
-## Phase 3, parry with a weapon and the first obstacle (docs/TECH.md 5.11, steps 2 and 3): a blade that meets a guard held with a weapon is stopped or
+## Phase 3, parry with a weapon and the first obstacle (docs/TECH.md 5.13, steps 2 and 3): a blade that meets a guard held with a weapon is stopped or
 ## carries the parry away, by the force of the blow, the lever of the place it touches and the breath of each; a blow stops at the first thing it
 ## meets (shield, blade, body) and goes through nothing.
 
@@ -117,7 +117,7 @@ func test_a_guard_that_holds_stops_the_blow_and_pays_for_the_lever() -> bool:
 	check(out.attacker.combat.blow_spent or out.attacker.combat_state != Unit.CombatState.ACTIVE, "the blow is spent")
 	var expected := rules.parry_stamina_cost * 2.2 * (2.0 - c.lever_target)
 	check(absf((100.0 - out.defender.stamina_value) - expected) < 1.5, "the defender pays cost x force x (2 - lever) = %.1f (lost %.1f, a little comes back)" % [expected, 100.0 - out.defender.stamina_value])
-	check(out.states.has(Unit.CombatState.BOUND), "the blades are bound (docs/TECH.md 5.11)")
+	check(out.states.has(Unit.CombatState.BOUND), "the blades are bound (docs/TECH.md 5.13)")
 	_free(out)
 	return true
 

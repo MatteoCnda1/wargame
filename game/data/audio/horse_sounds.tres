@@ -1,0 +1,220 @@
+[gd_resource type="Resource" script_class="HorseSoundSet" format=3]
+
+[ext_resource type="Script" path="res://game/audio/sound_role.gd" id="role_script"]
+[ext_resource type="Script" path="res://game/audio/horse_sound_set.gd" id="set_script"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_00.wav" id="s_snort_00"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_01.wav" id="s_snort_01"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_02.wav" id="s_snort_02"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_03.wav" id="s_snort_03"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_04.wav" id="s_snort_04"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_05.wav" id="s_snort_05"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_06.wav" id="s_snort_06"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/snort_07.wav" id="s_snort_07"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/nicker_00.wav" id="s_nicker_00"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/nicker_01.wav" id="s_nicker_01"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/nicker_02.wav" id="s_nicker_02"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/nicker_03.wav" id="s_nicker_03"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/nicker_04.wav" id="s_nicker_04"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_00.wav" id="s_neigh_00"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_01.wav" id="s_neigh_01"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_02.wav" id="s_neigh_02"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_03.wav" id="s_neigh_03"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_04.wav" id="s_neigh_04"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_05.wav" id="s_neigh_05"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_06.wav" id="s_neigh_06"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/neigh_07.wav" id="s_neigh_07"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/paw_00.wav" id="s_paw_00"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/paw_01.wav" id="s_paw_01"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/paw_02.wav" id="s_paw_02"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/paw_03.wav" id="s_paw_03"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/paw_04.wav" id="s_paw_04"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/paw_05.wav" id="s_paw_05"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/stamp_00.wav" id="s_stamp_00"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/stamp_01.wav" id="s_stamp_01"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/stamp_02.wav" id="s_stamp_02"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/stamp_03.wav" id="s_stamp_03"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/stamp_04.wav" id="s_stamp_04"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/stamp_05.wav" id="s_stamp_05"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/tack_00.wav" id="s_tack_00"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/tack_01.wav" id="s_tack_01"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/tack_02.wav" id="s_tack_02"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/tack_03.wav" id="s_tack_03"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/tack_04.wav" id="s_tack_04"]
+[ext_resource type="AudioStream" path="res://assets/ambience/horses/tack_05.wav" id="s_tack_05"]
+
+[sub_resource type="AudioStreamRandomizer" id="rnd_snort"]
+playback_mode = 1
+random_pitch = 1.06
+random_volume_offset_db = 2.0
+streams_count = 8
+stream_0/stream = ExtResource("s_snort_00")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s_snort_01")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s_snort_02")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("s_snort_03")
+stream_3/weight = 1.0
+stream_4/stream = ExtResource("s_snort_04")
+stream_4/weight = 1.0
+stream_5/stream = ExtResource("s_snort_05")
+stream_5/weight = 1.0
+stream_6/stream = ExtResource("s_snort_06")
+stream_6/weight = 1.0
+stream_7/stream = ExtResource("s_snort_07")
+stream_7/weight = 1.0
+
+[sub_resource type="Resource" id="role_snort"]
+script = ExtResource("role_script")
+stream = SubResource("rnd_snort")
+category = 3
+volume_db = -6.0
+max_distance = 70.0
+priority = 14.0
+unit_size = 5.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd_nicker"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.0
+streams_count = 5
+stream_0/stream = ExtResource("s_nicker_00")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s_nicker_01")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s_nicker_02")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("s_nicker_03")
+stream_3/weight = 1.0
+stream_4/stream = ExtResource("s_nicker_04")
+stream_4/weight = 1.0
+
+[sub_resource type="Resource" id="role_nicker"]
+script = ExtResource("role_script")
+stream = SubResource("rnd_nicker")
+category = 1
+volume_db = -8.0
+max_distance = 120.0
+priority = 12.0
+unit_size = 7.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd_neigh"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.0
+streams_count = 8
+stream_0/stream = ExtResource("s_neigh_00")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s_neigh_01")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s_neigh_02")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("s_neigh_03")
+stream_3/weight = 1.0
+stream_4/stream = ExtResource("s_neigh_04")
+stream_4/weight = 1.0
+stream_5/stream = ExtResource("s_neigh_05")
+stream_5/weight = 1.0
+stream_6/stream = ExtResource("s_neigh_06")
+stream_6/weight = 1.0
+stream_7/stream = ExtResource("s_neigh_07")
+stream_7/weight = 1.0
+
+[sub_resource type="Resource" id="role_neigh"]
+script = ExtResource("role_script")
+stream = SubResource("rnd_neigh")
+category = 1
+volume_db = -3.0
+max_distance = 230.0
+priority = 28.0
+unit_size = 12.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd_paw"]
+playback_mode = 1
+random_pitch = 1.06
+random_volume_offset_db = 2.0
+streams_count = 6
+stream_0/stream = ExtResource("s_paw_00")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s_paw_01")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s_paw_02")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("s_paw_03")
+stream_3/weight = 1.0
+stream_4/stream = ExtResource("s_paw_04")
+stream_4/weight = 1.0
+stream_5/stream = ExtResource("s_paw_05")
+stream_5/weight = 1.0
+
+[sub_resource type="Resource" id="role_paw"]
+script = ExtResource("role_script")
+stream = SubResource("rnd_paw")
+category = 3
+volume_db = -8.0
+max_distance = 60.0
+priority = 12.0
+unit_size = 5.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd_stamp"]
+playback_mode = 1
+random_pitch = 1.06
+random_volume_offset_db = 2.0
+streams_count = 6
+stream_0/stream = ExtResource("s_stamp_00")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s_stamp_01")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s_stamp_02")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("s_stamp_03")
+stream_3/weight = 1.0
+stream_4/stream = ExtResource("s_stamp_04")
+stream_4/weight = 1.0
+stream_5/stream = ExtResource("s_stamp_05")
+stream_5/weight = 1.0
+
+[sub_resource type="Resource" id="role_stamp"]
+script = ExtResource("role_script")
+stream = SubResource("rnd_stamp")
+category = 3
+volume_db = -5.0
+max_distance = 80.0
+priority = 16.0
+unit_size = 6.0
+
+[sub_resource type="AudioStreamRandomizer" id="rnd_tack"]
+playback_mode = 1
+random_pitch = 1.05
+random_volume_offset_db = 2.0
+streams_count = 6
+stream_0/stream = ExtResource("s_tack_00")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("s_tack_01")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("s_tack_02")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("s_tack_03")
+stream_3/weight = 1.0
+stream_4/stream = ExtResource("s_tack_04")
+stream_4/weight = 1.0
+stream_5/stream = ExtResource("s_tack_05")
+stream_5/weight = 1.0
+
+[sub_resource type="Resource" id="role_tack"]
+script = ExtResource("role_script")
+stream = SubResource("rnd_tack")
+category = 3
+volume_db = -12.0
+max_distance = 45.0
+priority = 10.0
+unit_size = 4.0
+
+[resource]
+script = ExtResource("set_script")
+snort = SubResource("role_snort")
+nicker = SubResource("role_nicker")
+neigh = SubResource("role_neigh")
+paw = SubResource("role_paw")
+stamp = SubResource("role_stamp")
+tack = SubResource("role_tack")

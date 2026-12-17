@@ -20,10 +20,21 @@ global uniform float wind_gust_scale;
 global uniform float wind_sway_speed;
 global uniform float wind_flutter;
 
-float wind_hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+// Hash of a lattice cell (integer coordinates held in a vec2): an integer hash, so that the result is the same bit for bit
+// on every GPU and on the CPU twin the sound of the wind reads (WindField). The float hash it replaces (fract of sin-free
+// products) differed from one machine to the next, and the gust one hears drifted away from the gust the grass shows.
+uint wind_hash_u(uvec2 c) {
+	uint h = (c.x * 1597334673u) ^ (c.y * 3812015801u);
+	h ^= h >> 15u;
+	h *= 2246822519u;
+	h ^= h >> 13u;
+	h *= 3266489917u;
+	h ^= h >> 16u;
+	return h;
+}
+
+float wind_hash(vec2 cell) {
+	return float(wind_hash_u(uvec2(ivec2(cell))) >> 8u) * (1.0 / 16777216.0);
 }
 
 float wind_value_noise(vec2 p) {

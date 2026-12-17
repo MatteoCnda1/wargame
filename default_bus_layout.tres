@@ -1,23 +1,59 @@
-[gd_resource type="AudioBusLayout" load_steps=4 format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://dwaskr8hhue0d"]
 
-[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master"]
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master_limiter"]
 resource_name = "Limiter"
 ceiling_db = -1.0
 
-[sub_resource type="AudioEffectAmplify" id="AudioEffectAmplify_ambient"]
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_sfx_reverb"]
+resource_name = "Place"
+predelay_msec = 120.0
+predelay_feedback = 0.3
+room_size = 0.18
+damping = 0.6
+wet = 0.05
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient_muffled"]
+cutoff_hz = 2600.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient_blocked"]
+cutoff_hz = 800.0
+
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_voice_reverb"]
+resource_name = "Place"
+predelay_msec = 120.0
+predelay_feedback = 0.3
+room_size = 0.18
+damping = 0.6
+wet = 0.05
+
+[sub_resource type="AudioEffectAmplify" id="AudioEffectAmplify_ambient_duck"]
 resource_name = "Duck"
 
-[sub_resource type="AudioEffectAmplify" id="AudioEffectAmplify_music"]
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_ambient_reverb"]
+resource_name = "Place"
+predelay_msec = 120.0
+predelay_feedback = 0.3
+room_size = 0.18
+damping = 0.6
+wet = 0.05
+
+[sub_resource type="AudioEffectAmplify" id="AudioEffectAmplify_music_duck"]
 resource_name = "Duck"
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_sfx_muffled"]
+cutoff_hz = 2600.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_sfx_blocked"]
+cutoff_hz = 800.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_voice_muffled"]
+cutoff_hz = 2600.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_voice_blocked"]
+cutoff_hz = 800.0
 
 [resource]
-bus/0/name = &"Master"
-bus/0/solo = false
-bus/0/mute = false
-bus/0/bypass_fx = false
-bus/0/volume_db = 0.0
-bus/0/send = &""
-bus/0/effect/0/effect = SubResource("AudioEffectHardLimiter_master")
+bus/0/effect/0/effect = SubResource("AudioEffectHardLimiter_master_limiter")
 bus/0/effect/0/enabled = true
 bus/1/name = &"SFX"
 bus/1/solo = false
@@ -25,27 +61,33 @@ bus/1/mute = false
 bus/1/bypass_fx = false
 bus/1/volume_db = 0.0
 bus/1/send = &"Master"
+bus/1/effect/0/effect = SubResource("AudioEffectReverb_sfx_reverb")
+bus/1/effect/0/enabled = true
 bus/2/name = &"Voice"
 bus/2/solo = false
 bus/2/mute = false
 bus/2/bypass_fx = false
 bus/2/volume_db = 0.0
 bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("AudioEffectReverb_voice_reverb")
+bus/2/effect/0/enabled = true
 bus/3/name = &"Ambient"
 bus/3/solo = false
 bus/3/mute = false
 bus/3/bypass_fx = false
 bus/3/volume_db = 0.0
 bus/3/send = &"Master"
-bus/3/effect/0/effect = SubResource("AudioEffectAmplify_ambient")
+bus/3/effect/0/effect = SubResource("AudioEffectAmplify_ambient_duck")
 bus/3/effect/0/enabled = true
+bus/3/effect/1/effect = SubResource("AudioEffectReverb_ambient_reverb")
+bus/3/effect/1/enabled = true
 bus/4/name = &"Music"
 bus/4/solo = false
 bus/4/mute = false
 bus/4/bypass_fx = false
 bus/4/volume_db = 0.0
 bus/4/send = &"Master"
-bus/4/effect/0/effect = SubResource("AudioEffectAmplify_music")
+bus/4/effect/0/effect = SubResource("AudioEffectAmplify_music_duck")
 bus/4/effect/0/enabled = true
 bus/5/name = &"UI"
 bus/5/solo = false
@@ -53,3 +95,51 @@ bus/5/mute = false
 bus/5/bypass_fx = false
 bus/5/volume_db = 0.0
 bus/5/send = &"Master"
+bus/6/name = &"SFXMuffled"
+bus/6/solo = false
+bus/6/mute = false
+bus/6/bypass_fx = false
+bus/6/volume_db = 0.0
+bus/6/send = &"SFX"
+bus/6/effect/0/effect = SubResource("AudioEffectLowPassFilter_sfx_muffled")
+bus/6/effect/0/enabled = true
+bus/7/name = &"SFXBlocked"
+bus/7/solo = false
+bus/7/mute = false
+bus/7/bypass_fx = false
+bus/7/volume_db = 0.0
+bus/7/send = &"SFX"
+bus/7/effect/0/effect = SubResource("AudioEffectLowPassFilter_sfx_blocked")
+bus/7/effect/0/enabled = true
+bus/8/name = &"VoiceMuffled"
+bus/8/solo = false
+bus/8/mute = false
+bus/8/bypass_fx = false
+bus/8/volume_db = 0.0
+bus/8/send = &"Voice"
+bus/8/effect/0/effect = SubResource("AudioEffectLowPassFilter_voice_muffled")
+bus/8/effect/0/enabled = true
+bus/9/name = &"VoiceBlocked"
+bus/9/solo = false
+bus/9/mute = false
+bus/9/bypass_fx = false
+bus/9/volume_db = 0.0
+bus/9/send = &"Voice"
+bus/9/effect/0/effect = SubResource("AudioEffectLowPassFilter_voice_blocked")
+bus/9/effect/0/enabled = true
+bus/10/name = &"AmbientMuffled"
+bus/10/solo = false
+bus/10/mute = false
+bus/10/bypass_fx = false
+bus/10/volume_db = 0.0
+bus/10/send = &"Ambient"
+bus/10/effect/0/effect = SubResource("AudioEffectLowPassFilter_ambient_muffled")
+bus/10/effect/0/enabled = true
+bus/11/name = &"AmbientBlocked"
+bus/11/solo = false
+bus/11/mute = false
+bus/11/bypass_fx = false
+bus/11/volume_db = 0.0
+bus/11/send = &"Ambient"
+bus/11/effect/0/effect = SubResource("AudioEffectLowPassFilter_ambient_blocked")
+bus/11/effect/0/enabled = true

@@ -22,3 +22,22 @@ func color_for(army_id: int) -> Color:
 	if colors.is_empty():
 		return Color.WHITE
 	return colors[posmod(army_id, colors.size())]
+
+## The colour of the charge painted on the shield of each army (the field is `colors`), and which of the eight charges of the atlas it is.
+## Weapon shaders take both as parameters of the instance (WeaponModel.set_army), so every army has its own shield with one shared material.
+@export var charge_colors: Array[Color] = [
+	Color(0.92, 0.90, 0.82), Color(0.95, 0.85, 0.35), Color(0.92, 0.90, 0.82), Color(0.15, 0.14, 0.13), Color(0.60, 0.15, 0.15),
+]
+@export var charge_cells: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4])
+
+
+func charge_color_for(army_id: int) -> Color:
+	if charge_colors.is_empty():
+		return Color(0.92, 0.9, 0.82)
+	return charge_colors[posmod(army_id, charge_colors.size())]
+
+
+func charge_cell_for(army_id: int) -> int:
+	if charge_cells.is_empty():
+		return 0
+	return charge_cells[posmod(army_id, charge_cells.size())]

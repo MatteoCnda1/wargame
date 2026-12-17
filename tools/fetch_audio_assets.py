@@ -8,7 +8,7 @@ Everything lands in <raw_dir>/audio/<source id>/ ; the archives stay in <raw_dir
 Each download is checked against its SHA-256: a mismatch stops the script, because the source
 changed and its licence must be read again before anything is kept.
 
-Only CC0 sources are listed here. Every source has a line in assets/LICENSES.md.
+Every source is CC0 or CC-BY (or NC, marked as such in the registry) and has a line in assets/LICENSES.md.
 Continue with tools/prepare_audio_assets.py (needs ffmpeg, numpy, scipy, and 7z for .7z archives).
 
 Requests carry the generic User-Agent "asset-fetch/1.0" and no personal data.
@@ -107,6 +107,27 @@ SOURCES: dict[str, dict] = {
         "kind": "file", "url": OGA + "Jump%203.wav", "name": "jump_landing_3.wav",
         "page": "https://opengameart.org/content/jump-landing",
         "sha256": "ad900417a3c91c030acf369f60dfb9a8ea50830f66e23b9bed627f7658b08d5d",
+    },
+    # --- Ambience of the maps (lot `ambience`, docs/ASSET_PIPELINE.md 6.2). All CC0, checked page by page on 16/12/2026. The birds are no longer here: tools/fetch_birds.py (xeno-canto). ---
+    "oga_park_river": {
+        "kind": "file", "url": OGA + "park_ambience_river.wav", "name": "park_ambience_river.wav",
+        "page": "https://opengameart.org/content/park-ambiences",
+        "sha256": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf",
+    },
+    "oga_park_wind": {
+        "kind": "file", "url": OGA + "park_ambience_wind.wav", "name": "park_ambience_wind.wav",
+        "page": "https://opengameart.org/content/park-ambiences",
+        "sha256": "5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a",
+    },
+    "oga_storm_arwen": {
+        "kind": "file", "url": OGA + "storm_arwen_2022.flac", "name": "storm_arwen_2022.flac",
+        "page": "https://opengameart.org/content/storm-arwen-2022",
+        "sha256": "ca24175b6ee7e180d64f393988d07c7d48e89714072cd1ffde6af768bbbab1df",
+    },
+    "oga_wind_synth": {
+        "kind": "file", "url": OGA + "wind1.wav", "name": "wind1.wav",
+        "page": "https://opengameart.org/content/wind1",
+        "sha256": "a2856f794fbf77e05f8241dc4adeade7f62fa21c3c9dc49f7725b6c6218060c3",
     },
 }
 

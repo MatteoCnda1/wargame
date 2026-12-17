@@ -1,6 +1,6 @@
 class_name BindTestController
 extends UnitController
-## A controller of the bind tests (docs/TECH.md 5.11): presses attack at `attack_at` (held `hold` ticks), keeps the guard up if `guard`, and once in a bind
+## A controller of the bind tests (docs/TECH.md 5.13): presses attack at `attack_at` (held `hold` ticks), keeps the guard up if `guard`, and once in a bind
 ## makes `choice` after `delay` ticks of it (0: never). It also presses attack, dodge and jump during the bind if `fidget` is set, as a player who
 ## does not know the keys would: they must mean nothing there.
 

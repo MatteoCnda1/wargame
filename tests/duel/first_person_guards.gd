@@ -43,7 +43,9 @@ func _ready() -> void:
 	CombatResolver.new_game()
 	_guard = OS.get_environment("FP_GUARD") if GUARDS.has(OS.get_environment("FP_GUARD")) else "edge"
 	var guardian := Guardian.new()
-	_player = spawn(Vector3(0.0, 0.0, 3.0), 0.0, 1, 0, guardian, 1.0e6)
+	# FP_SHIELD=heater: the player carries the ecu (pointed shield) instead of the round one.
+	var stats: UnitStats = load("res://game/data/units/infantry_scutcheon_stats.tres") as UnitStats if OS.get_environment("FP_SHIELD") == "heater" else null
+	_player = spawn(Vector3(0.0, 0.0, 3.0), 0.0, 1, 0, guardian, 1.0e6, stats)
 	var ai := DuelAIController.new()
 	ai.difficulty = load("res://game/data/ai/duel_ai_hard.tres") as DuelAIDifficulty
 	ai.rng_seed = 4242
@@ -67,6 +69,6 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	caption("guard: %s%s   parried %d   hit %d   distance %.2f m" % [_guard, "" if OS.get_environment("FP_OVERDRAW") != "0" else " (shield depth-tested)", _parried, _hit, _player.global_position.distance_to(_enemy.global_position)])
+	caption("%s, guard: %s%s   parried %d   hit %d   distance %.2f m" % ["ecu" if OS.get_environment("FP_SHIELD") == "heater" else "rondache", _guard, "" if OS.get_environment("FP_OVERDRAW") != "0" else " (shield depth-tested)", _parried, _hit, _player.global_position.distance_to(_enemy.global_position)])
 	if tick() % 120 == 0:
 		print("tick %d: guard %s, parried %d, hit %d, distance %.2f" % [tick(), _guard, _parried, _hit, _player.global_position.distance_to(_enemy.global_position)])

@@ -1,5 +1,5 @@
 extends TestSuite
-## Phase 3, the bind (docs/TECH.md 5.11, step 4): two blades that meet stay bound for a short window; each fighter chooses by command what comes next
+## Phase 3, the bind (docs/TECH.md 5.13, step 4): two blades that meet stay bound for a short window; each fighter chooses by command what comes next
 ## (force, disengage, break); the matrix of the choices, the window that ends with nobody choosing, the effects, the rules a bind keeps (buttons that mean
 ## nothing, no stamina back, a death or a stagger frees it) and the same result whatever the order the units tick in.
 
@@ -733,7 +733,7 @@ func test_blows_that_cross_give_the_same_result_whichever_unit_ids_the_fighters_
 
 
 func test_at_the_same_sub_step_a_meeting_of_blades_comes_before_a_blow_on_the_body() -> bool:
-	# The order is shield, blade, body (TECH 5.11), at the same sub-step of the swing, wherever in the tick it is found: the example of the second
+	# The order is shield, blade, body (TECH 5.13), at the same sub-step of the swing, wherever in the tick it is found: the example of the second
 	# review (light blows, Q two ticks early, 1.4 m, 0.6 m to the side, turned -0.3 rad): the blades meet, the body is not hit first.
 	var result := _crossing(1.4, -0.6, -0.3, 1, 1, 58, 10, 11)
 	check(result[0], "the blades bind (%s)" % [result])

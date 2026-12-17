@@ -22,6 +22,8 @@ var _ids: PackedInt32Array = PackedInt32Array()
 var _rest: Array[Transform3D] = []
 ## Where the tip of each finger is in the frame of its distal bone.
 var _tip_offset: Array[Vector3] = []
+## key -> the rotations of the bones of a fixed pose (`apply_fixed`).
+var _fixed: Dictionary = {}
 
 
 func setup(skeleton: Skeleton3D, side: String) -> void:
@@ -90,6 +92,20 @@ func apply(curls: PackedVector3Array, weight: float) -> void:
 	for i: int in BONES.size():
 		var wanted: Quaternion = _rotation(i, curls[i])
 		_skeleton.set_bone_pose_rotation(_ids[i], wanted if weight >= 0.999 else _skeleton.get_bone_pose_rotation(_ids[i]).slerp(wanted, weight))
+
+
+## `apply` for a pose that never changes (the grip of a sword or of a shield): the rotations of the bones are worked out once per `key`.
+func apply_fixed(key: StringName, curls: PackedVector3Array) -> void:
+	if not is_ready() or curls.size() != BONES.size():
+		return
+	if not _fixed.has(key):
+		var wanted: Array[Quaternion] = []
+		for i: int in BONES.size():
+			wanted.append(_rotation(i, curls[i]))
+		_fixed[key] = wanted
+	var rotations: Array[Quaternion] = _fixed[key]
+	for i: int in BONES.size():
+		_skeleton.set_bone_pose_rotation(_ids[i], rotations[i])
 
 
 ## The tip of the finger starting at `first` in the world, from the pose the skeleton has now.

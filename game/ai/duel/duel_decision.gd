@@ -177,7 +177,7 @@ func _cost_mult() -> float:
 	return me.equipment.stamina_cost_mult()
 
 
-## Whether there is something to guard with: the shield, or else a weapon that parries (the sword alone, docs/TECH.md 5.11).
+## Whether there is something to guard with: the shield, or else a weapon that parries (the sword alone, docs/TECH.md 5.13).
 func _can_guard() -> bool:
 	if me.equipment.shield != null:
 		return true

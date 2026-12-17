@@ -99,8 +99,35 @@ func _initialize() -> void:
 		quit(0 if differences.is_empty() else 1)
 		return
 	var error := ResourceSaver.save(bake, out_path)
+	if error == OK:
+		error = _stable_ids(out_path)
 	print("written %s (error %d)" % [out_path, error])
 	quit(0 if error == OK else 1)
+
+
+## Godot names the resources of a text file with random ids (`Resource_lktrr`, `1_urjeh`): two bakes of the same blows would differ by those lines alone. They are
+## renamed in the order they appear (`Resource_1`, `1_script`...), so that two bakes are the same file byte for byte.
+static func _stable_ids(path: String) -> int:
+	var text := FileAccess.get_file_as_string(path)
+	var ids := RegEx.new()
+	ids.compile("id=\"([A-Za-z0-9_]+)\"")
+	var renamed := {}
+	var counts := {}
+	for found: RegExMatch in ids.search_all(text):
+		var old_id: String = found.get_string(1)
+		if renamed.has(old_id):
+			continue
+		var kind: String = old_id.split("_")[0] if not old_id[0].is_valid_int() else "ext"
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		renamed[old_id] = "%s_%d" % [kind, counts[kind]]
+	for old_id: String in renamed:
+		text = text.replace("\"%s\"" % old_id, "\"%s\"" % renamed[old_id])
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(text)
+	file.close()
+	return OK
 
 
 ## What differs between two bakes ("" when they are identical): the arrays, to a tenth of a millimetre.

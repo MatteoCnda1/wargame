@@ -2,7 +2,7 @@ extends SceneTree
 ## Micro-bench of the duel AI: 150 DuelAIController in 75 duels (not the phase 3 soldier, an order
 ## of magnitude). Headless: no rendering. The kind of unit is an argument, and it is written in the output.
 ##   godot --headless --path . --script res://tests/bench/duel_ai_bench.gd -- greybox|mannequin [lods] [swords]
-## `swords` takes the shield away from every fighter: the swords parry and bind each other (docs/TECH.md 5.11).
+## `swords` takes the shield away from every fighter: the swords parry and bind each other (docs/TECH.md 5.13).
 ## `lods` spreads the animation levels of detail over the units as a battle seen from a distance does:
 ## 30 at LOD 0, 70 at LOD 1, 50 at LOD 2 (mannequin only). `mannequin lods` is the reference configuration
 ## of the phase 3 "150 soldiers" bench: real unit scene, duel AI, mixed LODs, fighting.

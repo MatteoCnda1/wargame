@@ -34,7 +34,7 @@ var interact: bool = false
 ## Weapon to bring out: -1 = none asked, else a `Unit.WeaponSlot`. Absolute, so that a replay does not depend on
 ## what the unit held (the player's controller turns "next weapon" into a slot).
 var select_weapon: int = -1
-## What the fighter does in a bind (docs/TECH.md 5.11): 0 nothing, 1 force, 2 disengage, 3 break (`Bind.Choice`). Only read while the unit is bound.
+## What the fighter does in a bind (docs/TECH.md 5.13): 0 nothing, 1 force, 2 disengage, 3 break (`Bind.Choice`). Only read while the unit is bound.
 var bind_choice: int = 0
 
 

@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/audio/ambience_demo.gd" id="1_demo"]
+[ext_resource type="PackedScene" path="res://maps/battle_01/battle_01.tscn" id="2_map"]
+
+[node name="AmbienceWalk" type="Node3D"]
+script = ExtResource("1_demo")
+map_scene = ExtResource("2_map")
+mode = "free"

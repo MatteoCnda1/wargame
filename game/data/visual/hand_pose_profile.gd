@@ -17,6 +17,28 @@ extends Resource
 ## finger, the thumb and the little finger folded and loose.
 @export var hook: PackedVector3Array = PackedVector3Array()
 
+## The fist of the sword hand (the right one) closed on the grip of the sword: the four fingers curled (the curls of the idle's grip scaled
+## finger by finger) so that their tips lie `grip_tip_radius` from the axis of the handle, whose line is the sword's
+## (`UnitVisualTuning.weapon_offset`); the thumb stays as the idle's animation has it.
+@export var sword_grip: PackedVector3Array = PackedVector3Array()
+## The fist of the shield hand (the left one) closed on the handle behind the shield: the same fit, the axis through the middle of the fist
+## (the arm is solved so that this point is on the handle, `UnitVisual._hold_shield_grip`).
+@export var shield_grip: PackedVector3Array = PackedVector3Array()
+## How far (m) from the axis of a handle the tips of the fingers of a closed fist are (the radius of the grip plus half a pad).
+@export_range(0.0, 0.05) var grip_tip_radius: float = 0.017
+
+## How far (degrees) the forearm may be from square to the bar of the shield handle: the wrist gives that much so that the elbow can stay where the
+## animation has it (behind and outside the body) instead of turning to wherever it is square.
+@export_range(0.0, 60.0) var grip_skew_degrees: float = 25.0
+
+## Where the elbow of the shield arm goes, as a direction from the line shoulder-wrist, in the frame of the soldier (x right, y up, z back): behind, outside
+## and a little down. The arm keeps the elbow as near to it as the grip allows. This one is for the shield carried at the flank: the wrist is then
+## almost in line with it (the shoulder-wrist line points down and forward), a pole near to that line would tip the elbow from one side to the other.
+@export var shield_elbow_pole: Vector3 = Vector3(-0.22, -0.45, 0.86)
+## The same for the shield in action (blow, guard, dodge, stagger): the wrist is up in front, the elbow goes outside and down. The carried pole
+## fades into it as the shield leaves the flank (`UnitVisual._step_carry_weight`).
+@export var shield_elbow_pole_raised: Vector3 = Vector3(-0.35, -0.85, 0.4)
+
 ## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
 @export_range(0.0, 1.0) var hook_along: float = 0.8
 @export_range(0.0, 0.03) var hook_inside: float = 0.007

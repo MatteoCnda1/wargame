@@ -46,5 +46,6 @@ Il travaille sur la même machine. Tout se lance en headless ou hors écran :
 
 ## Règles d'assets
 - Aucun asset payant. Chaque asset ajouté a sa ligne dans `assets/LICENSES.md`.
-- Pas de Hunyuan3D (licence non valable dans l'UE). Pas de licence non commerciale (NC) pour l'audio.
+- Licences non commerciales (NC) permises, audio compris : le jeu n'est pas vendu (décision du développeur, 16/12/2026). Chaque asset NC est marqué « NC » dans `assets/LICENSES.md`, pour pouvoir le remplacer si le jeu était un jour vendu. Pas de licence ND (sans modification) pour un asset qu'on retouche.
+- Pas de Hunyuan3D (licence non valable dans l'UE).
 - Binaires dans Git LFS ; sources brutes (générations IA, .blend de travail) hors du dépôt.

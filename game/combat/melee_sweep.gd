@@ -26,7 +26,7 @@ extends RefCounted
 const _TARGET_MARGIN: float = 1.2
 
 ## What a blade met in the sweep of one blow: shield (0), blade (1) or body (2), at sub-step `n`, at `u` along the blade. The blow stops at the
-## first of them (docs/TECH.md 5.11).
+## first of them (docs/TECH.md 5.13).
 class Candidate extends RefCounted:
 	var n: int = 0
 	var kind: int = 0
@@ -47,7 +47,7 @@ class Sweep extends RefCounted:
 	var candidates: Array[Candidate] = []
 
 
-## A place where two blows that are in their active phase meet, as found once for the pair (docs/TECH.md 5.11), in the roles of `lo` (the smaller
+## A place where two blows that are in their active phase meet, as found once for the pair (docs/TECH.md 5.13), in the roles of `lo` (the smaller
 ## `unit_id`) and `hi`: where on each blade, how they meet, when.
 class CrossHit extends RefCounted:
 	var lo: Unit
@@ -90,7 +90,7 @@ static var _contact_zone: int = 0
 static var _contact_point: Vector3 = Vector3.ZERO
 static var _contact_u: float = 0.0
 static var _contact_shield: bool = false
-## Blade-on-blade contacts found by the last `detect()` (docs/TECH.md 5.11); tests read it.
+## Blade-on-blade contacts found by the last `detect()` (docs/TECH.md 5.13); tests read it.
 static var blade_contacts: Array[BladeContact] = []
 static var _target_guards: PackedVector3Array = PackedVector3Array()
 static var _target_tips: PackedVector3Array = PackedVector3Array()
@@ -119,7 +119,7 @@ static func detect() -> void:
 	for attacker: Unit in attackers:
 		if attacker.combat.state == Unit.CombatState.ACTIVE and is_instance_valid(attacker) and attacker.is_inside_tree():
 			_collect(attacker)
-	# 2. The blows that cross, once per pair, the same whichever of the two is looked at first (docs/TECH.md 5.11).
+	# 2. The blows that cross, once per pair, the same whichever of the two is looked at first (docs/TECH.md 5.13).
 	_cross_pairs(attackers)
 	# 3. Each blow stops at the first thing it met.
 	_sweeps.sort_custom(_sweep_before)
@@ -147,7 +147,7 @@ static func _collect(attacker: Unit) -> void:
 		return
 	var combat := attacker.combat
 	if combat.blow_spent:
-		return # the blow met something and is over: it goes through nothing (docs/TECH.md 5.11)
+		return # the blow met something and is over: it goes through nothing (docs/TECH.md 5.13)
 	var bake := weapon.baked_blows
 	var blow: BakedBlow = bake.blow(combat.attack_kind, combat.combo_index) if bake != null else null
 	var step := combat.state_ticks
@@ -419,7 +419,7 @@ static func _contact_in_step(guard: Vector3, tip: Vector3, volumes: Array, shiel
 
 
 ## The parameter (0 guard, 1 tip) of the first point of the blade inside the shield (a slab the thickness of the shield, plus the
-## contact radius, whose face is an ellipse of its width and height), or -1.
+## contact radius, whose face is the outline of the shield), or -1 (also when the hand end of the blade is behind the face).
 static func _shield_contact(guard: Vector3, tip: Vector3, solid: UnitSolid, extra: float) -> float:
 	var centre: Vector3 = _frame[0]
 	var tangent: Vector3 = _frame[1]
@@ -430,6 +430,10 @@ static func _shield_contact(guard: Vector3, tip: Vector3, solid: UnitSolid, extr
 	var half := solid.stance.thickness * 0.5 + extra
 	var na := a.dot(normal)
 	var nd := d.dot(normal)
+	# The shield stops what comes at its face: a blade whose hand end is behind the face (the attacker is behind the soldier who holds it up, or
+	# beside him and behind his arm) reaches the shield through the body and the arm, which it hits first, not through the face.
+	if na < 0.0:
+		return -1.0
 	var lo := 0.0
 	var hi := 1.0
 	if absf(nd) < 0.0000001:
@@ -442,6 +446,9 @@ static func _shield_contact(guard: Vector3, tip: Vector3, solid: UnitSolid, extr
 		hi = minf(hi, maxf(t1, t2))
 		if lo > hi:
 			return -1.0
+	if not solid.edges.is_empty():
+		var entry := solid.face_entry(a.dot(tangent), a.dot(up), d.dot(tangent), d.dot(up), lo, hi, extra)
+		return entry
 	var wx := 1.0 / (solid.half_width + extra)
 	var wy := 1.0 / (solid.half_height + extra)
 	var x0 := a.dot(tangent) * wx
@@ -510,7 +517,7 @@ static func _scenery_between(attacker: Unit, point: Vector3) -> bool:
 	return not space.intersect_ray(_scenery_query).is_empty()
 
 
-# --- Blade against blade (docs/TECH.md 5.11) -----------------------------------------------------------------------------------------
+# --- Blade against blade (docs/TECH.md 5.13) -----------------------------------------------------------------------------------------
 
 ## Where the blade of the guard of `target` is (the unit frame): its hand and the direction of the blade. A guard made with the weapon alone, once
 ## raised (the pose of the `.tres`: no clip draws it). With a shield up the shield is the guard and the sword parries nothing; a unit that winds
@@ -541,7 +548,7 @@ static func _test_blades(attacker: Unit, target: Unit, weapon: WeaponData, blow:
 	if not _guard_blade(target, origin):
 		return
 	if attacker.combat.blade_ignore_id == target.get_instance_id():
-		return # this blow was freed from that blade (a won force, a disengagement: docs/TECH.md 5.11)
+		return # this blow was freed from that blade (a won force, a disengagement: docs/TECH.md 5.13)
 	if attacker.combat.has_clashed(target.get_instance_id()):
 		return # already met in this swing: a parry that was carried away is not met again
 	var ally := attacker.army_id == target.army_id
@@ -631,7 +638,7 @@ static func _can_cross(unit: Unit) -> bool:
 
 
 ## Blows that are in their active phase and meet: decided ONCE for the pair, symmetrically, so that nothing depends on which of the two is looked at
-## first nor on which `unit_id` is the smaller (docs/TECH.md 5.11). The meeting is found in a frame that is the same for both (their midpoint). A blow that
+## first nor on which `unit_id` is the smaller (docs/TECH.md 5.13). The meeting is found in a frame that is the same for both (their midpoint). A blow that
 ## was already over at the start of the round, or that met something that stops it before, is no longer a blow: it is only a blade that is still there,
 ## and the other blow meets it (one live blow against a blade). Two live blows bind, or the stronger of the two goes on, weaker, and the other is beaten.
 ## Both blows that end do so here, in this detection, whatever the order the blows are resolved in. Blows of allies stop each other and nothing binds.

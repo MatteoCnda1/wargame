@@ -1,6 +1,6 @@
 class_name ParryJudge
 extends RefCounted
-## What becomes of two blades that met (docs/TECH.md 5.11): the power of each, from the force of its blow, the leverage of the place it meets
+## What becomes of two blades that met (docs/TECH.md 5.13): the power of each, from the force of its blow, the leverage of the place it meets
 ## with and the breath of its fighter; then who carries the other away. Pure functions of the contact and the rules.
 
 ## BIND: the blades hold each other (the blow is stopped; the bind of step 4). OVERPOWER: the parry is carried away, the blow goes on.

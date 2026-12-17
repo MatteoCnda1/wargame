@@ -1,6 +1,6 @@
 class_name BindHud
 extends CanvasLayer
-## What the fighter reads while two blades are bound (docs/TECH.md 5.11, presentation only): a thin ring round the centre of the screen
+## What the fighter reads while two blades are bound (docs/TECH.md 5.13, presentation only): a thin ring round the centre of the screen
 ## that empties with the time left to choose, and the choices of the cycle (three keys, and holding, which is to press nothing) with the keys the player has set (never a hint of which one wins: no
 ## aid). The ring is dim while the iron is still being read (nothing is resolved before `bind_read_ticks`); once the player has chosen, the ring runs
 ## to the latest moment the bind can be resolved (his choice plus the grace) and the text names his choice. Nothing of the other fighter's choice

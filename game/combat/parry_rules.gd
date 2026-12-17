@@ -1,6 +1,6 @@
 class_name ParryRules
 extends Resource
-## Numbers of the parry with a weapon and of the bind (game/data/combat/parry_rules.tres, docs/TECH.md 5.11). Every duration is in ticks.
+## Numbers of the parry with a weapon and of the bind (game/data/combat/parry_rules.tres, docs/TECH.md 5.13). Every duration is in ticks.
 
 @export_group("Contact of two blades")
 ## Two blades whose axes make an angle with a sine under this slide along each other: it is not a contact (an edge never meets an edge).
@@ -12,7 +12,7 @@ extends Resource
 ## The speed (m/s) at which two blades meet with a `strength` of 1.0 in `Unit.blades_met`.
 @export var strength_reference_speed: float = 20.0
 
-@export_group("Power of a blade (docs/TECH.md 5.11)")
+@export_group("Power of a blade (docs/TECH.md 5.13)")
 ## The breath: a fighter with no stamina left pushes with this share of what a fresh one does (it climbs to 1 with the stamina).
 @export_range(0.0, 1.0) var stamina_floor: float = 0.45
 ## A blade whose power is more than this many times the one it meets carries the parry away (a heavy blow on the weak of a light guard).
@@ -36,7 +36,7 @@ extends Resource
 ## The one who is beaten (a parry broken with no stamina, or the weaker of two blows that cross) is staggered this long (ticks).
 @export var beaten_ticks: int = 22
 
-@export_group("The bind (docs/TECH.md 5.11)")
+@export_group("The bind (docs/TECH.md 5.13)")
 ## How long the bind lasts when nobody decides (ticks: 36 = 0.6 s), how long nothing at all is resolved (the time to read the iron: 12 = 0.2 s, even if
 ## both have chosen), and how long the other may still decide after the first choice: the choices of a bind are simultaneous when they come within
 ## this many ticks of each other, the grace being counted from the later of the first choice and the end of the reading time (an early press does
@@ -52,7 +52,7 @@ extends Resource
 ## To force against a blade that holds still, the power must beat it by this factor; two forcing blades within this share of the stronger one lock again.
 @export var force_margin: float = 1.15
 @export_range(0.0, 1.0) var tie_band: float = 0.1
-## What each fighter gets for its choice against the choice of the other (docs/TECH.md 5.11): 16 entries, row = own choice, column = the other's, in the order
+## What each fighter gets for its choice against the choice of the other (docs/TECH.md 5.13): 16 entries, row = own choice, column = the other's, in the order
 ## of `Bind.Choice` (hold = nobody chose, force, disengage, break); the value is a `Bind.Result`, or -1 when the power decides (forcing against a hold,
 ## two forces). The cycle of the fencers: force beats hold, hold beats disengage, disengage beats force; breaking is safe and gives the initiative.
 ## The matrix is symmetric by construction: the result of one is the entry of the other read the other way round (`Bind.results`).

@@ -37,7 +37,7 @@ class PendingHit extends RefCounted:
 	var flat: bool = false
 	## The share of its damage this blow keeps (a parry carried away took some of it).
 	var force_mult: float = 1.0
-	## Not a blow on a body: two blades met (docs/TECH.md 5.11). `attacker` is the one whose sweep found it, `target` the one it met.
+	## Not a blow on a body: two blades met (docs/TECH.md 5.13). `attacker` is the one whose sweep found it, `target` the one it met.
 	var clash: BladeContact
 
 
@@ -52,7 +52,7 @@ static var last_blow_tick: int = -1
 static var profile_usec: int = 0
 
 static var _queue: Array[PendingHit] = []
-## The binds that are alive, in the order they were made (docs/TECH.md 5.11).
+## The binds that are alive, in the order they were made (docs/TECH.md 5.13).
 static var _binds: Array[Bind] = []
 static var _sequence: int = 0
 static var _node: CombatResolver

@@ -1,5 +1,5 @@
 extends TestSuite
-## Phase 3, the duel AI in a bind (docs/TECH.md 5.11, step 4): it feels the iron for a time that depends on its difficulty, estimates who has the lever,
+## Phase 3, the duel AI in a bind (docs/TECH.md 5.13, step 4): it feels the iron for a time that depends on its difficulty, estimates who has the lever,
 ## then forces, disengages or breaks; the better the fighter the better it reads; the same seed gives the same choices; what its stamina cannot pay
 ## it does not choose; and the controller sends the choice as a command, like a player.
 
@@ -209,7 +209,7 @@ func test_the_choices_of_the_ai_are_a_mix_that_follows_the_lever() -> bool:
 
 
 func test_the_ai_guards_and_parries_with_the_sword_alone() -> bool:
-	# Without a shield the AI used to never put its guard up (docs/TECH.md 5.10, 5.11): now the sword is a guard like the shield.
+	# Without a shield the AI used to never put its guard up (docs/TECH.md 5.10, 5.13): now the sword is a guard like the shield.
 	var guarded := 0
 	var parried := 0
 	for seed_value: int in 3:
