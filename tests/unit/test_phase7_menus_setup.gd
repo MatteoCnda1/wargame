@@ -220,3 +220,18 @@ func test_the_formation_is_data() -> bool:
 			moved = true
 	check(moved, "changing the formation's data moves the soldiers")
 	return true
+
+
+## A confirms and B goes back, for every gamepad: the project file lists them (tools/write_input_map.gd), they are not a binding
+## made at run time.
+func test_menu_actions_are_in_the_project_file() -> bool:
+	for entry: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var saved: Dictionary = ProjectSettings.get_setting("input/" + String(entry[0]), {}) as Dictionary
+		var found: bool = false
+		for event: InputEvent in saved.get("events", []):
+			var pad := event as InputEventJoypadButton
+			if pad != null and pad.button_index == entry[1]:
+				found = true
+				check_eq(pad.device, -1, "%s: the button answers on every gamepad" % entry[0])
+		check(found, "%s has its gamepad button in project.godot" % entry[0])
+	return true
