@@ -97,6 +97,11 @@ func _play(sizes_only: bool) -> void:
 	await _still("07_setup_map_not_made")
 	await _pad(MenuDriver.JOY_LEFT, 18)
 	await _pad(MenuDriver.JOY_LEFT, 18)
+	# What decides the match when time is up: the rule to come is greyed and the launch says why.
+	await _driver.walk_to(setup_screen.rows["end_rule"] as Control, MenuDriver.JOY_DOWN, 12)
+	await _pad(MenuDriver.JOY_RIGHT, 18)
+	await _still("07b_setup_end_rule_to_come")
+	await _pad(MenuDriver.JOY_LEFT, 18)
 	# Back out to the end screens that need no match, for the sizes run.
 	if sizes_only:
 		await _driver.walk_to(setup_screen.launch_button, MenuDriver.JOY_DOWN, 12)
