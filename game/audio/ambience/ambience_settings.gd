@@ -51,12 +51,20 @@ extends Resource
 ## Headroom (dB): above its reference level (force 1 on the plain) the wind keeps getting louder, softly, up to this many dB
 ## (a ridge in a gale is louder than the plain in the same gale, and still does not clip the bus).
 @export var wind_headroom_db: float = 4.0
+## Exponents of the gust layer and of the hiss against the wind (the body's is `wind_curve`), and how much the flutter of the
+## plants lifts the hiss. In a cave only this share of the wind is left.
+@export var wind_gust_exponent: float = 0.7
+@export var wind_hiss_curve_scale: float = 1.2
+@export var wind_hiss_flutter_gain: float = 1.6
+@export var wind_enclosed_share: float = 0.25
 ## Shelter under the trees: the wind at the ear is multiplied by (1 - shelter * forest density).
 @export var wind_forest_shelter: float = 0.7
 ## Wind in a cave mouth or a tunnel: attenuation (dB) at full enclosure.
 @export var enclosed_db: float = -26.0
 ## How fast the layers follow their target (dB per second, up and down).
 @export var layer_rate_db: float = 14.0
+## A layer that has just been switched on starts at a random second of its loop, up to this one (s).
+@export var layer_start_offset_max: float = 20.0
 ## Pitch of the gust layer at force 0 and 1 (a stronger wind whistles higher).
 @export var wind_gust_pitch: Vector2 = Vector2(0.92, 1.1)
 
@@ -90,6 +98,11 @@ extends Resource
 ## water, high enough that the sound passes over a bank of a metre or two (the river is not hidden by its own bank).
 @export var river_emitter_height: float = 0.4
 @export var river_probe_height: float = 1.8
+## The flow lifts the river by this many dB at flow 0 and at flow 1; white water takes this share off the calm layer; the
+## rapids' pitch at flow 0 and 1.
+@export var river_flow_db: Vector2 = Vector2(-10.0, 4.0)
+@export var river_calm_turbulence_loss: float = 0.7
+@export var river_rapids_pitch: Vector2 = Vector2(0.96, 1.04)
 
 @export_group("Forest")
 ## Level (dB) of the leaves at full canopy in a force-1 wind, and its curve.
@@ -101,6 +114,13 @@ extends Resource
 @export var canopy_min_distance: float = 7.0
 @export var canopy_search_radius: float = 130.0
 @export var canopy_distance_db_per_doubling: float = 4.0
+## The free wind of the canopy grows by this share with the exposure of the place; the listener counts as inside the forest
+## when its density times `canopy_inside_gain` reaches 1; the follower floats this high (m) over the listener.
+@export var canopy_exposure_gain: float = 0.4
+@export var canopy_inside_gain: float = 1.6
+@export var canopy_height: float = 3.0
+## A cell of this density (0..1) or more counts as dense forest for the follower.
+@export var canopy_cell_min_density: float = 0.25
 
 @export_group("Birds")
 ## Calls per minute at full activity in a lively place (a forest edge, calm all around).
@@ -110,6 +130,19 @@ extends Resource
 @export var bird_max_distance: float = 95.0
 ## Candidate places drawn for a call; the habitat weights pick one.
 @export var bird_candidates: int = 7
+## Habitat from the forest density: open ground fades out between x and y; a forest edge is centred on `habitat_edge_centre`
+## and `habitat_edge_width` wide; deep forest rises between x and y; the river bank fades out between x and y metres from the water.
+@export var habitat_open_fade: Vector2 = Vector2(0.05, 0.3)
+@export var habitat_edge_centre: float = 0.35
+@export var habitat_edge_width: float = 0.3
+@export var habitat_forest_rise: Vector2 = Vector2(0.45, 0.8)
+@export var habitat_river_fade: Vector2 = Vector2(8.0, 45.0)
+## A call is kept with probability (habitat weight * `bird_accept_gain`); its level varies by `bird_level_jitter_db` (min, max).
+@export var bird_accept_gain: float = 1.4
+@export var bird_level_jitter_db: Vector2 = Vector2(-2.0, 1.0)
+## The air takes the highs off a distant bird: attenuation filter cutoff (Hz) and level (dB).
+@export var bird_air_cutoff_hz: float = 7000.0
+@export var bird_air_db: float = -8.0
 ## Habitat weight of: open ground, forest edge (density 0.2 to 0.6), deep forest, the river bank.
 @export var bird_open_weight: float = 0.12
 @export var bird_edge_weight: float = 1.0
@@ -135,6 +168,26 @@ extends Resource
 @export var flush_listener_range: float = 95.0
 @export var flush_cooldown: float = 18.0
 @export var flush_calls: Vector2i = Vector2i(2, 4)
+## The birds of a take-off rise from `flush_ring` metres (min, max) around the noise, at `flush_height` m (min, max) over the
+## ground; each starts `flush_delay_max` s at the latest after the noise and `flush_stagger` s after the one before. A place
+## where `flush_min_cover` (edge + forest + water share) is not reached has nothing to rise from. The take-off is heard up to
+## `flush_audible_range` m: the clatter at `wing_pitch` and its reach (unit size, max distance); the alarm call rises `flush_alarm_lift` m.
+## A noise has "calmed" a place when its disturbance is under `flush_calm_disturbance`.
+## Places tried for each bird of the take-off before it is given up.
+@export var flush_attempts: int = 4
+@export var flush_ring: Vector2 = Vector2(8.0, 40.0)
+@export var flush_height: Vector2 = Vector2(2.0, 9.0)
+@export var flush_delay_max: float = 0.5
+@export var flush_stagger: float = 0.12
+@export var flush_min_cover: float = 0.15
+@export var flush_audible_range: float = 90.0
+@export var flush_calm_disturbance: float = 0.2
+@export var flush_alarm_lift: float = 2.0
+@export var wing_pitch: Vector2 = Vector2(0.9, 1.1)
+@export var wing_unit_size: float = 6.0
+@export var wing_max_distance: float = 100.0
+## Silence radius of a noise as a share of its alarm radius (noise_radius * loudness).
+@export var silence_share: float = 0.5
 ## Loudness (0..1.5) of the noise events: a blade hit, a death, a shot, a shield clash.
 @export var loudness_hit: float = 1.0
 @export var loudness_heavy: float = 1.4
@@ -163,6 +216,8 @@ extends Resource
 ## Distance (m) of the river within which the river reverb starts and is full.
 @export var river_reverb_far: float = 70.0
 @export var river_reverb_near: float = 18.0
+## Share of the wet signal of each bus (SFX, Voice, Ambient: the beds' own recording already has its space).
+@export var reverb_wet_scale: Vector3 = Vector3(1.0, 1.0, 0.3)
 ## The reverb follows the place at this speed (full change per second).
 @export var reverb_rate: float = 0.35
 ## Map analysis and places are refreshed this many times per second.

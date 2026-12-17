@@ -9,6 +9,8 @@ extends Resource
 @export var combat_ray_budget_per_tick: int = 6
 ## The ambience re-measures a source after this long (s).
 @export var refresh: float = 0.6
+## The first measures of the ambience's layers are staggered over `refresh`, in this many slots (so they do not all fall in one tick).
+@export var stagger_slots: int = 8
 ## Lateral offsets (m) of the two extra rays around the source, in the horizontal plane.
 @export var spread: float = 1.6
 ## Full occlusion lowers the level by this much (dB).

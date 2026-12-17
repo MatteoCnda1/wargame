@@ -5,8 +5,8 @@ extends RefCounted
 ## is swallowed by the trees, and rings in a cave.
 ## Presentation only: it moves the parameters of the bus effects and reads nothing from the simulation.
 
-## Share of the wet signal of each bus (the Ambient beds get little: their own recording already has its space).
-const WET_SCALE: Dictionary[StringName, float] = {&"SFX": 1.0, &"Voice": 1.0, &"Ambient": 0.3}
+## The buses that carry the reverb of the place (their share of the wet signal is `settings.reverb_wet_scale`).
+const BUSES: Array[StringName] = [&"SFX", &"Voice", &"Ambient"]
 
 const REVERB_PROPERTIES: Array[StringName] = [&"room_size", &"damping", &"spread", &"hipass", &"dry", &"wet", &"predelay_msec", &"predelay_feedback"]
 
@@ -24,7 +24,7 @@ var _original: Dictionary[StringName, Dictionary] = {}
 
 func _init(ambience: AmbienceSettings) -> void:
 	settings = ambience
-	for bus: StringName in WET_SCALE:
+	for bus: StringName in BUSES:
 		var index := AudioServer.get_bus_index(bus)
 		if index == -1:
 			continue
@@ -94,7 +94,7 @@ func apply_now() -> void:
 	current = preset
 	for bus: StringName in _effects:
 		var reverb := _effects[bus]
-		var scale := WET_SCALE[bus]
+		var scale := settings.reverb_wet_scale[BUSES.find(bus)]
 		reverb.room_size = preset.room_size
 		reverb.damping = preset.damping
 		reverb.spread = preset.spread

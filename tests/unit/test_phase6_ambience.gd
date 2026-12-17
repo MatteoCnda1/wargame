@@ -1214,3 +1214,34 @@ func test_leaving_the_map_gives_the_bus_reverb_back() -> bool:
 	# The map's own director goes on (the visitor took the hub's occlusion service and gave it up).
 	_hub.occlusion = _director.occlusion
 	return true
+
+
+# review fixes (Fable) 8: after a cut of the camera the emitters jump, they do not glide over hundreds of metres
+
+func test_after_a_camera_cut_the_river_emitter_jumps_instead_of_gliding() -> bool:
+	_fresh_director()
+	var near_a := Vector2(0.0, 80.0)
+	var far_b := Vector2(330.0, -230.0)
+	_listen(_at(near_a.x, near_a.y))
+	_run(2.0)
+	var before: Vector3 = _director._positions[AmbienceDirector.RIVER_MAIN]
+	# A cut: the listener is somewhere else on the river now. The positions are NOT zeroed (that is what the cut does).
+	_hub.listener_override = _at(far_b.x, far_b.y)
+	_hub.refresh_listener()
+	_director._since_river = 1.0e9
+	_director.advance(0.1)
+	var after: Vector3 = _director._positions[AmbienceDirector.RIVER_MAIN]
+	var goal: Vector3 = _director._targets[AmbienceDirector.RIVER_MAIN]
+	check(before.distance_to(goal) > _director.settings.emitter_jump_distance, "the cut is longer than the jump distance (%.0f m)" % before.distance_to(goal))
+	check(after.distance_to(goal) < 0.01, "one step later the emitter is at its new place, not %.1f m from it" % after.distance_to(goal))
+	# A walk of a few metres: the emitter glides at river_glide_speed at most.
+	var walk: Vector2 = far_b + Vector2(8.0, 0.0)
+	_hub.listener_override = _at(walk.x, walk.y)
+	_hub.refresh_listener()
+	_director._since_river = 1.0e9
+	var from: Vector3 = _director._positions[AmbienceDirector.RIVER_MAIN]
+	_director.advance(0.05)
+	var moved := from.distance_to(_director._positions[AmbienceDirector.RIVER_MAIN])
+	check(moved <= _director.settings.river_glide_speed * 0.05 + 0.001, "a step on foot glides (%.2f m in 50 ms)" % moved)
+	_fresh_director()
+	return true

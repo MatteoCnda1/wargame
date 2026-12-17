@@ -96,12 +96,12 @@ func _draw_interval(rate_scale: float) -> float:
 ## Habitat weight (0..1) of a place for the song of birds, and the share of each habitat: open, edge, forest, river.
 func habitat(p: Vector2) -> Vector4:
 	var under := field.forest_density(p)
-	var open := 1.0 - smoothstep(0.05, 0.3, under)
-	var edge := maxf(0.0, 1.0 - absf(under - 0.35) / 0.3)
-	var forest := smoothstep(0.45, 0.8, under)
+	var open := 1.0 - smoothstep(settings.habitat_open_fade.x, settings.habitat_open_fade.y, under)
+	var edge := maxf(0.0, 1.0 - absf(under - settings.habitat_edge_centre) / maxf(settings.habitat_edge_width, 0.01))
+	var forest := smoothstep(settings.habitat_forest_rise.x, settings.habitat_forest_rise.y, under)
 	var river := 0.0
 	if field.river != null and field.river.is_valid():
-		river = 1.0 - smoothstep(8.0, 45.0, field.river.nearest(p).distance)
+		river = 1.0 - smoothstep(settings.habitat_river_fade.x, settings.habitat_river_fade.y, field.river.nearest(p).distance)
 	return Vector4(open, edge, forest, river)
 
 
@@ -147,7 +147,7 @@ func _try_call(listener: Vector3) -> bool:
 			best_weight = weights[i]
 			best_h = habitats[i]
 			break
-	if best_weight < 0.0 or accept > minf(1.0, best_weight * 1.4):
+	if best_weight < 0.0 or accept > minf(1.0, best_weight * settings.bird_accept_gain):
 		return false
 	var species := _pick_species(_song, best_h, species_draw)
 	if species == null:
@@ -186,7 +186,7 @@ func _play(species: BirdSpecies, place: Vector3, listener: Vector3, variant_draw
 	if occlusion != null and distance >= settings.occlusion.min_distance:
 		occ = maxf(occlusion.measure(listener, place), 0.0)
 	var level := AmbienceBuses.level_for(occ, AmbienceBuses.Level.CLEAR, settings.occlusion)
-	var db := species.volume_db + extra_db + lerpf(-2.0, 1.0, db_draw) + AmbienceBuses.attenuation_db(occ, settings.occlusion)
+	var db := species.volume_db + extra_db + lerpf(settings.bird_level_jitter_db.x, settings.bird_level_jitter_db.y, db_draw) + AmbienceBuses.attenuation_db(occ, settings.occlusion)
 	player.stream = species.calls[index]
 	player.bus = AmbienceBuses.bus_for(AmbienceBuses.AMBIENT, level)
 	player.volume_db = db
@@ -214,8 +214,8 @@ func _free_player() -> AudioStreamPlayer3D:
 		player.name = "Bird%d" % _players.size()
 		player.max_polyphony = 1
 		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		player.attenuation_filter_cutoff_hz = 7000.0
-		player.attenuation_filter_db = -8.0
+		player.attenuation_filter_cutoff_hz = settings.bird_air_cutoff_hz
+		player.attenuation_filter_db = settings.bird_air_db
 		_parent.add_child(player)
 		_players.append(player)
 		return player
@@ -228,8 +228,8 @@ func _free_player() -> AudioStreamPlayer3D:
 ## birds take off: a clatter of wings and alarm calls, close to the noise. Returns the number of birds placed in the take-off
 ## (0 when no tree or bush is near enough for any to rise: no flurry, no cooldown spent).
 func noise_made(position: Vector3, loudness: float, now: float, listener: Vector3) -> int:
-	var was_calm := noise.disturbance(position, now) < 0.2
-	silence_near(position, settings.noise_radius * loudness * 0.5)
+	var was_calm := noise.disturbance(position, now) < settings.flush_calm_disturbance
+	silence_near(position, settings.noise_radius * loudness * settings.silence_share)
 	if loudness < settings.flush_min_loudness or not was_calm:
 		return 0
 	if listener.distance_to(position) > settings.flush_listener_range:
@@ -239,22 +239,27 @@ func noise_made(position: Vector3, loudness: float, now: float, listener: Vector
 	var planned := settings.flush_calls.x + rng.randi() % (settings.flush_calls.y - settings.flush_calls.x + 1)
 	var scheduled := 0
 	for i in planned:
-		var angle := rng.randf() * TAU
-		var radius := rng.randf_range(8.0, 40.0)
-		var p := Vector2(position.x, position.z) + Vector2(cos(angle), sin(angle)) * radius
-		var h := habitat(p)
-		var ground := float(field.height_fn.call(p))
-		# Birds that rise from a tree or a bush: only where there is something to rise from.
-		if h.y + h.z + h.w < 0.15:
-			rng.randf()
-			rng.randf()
-			rng.randf()
+		# A bird rises from a tree or a bush: a few places are tried, the first with something to rise from is taken. The same
+		# number of values is drawn whatever is found (the later draws of the chorus do not depend on the map).
+		var place := Vector3.ZERO
+		var found := false
+		for attempt in settings.flush_attempts:
+			var angle := rng.randf() * TAU
+			var radius := rng.randf_range(settings.flush_ring.x, settings.flush_ring.y)
+			if found:
+				continue
+			var p := Vector2(position.x, position.z) + Vector2(cos(angle), sin(angle)) * radius
+			var h := habitat(p)
+			if h.y + h.z + h.w >= settings.flush_min_cover:
+				place = Vector3(p.x, float(field.height_fn.call(p)), p.y)
+				found = true
+		var delay := rng.randf_range(0.0, settings.flush_delay_max)
+		var height := rng.randf_range(settings.flush_height.x, settings.flush_height.y)
+		var draw := rng.randf()
+		var pitch := rng.randf()
+		if not found:
 			continue
-		_flushes.append({
-			"at": now + rng.randf_range(0.0, 0.5) + 0.12 * float(i),
-			"place": Vector3(p.x, ground + rng.randf_range(2.0, 9.0), p.y),
-			"draw": rng.randf(), "pitch": rng.randf(),
-		})
+		_flushes.append({"at": now + delay + settings.flush_stagger * float(i), "place": place + Vector3(0.0, height, 0.0), "draw": draw, "pitch": pitch})
 		scheduled += 1
 	# Only a take-off that really happened (a place with a tree or a bush to rise from) starts the cooldown and is reported.
 	if scheduled > 0:
@@ -270,23 +275,23 @@ func _step_flushes(now: float, listener: Vector3) -> int:
 			continue
 		_flushes.remove_at(i)
 		var place: Vector3 = flush["place"]
-		if sound_set != null and not sound_set.wing_clatter.is_empty() and listener.distance_to(place) <= 90.0:
+		if sound_set != null and not sound_set.wing_clatter.is_empty() and listener.distance_to(place) <= settings.flush_audible_range:
 			var player := _free_player()
 			if player != null:
 				var index := mini(int(float(flush["draw"]) * sound_set.wing_clatter.size()), sound_set.wing_clatter.size() - 1)
 				player.stream = sound_set.wing_clatter[index]
 				player.bus = AmbienceBuses.AMBIENT
 				player.volume_db = sound_set.wing_clatter_db
-				player.pitch_scale = lerpf(0.9, 1.1, float(flush["pitch"]))
-				player.unit_size = 6.0
-				player.max_distance = 100.0
+				player.pitch_scale = lerpf(settings.wing_pitch.x, settings.wing_pitch.y, float(flush["pitch"]))
+				player.unit_size = settings.wing_unit_size
+				player.max_distance = settings.wing_max_distance
 				player.global_position = place
 				player.play()
 				_busy_until[player] = _clock + player.stream.get_length() / maxf(player.pitch_scale, 0.1)
 				started += 1
 		if not _alarm.is_empty():
 			var species := _alarm[mini(int(float(flush["pitch"]) * _alarm.size()), _alarm.size() - 1)]
-			if _play(species, place + Vector3(0.0, 2.0, 0.0), listener, float(flush["draw"]), float(flush["pitch"]), float(flush["draw"]), 0.0):
+			if _play(species, place + Vector3(0.0, settings.flush_alarm_lift, 0.0), listener, float(flush["draw"]), float(flush["pitch"]), float(flush["draw"]), 0.0):
 				started += 1
 	return started
 

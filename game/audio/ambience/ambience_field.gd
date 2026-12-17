@@ -129,7 +129,7 @@ func forest_around(p: Vector2, radius: float) -> ForestAround:
 	for iz in range(cz - r, cz + r + 1):
 		for ix in range(cx - r, cx + r + 1):
 			var w := _cell(_under, ix, iz)
-			if w < 0.25:
+			if w < settings.canopy_cell_min_density:
 				continue
 			var c := _origin + (Vector2(ix, iz) + Vector2(0.5, 0.5)) * settings.cell_size
 			var d := c.distance_to(p)

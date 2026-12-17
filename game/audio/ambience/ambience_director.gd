@@ -220,7 +220,7 @@ func _add_source(layer_name: StringName, stream: AudioStream, trim_db: float) ->
 	_layers[layer_name] = AmbienceLayer.new(layer_name, player, trim_db)
 	_levels[layer_name] = AmbienceBuses.Level.CLEAR
 	_occlusion[layer_name] = 0.0
-	_next_measure[layer_name] = float(_layers.size()) * settings.occlusion.refresh / 8.0
+	_next_measure[layer_name] = float(_layers.size()) * settings.occlusion.refresh / float(maxi(settings.occlusion.stagger_slots, 1))
 	_positions[layer_name] = Vector3.ZERO
 	_targets[layer_name] = Vector3.ZERO
 
@@ -261,7 +261,7 @@ func advance(delta: float) -> void:
 	_update_occlusion()
 	for layer_name: StringName in _layers:
 		var l := _layers[layer_name]
-		l.step(delta, settings.layer_rate_db, _rng.randf() * 20.0 if not l.is_playing() and l.target_db > AmbienceLayer.SILENT_DB else 0.0)
+		l.step(delta, settings.layer_rate_db, _rng.randf() * settings.layer_start_offset_max if not l.is_playing() and l.target_db > AmbienceLayer.SILENT_DB else 0.0)
 		if _positions.has(layer_name):
 			# The emitters glide to their new place: no jump (and so no click) when the nearest bank changes.
 			var current: Vector3 = _positions[layer_name]
@@ -308,7 +308,7 @@ func _analyse() -> void:
 	var windward := field.windward(p, wind.direction()) if wind != null else 0.0
 	exposed *= 1.0 + (settings.wind_windward_gain if windward > 0.0 else settings.wind_lee_shelter) * windward * (1.0 - enclosure)
 	# Not clamped to 1: a ridge in a gale is louder than the plain in the same gale (the level takes a soft headroom, below).
-	var ear := maxf(force * exposed * (1.0 - settings.wind_forest_shelter * forest) * lerpf(1.0, 0.25, enclosure), 0.0)
+	var ear := maxf(force * exposed * (1.0 - settings.wind_forest_shelter * forest) * lerpf(1.0, settings.wind_enclosed_share, enclosure), 0.0)
 	state["force"] = force
 	state["gust"] = gust
 	state["exposure"] = exposure
@@ -339,13 +339,13 @@ func _set_wind_targets(ear: float, gust: float, force: float, enclosure: float) 
 	var a := pow(maxf((ear - silent) / maxf(1.0 - silent, 0.01), 0.0), settings.wind_curve)
 	_set_target(WIND_BODY, settings.wind_body_db + _wind_db(a) + global_db)
 	# The gust swells with the gust that crosses the plants, and with the force (a gale whistles more).
-	var gust_amp := clampf(gust, 0.0, 1.0) * pow(a, 0.7) if a > 0.0 else 0.0
+	var gust_amp := clampf(gust, 0.0, 1.0) * pow(a, settings.wind_gust_exponent) if a > 0.0 else 0.0
 	_set_target(WIND_GUST, settings.wind_gust_db + _wind_db(gust_amp) + global_db)
 	var gust_layer := layer(WIND_GUST)
 	if gust_layer != null:
 		gust_layer.pitch = lerpf(settings.wind_gust_pitch.x, settings.wind_gust_pitch.y, clampf(ear, 0.0, 1.0))
 	var flutter := _wind_settings.flutter if _wind_settings != null else 0.5
-	_set_target(WIND_HISS, settings.wind_hiss_db + _wind_db(pow(a, settings.wind_curve * 1.2) * flutter * 1.6) + global_db)
+	_set_target(WIND_HISS, settings.wind_hiss_db + _wind_db(pow(a, settings.wind_curve * settings.wind_hiss_curve_scale) * flutter * settings.wind_hiss_flutter_gain) + global_db)
 
 
 ## Level (dB) of a wind amplitude: as it is up to the reference (1), and above it a soft limit toward `wind_headroom_db`
@@ -370,20 +370,20 @@ func _update_canopy(_delta: float) -> void:
 	var p := Vector2(_listener.x, _listener.z)
 	var presence := float(state["canopy"])
 	# Leaves hear the free wind of the canopy, not the shelter of the ground, and rustle a little in calm air.
-	var free := clampf(float(state["force"]) * (1.0 + 0.4 * maxf(float(state["exposure"]), 0.0)), 0.0, 1.0)
+	var free := clampf(float(state["force"]) * (1.0 + settings.canopy_exposure_gain * maxf(float(state["exposure"]), 0.0)), 0.0, 1.0)
 	var drive := lerpf(settings.canopy_floor_force, 1.0, free)
 	var amp := presence * pow(drive, settings.canopy_curve)
 	var global_db := settings.battle_duck_db * _battle + settings.enclosed_db * float(state["enclosure"])
 	l.target_db = settings.canopy_db + _amplitude_db(amp) + global_db - _occlusion_db(CANOPY)
 	# The emitter: toward the dense forest, never closer than canopy_min_distance, at the listener when inside it.
 	var around := field.forest_around(p, settings.canopy_search_radius)
-	var inside := clampf(float(state["forest"]) * 1.6, 0.0, 1.0)
+	var inside := clampf(float(state["forest"]) * settings.canopy_inside_gain, 0.0, 1.0)
 	if around.weight <= 0.0:
 		return
 	var centre := around.centre
 	var direction := (centre - p).normalized() if centre.distance_to(p) > 0.5 else Vector2(0.0, -1.0)
 	var distance := lerpf(maxf(around.nearest, settings.canopy_min_distance), settings.canopy_min_distance, inside)
-	_targets[CANOPY] = Vector3(p.x + direction.x * distance, _listener.y + 3.0, p.y + direction.y * distance)
+	_targets[CANOPY] = Vector3(p.x + direction.x * distance, _listener.y + settings.canopy_height, p.y + direction.y * distance)
 	# Farther canopy is also duller and quieter than its blur says: a few extra dB per doubling.
 	var d_ref := settings.canopy_min_distance
 	l.target_db -= settings.canopy_distance_db_per_doubling * log(maxf(distance / d_ref, 1.0)) / log(2.0) * (1.0 - inside)
@@ -416,7 +416,7 @@ func _update_river(_delta: float) -> void:
 	var along := near.along
 	var half_width := river.river.width * 0.5
 	var global_db := settings.battle_duck_db * _battle + settings.enclosed_db * float(state["enclosure"])
-	var flow_db := lerpf(-10.0, 4.0, settings.river_flow)
+	var flow_db := lerpf(settings.river_flow_db.x, settings.river_flow_db.y, settings.river_flow)
 	var emitters: Array[RiverEmitter] = [
 		RiverEmitter.new(RIVER_MAIN, along, 0.0),
 		RiverEmitter.new(RIVER_BEFORE, along - settings.river_spread, settings.river_side_db),
@@ -432,7 +432,7 @@ func _update_river(_delta: float) -> void:
 		_probes[layer_name] = Vector3(centre.x, river.river.water_level + settings.river_probe_height, centre.y)
 		var d := (Vector2(_targets[layer_name].x, _targets[layer_name].z)).distance_to(p)
 		# The deep part is the calm flow; where the water is shallow the calm layer gives way to the white water.
-		var db := line_source_db(settings.river_calm_db + entry.side_db + flow_db, d) + _amplitude_db(1.0 - 0.7 * turb) \
+		var db := line_source_db(settings.river_calm_db + entry.side_db + flow_db, d) + _amplitude_db(1.0 - settings.river_calm_turbulence_loss * turb) \
 				+ global_db - _occlusion_db(layer_name)
 		l.target_db = db
 		l.pitch = lerpf(settings.river_pitch.x, settings.river_pitch.y, turb)
@@ -463,7 +463,7 @@ func _update_river(_delta: float) -> void:
 		_probes[RIVER_RAPIDS] = best_probe
 		rapids.target_db = line_source_db(settings.river_rapids_db + flow_db, best_distance) + _amplitude_db(best_turb) \
 				+ global_db - _occlusion_db(RIVER_RAPIDS)
-		rapids.pitch = lerpf(0.96, 1.04, settings.river_flow)
+		rapids.pitch = lerpf(settings.river_rapids_pitch.x, settings.river_rapids_pitch.y, settings.river_flow)
 		_apply_occlusion_bus(RIVER_RAPIDS, rapids)
 	else:
 		rapids.target_db = -80.0
