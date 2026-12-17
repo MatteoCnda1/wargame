@@ -50,8 +50,15 @@ func turbulence_at(along: float, rapids_depth: float, calm_depth: float) -> floa
 	return 1.0 - clampf((depth - rapids_depth) / maxf(0.01, calm_depth - rapids_depth), 0.0, 1.0)
 
 
-## Nearest point of the centre line to a position (x, z). Returns {along, point (Vector2), distance}.
-func nearest(p: Vector2) -> Dictionary:
+## Where a position (x, z) falls on the centre line: the distance along it, the nearest point and how far it is.
+class Nearest extends RefCounted:
+	var along: float = 0.0
+	var point := Vector2.ZERO
+	var distance: float = INF
+
+
+## Nearest point of the centre line to a position (x, z).
+func nearest(p: Vector2) -> Nearest:
 	var best := INF
 	var best_along := 0.0
 	var best_point := Vector2.ZERO
@@ -65,7 +72,11 @@ func nearest(p: Vector2) -> Dictionary:
 			best = d
 			best_along = cumulative[i] + t * seg.length()
 			best_point = q
-	return {"along": best_along, "point": best_point, "distance": sqrt(best)}
+	var out := Nearest.new()
+	out.along = best_along
+	out.point = best_point
+	out.distance = sqrt(best)
+	return out
 
 
 ## Point of the centre line at a distance along it (clamped to the ends).

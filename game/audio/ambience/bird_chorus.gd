@@ -101,7 +101,7 @@ func habitat(p: Vector2) -> Vector4:
 	var forest := smoothstep(0.45, 0.8, under)
 	var river := 0.0
 	if field.river != null and field.river.is_valid():
-		river = 1.0 - smoothstep(8.0, 45.0, float(field.river.nearest(p)["distance"]))
+		river = 1.0 - smoothstep(8.0, 45.0, field.river.nearest(p).distance)
 	return Vector4(open, edge, forest, river)
 
 
@@ -225,7 +225,8 @@ func _free_player() -> AudioStreamPlayer3D:
 # --- Take-off -----------------------------------------------------------------------------------------
 
 ## A loud noise at `position`: birds near it are silent from now on. If the place was calm and the noise loud, the
-## birds take off: a clatter of wings and alarm calls, close to the noise. Returns the number of birds that took off.
+## birds take off: a clatter of wings and alarm calls, close to the noise. Returns the number of birds placed in the take-off
+## (0 when no tree or bush is near enough for any to rise: no flurry, no cooldown spent).
 func noise_made(position: Vector3, loudness: float, now: float, listener: Vector3) -> int:
 	var was_calm := noise.disturbance(position, now) < 0.2
 	silence_near(position, settings.noise_radius * loudness * 0.5)
@@ -235,9 +236,9 @@ func noise_made(position: Vector3, loudness: float, now: float, listener: Vector
 		return 0
 	if now - _last_flush < settings.flush_cooldown:
 		return 0
-	_last_flush = now
-	var count := settings.flush_calls.x + rng.randi() % (settings.flush_calls.y - settings.flush_calls.x + 1)
-	for i in count:
+	var planned := settings.flush_calls.x + rng.randi() % (settings.flush_calls.y - settings.flush_calls.x + 1)
+	var scheduled := 0
+	for i in planned:
 		var angle := rng.randf() * TAU
 		var radius := rng.randf_range(8.0, 40.0)
 		var p := Vector2(position.x, position.z) + Vector2(cos(angle), sin(angle)) * radius
@@ -254,7 +255,11 @@ func noise_made(position: Vector3, loudness: float, now: float, listener: Vector
 			"place": Vector3(p.x, ground + rng.randf_range(2.0, 9.0), p.y),
 			"draw": rng.randf(), "pitch": rng.randf(),
 		})
-	return count
+		scheduled += 1
+	# Only a take-off that really happened (a place with a tree or a bush to rise from) starts the cooldown and is reported.
+	if scheduled > 0:
+		_last_flush = now
+	return scheduled
 
 
 func _step_flushes(now: float, listener: Vector3) -> int:

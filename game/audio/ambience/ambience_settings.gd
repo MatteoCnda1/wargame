@@ -124,6 +124,8 @@ extends Resource
 @export var noise_radius: float = 110.0
 @export var noise_hold: float = 35.0
 @export var noise_return: float = 110.0
+## The memory of the noises forgets the ones that no longer matter this often (s).
+@export var noise_prune_seconds: float = 5.0
 ## Events kept in memory; two noises closer than `noise_merge` metres are one event.
 @export var noise_capacity: int = 24
 @export var noise_merge: float = 14.0

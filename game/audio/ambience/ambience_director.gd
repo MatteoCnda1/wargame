@@ -14,6 +14,19 @@ extends Node
 
 signal birds_flushed(position: Vector3, count: int)
 
+
+## One of the three emitters spread along the river: its layer, where on the river (m along it) and its level against the nearest.
+class RiverEmitter extends RefCounted:
+	var layer_name: StringName
+	var along: float
+	var side_db: float
+
+	func _init(layer: StringName, at: float, db: float) -> void:
+		layer_name = layer
+		along = at
+		side_db = db
+
+
 const WIND_BODY: StringName = &"wind_body"
 const WIND_GUST: StringName = &"wind_gust"
 const WIND_HISS: StringName = &"wind_hiss"
@@ -61,10 +74,11 @@ var _rng := RandomNumberGenerator.new()
 var _listener := Vector3.ZERO
 var _since_analysis: float = 1.0e9
 var _since_river: float = 1.0e9
+var _since_prune: float = 0.0
 var _terrain: Node
 var _wind_settings: WindSettings
 ## What the last analysis found: used by the layers every frame, and by the tests.
-var state: Dictionary = {
+var state: Dictionary[String, float] = {
 	"force": 0.0, "gust": 0.0, "exposure": 0.0, "windward": 0.0, "forest": 0.0, "canopy": 0.0, "enclosure": 0.0,
 	"river_distance": INF, "battle": 0.0, "wind_ear": 0.0,
 }
@@ -127,6 +141,9 @@ func _exit_tree() -> void:
 			hub.noise_made.disconnect(_on_noise)
 	for layer: AmbienceLayer in _layers.values():
 		layer.player.call(&"stop")
+	# The reverb of the buses is the map's: leaving the map gives them back as they were (a menu is not a cave).
+	if places != null:
+		places.restore()
 
 
 func _terrain_height(p: Vector2) -> float:
@@ -256,6 +273,10 @@ func advance(delta: float) -> void:
 				current = current.move_toward(goal, settings.river_glide_speed * delta)
 			_positions[layer_name] = current
 			(l.player as Node3D).global_position = current
+	_since_prune += delta
+	if noise != null and _since_prune >= settings.noise_prune_seconds:
+		_since_prune = 0.0
+		noise.prune(clock)
 	if places != null:
 		places.step(delta)
 	if chorus != null:
@@ -299,7 +320,7 @@ func _analyse() -> void:
 	state["battle"] = _battle
 	var river_distance := INF
 	if field.river != null and field.river.is_valid():
-		river_distance = field.river.nearest(p)["distance"]
+		river_distance = field.river.nearest(p).distance
 	state["river_distance"] = river_distance
 	if places != null:
 		places.set_target(places.target_for(field, _listener))
@@ -357,11 +378,11 @@ func _update_canopy(_delta: float) -> void:
 	# The emitter: toward the dense forest, never closer than canopy_min_distance, at the listener when inside it.
 	var around := field.forest_around(p, settings.canopy_search_radius)
 	var inside := clampf(float(state["forest"]) * 1.6, 0.0, 1.0)
-	if float(around["weight"]) <= 0.0:
+	if around.weight <= 0.0:
 		return
-	var centre: Vector2 = around["centre"]
+	var centre := around.centre
 	var direction := (centre - p).normalized() if centre.distance_to(p) > 0.5 else Vector2(0.0, -1.0)
-	var distance := lerpf(maxf(float(around["nearest"]), settings.canopy_min_distance), settings.canopy_min_distance, inside)
+	var distance := lerpf(maxf(around.nearest, settings.canopy_min_distance), settings.canopy_min_distance, inside)
 	_targets[CANOPY] = Vector3(p.x + direction.x * distance, _listener.y + 3.0, p.y + direction.y * distance)
 	# Farther canopy is also duller and quieter than its blur says: a few extra dB per doubling.
 	var d_ref := settings.canopy_min_distance
@@ -392,18 +413,18 @@ func _update_river(_delta: float) -> void:
 	var river := field.river
 	var p := Vector2(_listener.x, _listener.z)
 	var near := river.nearest(p)
-	var along: float = near["along"]
+	var along := near.along
 	var half_width := river.river.width * 0.5
 	var global_db := settings.battle_duck_db * _battle + settings.enclosed_db * float(state["enclosure"])
 	var flow_db := lerpf(-10.0, 4.0, settings.river_flow)
-	var emitters: Array = [
-		[RIVER_MAIN, along, 0.0],
-		[RIVER_BEFORE, along - settings.river_spread, settings.river_side_db],
-		[RIVER_AFTER, along + settings.river_spread, settings.river_side_db],
+	var emitters: Array[RiverEmitter] = [
+		RiverEmitter.new(RIVER_MAIN, along, 0.0),
+		RiverEmitter.new(RIVER_BEFORE, along - settings.river_spread, settings.river_side_db),
+		RiverEmitter.new(RIVER_AFTER, along + settings.river_spread, settings.river_side_db),
 	]
-	for entry: Array in emitters:
-		var layer_name: StringName = entry[0]
-		var at := clampf(float(entry[1]), 0.0, river.length)
+	for entry in emitters:
+		var layer_name := entry.layer_name
+		var at := clampf(entry.along, 0.0, river.length)
 		var l := layer(layer_name)
 		var centre := river.point_at(at)
 		var turb := river.turbulence_at(at, settings.river_rapids_depth, settings.river_calm_depth)
@@ -411,7 +432,7 @@ func _update_river(_delta: float) -> void:
 		_probes[layer_name] = Vector3(centre.x, river.river.water_level + settings.river_probe_height, centre.y)
 		var d := (Vector2(_targets[layer_name].x, _targets[layer_name].z)).distance_to(p)
 		# The deep part is the calm flow; where the water is shallow the calm layer gives way to the white water.
-		var db := line_source_db(settings.river_calm_db + float(entry[2]) + flow_db, d) + _amplitude_db(1.0 - 0.7 * turb) \
+		var db := line_source_db(settings.river_calm_db + entry.side_db + flow_db, d) + _amplitude_db(1.0 - 0.7 * turb) \
 				+ global_db - _occlusion_db(layer_name)
 		l.target_db = db
 		l.pitch = lerpf(settings.river_pitch.x, settings.river_pitch.y, turb)
@@ -518,8 +539,8 @@ func make_noise(position: Vector3, loudness: float) -> void:
 
 
 ## A snapshot for a debug display and the tests.
-func snapshot() -> Dictionary:
-	var out := {}
+func snapshot() -> Dictionary[StringName, Dictionary]:
+	var out: Dictionary[StringName, Dictionary] = {}
 	for layer_name: StringName in _layers:
 		var l := _layers[layer_name]
 		out[layer_name] = {"target_db": l.target_db, "db": l.current_db, "playing": l.is_playing(), "bus": String(l.player.get(&"bus"))}

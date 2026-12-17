@@ -110,9 +110,16 @@ func canopy_presence(p: Vector2) -> float:
 	return _sample(_far, p)
 
 
-## The cells of dense forest within `radius` of a position, as {weight, centre (Vector2), nearest (distance)}: the weighted
-## centre of the trees and the distance to the closest dense cell. weight is 0 when there is none.
-func forest_around(p: Vector2, radius: float) -> Dictionary:
+## The dense forest around a position: the weighted centre of its cells and the distance to the closest one.
+class ForestAround extends RefCounted:
+	## Sum of the density of the cells found: 0 when there is none.
+	var weight: float = 0.0
+	var centre := Vector2.ZERO
+	var nearest: float = INF
+
+
+## The cells of dense forest within `radius` of a position (see ForestAround).
+func forest_around(p: Vector2, radius: float) -> ForestAround:
 	var r := ceili(radius / settings.cell_size)
 	var cx := int(floorf((p.x - _origin.x) / settings.cell_size))
 	var cz := int(floorf((p.y - _origin.y) / settings.cell_size))
@@ -131,7 +138,11 @@ func forest_around(p: Vector2, radius: float) -> Dictionary:
 			weight += w
 			sum += c * w
 			nearest = minf(nearest, d)
-	return {"weight": weight, "centre": sum / weight if weight > 0.0 else p, "nearest": nearest}
+	var out := ForestAround.new()
+	out.weight = weight
+	out.centre = sum / weight if weight > 0.0 else p
+	out.nearest = nearest
+	return out
 
 
 ## -1 (a hollow) .. 1 (a summit): the height of the ground at `p` against the mean of a ring around it, over exposure_range.

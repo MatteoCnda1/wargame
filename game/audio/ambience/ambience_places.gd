@@ -8,6 +8,8 @@ extends RefCounted
 ## Share of the wet signal of each bus (the Ambient beds get little: their own recording already has its space).
 const WET_SCALE: Dictionary[StringName, float] = {&"SFX": 1.0, &"Voice": 1.0, &"Ambient": 0.3}
 
+const REVERB_PROPERTIES: Array[StringName] = [&"room_size", &"damping", &"spread", &"hipass", &"dry", &"wet", &"predelay_msec", &"predelay_feedback"]
+
 var settings: AmbienceSettings
 ## {bus: AudioEffectReverb}
 var _effects: Dictionary[StringName, AudioEffectReverb] = {}
@@ -16,6 +18,8 @@ var weights: Dictionary[StringName, float] = {&"open": 1.0, &"forest": 0.0, &"ri
 var _target: Dictionary[StringName, float] = {&"open": 1.0, &"forest": 0.0, &"river": 0.0, &"cave": 0.0}
 ## The preset applied last (for the tests and the debug display).
 var current := ReverbPreset.new()
+## The settings of each bus reverb as they were before this map touched them: {bus: {property: value}}.
+var _original: Dictionary[StringName, Dictionary] = {}
 
 
 func _init(ambience: AmbienceSettings) -> void:
@@ -28,8 +32,24 @@ func _init(ambience: AmbienceSettings) -> void:
 			var reverb := AudioServer.get_bus_effect(index, effect_index) as AudioEffectReverb
 			if reverb != null:
 				_effects[bus] = reverb
+				_original[bus] = _read(reverb)
 				break
 	apply_now()
+
+
+func _read(reverb: AudioEffectReverb) -> Dictionary:
+	var values := {}
+	for key: StringName in REVERB_PROPERTIES:
+		values[key] = reverb.get(key)
+	return values
+
+
+## Gives the bus reverbs back their settings from before the map (called when the ambience leaves the tree).
+func restore() -> void:
+	for bus: StringName in _effects:
+		var values := _original[bus]
+		for key: StringName in values:
+			_effects[bus].set(key, values[key])
 
 
 func has_reverb() -> bool:
@@ -43,7 +63,7 @@ func target_for(field: AmbienceField, position: Vector3) -> Dictionary[StringNam
 	var forest := field.forest_density(p) * (1.0 - cave)
 	var river := 0.0
 	if field.river != null and field.river.is_valid():
-		var d: float = field.river.nearest(p)["distance"]
+		var d := field.river.nearest(p).distance
 		river = (1.0 - smoothstep(settings.river_reverb_near, settings.river_reverb_far, d)) * (1.0 - cave)
 	# The strongest of forest and river share the rest after the cave; what is left is the open field.
 	var rest := 1.0 - cave

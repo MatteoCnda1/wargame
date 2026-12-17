@@ -496,10 +496,10 @@ func test_the_river_emitters_are_few_and_on_the_real_river() -> bool:
 		for name: StringName in emitters:
 			var position: Vector3 = _director._positions[name]
 			var near := river.nearest(Vector2(position.x, position.z))
-			check(float(near["distance"]) <= half_width + 0.6, "%s is on the water at %s (%.1f m from the centre line)" % [name, spot, near["distance"]])
+			check(near.distance <= half_width + 0.6, "%s is on the water at %s (%.1f m from the centre line)" % [name, spot, near.distance])
 			check(absf(position.y - (_layout.river.water_level + 0.4)) < 0.05, "%s sits at the water's height" % name)
 		var main: Vector3 = _director._positions[AmbienceDirector.RIVER_MAIN]
-		check(Vector2(main.x, main.z).distance_to(Vector2(_hub.listener_position().x, _hub.listener_position().z)) <= float(_director.field.river.nearest(Vector2(_hub.listener_position().x, _hub.listener_position().z))["distance"]) + 0.6, "the main emitter is the point of the water nearest the listener")
+		check(Vector2(main.x, main.z).distance_to(Vector2(_hub.listener_position().x, _hub.listener_position().z)) <= _director.field.river.nearest(Vector2(_hub.listener_position().x, _hub.listener_position().z)).distance + 0.6, "the main emitter is the point of the water nearest the listener")
 	return true
 
 
@@ -522,7 +522,7 @@ func test_the_ford_is_white_water_and_the_deep_river_is_calm() -> bool:
 	var river := _director.field.river
 	var ford := _layout.river.fords[0]
 	var ford_at := river.ford_along[0]
-	var deep_at := river.nearest(Vector2(330.0, -230.0))["along"] as float
+	var deep_at := river.nearest(Vector2(330.0, -230.0)).along
 	var settings := _director.settings
 	var at_ford := river.turbulence_at(ford_at, settings.river_rapids_depth, settings.river_calm_depth)
 	var in_deep := river.turbulence_at(deep_at, settings.river_rapids_depth, settings.river_calm_depth)
@@ -1146,4 +1146,71 @@ func test_every_bird_clip_has_its_source_in_the_manifest() -> bool:
 	var licences := FileAccess.get_file_as_string("res://assets/LICENSES.md")
 	for entry: Dictionary in entries:
 		check(licences.contains("XC%d" % int(entry["xc"])), "XC%d is in assets/LICENSES.md" % int(entry["xc"]))
+	return true
+
+
+# review fixes (Fable) 13, 14, 15: take-off counts, the memory of noises is pruned, the bus reverb is given back
+
+func test_a_take_off_with_nothing_to_rise_from_is_not_reported_and_spends_no_cooldown() -> bool:
+	_fresh_director()
+	# The flat test floor, far from the map: no tree, no bush, no water within reach of a bird.
+	var listener := WALL_ORIGIN + Vector3(0.0, 1.7, 0.0)
+	_listen(listener)
+	var reported: Array = []
+	var on_flush := func(_at: Vector3, count: int) -> void: reported.append(count)
+	_director.birds_flushed.connect(on_flush)
+	var placed := _director.chorus.noise_made(listener + Vector3(10.0, 0.0, 0.0), 1.4, _director.clock, listener)
+	check_eq(placed, 0, "no bird placed where nothing can hold one")
+	_director.make_noise(listener + Vector3(10.0, 0.0, 0.0), 1.4)
+	check(reported.is_empty(), "and birds_flushed is not emitted for zero")
+	check_eq(_director.chorus.pending_flushes(), 0, "no take-off is waiting")
+	# The cooldown was not spent: at the forest edge, a moment later, the take-off happens.
+	var edge := _at(EDGE.x, EDGE.z)
+	_listen(edge)
+	_director.advance(0.5)
+	var at_edge := _director.chorus.noise_made(edge + Vector3(20.0, 0.0, 0.0), 1.4, _director.clock, edge)
+	check(at_edge > 0, "the next noise at a forest edge still makes birds take off (%d)" % at_edge)
+	_director.birds_flushed.disconnect(on_flush)
+	_fresh_director()
+	return true
+
+
+func test_the_memory_of_noises_forgets_what_no_longer_matters() -> bool:
+	_fresh_director()
+	var settings := _director.settings
+	var listener := _at(EDGE.x, EDGE.z)
+	_listen(listener)
+	for i in 6:
+		_director.make_noise(listener + Vector3(float(i) * 40.0, 0.0, 30.0), 1.0)
+	check_eq(_director.noise.events.size(), 6, "six noises remembered")
+	_run(settings.noise_hold + settings.noise_return + 2.0 * settings.noise_prune_seconds)
+	check_eq(_director.noise.events.size(), 0, "after the hold and the return the director has pruned them")
+	_fresh_director()
+	return true
+
+
+func test_leaving_the_map_gives_the_bus_reverb_back() -> bool:
+	var sfx := AudioServer.get_bus_index(&"SFX")
+	var reverb: AudioEffectReverb = null
+	for k in AudioServer.get_bus_effect_count(sfx):
+		var effect := AudioServer.get_bus_effect(sfx, k) as AudioEffectReverb
+		if effect != null:
+			reverb = effect
+	check(reverb != null, "the SFX bus has its reverb")
+	if reverb == null:
+		return true
+	var before := [reverb.room_size, reverb.wet, reverb.damping, reverb.predelay_msec]
+	var visitor := AmbienceDirector.new()
+	visitor.manual = true
+	visitor.name = "VisitorAmbience"
+	_fx.root.add_child(visitor)
+	# A cave: the reverb is very different from the open field's.
+	visitor.places.set_target({&"open": 0.0, &"forest": 0.0, &"river": 0.0, &"cave": 1.0})
+	visitor.places.step(20.0)
+	check(not is_equal_approx(reverb.room_size, before[0]) or not is_equal_approx(reverb.wet, before[1]), "in the map's cave the reverb has moved (room %.2f, wet %.3f)" % [reverb.room_size, reverb.wet])
+	_fx.root.remove_child(visitor)
+	visitor.free()
+	check(is_equal_approx(reverb.room_size, before[0]) and is_equal_approx(reverb.wet, before[1]) and is_equal_approx(reverb.damping, before[2]) and is_equal_approx(reverb.predelay_msec, before[3]), "after leaving the tree the bus reverb is as it was")
+	# The map's own director goes on (the visitor took the hub's occlusion service and gave it up).
+	_hub.occlusion = _director.occlusion
 	return true
