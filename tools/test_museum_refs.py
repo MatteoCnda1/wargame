@@ -19,6 +19,7 @@ sys.modules["museum_refs"] = mr
 spec.loader.exec_module(mr)
 
 failures: list[str] = []
+from PIL import Image  # noqa: E402  (Pillow is needed by the main() tests)
 
 
 def check(name: str, cond: bool, detail: str = "") -> None:
@@ -42,7 +43,7 @@ rec = mr.normalise_met(met)
 ok, why = verdict(rec)
 check("met public-domain bascinet kept", ok, why)
 check("met piece", mr.classify_piece(rec) == "bassinet", str(mr.classify_piece(rec)))
-check("met licence text", "isPublicDomain=true" in rec["licence"])
+check("met licence text", rec["licence"].startswith("CC0") and "isPublicDomain=true" in rec["licence"], rec["licence"])
 check("met images keep the Met host", all(i["large"].startswith("https://images.metmuseum.org/") for i in rec["images"]))
 check("met small url is the web-large copy", "/web-large/" in rec["images"][0]["small"])
 
@@ -124,7 +125,7 @@ check("cleveland foreign image host dropped", not verdict(mr.normalise_cleveland
 obj = load("rijks_helmet_object.json")
 visual = load("rijks_helmet_visual.json")
 digital = ["https://iiif.micr.io/nEvPv/full/max/0/default.jpg"]
-rec = mr.normalise_rijks(obj, visual, digital)
+rec = mr.normalise_rijks(obj, [(visual, digital)])
 check("rijks Edo helmet: PD licence read from the VisualItem", rec["licence_ok"])
 check("rijks date parsed", (rec["date_begin"], rec["date_end"]) == (1600, 1868), str((rec["date_begin"], rec["date_end"])))
 ok, why = verdict(rec)
@@ -134,18 +135,276 @@ eu = copy.deepcopy(obj)
 span = eu["produced_by"]["timespan"]
 span["begin_of_the_begin"], span["end_of_the_end"] = "1400-01-01T00:00:00Z", "1450-12-31T23:59:59Z"
 eu["produced_by"]["part"] = [{"referred_to_by": [{"content": "anonymous, Italy", "language": [{"id": "http://vocab.getty.edu/aat/300388277"}]}]}]
-rec = mr.normalise_rijks(eu, visual, digital)
+rec = mr.normalise_rijks(eu, [(visual, digital)])
 check("rijks italian 1400-1450 helmet kept", verdict(rec)[0], verdict(rec)[1])
 check("rijks IIIF urls built", rec["images"] and rec["images"][0]["small"].startswith("https://iiif.micr.io/nEvPv/full/"))
 
 no_rights = copy.deepcopy(visual)
 no_rights["subject_to"] = []
-check("rijks without rights rejected", not verdict(mr.normalise_rijks(eu, no_rights, digital))[0])
-check("rijks without VisualItem rejected", not verdict(mr.normalise_rijks(eu, None, digital))[0])
+check("rijks without rights rejected", not verdict(mr.normalise_rijks(eu, [(no_rights, digital)]))[0])
+check("rijks without VisualItem rejected", not verdict(mr.normalise_rijks(eu, [(None, digital)]))[0])
 nc = copy.deepcopy(visual)
 nc["subject_to"] = [{"type": "Right", "classified_as": [{"id": "https://creativecommons.org/licenses/by-nc/4.0/"}]}]
-check("rijks CC BY-NC rejected", not verdict(mr.normalise_rijks(eu, nc, digital))[0])
-check("rijks CC0 accepted", verdict(mr.normalise_rijks(eu, load("rijks_helmet_visual.json"), digital))[0])
+check("rijks CC BY-NC rejected", not verdict(mr.normalise_rijks(eu, [(nc, digital)]))[0])
+check("rijks CC0 accepted", verdict(mr.normalise_rijks(eu, [(load("rijks_helmet_visual.json"), digital)]))[0])
+
+# ---- Rijksmuseum: rights judged per VisualItem -------------------------------------------------------
+PD = "https://creativecommons.org/publicdomain/mark/1.0/"
+CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
+COPY = "https://rightsstatements.org/vocab/InC/1.0/"
+
+
+def visual_with(*rights: str) -> dict:
+    return {"id": "x", "type": "VisualItem", "subject_to": [{"type": "Right", "classified_as": [{"id": r}]} for r in rights]}
+
+
+two = mr.normalise_rijks(eu, [(visual_with(COPY), ["https://iiif.micr.io/AAAA/full/max/0/default.jpg"]),
+                              (visual_with(PD), ["https://iiif.micr.io/BBBB/full/max/0/default.jpg"])])
+check("rijks: object kept through its public-domain item", two["licence_ok"])
+check("rijks: only the images of the passing item are kept", len(two["images"]) == 1 and "/BBBB/" in two["images"][0]["small"],
+      str(two["images"]))
+check("rijks: licence label says Public Domain Mark", "Public Domain Mark" in two["licence"], two["licence"])
+only_bad = mr.normalise_rijks(eu, [(visual_with(COPY), ["https://iiif.micr.io/AAAA/full/max/0/default.jpg"])])
+check("rijks: in-copyright item rejected", not only_bad["licence_ok"] and not only_bad["images"])
+mixed = mr.normalise_rijks(eu, [(visual_with(COPY, PD), ["https://iiif.micr.io/AAAA/full/max/0/default.jpg"])])
+check("rijks: item with a restrictive right next to PD is rejected", not mixed["licence_ok"])
+cc0 = mr.normalise_rijks(eu, [(visual_with(CC0), ["https://iiif.micr.io/CCCC/full/max/0/default.jpg"])])
+check("rijks: CC0 label", "CC0 1.0" in cc0["licence"], cc0["licence"])
+
+# ---- Met rights field --------------------------------------------------------------------------------
+note = copy.deepcopy(met)
+note["rightsAndReproduction"] = "Image courtesy of a lender"
+check("met: any rights notice rejects the object", not verdict(mr.normalise_met(note))[0])
+
+# ---- output folder guard ---------------------------------------------------------------------------
+import subprocess
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    repo = os.path.join(tmp, "repo")
+    os.makedirs(os.path.join(repo, "tools"))
+    os.makedirs(os.path.join(repo, "docs"))
+    subprocess.run(["git", "init", "-q", repo], check=True)
+    with open(os.path.join(repo, ".gitignore"), "w") as f:
+        f.write("/ignored_out/\n")
+    outside = os.path.join(tmp, "elsewhere")
+    os.makedirs(outside)
+    check("guard: folder outside the repo accepted", mr.check_out_dir(os.path.join(outside, "m"), repo)[0])
+    check("guard: <repo>/scratchpad accepted", mr.check_out_dir(os.path.join(repo, "scratchpad", "refs", "museum"), repo)[0])
+    check("guard: git-ignored folder accepted", mr.check_out_dir(os.path.join(repo, "ignored_out", "m"), repo)[0])
+    check("guard: tracked folder refused", not mr.check_out_dir(os.path.join(repo, "docs", "m"), repo)[0])
+    check("guard: repo root refused", not mr.check_out_dir(repo, repo)[0])
+    link = os.path.join(outside, "link")
+    os.symlink(os.path.join(repo, "docs"), link)
+    check("guard: symlink into the repo refused", not mr.check_out_dir(os.path.join(link, "m"), repo)[0])
+    link2 = os.path.join(repo, "scratchpad_link")
+    os.symlink(outside, link2)
+    check("guard: symlink out of the repo accepted", mr.check_out_dir(link2, repo)[0])
+    # the repo itself reached through a symlink
+    alias = os.path.join(tmp, "alias")
+    os.symlink(repo, alias)
+    check("guard: repo reached by a symlink refused", not mr.check_out_dir(os.path.join(alias, "docs"), os.path.join(alias, "tools", ".."))[0])
+
+# ---- HTTP layer: 404 marker, redirect guard, failure streak, cache names --------------------------------
+class FakeResp:
+    def __init__(self, body=b"{}", url="https://collectionapi.metmuseum.org/x", ctype="application/json"):
+        self._body, self._url = body, url
+        self.headers = {"Content-Type": ctype}
+
+    def read(self, n=-1):
+        return self._body
+
+    def geturl(self):
+        return self._url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class FakeOpener:
+    def __init__(self, behaviour):
+        self.behaviour, self.calls = behaviour, 0
+
+    def open(self, req, timeout=0):
+        self.calls += 1
+        return self.behaviour(req)
+
+
+import urllib.error
+
+
+def http_error(code, url="https://collectionapi.metmuseum.org/x"):
+    return urllib.error.HTTPError(url, code, "x", {}, None)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    h = mr.Http(tmp, 0.0)
+    h.opener = FakeOpener(lambda req: (_ for _ in ()).throw(http_error(404)))
+    got = h.get_json("https://collectionapi.metmuseum.org/public/collection/v1/objects/1", "met/obj_1", missing_ok=True)
+    check("404 on an object is remembered", got == {"_missing": True} and os.path.exists(os.path.join(tmp, "api", "met", "obj_1.json")))
+    calls = h.opener.calls
+    h.get_json("https://collectionapi.metmuseum.org/public/collection/v1/objects/1", "met/obj_1", missing_ok=True)
+    check("a remembered 404 is not asked again", h.opener.calls == calls)
+    try:
+        h.get_json("https://collectionapi.metmuseum.org/search", "met/search_x")
+        check("404 on a search page is an error", False)
+    except urllib.error.HTTPError:
+        pass
+
+    h = mr.Http(tmp, 0.0)
+    mr.time.sleep = lambda s: None  # no waiting in tests
+    h.opener = FakeOpener(lambda req: (_ for _ in ()).throw(http_error(403)))
+    aborted = False
+    for n in range(20):
+        try:
+            h.get_json("https://collectionapi.metmuseum.org/o/%d" % n, "met/obj_f%d" % n)
+        except mr.Aborted:
+            aborted = True
+            break
+        except urllib.error.HTTPError:
+            pass
+    check("a host answering 403 to everything stops after a few objects", aborted and n <= mr.MAX_FAIL_STREAK, str(n))
+    check("the other hosts are not stopped", h.streak.get("images.metmuseum.org", 0) == 0)
+
+    h = mr.Http(tmp, 0.0)
+    ok_body = lambda req: FakeResp(b'{"a": 1}')
+    h.opener = FakeOpener(ok_body)
+    h.streak["collectionapi.metmuseum.org"] = mr.MAX_FAIL_STREAK - 1
+    h.get_json("https://collectionapi.metmuseum.org/ok", "met/obj_ok")
+    check("a success resets the failure streak", h.streak["collectionapi.metmuseum.org"] == 0)
+
+handler = mr.GuardedRedirects()
+req = mr.urllib.request.Request("https://images.metmuseum.org/a.jpg")
+try:
+    handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example/steal")
+    check("redirect to a foreign host refused before following", False)
+except urllib.error.URLError:
+    pass
+try:
+    handler.redirect_request(req, None, 302, "Found", {}, "http://images.metmuseum.org/a.jpg")
+    check("redirect to http refused", False)
+except urllib.error.URLError:
+    pass
+check("redirect to an allowed host accepted", handler.redirect_request(req, None, 302, "Found", {}, "https://images.metmuseum.org/b.jpg") is not None)
+check("spaces in a Met file name are encoded", mr.quote_url("https://images.metmuseum.org/CRDImages/aa/web-large/A&A04.3.237 mark.jpg").endswith("A&A04.3.237%20mark.jpg"))
+check("existing %XX is not encoded twice", "%2520" not in mr.quote_url("https://images.metmuseum.org/a%20b.jpg"))
+with tempfile.TemporaryDirectory() as tmp:
+    h = mr.Http(tmp, 0.0)
+    h.opener = FakeOpener(lambda req: (_ for _ in ()).throw(ValueError("bad url")))
+    for n in range(10):
+        try:
+            h.get_json("https://images.metmuseum.org/x%d" % n, "met/obj_v%d" % n)
+        except ValueError:
+            pass
+    check("a local ValueError never counts against the host", h.streak.get("images.metmuseum.org", 0) == 0)
+key = mr.cache_key("search", "../../etc/passwd", "x" * 500)
+check("cache names are safe and bounded", "/" not in key and ".." not in key and len(key) <= 150, key)
+
+# ---- collectors: a failing object is a failure, 404 is not -----------------------------------------------
+class FakeHttp:
+    """Stands in for Http: answers come from a dict, an Exception value is raised."""
+
+    def __init__(self, answers):
+        self.answers, self.limit, self.requests = answers, 0, 0
+
+    def get_json(self, url, cache_name, headers=None, missing_ok=False):
+        value = self.answers.get(url)
+        if value is None and missing_ok:
+            return {"_missing": True}
+        if isinstance(value, Exception):
+            raise value
+        if value is None:
+            raise urllib.error.HTTPError(url, 404, "nf", {}, None)
+        return value
+
+
+silent = lambda msg: None
+mr.met_object_ids = lambda http, log: [23239, 5, 6]  # three ids, whatever the search says
+base = mr.MET_API + "/v1/objects/"
+fake = FakeHttp({base + "23239": met, base + "5": urllib.error.URLError("boom"), base + "6": None})
+records, problems = mr.collect_met(fake, silent)
+check("met collector: the good object is read", [r["object_id"] for r in records] == ["23239"], str(records))
+check("met collector: a network error is reported, a 404 is not", len(problems) == 1 and "Met 5" in problems[0], str(problems))
+fake = FakeHttp({base + "23239": met, base + "5": met, base + "6": met})
+check("met collector: no problem when all answers are fine", mr.collect_met(fake, silent)[1] == [])
+
+search = mr.RIJKS_SEARCH + "?type=armor"
+ids = ["https://id.rijksmuseum.nl/1", "https://id.rijksmuseum.nl/2", "https://id.rijksmuseum.nl/3"]
+answers = {mr.RIJKS_SEARCH + "?type=" + k: {"orderedItems": []} for k in mr.RIJKS_TYPES}
+answers[search] = {"orderedItems": [{"id": i} for i in ids]}
+answers[ids[0]] = eu
+answers[ids[1]] = urllib.error.URLError("down")
+records, problems = mr.collect_rijks(FakeHttp(answers), silent)
+check("rijks collector: one failing object does not stop the museum", len(records) == 1 and len(problems) == 1, f"{len(records)} {problems}")
+check("rijks collector: a missing object (404) is skipped silently", all("/3" not in p and "3:" not in p for p in problems))
+
+# ---- main: a failure never empties the outputs ------------------------------------------------------------
+with tempfile.TemporaryDirectory() as tmp:
+    out = os.path.join(tmp, "out")
+    cma_rec = mr.normalise_cleveland(cma)
+    mr.save_records(os.path.join(out, "cache"), "cleveland", [cma_rec])
+    for i in range(len(cma_rec["images"])):
+        path = os.path.join(out, "images", "cma", mr.image_file_name(cma_rec, i))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        Image.new("RGB", (500, 600), (200, 200, 200)).save(path)
+
+    # a Met collector that works but finds nothing: Cleveland must stay in the table
+    mr.COLLECTORS["met"] = ("Met", lambda http, log: ([], []))
+    code = mr.main([out, "--museums", "met", "--no-large"])
+    rows = open(os.path.join(out, "table.csv"), encoding="utf-8").read().splitlines() if os.path.exists(os.path.join(out, "table.csv")) else []
+    check("--museums met keeps the other museums' rows", code == 0 and len(rows) == 1 + len(cma_rec["images"]), f"code {code}, {len(rows)} rows")
+    before = open(os.path.join(out, "table.csv"), encoding="utf-8").read()
+
+    # a Met collector that fails: exit code 1, table untouched, the previous Met records are not lost
+    mr.COLLECTORS["met"] = ("Met", lambda http, log: ([], ["Met 7: boom"]))
+    code = mr.main([out, "--museums", "met", "--no-large"])
+    check("a failed collector gives a non-zero exit code", code == 1, str(code))
+    check("a failed collector leaves the table as it was", open(os.path.join(out, "table.csv"), encoding="utf-8").read() == before)
+    check("the failure is written in SKIPPED.md", "Met" in open(os.path.join(out, "SKIPPED.md"), encoding="utf-8").read())
+
+    def explode(http, log):
+        raise urllib.error.URLError("search page missing")
+
+    mr.COLLECTORS["met"] = ("Met", explode)
+    code = mr.main([out, "--museums", "met", "--no-large"])
+    check("a collector that raises gives a non-zero exit code and keeps the outputs", code == 1 and open(os.path.join(out, "table.csv"), encoding="utf-8").read() == before)
+
+    # first read of a museum that fails with nothing stored: nothing is written at all
+    fresh = os.path.join(tmp, "fresh")
+    code = mr.main([fresh, "--museums", "met", "--no-large"])
+    check("failure with nothing stored writes no table", code == 1 and not os.path.exists(os.path.join(fresh, "table.csv")))
+
+    # the licence column in the Tripo index
+    mr.COLLECTORS["met"] = ("Met", lambda http, log: ([], []))
+    mr.main([out, "--museums", "met", "--no-large"])
+    header = open(os.path.join(out, "pour_tripo", "INDEX.csv"), encoding="utf-8").readline()
+    check("Tripo index has a licence column", "licence_verifiee" in header, header)
+    check("Tripo index carries the verified licence", "CC0 (Cleveland" in open(os.path.join(out, "pour_tripo", "INDEX.csv"), encoding="utf-8").read())
+
+    # --limit refuses a folder that already holds outputs
+    check("--limit refuses a used folder", mr.main([out, "--museums", "met", "--limit", "3"]) == 2)
+    # a folder inside the repository that git does not ignore is refused with code 2
+    check("tracked folder refused by main", mr.main([os.path.join(HERE, "..", "docs", "refs_test"), "--museums", "met"]) == 2)
+
+# ---- file names and duplicate detection -------------------------------------------------------------------
+a1 = {"accession": "29.150.1", "object_id": "10", "code": "met"}
+a2 = {"accession": "29.150.1", "object_id": "11", "code": "met"}
+check("same inventory number, different objects: different files", mr.image_file_name(a1, 0) != mr.image_file_name(a2, 0))
+b1 = {"accession": "A/B", "object_id": "1", "code": "met"}
+b2 = {"accession": "A_B", "object_id": "2", "code": "met"}
+check("look-alike inventory numbers: different files", mr.image_file_name(b1, 0) != mr.image_file_name(b2, 0))
+
+def row(n, oid, h):
+    return {"number": n, "code": "met", "object_id": oid, "piece": "bassinet", "tripo": "bonne", "date_priority": 0.0,
+            "metrics": ({"dhash": h, "bg_ratio": 1, "width": 800, "height": 800} if h is not None else {"bg_ratio": 1, "width": 800, "height": 800})}
+
+no_hash = [row(1, "a", None), row(2, "b", None), row(3, "c", None)]
+check("photos without a hash are not duplicates of each other", len(mr.pick_tripo(no_hash, 10)["bassinet"]) == 3)
+mixed_hash = [row(1, "a", 0b1010), row(2, "b", None), row(3, "c", 0b1010)]
+check("a missing hash is skipped, a real duplicate is still caught", [r["number"] for r in mr.pick_tripo(mixed_hash, 10)["bassinet"]] == [1, 2])
 
 # ---- piece classification --------------------------------------------------------------------------
 CASES = {

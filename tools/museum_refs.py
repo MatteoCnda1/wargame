@@ -23,11 +23,13 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import inspect
 import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 import unicodedata
@@ -175,6 +177,14 @@ def https_host(url: str) -> str | None:
     return parts.hostname.lower()
 
 
+def quote_url(url: str) -> str:
+    """Percent-encode what a museum left raw in a URL (some Met file names hold spaces), keeping existing %XX."""
+    parts = urllib.parse.urlsplit(url)
+    path = urllib.parse.quote(parts.path, safe="/%:@!$&'()*+,;=~-._")
+    query = urllib.parse.quote(parts.query, safe="/%:@!$&'()*+,;=~-._?")
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, path, query, ""))
+
+
 def allowed_url(url: str, hosts: set[str] | None = None) -> bool:
     host = https_host(url)
     return host is not None and host in (hosts or ALLOWED_HOSTS)
@@ -217,10 +227,15 @@ def normalise_met(obj: dict) -> dict:
         " / ".join(x for x in (obj.get("objectName"), obj.get("classification")) if x), 160
     )
     rec["url"] = clean_text(obj.get("objectURL"), 200)
-    rights = clean_text(obj.get("rightsAndReproduction"), 200).lower()
+    rights = clean_text(obj.get("rightsAndReproduction"), 200)
     public = obj.get("isPublicDomain") is True
-    rec["licence_ok"] = public and not ("©" in rights or "copyright" in rights)
-    rec["licence"] = "Met isPublicDomain=true (CC0)" if public else "Met isPublicDomain=false"
+    rec["licence_ok"] = public and not rights  # any rights notice makes the case unclear: leave it out
+    if not public:
+        rec["licence"] = "Met isPublicDomain=false"
+    elif rights:
+        rec["licence"] = f"Met isPublicDomain=true but rightsAndReproduction={rights[:60]}"
+    else:
+        rec["licence"] = "CC0 (Met isPublicDomain=true)"
     urls: list[str] = []
     for u in [obj.get("primaryImage")] + list(obj.get("additionalImages") or []):
         if isinstance(u, str) and allowed_url(u, {"images.metmuseum.org"}) and u not in urls:
@@ -244,7 +259,7 @@ def normalise_cleveland(obj: dict) -> dict:
     rec["url"] = clean_text(obj.get("url"), 200)
     status = obj.get("share_license_status")
     rec["licence_ok"] = status == "CC0" and not obj.get("copyright")
-    rec["licence"] = f"Cleveland share_license_status={clean_text(status, 30)}"
+    rec["licence"] = "CC0 (Cleveland share_license_status=CC0)" if rec["licence_ok"] else f"Cleveland share_license_status={clean_text(status, 30)}"
     images = []
     for i, img in enumerate([obj.get("images")] + list(obj.get("alternate_images") or [])):
         if not isinstance(img, dict):
@@ -283,8 +298,30 @@ def _en_texts(nodes: list, lang_en: str = "http://vocab.getty.edu/aat/300388277"
     return out
 
 
-def normalise_rijks(obj: dict, visual: dict | None, digital_urls: list[str]) -> dict:
-    """Linked Art object + its VisualItem (carries the image rights) + IIIF image identifiers."""
+RIGHTS_LABELS = {
+    "creativecommons.org/publicdomain/zero/1.0": "CC0 1.0",
+    "creativecommons.org/publicdomain/mark/1.0": "Public Domain Mark 1.0",
+}
+
+
+def rijks_visual_rights(visual: dict | None) -> list[str]:
+    rights = []
+    for r in as_dicts((visual or {}).get("subject_to")):
+        for c in as_dicts(r.get("classified_as")):
+            if isinstance(c.get("id"), str):
+                rights.append(c["id"])
+    return rights
+
+
+def rijks_visual_ok(visual: dict | None) -> bool:
+    """One VisualItem passes only if it states rights and every one of them is CC0 or Public Domain Mark."""
+    rights = rijks_visual_rights(visual)
+    return bool(rights) and all(r in RIGHTS_OK_URLS for r in rights)
+
+
+def normalise_rijks(obj: dict, visuals: list[tuple[dict | None, list[str]]]) -> dict:
+    """Linked Art object plus its VisualItems. `visuals` is a list of (VisualItem, IIIF identifiers);
+    the rights are judged per VisualItem and only the images of a passing one are kept."""
     oid = str(obj.get("id", "")).rsplit("/", 1)[-1]
     rec = new_record("Rijksmuseum", "rijks", oid)
     for ident in as_dicts(obj.get("identified_by")):
@@ -322,20 +359,24 @@ def normalise_rijks(obj: dict, visual: dict | None, digital_urls: list[str]) -> 
                 u = ap.get("id", "")
                 if isinstance(u, str) and https_host(u) == "www.rijksmuseum.nl" and not rec["url"]:
                     rec["url"] = u
-    rights = []
-    for r in as_dicts((visual or {}).get("subject_to")):
-        for c in as_dicts(r.get("classified_as")):
-            rights.append(c.get("id", ""))
-    rec["licence_ok"] = any(u in RIGHTS_OK_URLS for u in rights)
-    rec["licence"] = "Rijksmuseum VisualItem rights=" + (clean_text(rights, 120) or "none")
-    for i, ident in enumerate(digital_urls):
-        m = re.match(r"^https://iiif\.micr\.io/([A-Za-z0-9_-]+)/", ident)
-        if m:
-            base = f"https://iiif.micr.io/{m.group(1)}/full"
-            rec["images"].append(
-                {"small": f"{base}/1000,/0/default.jpg", "large": f"{base}/2400,/0/default.jpg",
-                 "label": "principale" if i == 0 else f"vue {i + 1}"}
-            )
+    good = [(v, ids) for v, ids in visuals if rijks_visual_ok(v)]
+    rec["licence_ok"] = bool(good)
+    if good:
+        labels = sorted({RIGHTS_LABELS[r.split("://", 1)[1].rstrip("/")] for v, _ in good for r in rijks_visual_rights(v)})
+        rec["licence"] = " + ".join(labels) + " (Rijksmuseum VisualItem)"
+    else:
+        rec["licence"] = "Rijksmuseum VisualItem rights=" + (clean_text([r for v, _ in visuals for r in rijks_visual_rights(v)], 120) or "none")
+    n = 0
+    for _, ids in good:
+        for ident in ids:
+            m = re.match(r"^https://iiif\.micr\.io/([A-Za-z0-9_-]+)/", ident)
+            if m:
+                base = f"https://iiif.micr.io/{m.group(1)}/full"
+                rec["images"].append(
+                    {"small": f"{base}/1000,/0/default.jpg", "large": f"{base}/2400,/0/default.jpg",
+                     "label": "principale" if n == 0 else f"vue {n + 1}"}
+                )
+                n += 1
     return rec
 
 
@@ -452,13 +493,38 @@ def date_priority(rec: dict) -> float:
 # ----------------------------------------------------------------------------- HTTP with cache and pacing
 
 
+class Aborted(RuntimeError):
+    """A host failed several times in a row: stop asking it instead of spending hours on retries."""
+
+
+MAX_FAIL_STREAK = 5
+
+
+class GuardedRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuse a redirection to a host that is not allowed *before* following it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        if not allowed_url(newurl):
+            raise urllib.error.URLError(f"redirect to a host not allowed: {clean_text(newurl, 80)}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def cache_key(*parts: object) -> str:
+    """Cache file name from untrusted pieces: safe characters, bounded length."""
+    return "_".join(safe_name(str(p))[:60] for p in parts)[:150]
+
+
 class Http:
     def __init__(self, cache_dir: str, pause: float, refresh: bool = False) -> None:
         self.cache_dir = cache_dir
         self.pause = pause
         self.refresh = refresh
         self.last: dict[str, float] = {}
+        self.streak: dict[str, int] = {}
         self.requests = 0
+        self.no_large = False
+        self.limit = 0  # >0: read only that many objects per museum (trial runs)
+        self.opener = urllib.request.build_opener(GuardedRedirects())
 
     def _wait(self, host: str) -> None:
         delta = time.monotonic() - self.last.get(host, 0.0)
@@ -470,13 +536,28 @@ class Http:
         if not allowed_url(url):
             raise ValueError(f"host not allowed: {url}")
         host = https_host(url) or ""
+        if self.streak.get(host, 0) >= MAX_FAIL_STREAK:
+            raise Aborted(f"{host}: {MAX_FAIL_STREAK} échecs de suite, on s'arrête")
+        try:
+            result = self._fetch(url, headers, host)
+        except urllib.error.HTTPError as err:
+            # a 404 is an answer, the server is fine; anything else counts against the host
+            self.streak[host] = 0 if err.code == 404 else self.streak.get(host, 0) + 1
+            raise
+        except (urllib.error.URLError, OSError):  # network trouble; a local ValueError (bad URL) is not the host's fault
+            self.streak[host] = self.streak.get(host, 0) + 1
+            raise
+        self.streak[host] = 0
+        return result
+
+    def _fetch(self, url: str, headers: dict[str, str], host: str) -> tuple[bytes, str]:
         delay = 2.0
         for attempt in range(5):
             self._wait(host)
             self.requests += 1
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **headers})
+            req = urllib.request.Request(quote_url(url), headers={"User-Agent": USER_AGENT, **headers})
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                with self.opener.open(req, timeout=60) as resp:
                     final = resp.geturl()
                     if not allowed_url(final):
                         raise ValueError(f"redirect to a host not allowed: {final}")
@@ -499,12 +580,24 @@ class Http:
                 raise
         raise RuntimeError("unreachable")
 
-    def get_json(self, url: str, cache_name: str, headers: dict[str, str] | None = None) -> object:
+    def get_json(self, url: str, cache_name: str, headers: dict[str, str] | None = None, missing_ok: bool = False) -> object:
+        """Cached JSON. With missing_ok (one object among thousands) a 404 is remembered as {"_missing": true};
+        without it (a search page) a 404 is an error."""
         path = os.path.join(self.cache_dir, "api", cache_name + ".json")
         if os.path.exists(path) and not self.refresh:
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
-        body, _ = self._open(url, {"Accept": "application/json", **(headers or {})})
+            try:
+                with open(path, encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                pass  # unreadable cache file: ask again
+        try:
+            body, _ = self._open(url, {"Accept": "application/json", **(headers or {})})
+        except urllib.error.HTTPError as err:
+            if err.code == 404 and missing_ok:
+                data = {"_missing": True}
+                write_atomic(path, json.dumps(data).encode("utf-8"))
+                return data
+            raise
         data = json.loads(body.decode("utf-8"))
         write_atomic(path, json.dumps(data, ensure_ascii=False).encode("utf-8"))
         return data
@@ -546,12 +639,13 @@ def met_object_ids(http: Http, log) -> list[int]:
     queries = [("*", 4)] + [(t, 17) for t in MET_TERMS_DEPT17]
     for term, dept in queries:
         offset = 0
+        total = 0
         while True:
             q = urllib.parse.urlencode(
                 {"q": term, "dateBegin": DATE_MIN - DATE_TOLERANCE, "dateEnd": DATE_MAX + DATE_TOLERANCE,
                  "departmentId": dept, "limit": 100, "offset": offset}
             )
-            data = http.get_json(f"{MET_API}/v1.1/search?{q}", f"met/search_{safe_name(term)}_{dept}_{offset}")
+            data = http.get_json(f"{MET_API}/v1.1/search?{q}", "met/" + cache_key("search", term, dept, offset))
             batch = [i for i in (data or {}).get("objectIDs") or [] if isinstance(i, int)]
             ids += batch
             total = int((data or {}).get("total") or 0)
@@ -562,23 +656,27 @@ def met_object_ids(http: Http, log) -> list[int]:
     return sorted(set(ids))
 
 
-def collect_met(http: Http, log) -> list[dict]:
+def collect_met(http: Http, log) -> tuple[list[dict], list[str]]:
+    """Returns (records, failures). A search page that fails stops the museum; one object that fails is a failure."""
     ids = met_object_ids(http, log)
+    if http.limit:
+        ids = ids[:http.limit]
     log(f"  Met: {len(ids)} objets à lire")
-    records = []
+    records: list[dict] = []
+    failures: list[str] = []
     for n, oid in enumerate(ids, 1):
         try:
-            obj = http.get_json(f"{MET_API}/v1/objects/{oid}", f"met/obj_{oid}")
-        except urllib.error.HTTPError as err:
-            log(f"  Met {oid}: HTTP {err.code}, ignoré")
-            if err.code == 404:  # remember it, so that a resume (or an offline run) does not ask again
-                write_atomic(os.path.join(http.cache_dir, "api", f"met/obj_{oid}.json"), b'{"missing": true}')
-            continue
-        if isinstance(obj, dict) and obj.get("objectID") == oid:
-            records.append(normalise_met(obj))
+            obj = http.get_json(f"{MET_API}/v1/objects/{oid}", "met/" + cache_key("obj", oid), missing_ok=True)
+            if isinstance(obj, dict) and obj.get("objectID") == oid:
+                records.append(normalise_met(obj))
+        except Aborted:
+            raise
+        except Exception as err:
+            failures.append(f"Met {oid}: {type(err).__name__} {clean_text(err, 80)}")
+            log(f"  {failures[-1]}")
         if n % 100 == 0:
             log(f"  Met: {n}/{len(ids)}")
-    return records
+    return records, failures
 
 
 CMA_FIELDS = (
@@ -591,16 +689,17 @@ CMA_QUERIES = [
 ]
 
 
-def collect_cleveland(http: Http, log) -> list[dict]:
+def collect_cleveland(http: Http, log) -> tuple[list[dict], list[str]]:
     seen: dict[int, dict] = {}
     for query in CMA_QUERIES:
         skip = 0
+        total = 0
         while True:
             params = {**query, "created_after": DATE_MIN - DATE_TOLERANCE - 1,
                       "created_before": DATE_MAX + DATE_TOLERANCE + 1, "has_image": 1,
                       "limit": 100, "skip": skip, "fields": CMA_FIELDS}
-            name = safe_name("_".join(str(v) for v in query.values()))
-            data = http.get_json(f"{CMA_API}?{urllib.parse.urlencode(params)}", f"cleveland/search_{name}_{skip}")
+            name = cache_key("search", *query.values(), skip)
+            data = http.get_json(f"{CMA_API}?{urllib.parse.urlencode(params)}", "cleveland/" + name)
             rows = (data or {}).get("data") or []
             for row in rows:
                 if isinstance(row, dict) and isinstance(row.get("id"), int):
@@ -610,20 +709,49 @@ def collect_cleveland(http: Http, log) -> list[dict]:
             if not rows or skip >= total:
                 break
         log(f"  Cleveland: requête {query} -> {total} objets")
-    return [normalise_cleveland(o) for o in seen.values()]
+    rows = list(seen.values())
+    return [normalise_cleveland(o) for o in (rows[:http.limit] if http.limit else rows)], []
 
 
 RIJKS_TYPES = ["armor", "helmet", "shield", "breastplate", "sword", "dagger", "crossbow", "halberd", "gauntlet"]
 RIJKS_LD = {"Accept": "application/ld+json"}
 
 
-def collect_rijks(http: Http, log) -> list[dict]:
+def read_rijks_object(http: Http, ident: str) -> dict | None:
+    """One object, its VisualItems and their IIIF identifiers. None when the object is gone (404)."""
+    oid = ident.rsplit("/", 1)[-1]
+    obj = http.get_json(ident, "rijksmuseum/" + cache_key("obj", oid), RIJKS_LD, missing_ok=True)
+    if not isinstance(obj, dict) or obj.get("_missing"):
+        return None
+    ok, _ = date_fit(normalise_rijks(obj, []))
+    if not ok:  # do not fetch images and rights for objects that are out of range anyway
+        return normalise_rijks(obj, [])
+    visuals: list[tuple[dict | None, list[str]]] = []
+    for shown in as_dicts(obj.get("shows")):
+        vid = shown.get("id", "")
+        if not (isinstance(vid, str) and allowed_url(vid)):
+            continue
+        visual = http.get_json(vid, "rijksmuseum/" + cache_key("visual", vid.rsplit("/", 1)[-1]), RIJKS_LD, missing_ok=True)
+        if not isinstance(visual, dict) or visual.get("_missing"):
+            continue
+        digital: list[str] = []
+        for dref in as_dicts(visual.get("digitally_shown_by")):
+            did = dref.get("id", "")
+            if isinstance(did, str) and allowed_url(did):
+                dobj = http.get_json(did, "rijksmuseum/" + cache_key("digital", did.rsplit("/", 1)[-1]), RIJKS_LD, missing_ok=True)
+                for ap in as_dicts((dobj or {}).get("access_point")):
+                    if isinstance(ap.get("id"), str):
+                        digital.append(ap["id"])
+        visuals.append((visual, digital))
+    return normalise_rijks(obj, visuals)
+
+
+def collect_rijks(http: Http, log) -> tuple[list[dict], list[str]]:
     ids: list[str] = []
     for kind in RIJKS_TYPES:
-        url = f"{RIJKS_SEARCH}?{urllib.parse.urlencode({'type': kind})}"
-        page_url = url
+        page_url = f"{RIJKS_SEARCH}?{urllib.parse.urlencode({'type': kind})}"
         for _ in range(20):  # follow `next` pages
-            data = http.get_json(page_url, f"rijksmuseum/search_{kind}_{hashlib.sha1(page_url.encode()).hexdigest()[:8]}", RIJKS_LD)
+            data = http.get_json(page_url, "rijksmuseum/" + cache_key("search", kind, hashlib.sha1(page_url.encode()).hexdigest()[:8]), RIJKS_LD)
             items = (data or {}).get("orderedItems") or []
             ids += [i["id"] for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)]
             nxt = ((data or {}).get("next") or {}).get("id") if isinstance(data, dict) else None
@@ -631,34 +759,22 @@ def collect_rijks(http: Http, log) -> list[dict]:
                 break
             page_url = nxt
     ids = sorted(set(i for i in ids if re.match(r"^https://id\.rijksmuseum\.nl/\d+$", i)))
+    if http.limit:
+        ids = ids[:http.limit]
     log(f"  Rijksmuseum: {len(ids)} objets à lire")
-    records = []
+    records: list[dict] = []
+    failures: list[str] = []
     for ident in ids:
-        oid = ident.rsplit("/", 1)[-1]
-        obj = http.get_json(ident, f"rijksmuseum/obj_{oid}", RIJKS_LD)
-        if not isinstance(obj, dict):
-            continue
-        draft = normalise_rijks(obj, None, [])
-        ok, _ = date_fit(draft)
-        if not ok:  # do not fetch images and rights for objects that are out of range anyway
-            records.append(draft)
-            continue
-        visual = None
-        digital: list[str] = []
-        for shown in as_dicts(obj.get("shows")):
-            vid = shown.get("id", "")
-            if not (isinstance(vid, str) and allowed_url(vid)):
-                continue
-            visual = http.get_json(vid, f"rijksmuseum/visual_{vid.rsplit('/', 1)[-1]}", RIJKS_LD)
-            for dref in as_dicts((visual or {}).get("digitally_shown_by")):
-                did = dref.get("id", "")
-                if isinstance(did, str) and allowed_url(did):
-                    dobj = http.get_json(did, f"rijksmuseum/digital_{did.rsplit('/', 1)[-1]}", RIJKS_LD)
-                    for ap in as_dicts((dobj or {}).get("access_point")):
-                        if isinstance(ap.get("id"), str):
-                            digital.append(ap["id"])
-        records.append(normalise_rijks(obj, visual if isinstance(visual, dict) else None, digital))
-    return records
+        try:
+            rec = read_rijks_object(http, ident)
+            if rec is not None:
+                records.append(rec)
+        except Aborted:
+            raise
+        except Exception as err:
+            failures.append(f"Rijksmuseum {ident.rsplit('/', 1)[-1]}: {type(err).__name__} {clean_text(err, 80)}")
+            log(f"  {failures[-1]}")
+    return records, failures
 
 
 def probe_smithsonian(http: Http) -> str:
@@ -781,13 +897,22 @@ class Numbers:
 # ----------------------------------------------------------------------------- outputs
 
 
+def image_file_name(rec: dict, index: int) -> str:
+    """Unique per object: two objects with the same (or look-alike) inventory number never share a file."""
+    return f"{safe_name(rec['accession'] or rec['object_id'])}_{safe_name(rec['object_id'])}_{index + 1}.jpg"
+
+
+def legacy_image_file_name(rec: dict, index: int) -> str:
+    return f"{safe_name(rec['accession'] or rec['object_id'])}_{index + 1}.jpg"
+
+
 def image_rows(records: list[dict], out_dir: str, numbers: Numbers) -> list[dict]:
     rows = []
     for rec in records:
         piece = classify_piece(rec)
         for i, img in enumerate(rec["images"]):
             key = f"{rec['code']}:{rec['object_id']}:{i}"
-            rel = os.path.join("images", rec["code"], f"{safe_name(rec['accession'] or rec['object_id'])}_{i + 1}.jpg")
+            rel = os.path.join("images", rec["code"], image_file_name(rec, i))
             rows.append({**{k: rec[k] for k in ("museum", "code", "accession", "title", "date_text", "origin", "url",
                                                   "licence", "date_begin", "date_end")},
                          "number": numbers.get(key), "piece": piece, "view": img["label"], "small_url": img["small"],
@@ -816,6 +941,14 @@ def write_table(rows: list[dict], out_dir: str) -> None:
                     f"{md_cell(r['url'])} | {r['path']} | {r.get('tripo', '')} |\n")
 
 
+def same_photo(a: dict, b: dict) -> bool:
+    """Near-identical pictures (dhash within 5 bits). A missing hash never counts as a duplicate."""
+    ha, hb = (a.get("metrics") or {}).get("dhash"), (b.get("metrics") or {}).get("dhash")
+    if ha is None or hb is None:
+        return False
+    return bin(ha ^ hb).count("1") <= 5
+
+
 def pick_tripo(rows: list[dict], per_piece: int, max_per_object: int = 2) -> dict[str, list[dict]]:
     """Per armour piece: good photos first, 1350-1450 first, then the largest; at most 2 photos per object."""
     chosen: dict[str, list[dict]] = {}
@@ -831,8 +964,7 @@ def pick_tripo(rows: list[dict], per_piece: int, max_per_object: int = 2) -> dic
                 k = (r["code"], r["object_id"])
                 if per_obj.get(k, 0) >= max_per_object:
                     continue
-                h = (r.get("metrics") or {}).get("dhash")
-                if h is not None and any(bin(h ^ (q.get("metrics") or {}).get("dhash", ~h)).count("1") <= 5 for q in picked):
+                if any(same_photo(r, q) for q in picked):
                     continue  # the same photo filed under two inventory numbers
                 picked.append(r)
                 per_obj[k] = per_obj.get(k, 0) + 1
@@ -903,6 +1035,33 @@ def build_sheets(rows: list[dict], out_dir: str, tripo: dict[str, list[dict]]) -
     return paths
 
 
+def save_for_tripo(sources: list[str], dest: str, log, number: int) -> None:
+    """Write the Tripo copy (<= 2048 px) from the first source that opens; an unreadable large file is dropped."""
+    from PIL import Image
+
+    last: Exception | None = None
+    for src in sources:
+        if not os.path.exists(src):
+            continue
+        try:
+            with Image.open(src) as im:
+                im = im.convert("RGB")
+                im.thumbnail((TRIPO_MAX_PIXELS, TRIPO_MAX_PIXELS), Image.LANCZOS)
+                tmp = dest + ".part"
+                im.save(tmp, "JPEG", quality=92)
+            os.replace(tmp, dest)
+            return
+        except Exception as err:
+            last = err
+            log(f"  image #{number} illisible ({os.path.basename(src)}: {type(err).__name__}), suivante")
+            if "images_large" in src:
+                try:
+                    os.remove(src)  # so that the next run fetches it again
+                except OSError:
+                    pass
+    raise RuntimeError(f"no readable image for #{number}: {last}")
+
+
 def build_tripo_folder(http: Http, tripo: dict[str, list[dict]], out_dir: str, log) -> list[dict]:
     from PIL import Image
 
@@ -918,20 +1077,23 @@ def build_tripo_folder(http: Http, tripo: dict[str, list[dict]], out_dir: str, l
                 dest = os.path.join(folder, name)
                 if not os.path.exists(dest):
                     large = os.path.join(out_dir, "images_large", r["code"], os.path.basename(r["path"]))
-                    src = os.path.join(out_dir, r["path"])
-                    if r["large_url"] != r["small_url"] and not getattr(http, "no_large", False):
+                    if r["large_url"] != r["small_url"] and not http.no_large:
                         try:
-                            if http.download_image(r["large_url"], large):
-                                src = large
+                            http.download_image(r["large_url"], large)
+                        except Aborted:
+                            http.no_large = True  # the host is failing: keep the small versions
+                            log("  grandes images: l'hôte échoue, versions réduites gardées")
                         except Exception as err:  # fall back to the small version
                             log(f"  grande image #{r['number']}: {type(err).__name__}, version réduite gardée")
-                    with Image.open(src) as im:
-                        im = im.convert("RGB")
-                        im.thumbnail((TRIPO_MAX_PIXELS, TRIPO_MAX_PIXELS), Image.LANCZOS)
-                        im.save(dest, "JPEG", quality=92)
+                    try:
+                        save_for_tripo([large, os.path.join(out_dir, r["path"])], dest, log, r["number"])
+                    except RuntimeError as err:
+                        log(f"  {err}, photo laissée de côté")
+                        continue
                 index.append({"group": group, "piece": piece, "file": os.path.relpath(dest, root), "number": r["number"],
                               "tripo": r.get("tripo", ""), "reason": r.get("tripo_reason", ""), "museum": r["museum"],
-                              "accession": r["accession"], "title": r["title"], "date": r["date_text"], "url": r["url"]})
+                              "accession": r["accession"], "title": r["title"], "date": r["date_text"], "url": r["url"],
+                              "licence": r["licence"]})
     expected = {os.path.join(root, e["file"]) for e in index}
     for dirpath, _, files in os.walk(root):  # photos of an earlier selection no longer wanted
         for name in files:
@@ -940,10 +1102,10 @@ def build_tripo_folder(http: Http, tripo: dict[str, list[dict]], out_dir: str, l
                 os.remove(full)
     with open(os.path.join(root, "INDEX.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["groupe", "piece", "fichier", "numero", "note", "raison", "musee", "inventaire", "titre", "date", "url"])
+        w.writerow(["groupe", "piece", "fichier", "numero", "note", "raison", "musee", "inventaire", "titre", "date", "licence_verifiee", "url"])
         for e in index:
             w.writerow([e["group"], e["piece"], e["file"], e["number"], e["tripo"], csv_safe(e["reason"]), e["museum"],
-                        csv_safe(e["accession"]), csv_safe(e["title"]), csv_safe(e["date"]), csv_safe(e["url"])])
+                        csv_safe(e["accession"]), csv_safe(e["title"]), csv_safe(e["date"]), csv_safe(e["licence"]), csv_safe(e["url"])])
     with open(os.path.join(root, "INDEX.md"), "w", encoding="utf-8") as f:
         f.write("# Photos pour Tripo\n\n`TRIPO_` = bonne photo (une pièce isolée sur fond uniforme) ; `REF_` = référence seulement.\n")
         for group, pieces in TRIPO_GROUPS.items():
@@ -954,7 +1116,7 @@ def build_tripo_folder(http: Http, tripo: dict[str, list[dict]], out_dir: str, l
                 f.write(f"\n### {PIECE_INFO[piece]['label']} ({good} bonnes, {len(items) - good} références)\n\n")
                 for e in items:
                     f.write(f"- `{e['file']}` : {md_cell(e['museum'])} {md_cell(e['accession'])}, {md_cell(e['title'])}, "
-                            f"{md_cell(e['date'])} ({e['tripo'] or 'ref'}: {md_cell(e['reason'])})\n")
+                            f"{md_cell(e['date'])}, {md_cell(e['licence'])} ({e['tripo'] or 'ref'}: {md_cell(e['reason'])})\n")
     return index
 
 
@@ -970,25 +1132,107 @@ def load_overrides(path: str) -> dict[str, str]:
     return {str(k): str(v) for k, v in data.items() if str(v) in ("bonne", "ref", "exclu")}
 
 
+def check_out_dir(out_dir: str, repo_root: str) -> tuple[bool, str]:
+    """The images must stay out of version control. A folder inside the repository is accepted only if git
+    ignores it or it is under <repo>/scratchpad. Symbolic links are resolved first."""
+    real_out = os.path.realpath(out_dir)
+    real_repo = os.path.realpath(repo_root)
+    if os.path.commonpath([real_out, real_repo]) != real_repo:
+        return True, ""
+    scratch = os.path.join(real_repo, "scratchpad")
+    if os.path.commonpath([real_out, scratch]) == scratch:
+        return True, ""
+    rel = os.path.relpath(real_out, real_repo)
+    try:
+        res = subprocess.run(["git", "-C", real_repo, "check-ignore", "-q", "--", rel + "/"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        if res.returncode == 0:
+            return True, ""
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return False, f"le dossier de sortie {real_out} est dans le dépôt et n'est pas ignoré par git (les images restent hors dépôt)"
+
+
+COLLECTORS = {"met": ("Met", collect_met), "cleveland": ("Cleveland", collect_cleveland), "rijksmuseum": ("Rijksmuseum", collect_rijks)}
+CODES = {"met": "met", "cleveland": "cma", "rijksmuseum": "rijks"}
+
+
+def normaliser_fingerprint() -> str:
+    """Changes whenever the code that decides licence, dates or images of a record changes, so that a
+    records cache written by older rules is never reused."""
+    parts = [inspect.getsource(f) for f in (normalise_met, normalise_cleveland, normalise_rijks, rijks_visual_ok,
+                                            rijks_visual_rights, as_dicts, _year, _en_texts, new_record, clean_text)]
+    parts.append(repr(sorted(RIGHTS_OK_URLS)))
+    return hashlib.sha1("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+def load_records(cache_dir: str, museum: str) -> list[dict] | None:
+    path = os.path.join(cache_dir, "records", museum + ".json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("fingerprint") != normaliser_fingerprint():
+        return None
+    return data.get("records") if isinstance(data.get("records"), list) else None
+
+
+def save_records(cache_dir: str, museum: str, records: list[dict]) -> None:
+    payload = {"fingerprint": normaliser_fingerprint(), "records": records}
+    write_atomic(os.path.join(cache_dir, "records", museum + ".json"), json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+
+def migrate_image_names(out_dir: str, records: list[dict]) -> None:
+    """Images saved before the object id entered the file name: rename them when the old name was unambiguous."""
+    owners: dict[str, int] = {}
+    for rec in records:
+        for i in range(len(rec["images"])):
+            key = os.path.join(rec["code"], legacy_image_file_name(rec, i))
+            owners[key] = owners.get(key, 0) + 1
+    for rec in records:
+        for i in range(len(rec["images"])):
+            old_key = os.path.join(rec["code"], legacy_image_file_name(rec, i))
+            if owners[old_key] != 1:
+                continue
+            for folder in ("images", "images_large"):
+                old = os.path.join(out_dir, folder, old_key)
+                new = os.path.join(out_dir, folder, rec["code"], image_file_name(rec, i))
+                if os.path.exists(old) and not os.path.exists(new):
+                    os.replace(old, new)
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("out_dir", help="output folder (outside the repository)")
-    ap.add_argument("--museums", default="met,cleveland,rijksmuseum,smithsonian")
+    ap.add_argument("out_dir", help="output folder (outside version control: ignored by git or under scratchpad/)")
+    ap.add_argument("--museums", default="met,cleveland,rijksmuseum,smithsonian",
+                    help="museums to (re)read; the others keep their last read records")
     ap.add_argument("--per-piece", type=int, default=10, help="photos kept per armour piece in pour_tripo")
     ap.add_argument("--pause", type=float, default=0.3, help="seconds between two requests to the same host")
+    ap.add_argument("--limit", type=int, default=0, help="read only the first N objects of each museum (quick trial)")
     ap.add_argument("--refresh", action="store_true", help="ignore cached API answers")
     ap.add_argument("--offline", action="store_true", help="use only what is already on disk")
     ap.add_argument("--no-large", action="store_true", help="do not fetch the large versions for pour_tripo")
     args = ap.parse_args(argv)
 
-    out_dir = os.path.abspath(args.out_dir)
-    repo_marker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    if os.path.commonpath([out_dir, os.path.abspath(repo_marker)]) == os.path.abspath(repo_marker):
-        print("refus : le dossier de sortie est dans le dépôt (les images restent hors dépôt)", file=sys.stderr)
+    wanted = {m.strip() for m in args.museums.split(",") if m.strip()}
+    unknown = wanted - set(COLLECTORS) - {"smithsonian"}
+    if unknown:
+        ap.error(f"unknown museum(s): {', '.join(sorted(unknown))}")
+
+    repo_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    ok, why = check_out_dir(args.out_dir, repo_root)
+    if not ok:
+        print("refus : " + why, file=sys.stderr)
+        return 2
+    out_dir = os.path.realpath(args.out_dir)
+    if args.limit and os.path.exists(os.path.join(out_dir, "table.csv")):
+        print("refus : --limit sert aux essais et réécrirait les sorties ; prends un dossier neuf", file=sys.stderr)
         return 2
     os.makedirs(out_dir, exist_ok=True)
     cache_dir = os.path.join(out_dir, "cache")
     http = Http(cache_dir, args.pause, args.refresh)
+    http.limit = args.limit
     if args.offline:
         def _no_net(*a, **k):
             raise RuntimeError("offline mode: network access needed")
@@ -997,34 +1241,58 @@ def main(argv: list[str]) -> int:
     def log(msg: str) -> None:
         print(msg, flush=True)
 
-    wanted = {m.strip() for m in args.museums.split(",") if m.strip()}
-    skipped: list[str] = []
+    failed: list[str] = []  # anything here makes the exit code non-zero
+    notes: list[str] = []
     records: list[dict] = []
-    collectors = {"met": collect_met, "cleveland": collect_cleveland, "rijksmuseum": collect_rijks}
-    for name, fn in collectors.items():
-        if name in wanted:
+    for name, (label, fn) in COLLECTORS.items():
+        previous = load_records(cache_dir, name)
+        if name in wanted and not (args.offline and previous is not None):
             log(f"[{name}] collecte")
             try:
-                records += fn(http, log)
+                got, problems = fn(http, log)
             except Exception as err:
-                skipped.append(f"- {name} : arrêté sur erreur ({type(err).__name__}: {clean_text(err, 120)}) ; ce qui était déjà en cache est repris au lancement suivant.")
-                log(f"  {name}: erreur {type(err).__name__}: {err}")
-    if "smithsonian" in wanted:
-        probe_file = os.path.join(cache_dir, "smithsonian_probe.txt")
-        if not args.offline:
-            write_atomic(probe_file, probe_smithsonian(http).encode("utf-8"))
-        status = open(probe_file, encoding="utf-8").read() if os.path.exists(probe_file) else "jamais sondé"
-        if status == "key":
-            skipped.append("- Smithsonian Open Access (api.si.edu) : sauté, l'API exige une clé (api.data.gov, réponse `API_KEY_MISSING`) et le lot interdit de demander une clé.")
-        elif status == "ok":
-            skipped.append("- Smithsonian Open Access : l'API répond sans clé, mais aucun collecteur n'est écrit (à faire).")
+                got, problems = None, [f"{type(err).__name__}: {clean_text(err, 120)}"]
+                log(f"  {name}: erreur {problems[0]}")
+            if problems:
+                failed.append(label)
+                notes.append(f"- {label} : lecture incomplète ({len(problems)} problème(s), le premier : {problems[0]}) ; "
+                             "les derniers enregistrements complets sont gardés, les réponses déjà reçues sont reprises au lancement suivant.")
+            if got is not None and not problems and not args.limit:
+                save_records(cache_dir, name, got)
+                records += got
+            elif previous is not None:
+                records += previous
+            elif got is not None:
+                records += got  # first read, incomplete: shown this time, not stored
+            else:
+                log(f"  {name}: aucune lecture complète ni ancienne, sorties non réécrites")
+                return 1
+        elif previous is not None:
+            records += previous
+        elif name in wanted:  # offline with nothing stored
+            failed.append(label)
+            notes.append(f"- {label} : rien en cache hors ligne.")
+            return 1
         else:
-            skipped.append(f"- Smithsonian Open Access : sauté, sonde sans réponse exploitable ({status}).")
+            log(f"  {label}: pas de lecture enregistrée, absent de cette sortie")
+
+    probe_file = os.path.join(cache_dir, "smithsonian_probe.txt")
+    if "smithsonian" in wanted and not args.offline:
+        write_atomic(probe_file, probe_smithsonian(http).encode("utf-8"))
+    status = open(probe_file, encoding="utf-8").read() if os.path.exists(probe_file) else None
+    if status == "key":
+        notes.append("- Smithsonian Open Access (api.si.edu) : sauté, l'API exige une clé (api.data.gov, réponse `API_KEY_MISSING`) et le lot interdit de demander une clé.")
+    elif status == "ok":
+        notes.append("- Smithsonian Open Access : l'API répond sans clé, mais aucun collecteur n'est écrit (à faire).")
+    elif status is not None:
+        notes.append(f"- Smithsonian Open Access : sauté, sonde sans réponse exploitable ({status}).")
+    else:
+        notes.append("- Smithsonian Open Access : jamais sondé.")
 
     kept, rejected = [], []
     for rec in records:
-        ok, why = evaluate(rec)
-        if ok:
+        good, why = evaluate(rec)
+        if good:
             kept.append(rec)
         else:
             rejected.append((rec, why))
@@ -1036,23 +1304,34 @@ def main(argv: list[str]) -> int:
             w.writerow([rec["museum"], csv_safe(rec["accession"]), csv_safe(rec["title"]), csv_safe(rec["date_text"]),
                         csv_safe(rec["origin"]), csv_safe(rec["licence"]), csv_safe(why)])
     with open(os.path.join(out_dir, "SKIPPED.md"), "w", encoding="utf-8") as f:
-        f.write("# API sautées\n\n" + ("\n".join(skipped) if skipped else "Aucune.") + "\n")
+        f.write("# API sautées ou incomplètes\n\n" + "\n".join(notes) + "\n")
 
+    migrate_image_names(out_dir, kept)
     numbers = Numbers(os.path.join(out_dir, "numbers.json"))
     rows = image_rows(kept, out_dir, numbers)
     numbers.save()
 
     log(f"[images] {len(rows)} images à vérifier ou télécharger")
+    image_problems = 0
     for n, r in enumerate(rows, 1):
         dest = os.path.join(out_dir, r["path"])
         if not os.path.exists(dest) and not args.offline:
             try:
                 if not http.download_image(r["small_url"], dest):
                     log(f"  #{r['number']}: pas une image valide, ignorée")
+                    image_problems += 1
+            except Aborted as err:
+                log(f"  images: {err}")
+                failed.append("images")
+                break
             except Exception as err:
                 log(f"  #{r['number']}: {type(err).__name__} {clean_text(err, 80)}, ignorée")
+                image_problems += 1
         if n % 100 == 0:
             log(f"  images {n}/{len(rows)}")
+    if "images" in failed:
+        log("téléchargement interrompu : tableaux, planches et pour_tripo ne sont pas réécrits")
+        return 1
     rows = [r for r in rows if os.path.exists(os.path.join(out_dir, r["path"]))]
 
     overrides = load_overrides(os.path.join(out_dir, "overrides.json"))
@@ -1074,11 +1353,8 @@ def main(argv: list[str]) -> int:
 
     tripo = pick_tripo(rows, args.per_piece)
     sheets = build_sheets(rows, out_dir, tripo)
-    if args.no_large or args.offline:
-        http.no_large = True
-        index = build_tripo_folder(http, tripo, out_dir, log)
-    else:
-        index = build_tripo_folder(http, tripo, out_dir, log)
+    http.no_large = args.no_large or args.offline
+    index = build_tripo_folder(http, tripo, out_dir, log)
 
     # summary
     lines = ["# Résumé", "", f"Objets retenus : {len(kept)} ; images : {len(rows)}", ""]
@@ -1097,6 +1373,11 @@ def main(argv: list[str]) -> int:
     log(f"{len(sheets)} planches dans {os.path.join(out_dir, 'sheets')}")
     log(f"dossier pour Tripo : {os.path.join(out_dir, 'pour_tripo')} ({len(index)} fichiers)")
     log(f"requêtes réseau : {http.requests}")
+    if image_problems:
+        log(f"{image_problems} image(s) non téléchargées (relancer pour les reprendre)")
+    if failed:
+        log("ÉCHEC partiel : " + ", ".join(failed))
+        return 1
     return 0
 
 
