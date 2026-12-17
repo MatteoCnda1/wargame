@@ -270,6 +270,65 @@ func test_the_wind_is_stronger_on_the_heights_and_calmer_under_the_trees() -> bo
 	return true
 
 
+# review fixes (Fable) realism 4: the wind follows its direction, and a gale does not flatten the ridge to the plain's level
+
+func test_the_wind_is_stronger_on_the_face_a_hill_presents_and_calmer_in_its_lee() -> bool:
+	_fresh_director()
+	var wind := _wind_settings(0.4, 0.0)
+	_apply_wind(wind)
+	var direction := wind.direction()
+	var hill := Vector2(-270.0, 250.0)
+	var face := hill - direction * 38.0
+	var lee := hill + direction * 38.0
+	var face_slope := _director.field.windward(face, direction)
+	var lee_slope := _director.field.windward(lee, direction)
+	check(face_slope > 0.3 and lee_slope < -0.3, "the ground rises into the wind on the face (%.2f) and falls away in the lee (%.2f)" % [face_slope, lee_slope])
+	_listen(_at(face.x, face.y))
+	_run(0.5)
+	var on_face: float = _director.state["wind_ear"]
+	var body_face := _director.target_db(AmbienceDirector.WIND_BODY)
+	_listen(_at(lee.x, lee.y))
+	_run(0.5)
+	var in_lee: float = _director.state["wind_ear"]
+	var body_lee := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(on_face > in_lee * 1.5, "same height, same wind: more of it on the face (%.2f) than in the lee (%.2f)" % [on_face, in_lee])
+	check(body_face > body_lee + 3.0, "and the wind layer is louder on the face than in the lee (%.1f vs %.1f dB)" % [body_face, body_lee])
+	# The other way round when the wind turns by half a circle: the lee becomes the face.
+	var turned := _wind_settings(0.4, 0.0)
+	turned.heading = fposmod(wind.heading + 180.0, 360.0)
+	_apply_wind(turned)
+	_listen(_at(lee.x, lee.y))
+	_run(0.5)
+	check(float(_director.state["wind_ear"]) > in_lee * 1.5, "with the wind turned round, the old lee is the exposed side")
+	_restore_wind()
+	return true
+
+
+func test_in_a_gale_the_ridge_is_louder_than_the_plain_and_nothing_flattens() -> bool:
+	_fresh_director()
+	_apply_wind(_wind_settings(1.0, 0.0))
+	var ridge := Vector2(-120.0, -300.0)
+	_listen(_at(ridge.x, ridge.y))
+	_run(0.5)
+	var ridge_body := _director.target_db(AmbienceDirector.WIND_BODY)
+	var ridge_gust := _director.target_db(AmbienceDirector.WIND_GUST)
+	var ridge_ear: float = _director.state["wind_ear"]
+	_listen(_at(0.0, 80.0))
+	_run(0.5)
+	var plain_body := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(ridge_ear > 1.2, "the wind at the ear of the ridge goes over the plain's maximum (%.2f)" % ridge_ear)
+	check(ridge_body > plain_body + 2.0, "in a force-1 gale the ridge is louder than the plain (%.1f vs %.1f dB)" % [ridge_body, plain_body])
+	check(ridge_body <= _director.settings.wind_body_db + _director.settings.wind_headroom_db + 0.01, "but under the headroom (%.1f dB)" % ridge_body)
+	check(ridge_gust <= _director.settings.wind_gust_db + _director.settings.wind_headroom_db + 0.01, "the gust layer too (%.1f dB)" % ridge_gust)
+	# Below the reference nothing changed: a half wind on the plain is where it always was.
+	_apply_wind(_wind_settings(0.5, 0.0))
+	_run(0.5)
+	var half := _director.target_db(AmbienceDirector.WIND_BODY)
+	check(half < plain_body - 3.0 and half > -60.0, "a half wind on the plain is quieter, untouched by the headroom (%.1f dB)" % half)
+	_restore_wind()
+	return true
+
+
 ## What the shader computes, with every operation rounded to 32 bits like a GPU does (the hash is integer: exact).
 func _f(x: float) -> float:
 	return PackedFloat32Array([x])[0]

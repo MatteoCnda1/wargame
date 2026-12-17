@@ -145,6 +145,16 @@ func exposure(p: Vector2) -> float:
 	return clampf((float(height_fn.call(p)) - ring) / maxf(settings.exposure_range, 0.01), -1.0, 1.0)
 
 
+## -1..1: the slope of the ground along the wind (`direction`, the way it blows) at `p`: +1 where the ground rises into the
+## wind (the face a wind hits), -1 where it falls away (the lee of a height), 0 on the flat.
+func windward(p: Vector2, direction: Vector2) -> float:
+	if direction.length_squared() < 0.0001:
+		return 0.0
+	var d := direction.normalized() * settings.wind_slope_distance
+	var rise := float(height_fn.call(p + d)) - float(height_fn.call(p - d))
+	return clampf(rise / (2.0 * settings.wind_slope_distance) / maxf(settings.wind_slope_ref, 0.001), -1.0, 1.0)
+
+
 ## 1 when the listener is inside a cave tunnel (under its roof), 0 in the open, with a soft edge of a few metres.
 ## The distance is taken to the segments of the tunnel's centre line, with the width interpolated along each (the control
 ## points are 18 to 25 m apart, for a tunnel 5 to 7 m wide).

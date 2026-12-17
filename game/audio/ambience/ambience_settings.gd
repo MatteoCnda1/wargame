@@ -41,6 +41,16 @@ extends Resource
 ## exposure) in a hollow (exposure < 0).
 @export var wind_exposure_gain: float = 1.1
 @export var wind_hollow_gain: float = 0.5
+## The slope against the wind: on the side that faces it (the ground rises along the wind, measured over `wind_slope_distance` m
+## each side) the wind at the ear is multiplied by up to (1 + windward_gain), in the lee of a height (the ground falls along
+## the wind) by down to (1 - lee_shelter). A slope of `wind_slope_ref` (rise over run) counts for 1.
+@export var wind_slope_distance: float = 30.0
+@export var wind_slope_ref: float = 0.2
+@export var wind_windward_gain: float = 0.6
+@export var wind_lee_shelter: float = 0.55
+## Headroom (dB): above its reference level (force 1 on the plain) the wind keeps getting louder, softly, up to this many dB
+## (a ridge in a gale is louder than the plain in the same gale, and still does not clip the bus).
+@export var wind_headroom_db: float = 4.0
 ## Shelter under the trees: the wind at the ear is multiplied by (1 - shelter * forest density).
 @export var wind_forest_shelter: float = 0.7
 ## Wind in a cave mouth or a tunnel: attenuation (dB) at full enclosure.

@@ -65,7 +65,7 @@ var _terrain: Node
 var _wind_settings: WindSettings
 ## What the last analysis found: used by the layers every frame, and by the tests.
 var state: Dictionary = {
-	"force": 0.0, "gust": 0.0, "exposure": 0.0, "forest": 0.0, "canopy": 0.0, "enclosure": 0.0,
+	"force": 0.0, "gust": 0.0, "exposure": 0.0, "windward": 0.0, "forest": 0.0, "canopy": 0.0, "enclosure": 0.0,
 	"river_distance": INF, "battle": 0.0, "wind_ear": 0.0,
 }
 var _battle: float = 0.0
@@ -283,7 +283,11 @@ func _analyse() -> void:
 	# The wind at the ear: stronger on a height, weaker in a hollow, much weaker under the trees.
 	# Under a hill (a cave) the exposure of the hill's top does not reach the ear, and only a draught is left.
 	var exposed := 1.0 + (settings.wind_exposure_gain if exposure > 0.0 else settings.wind_hollow_gain) * exposure * (1.0 - enclosure)
-	var ear := clampf(force * exposed * (1.0 - settings.wind_forest_shelter * forest) * lerpf(1.0, 0.25, enclosure), 0.0, 1.0)
+	# Which side of the height: the face the wind hits is stronger, its lee is sheltered.
+	var windward := field.windward(p, wind.direction()) if wind != null else 0.0
+	exposed *= 1.0 + (settings.wind_windward_gain if windward > 0.0 else settings.wind_lee_shelter) * windward * (1.0 - enclosure)
+	# Not clamped to 1: a ridge in a gale is louder than the plain in the same gale (the level takes a soft headroom, below).
+	var ear := maxf(force * exposed * (1.0 - settings.wind_forest_shelter * forest) * lerpf(1.0, 0.25, enclosure), 0.0)
 	state["force"] = force
 	state["gust"] = gust
 	state["exposure"] = exposure
@@ -291,6 +295,7 @@ func _analyse() -> void:
 	state["canopy"] = field.canopy_presence(p)
 	state["enclosure"] = enclosure
 	state["wind_ear"] = ear
+	state["windward"] = windward
 	state["battle"] = _battle
 	var river_distance := INF
 	if field.river != null and field.river.is_valid():
@@ -310,16 +315,25 @@ func _amplitude_db(amplitude: float) -> float:
 func _set_wind_targets(ear: float, gust: float, force: float, enclosure: float) -> void:
 	var global_db := settings.battle_duck_db * _battle + settings.enclosed_db * enclosure
 	var silent := settings.wind_silent_force
-	var a := pow(clampf((ear - silent) / maxf(1.0 - silent, 0.01), 0.0, 1.0), settings.wind_curve)
-	_set_target(WIND_BODY, settings.wind_body_db + _amplitude_db(a) + global_db)
+	var a := pow(maxf((ear - silent) / maxf(1.0 - silent, 0.01), 0.0), settings.wind_curve)
+	_set_target(WIND_BODY, settings.wind_body_db + _wind_db(a) + global_db)
 	# The gust swells with the gust that crosses the plants, and with the force (a gale whistles more).
 	var gust_amp := clampf(gust, 0.0, 1.0) * pow(a, 0.7) if a > 0.0 else 0.0
-	_set_target(WIND_GUST, settings.wind_gust_db + _amplitude_db(gust_amp) + global_db)
+	_set_target(WIND_GUST, settings.wind_gust_db + _wind_db(gust_amp) + global_db)
 	var gust_layer := layer(WIND_GUST)
 	if gust_layer != null:
-		gust_layer.pitch = lerpf(settings.wind_gust_pitch.x, settings.wind_gust_pitch.y, ear)
+		gust_layer.pitch = lerpf(settings.wind_gust_pitch.x, settings.wind_gust_pitch.y, clampf(ear, 0.0, 1.0))
 	var flutter := _wind_settings.flutter if _wind_settings != null else 0.5
-	_set_target(WIND_HISS, settings.wind_hiss_db + _amplitude_db(pow(a, settings.wind_curve * 1.2) * flutter * 1.6) + global_db)
+	_set_target(WIND_HISS, settings.wind_hiss_db + _wind_db(pow(a, settings.wind_curve * 1.2) * flutter * 1.6) + global_db)
+
+
+## Level (dB) of a wind amplitude: as it is up to the reference (1), and above it a soft limit toward `wind_headroom_db`
+## (tanh) instead of a wall: the louder wind of a ridge in a gale stays louder than the plain's.
+func _wind_db(amplitude: float) -> float:
+	var db := _amplitude_db(amplitude)
+	if db > 0.0 and settings.wind_headroom_db > 0.0:
+		return settings.wind_headroom_db * tanh(db / settings.wind_headroom_db)
+	return db
 
 
 func _set_target(layer_name: StringName, db: float) -> void:
