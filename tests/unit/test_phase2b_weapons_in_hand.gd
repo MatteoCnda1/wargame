@@ -1253,7 +1253,9 @@ func _blow_from_behind(victim_stats: String, shielded: bool, theta_degrees: floa
 ## stops the attacker's body first), a light blow at 0.7 m too; on the sword side (the attacker is to the right of the soldier) a light blow 15 degrees off is parried
 ## at every distance; on the shield side the light blow of an attacker 15 degrees to the left reaches the torso from 0.9 m (both shields, as in the base), and the heavy
 ## blow, which comes from above, goes over the small rondache from 15 to 30 degrees off. The review of 16/12 counted four blows of the base that were parried at 15 degrees
-## and reach him now (the sword is 7.7 cm shorter and its blows were baked again): they stay in the table, only what holds is asserted.
+## and reach him now. The cause is not the shorter sword (7.7 cm) but the real rondache, 16 mm narrower than the old solid (0.644 m against 0.66 m): with the old
+## size three of the four are parried again (review of 17/12). The fourth (a heavy blow at 0.7 m on the shield side, 150 degrees) is not explained and goes to the
+## lot `guard-coverage` proposed by that review. They stay in the table, only what holds is asserted.
 func test_the_raised_guard_of_each_shield_parries_what_comes_from_the_front() -> bool:
 	for case: Array in [[STATS_HEATER, "ecu"], [STATS_ROUND, "rondache"]]:
 		for left: bool in [true, false]:

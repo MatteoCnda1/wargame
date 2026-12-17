@@ -602,9 +602,11 @@ func test_the_fists_stay_closed_and_the_forearm_steady_during_every_blow() -> bo
 		# the shoulder: the arm is bent before the blow and stretches to the handle (in the view, 0.49 to 0.545 m of the 0.545 m of the arm) as the body lunges, the elbow
 		# straightens (62 degrees at most in the first person view, 17 in the third person where the arm follows the clip). In the third person the forearm
 		# moves 13 degrees a tick at most; in the first person it still snaps by 52 degrees in one tick when the handle goes out of the reach of the arm (known limit, to
-		# be solved with the view of the arm: the shield covers the forearm there); the limit is the measured one so that it cannot get worse.
-		check(probe["jump"] < (70.0 if first_person else 20.0), "%s: the left forearm goes with the handle during ACTIVE (worst %.1f degrees off)" % [mode, probe["jump"]])
-		check(probe["step"] < (56.0 if first_person else 17.0), "%s: the left forearm does not jump more than it did during ACTIVE (%.1f degrees in a tick at most)" % [mode, probe["step"]])
+		# be solved with the view of the arm: the shield is drawn over everything in first person, `own_shield_overdraw`, and covers the forearm there, which was not checked
+		# on a render). The limits are the measured ones (62.7 and 52.4 degrees; 16.6 and 13.2 in the third person) with 5 % to spare: the 70 and 56 of the first
+		# version let a 12 % worse snap through (review of 16/12 and 17/12).
+		check(probe["jump"] < (66.0 if first_person else 17.5), "%s: the left forearm goes with the handle during ACTIVE (worst %.1f degrees off)" % [mode, probe["jump"]])
+		check(probe["step"] < (55.0 if first_person else 14.0), "%s: the left forearm does not jump more than it did during ACTIVE (%.1f degrees in a tick at most)" % [mode, probe["step"]])
 	return true
 
 
