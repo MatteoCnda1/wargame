@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MapData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/map_data.gd" id="1_naswb"]
+
+[resource]
+script = ExtResource("1_naswb")
+id = &"training_ground"
+display_name = "Plaine d'essai"
+description = "Un grand sol plat, sans relief ni arbres : rien ne gêne le regard, et la carte se charge d'un coup. Pour s'entraîner et pour les petites parties."
+available = true
+scene_path = "res://maps/training_ground/training_ground.tscn"
+start_distance = 36.0
+flat_ground_y = 0.0

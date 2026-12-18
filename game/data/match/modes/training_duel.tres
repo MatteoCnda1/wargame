@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModeData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/mode_data.gd" id="1_mmmqv"]
+
+[resource]
+script = ExtResource("1_mmmqv")
+id = &"training_duel"
+display_name = "Entraînement"
+description = "Un duel contre un adversaire de votre choix, ou contre un mannequin immobile, sur un sol plat. Pour apprendre les coups, la garde, l'arc et l'arbalète."
+available = true
+player_template_ids = Array[StringName]([&"solo_sword", &"solo_bow", &"solo_crossbow"])
+enemy_template_ids = Array[StringName]([&"dummy", &"solo_sword_gambeson", &"solo_sword_mail", &"solo_sword_plate", &"solo_bow", &"solo_crossbow"])
+army_sizes = PackedInt32Array(1)
+map_ids = Array[StringName]([&"training_ground"])
+durations_seconds = PackedInt32Array(0, 180, 300)
+takeover_on_death = false

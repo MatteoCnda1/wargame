@@ -5,7 +5,7 @@ extends TestSuite
 ## and the reticle says when the arrow cannot go there.
 
 const PITCHES: Array[float] = [-30.0, -15.0, 0.0, 15.0, 30.0, 40.0, 60.0, 75.0]
-## The reticle with the ring of the draw (RangedHud: 30 px radius, 33 with its line) is about 2 degrees wide at the aim fov (1080p). Each part
+## The reticle with the ring of the draw (RangedHud: 42 px radius, 45 with its line; it was 30 and 33 before the kit of 17/12/2026) is about 2.7 degrees wide at the aim fov (1080p). Each part
 ## of the picture has its own limit, a little under what was measured (the smallest gap over a whole shot, every pitch): the head, the neck
 ## and the trunk 8 degrees (measured 11.0), the arms 5 (7.5), the bow 8 (10.0), the stock of the crossbow 8 (10.9) and its prod 4 (5.8).
 const MIN_GAP_HEAD := 8.0
@@ -722,7 +722,7 @@ func test_the_reticle_turns_red_when_something_the_camera_sees_past_stops_the_ar
 		var origin := shooter.unit.global_position
 		# nothing in the way: the wall 40 m away is what the reticle covers and the arrow reaches it
 		check(not await _aim_for(shooter, hud), "%s: open ground, the reticle is plain" % label)
-		check(hud.reticle_color() == RangedHud.REST_COLOR, "%s: and white" % label)
+		check(hud.reticle_texture() == UiKit.fixed("hud", "reticle"), "%s: and it is the plain reticle of the kit" % label)
 		# a pillar beside the bow: the camera, 0.55 m to the right, sees past its edge; the arrow, from the muzzle at its left, does not
 		var pillar := _box(origin + Vector3(-0.125, 1.5, -2.0), Vector3(0.75, 3.0, 1.0))
 		var blocked := await _aim_for(shooter, hud)
@@ -732,14 +732,14 @@ func test_the_reticle_turns_red_when_something_the_camera_sees_past_stops_the_ar
 		for frame: int in 30:
 			await tree.physics_frame
 			shooter.rig._process(1.0 / 60.0)
-		check(shooter.player.aim_blocked and hud.reticle_color() == hud.style.blocked_color, "%s: and it is the colour of the style (white, outlined in dark) while the aim is held" % label)
+		check(shooter.player.aim_blocked and hud.reticle_texture() == UiKit.fixed("hud", "reticle_blocked"), "%s: and it is the barred circle of the kit while the aim is held" % label)
 		check(absf(hud.reticle_opacity() - hud.style.reticle_opacity) < 1.0e-4 and hud.style.reticle_opacity > 0.3 and hud.style.reticle_opacity < 0.8, "%s: the whole reticle, ring and cross with their outline, is blended see-through (%.2f)" % [label, hud.reticle_opacity()])
-		check(hud.style.blocked_outline_color.a > 0.5 and hud.style.blocked_outline_color.v < 0.2 and hud.style.blocked_outline_width >= 2.0, "%s: the cross has a thick dark outline (it is read by its shape on any enemy or ground)" % label)
+		check(hud.reticle_texture() != UiKit.fixed("hud", "reticle"), "%s: the blocked reticle is another shape, read on any enemy or ground" % label)
 		Input.action_release("block")
 		for frame: int in 4:
 			await tree.physics_frame
 		check(not hud.reticle_blocked(), "%s: the aim button up, the reticle is plain again" % label)
-		check(hud.reticle_color() == RangedHud.REST_COLOR, "%s: and white" % label)
+		check(hud.reticle_texture() == UiKit.fixed("hud", "reticle"), "%s: and it is the plain reticle of the kit" % label)
 		pillar.free()
 		# the pillar gone: plain again
 		check(not await _aim_for(shooter, hud), "%s: the pillar gone, the reticle is plain again" % label)

@@ -13,8 +13,8 @@ extends DemoStage
 ##   elbow         (views `hand_side`, `hand_front`, `hand_front_left`: close-ups of the string hand along the whole gesture, from the right, from
 ##                 the front and from the front left) the string arm: three draws (level, +40 and -30 degrees), seen from the side, from above, from behind or over
 ##                 the shoulder with the aim button held, from the front or three quarters from behind (`elbow_view`); caption: state, tension, elevation.
-##   blocked       the player's archer aims over the shoulder at a man 24 m away: the reticle is a see-through white plus; a pillar stands up beside the bow (the camera
-##                 sees past its edge, the arrow cannot pass): the reticle becomes a white cross with a dark outline; the pillar goes down again; then the same on the grass 11 m ahead (caption: what the reticle says).
+##   blocked       the player's archer aims over the shoulder at a man 24 m away: the reticle is the kit's see-through plus; a pillar stands up beside the bow (the camera
+##                 sees past its edge, the arrow cannot pass): the reticle becomes the kit's barred circle; the pillar goes down again; then the same on the grass 11 m ahead (caption: what the reticle says).
 ##   aim_all       an archer shoots up and down and to both sides (the body follows), in third person over the shoulder.
 ##   volley        25 archers loose two arrows each at a block of men 55 m away: a 50-arrow volley (dotted trails).
 ##   trajectories  twelve archers side by side loose once each (bow at 50, 75 and 100 % tension, crossbow; three elevations),
@@ -753,7 +753,7 @@ func _follow_blocked() -> void:
 	if not pillar_up and _pillar != null:
 		_pillar.queue_free()
 		_pillar = null
-	var says := "white cross, dark outline: the arrow is blocked" if _hud != null and _hud.reticle_blocked() else "white plus: the arrow can go there"
+	var says := "barred circle: the arrow is blocked" if _hud != null and _hud.reticle_blocked() else "kit reticle (a plus without a bottom arm): the arrow can go there"
 	caption("%s   %s   pillar %s" % [says, "red enemy" if t < 290 else "grass", "up" if _pillar != null else "down"])
 
 

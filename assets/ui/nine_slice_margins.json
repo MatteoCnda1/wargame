@@ -1,0 +1,128 @@
+{
+ "_unite": "px, mesurés sur l'image 1x (gauche, haut, droite, bas) ; doubler pour png@2x",
+ "cadres/panneau_menu_256.png": [
+  64,
+  64,
+  64,
+  64
+ ],
+ "cadres/panneau_hud_128.png": [
+  24,
+  24,
+  24,
+  24
+ ],
+ "cadres/bouton_normal.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_focus.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_appuye.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_indisponible.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_principal_normal.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_principal_focus.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_principal_appuye.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/bouton_principal_indisponible.png": [
+  40,
+  30,
+  40,
+  30
+ ],
+ "cadres/chargement_fond.png": [
+  40,
+  0,
+  40,
+  0
+ ],
+ "cadres/chargement_remplissage.png": [
+  40,
+  0,
+  40,
+  0
+ ],
+ "hud/barre_cadre.png": [
+  24,
+  0,
+  24,
+  0
+ ],
+ "hud/barre_cadre_bas.png": [
+  24,
+  0,
+  24,
+  0
+ ],
+ "hud/barre_fond.png": [
+  24,
+  0,
+  24,
+  0
+ ],
+ "hud/barre_sante.png": [
+  24,
+  0,
+  24,
+  0
+ ],
+ "hud/barre_sante_basse.png": [
+  24,
+  0,
+  24,
+  0
+ ],
+ "hud/barre_endurance.png": [
+  24,
+  0,
+  24,
+  0
+ ],
+ "hud/message_fond.png": [
+  24,
+  16,
+  24,
+  16
+ ],
+ "optionnel/curseur_64.png": {
+  "point_actif": [
+   4,
+   4
+  ]
+ },
+ "_zone_utile": {
+  "barres": "x 22→490, y 11→21",
+  "chargement": "x 40→984, y 11→21",
+  "boutons": "8 px de marge autour de la plaque, réservés à la lueur de focus"
+ }
+}
