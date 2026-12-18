@@ -92,6 +92,10 @@ func _fresh_director() -> void:
 	_director.carrion.log.clear()
 	_director.chorus.stop_all()
 	_director.chorus.calls.clear()
+	# The birds' draws and the carrion's start from the seed of the settings, whatever the suites that ran before left in the shared hub (a test that counts calls
+	# on a statistical threshold must not depend on how many draws earlier fights made).
+	_director.chorus.rng.seed = _director.settings.seed
+	_director.carrion.rng.seed = _director.settings.seed + 7
 	_director.clock += 5000.0
 	_director.state["battle"] = 0.0
 	_director._battle = 0.0
