@@ -80,9 +80,9 @@ func test_low_keeps_the_heavy_effects_off_in_a_match() -> bool:
 	for effect in [&"ssao", &"ssil", &"sdfgi", &"volumetric_fog"]:
 		check(high.wants(effect, false), "high: %s is on in a match" % effect)
 	check(high.taa, "high: temporal anti-aliasing in a match")
+	check(not high.wants(&"dof_far", false), "high: no far-field blur in a match (units 320 m away stay sharp in the tactical view)")
+	check(high.wants(&"dof_far", true), "high: far-field blur out of match")
 	var play := load((Graphics.LOOKS as Dictionary)["play"]) as LookProfile
-	check(play.dof_far_distance >= 250.0, "play: the far-field blur starts at 250 m or more, the enemies stay sharp")
-	check(play.dof_amount <= 0.06, "play: the far-field blur is light")
 	return true
 
 
@@ -155,7 +155,14 @@ func test_cinema_look_switches_the_out_of_match_effects_on_and_back() -> bool:
 		check_eq(env.ssao_enabled, preset.cinema_ssao, "%s/cinema: SSAO follows the cinema switch" % preset_name)
 		check_eq(env.sdfgi_enabled, preset.cinema_sdfgi, "%s/cinema: SDFGI follows the cinema switch" % preset_name)
 		check(is_equal_approx(sun.light_energy, cinema.sun_energy), "%s/cinema: the sun takes the cinema energy" % preset_name)
-		check(env.volumetric_fog_density >= 0.0, "%s/cinema: volumetric fog density set" % preset_name)
+		if preset.cinema_volumetric_fog:
+			check(is_equal_approx(env.volumetric_fog_density, cinema.volumetric_fog_density), "%s/cinema: volumetric fog density is the cinema look's" % preset_name)
+		check(is_equal_approx(sun.rotation_degrees.x, -(load((Graphics.LOOKS as Dictionary)["play"]) as LookProfile).sun_elevation), "%s/cinema: in a match the sun keeps the play elevation" % preset_name)
+		_graphics.set(&"sun_free", true)
+		_graphics.call(&"set_look", "cinema")
+		check(is_equal_approx(sun.rotation_degrees.x, -cinema.sun_elevation), "%s/cinema: on the title screen (sun_free) the sun takes the cinema elevation" % preset_name)
+		_graphics.set(&"sun_free", false)
+		_graphics.call(&"set_look", "cinema")
 		var world_env := _day.get_node("WorldEnvironment") as WorldEnvironment
 		check_eq(world_env.camera_attributes != null, preset.cinema_dof_far, "%s/cinema: far-field blur follows the cinema switch" % preset_name)
 		_graphics.call(&"set_look", "play")
@@ -204,4 +211,126 @@ func test_plant_shaders_share_the_light_through_leaves() -> bool:
 func test_the_scene_marks_what_the_look_drives() -> bool:
 	check(_day.get_node("WorldEnvironment").is_in_group(&"look_managed"), "the day environment is look_managed")
 	check(_day.get_node("Sun").is_in_group(&"sun"), "the day sun is in the sun group")
+	return true
+
+
+func test_an_environment_the_look_does_not_manage_gets_no_volumetric_fog() -> bool:
+	if _graphics == null:
+		check(false, "the Graphics autoload is registered")
+		return true
+	for preset_name in PRESET_NAMES:
+		for look_key in LOOK_NAMES:
+			_graphics.call(&"use", preset_name)
+			_graphics.call(&"set_look", look_key)
+			var bare := WorldEnvironment.new()
+			bare.environment = Environment.new()
+			tree.root.add_child(bare)
+			var preset := _graphics.get(&"preset") as GraphicsPreset
+			var look := _graphics.get(&"look") as LookProfile
+			check(not bare.environment.volumetric_fog_enabled, "%s/%s: a bare environment gets no volumetric fog (engine defaults make it milky)" % [preset_name, look_key])
+			if preset.wants(&"sdfgi", look.cinematic):
+				check(is_equal_approx(bare.environment.sdfgi_energy, look.sdfgi_energy), "%s/%s: a bare environment gets the look's SDFGI energy" % [preset_name, look_key])
+			bare.queue_free()
+	_graphics.call(&"use", "high")
+	_graphics.call(&"set_look", "play")
+	return true
+
+
+func test_the_grading_lut_keeps_gold_brass_and_straw() -> bool:
+	var image := Image.load_from_file(ProjectSettings.globalize_path("res://game/world/environment/spring_lut.png"))
+	check(image != null, "the LUT strip loads")
+	if image == null:
+		return true
+	var size := 32
+	var checked := 0
+	var worst := 0.0
+	for z in size:
+		for y in size:
+			for x in size:
+				var c := Color(float(x) / 31.0, float(y) / 31.0, float(z) / 31.0)
+				if c.s < 0.3 or c.v < 0.35:
+					continue
+				var degrees := c.h * 360.0
+				if degrees < 35.0 or degrees > 60.0:
+					continue
+				var out := image.get_pixel(z * size + x, y)
+				var shift := absf(out.h * 360.0 - degrees)
+				worst = maxf(worst, shift)
+				checked += 1
+	check(checked > 40, "the LUT check covers the golds (%d lattice colours)" % checked)
+	check(worst <= 4.0, "the LUT moves the hue of golds, brass and straw (35 to 60 degrees) by %.1f degrees at most" % worst)
+	var olive := Color.from_hsv(75.0 / 360.0, 0.6, 0.6)
+	var strip_pixel := image.get_pixel(int(round(olive.b * 31.0)) * size + int(round(olive.r * 31.0)), int(round(olive.g * 31.0)))
+	check(strip_pixel.h * 360.0 > 75.0 + 4.0, "the LUT still pushes olive (75 degrees) toward green")
+	return true
+
+
+func test_the_transition_runs_on_the_system_clock() -> bool:
+	if _graphics == null:
+		check(false, "the Graphics autoload is registered")
+		return true
+	_graphics.call(&"use", "high")
+	_graphics.call(&"set_look", "play")
+	var saved_scale := Engine.time_scale
+	# Game time stopped: the move still goes on.
+	Engine.time_scale = 0.0
+	_graphics.call(&"set_look", "cinema", 0.4)
+	check(float(_graphics.call(&"transition_weight")) < 0.5, "time_scale 0: a move that just started is not done")
+	var done: bool = await wait_until(func() -> bool: return float(_graphics.call(&"transition_weight")) >= 1.0, 5.0)
+	check(done, "time_scale 0: the move still arrives (real time)")
+	# A slow motion changing in the middle of a move does not stretch or cut it short.
+	_graphics.call(&"set_look", "play")
+	Engine.time_scale = 1.0
+	_graphics.call(&"set_look", "cinema", 600.0)
+	await tree.process_frame
+	Engine.time_scale = 0.2
+	await tree.process_frame
+	Engine.time_scale = 1.0
+	await tree.process_frame
+	check(float(_graphics.call(&"transition_weight")) < 0.01, "a time_scale change in the middle of a long move does not push it forward")
+	Engine.time_scale = saved_scale
+	_graphics.call(&"set_look", "play")
+	return true
+
+
+func test_effects_absent_from_one_end_fade_with_the_move() -> bool:
+	if _graphics == null:
+		check(false, "the Graphics autoload is registered")
+		return true
+	_graphics.call(&"use", "low")
+	_graphics.call(&"set_look", "play")
+	var preset := _graphics.get(&"preset") as GraphicsPreset
+	# Low: SSAO and volumetric fog exist only in the cinematic set.
+	check(preset.wants(&"ssao", true) and not preset.wants(&"ssao", false), "low: SSAO is a cinema-only effect (the test premise)")
+	check(is_zero_approx(float(_graphics.call(&"effect_fade", &"ssao", false, true, 0.0))), "toward cinema, a cinema-only effect starts at zero strength")
+	check(is_equal_approx(float(_graphics.call(&"effect_fade", &"ssao", false, true, 1.0)), 1.0), "toward cinema, it ends at full strength")
+	check(is_equal_approx(float(_graphics.call(&"effect_fade", &"ssao", true, false, 0.0)), 1.0), "away from cinema, it starts at full strength")
+	check(is_zero_approx(float(_graphics.call(&"effect_fade", &"ssao", true, false, 1.0))), "away from cinema, it ends at zero, before it is switched off")
+	_graphics.call(&"use", "high")
+	check(is_equal_approx(float(_graphics.call(&"effect_fade", &"ssao", false, true, 0.3)), 1.0), "high: an effect both ends share is not faded")
+	_graphics.call(&"use", "low")
+	# And through the real move: halfway through, the environment holds half the strength.
+	var env := _environment()
+	var cinema := load((Graphics.LOOKS as Dictionary)["cinema"]) as LookProfile
+	_graphics.call(&"set_look", "cinema", 600.0)
+	await tree.process_frame
+	await tree.process_frame
+	check(env.ssao_enabled, "low: the move toward cinema already runs SSAO")
+	check(env.ssao_intensity < cinema.ssao_intensity * 0.05, "low: ... at almost no strength at the start of the move (%.3f)" % env.ssao_intensity)
+	_graphics.call(&"set_look", "play")
+	_graphics.call(&"use", "high")
+	return true
+
+
+func test_look_name_stays_a_key_after_a_look_made_in_code() -> bool:
+	if _graphics == null:
+		check(false, "the Graphics autoload is registered")
+		return true
+	_graphics.call(&"set_look", "play")
+	var custom := (_graphics.get(&"look") as LookProfile).duplicate() as LookProfile
+	custom.look_name = "made_in_code"
+	_graphics.call(&"show_look", custom)
+	check((Graphics.LOOKS as Dictionary).has(String(_graphics.get(&"look_name"))), "look_name is still a key of LOOKS after show_look")
+	_graphics.call(&"set_look", String(_graphics.get(&"look_name")))
+	check(not _graphics.call(&"is_cinematic"), "set_look(look_name) works after show_look")
 	return true

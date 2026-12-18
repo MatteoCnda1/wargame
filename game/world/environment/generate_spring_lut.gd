@@ -5,20 +5,21 @@ extends SceneTree
 ## - olive and yellowish greens are turned toward fresh spring greens (hue push, a little more
 ##   saturation for the greens, a little less luminance for the yellows);
 ## - cool teal in the deep shadows, a warm touch in the upper midtones (the low sun);
-## - a mild S-curve for contrast, and the saturation roll-off of the highlights (no neon).
+## - a mild S-curve for contrast (light enough not to crush the shadows of a forest floor), and the saturation roll-off of the highlights (no neon).
 ## Run: godot --headless --path . --script res://game/world/environment/generate_spring_lut.gd
 
 const LUT_SIZE := 32
 const OUTPUT_PNG := "res://game/world/environment/spring_lut.png"
 ## Hue (0..1) at the centre of the yellow-olive range that is pushed toward green, its half
-## width, and the push in hue turns (0.03 = 11 degrees).
-const YELLOW_HUE := 0.165
-const YELLOW_WIDTH := 0.075
-const GREEN_PUSH := 0.034
+## width, and the push in hue turns (0.03 = 11 degrees). The range starts above 60 degrees
+## (0.1667): heraldic gold, brass and straw (35 to 60 degrees) must come out of the LUT as they went in.
+const YELLOW_HUE := 0.21
+const YELLOW_WIDTH := 0.045
+const GREEN_PUSH := 0.036
 ## Extra saturation of the greens (hue 0.18 to 0.45), and luminance kept by the yellows.
 const GREEN_SATURATION := 0.14
 const YELLOW_LUMINANCE := 0.93
-const S_CURVE := 0.10
+const S_CURVE := 0.07
 
 
 func _init() -> void:

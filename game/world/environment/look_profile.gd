@@ -71,6 +71,8 @@ extends Resource
 @export var sun_shadow_normal_bias := 2.0
 ## Sun elevation above the horizon in degrees. The direction around the vertical axis
 ## stays the scene's own.
+## Height of the sun above the horizon (degrees). Only the title screen may move it:
+## see Graphics.sun_free; in a match the sun keeps the elevation of the play look.
 @export_range(5.0, 89.0, 0.5) var sun_elevation := 38.0
 @export var ambient_energy := 1.0
 @export_range(0.0, 1.0, 0.01) var ambient_sky_contribution := 1.0

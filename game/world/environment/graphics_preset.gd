@@ -6,8 +6,9 @@ extends Resource
 ##
 ## Each effect has two switches: the in-match one (`ssao`, `ssil`, `sdfgi`, `volumetric_fog`,
 ## `dof_far`) and the out-of-match one (`cinema_*`), used by the cinematic looks (title
-## screen, slow motion, free camera), where nothing else runs on the screen and a heavier
-## image is affordable even on the low preset.
+## screen, slow motion, free camera), where a heavier image is affordable even on the low
+## preset: nothing else runs on the title screen, and a slow motion in match runs the
+## same heavier image for a few seconds (the low preset costs about 5 ms more then).
 
 @export var preset_name := ""
 
@@ -60,11 +61,19 @@ extends Resource
 @export var ssao_quality: RenderingServer.EnvironmentSSAOQuality = RenderingServer.ENV_SSAO_QUALITY_MEDIUM
 @export var ssao_half_size := true
 @export var ssao_blur_passes := 2
+## Adaptive-sample target, and the distances (m) where the effect fades out (SSAO and SSIL).
+@export_range(0.0, 4.0, 0.05) var ssao_adaptive_target := 0.5
+@export var ssao_fadeout_from := 50.0
+@export var ssao_fadeout_to := 300.0
 @export var ssil_quality: RenderingServer.EnvironmentSSILQuality = RenderingServer.ENV_SSIL_QUALITY_MEDIUM
 @export var ssil_half_size := true
 @export var ssil_blur_passes := 4
+@export_range(0.0, 4.0, 0.05) var ssil_adaptive_target := 0.5
+@export var ssil_fadeout_from := 50.0
+@export var ssil_fadeout_to := 300.0
 ## Quality of the far-field blur and its bokeh (RenderingServer.DOFBlurQuality).
 @export var dof_quality: RenderingServer.DOFBlurQuality = RenderingServer.DOF_BLUR_QUALITY_LOW
+@export var dof_use_jitter := true
 
 @export_group("Global illumination")
 ## The map is 1 km wide: many cascades with large cells reach the far hills. The cascades

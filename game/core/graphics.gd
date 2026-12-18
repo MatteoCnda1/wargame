@@ -9,7 +9,9 @@ extends Node
 ##
 ## Which nodes the look drives: a WorldEnvironment in the group "look_managed" (its
 ## environment and camera attributes) and a DirectionalLight3D in the group "sun". Other
-## environments (tests, showcases) only get the effects of the preset, as before.
+## environments (tests, showcases) get the preset's shadows, anti-aliasing, SSAO, SSIL, glow
+## and SDFGI (with the look's SDFGI energy), but never the volumetric fog: its density and
+## length belong to the look, and the engine's defaults make a milky fog.
 
 signal preset_changed(preset: GraphicsPreset)
 ## Emitted when the look changes: at once, or when a timed transition has ended.
@@ -32,22 +34,35 @@ const GROUP_SUN := &"sun"
 var preset: GraphicsPreset
 ## The look being shown (halfway between two while a transition runs).
 var look: LookProfile
+## Key (in LOOKS) of the last look asked for by name: what `set_look()` takes back.
 var look_name := DEFAULT_LOOK
+## True when the sun may take the elevation of the shown look. False (the default): the sun
+## keeps the elevation of the play look, so that a slow motion or a free camera in a match
+## never moves it. The title screen sets it before it moves to the cinema look (and unsets
+## it when it leaves). Command line: --sun-free.
+var sun_free := false
 
 var _look_overrides := ""
 var _transition_from: LookProfile
 var _transition_to: LookProfile
-var _transition_time := 0.0
+var _transition_start_usec := 0
 var _transition_length := 0.0
+var _play_sun_elevation := -1.0
 var _environments: Array[WorldEnvironment] = []
 var _suns: Array[DirectionalLight3D] = []
 var _dof_attributes := CameraAttributesPractical.new()
 var _sun_direction := Vector3.ZERO
+## 0 with the sun below the horizon, 1 above it: the extra glow of leaves seen against the sun
+## (a lobe around the sun's direction, whatever light reaches the leaf) fades out at dusk, so
+## that a torch does not make the foliage shine when the camera looks where the sun was.
+var _sun_up := 1.0
 
 
 func _enter_tree() -> void:
-	# A look move runs on real time: through a pause and a slow motion (Engine.time_scale), the case it is made for.
+	# A look move runs on the system clock, not on the game's: through a pause and a slow motion
+	# (Engine.time_scale), the case it is made for.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	sun_free = OS.get_cmdline_user_args().has("--sun-free")
 	var wanted := _arg("--graphics", DEFAULT_PRESET)
 	if not PRESETS.has(wanted):
 		push_warning("unknown graphics preset '%s', using '%s'" % [wanted, DEFAULT_PRESET])
@@ -66,10 +81,9 @@ func _enter_tree() -> void:
 	get_tree().node_added.connect(_on_node_added)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _transition_to != null:
-		_transition_time += delta / maxf(Engine.time_scale, 0.0001)
-		var weight := clampf(_transition_time / _transition_length, 0.0, 1.0)
+		var weight := transition_weight()
 		if weight >= 1.0:
 			look = _transition_to
 			_transition_from = null
@@ -77,9 +91,46 @@ func _process(delta: float) -> void:
 			_apply_look_everywhere()
 			look_changed.emit(look)
 		else:
-			look = LookProfile.blend(_transition_from, _transition_to, smoothstep(0.0, 1.0, weight))
+			var eased := smoothstep(0.0, 1.0, weight)
+			look = LookProfile.blend(_transition_from, _transition_to, eased)
+			_fade_effects(look, eased)
 			_apply_look_everywhere()
 	_follow_sun()
+
+
+## How far the running look move is (0 to 1, on the system clock); 1 when none runs.
+func transition_weight() -> float:
+	if _transition_to == null:
+		return 1.0
+	var elapsed := float(Time.get_ticks_usec() - _transition_start_usec) / 1000000.0
+	return clampf(elapsed / maxf(_transition_length, 0.001), 0.0, 1.0)
+
+
+## During a move between a match look and a cinematic one, the effects that only one end
+## uses stay on for the whole move (the blend is `cinematic` at either end), so their
+## strength goes up from zero, or down to zero, with the move: nothing pops on or off.
+func effect_fade(effect: StringName, from_cinematic: bool, to_cinematic: bool, weight: float) -> float:
+	var on_from := preset.wants(effect, from_cinematic)
+	var on_to := preset.wants(effect, to_cinematic)
+	if on_from and not on_to:
+		return 1.0 - weight
+	if on_to and not on_from:
+		return weight
+	return 1.0
+
+
+func _fade_effects(blended: LookProfile, weight: float) -> void:
+	var from_c := _transition_from.cinematic
+	var to_c := _transition_to.cinematic
+	if from_c == to_c:
+		return
+	blended.ssao_intensity *= effect_fade(&"ssao", from_c, to_c, weight)
+	blended.ssil_intensity *= effect_fade(&"ssil", from_c, to_c, weight)
+	blended.sdfgi_energy *= effect_fade(&"sdfgi", from_c, to_c, weight)
+	var fog := effect_fade(&"volumetric_fog", from_c, to_c, weight)
+	blended.volumetric_fog_density *= fog
+	blended.sun_shaft_energy *= fog
+	blended.dof_amount *= effect_fade(&"dof_far", from_c, to_c, weight)
 
 
 ## Switches preset and reconfigures what is already in the tree.
@@ -131,7 +182,7 @@ func set_look(key: String, seconds := 0.0) -> void:
 		return
 	_transition_from = look
 	_transition_to = target
-	_transition_time = 0.0
+	_transition_start_usec = Time.get_ticks_usec()
 	_transition_length = seconds
 
 
@@ -141,7 +192,6 @@ func show_look(profile: LookProfile) -> void:
 	_transition_from = null
 	_transition_to = null
 	look = profile
-	look_name = profile.look_name
 	_apply_look_everywhere()
 	look_changed.emit(look)
 
@@ -175,19 +225,19 @@ func _with_overrides(resource: Resource, spec: String) -> Resource:
 func _apply_global() -> void:
 	RenderingServer.directional_shadow_atlas_set_size(preset.directional_shadow_size, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(preset.soft_shadow_quality)
-	RenderingServer.environment_set_ssao_quality(preset.ssao_quality, preset.ssao_half_size, 0.5, preset.ssao_blur_passes, 50.0, 300.0)
-	RenderingServer.environment_set_ssil_quality(preset.ssil_quality, preset.ssil_half_size, 0.5, preset.ssil_blur_passes, 50.0, 300.0)
+	RenderingServer.environment_set_ssao_quality(preset.ssao_quality, preset.ssao_half_size, preset.ssao_adaptive_target, preset.ssao_blur_passes, preset.ssao_fadeout_from, preset.ssao_fadeout_to)
+	RenderingServer.environment_set_ssil_quality(preset.ssil_quality, preset.ssil_half_size, preset.ssil_adaptive_target, preset.ssil_blur_passes, preset.ssil_fadeout_from, preset.ssil_fadeout_to)
 	RenderingServer.environment_set_sdfgi_ray_count(preset.sdfgi_ray_count)
 	RenderingServer.environment_set_sdfgi_frames_to_converge(preset.sdfgi_frames_to_converge)
 	RenderingServer.environment_set_sdfgi_frames_to_update_light(preset.sdfgi_frames_to_update_light)
 	RenderingServer.environment_set_volumetric_fog_volume_size(preset.volumetric_fog_volume_size, preset.volumetric_fog_volume_depth)
 	RenderingServer.environment_set_volumetric_fog_filter_active(preset.volumetric_fog_filter)
-	RenderingServer.camera_attributes_set_dof_blur_quality(preset.dof_quality, true)
+	RenderingServer.camera_attributes_set_dof_blur_quality(preset.dof_quality, preset.dof_use_jitter)
 
 
 ## Shader globals of the plants: the gain of the light crossing leaves and blades.
 func _apply_shader_globals() -> void:
-	RenderingServer.global_shader_parameter_set(&"foliage_backlight_gain", look.foliage_backlight_gain)
+	RenderingServer.global_shader_parameter_set(&"foliage_backlight_gain", look.foliage_backlight_gain * _sun_up)
 	RenderingServer.global_shader_parameter_set(&"foliage_backlight_power", look.foliage_backlight_power)
 
 
@@ -257,7 +307,14 @@ func _configure_sun(sun: DirectionalLight3D) -> void:
 	sun.shadow_bias = look.sun_shadow_bias
 	sun.shadow_normal_bias = look.sun_shadow_normal_bias
 	sun.light_volumetric_fog_energy = look.sun_shaft_energy
-	sun.rotation_degrees.x = -look.sun_elevation
+	sun.rotation_degrees.x = -(look.sun_elevation if sun_free else _play_elevation())
+
+
+## Elevation of the sun in a match: the one of the play look.
+func _play_elevation() -> float:
+	if _play_sun_elevation < 0.0:
+		_play_sun_elevation = (load(LOOKS["play"]) as LookProfile).sun_elevation
+	return _play_sun_elevation
 
 
 func _configure_environment(env: Environment, managed: bool) -> void:
@@ -272,8 +329,12 @@ func _configure_environment(env: Environment, managed: bool) -> void:
 		env.sdfgi_min_cell_size = preset.sdfgi_min_cell_size
 		env.sdfgi_use_occlusion = preset.sdfgi_use_occlusion
 		env.sdfgi_y_scale = preset.sdfgi_y_scale
-	var fog := preset.wants(&"volumetric_fog", cinematic)
-	env.volumetric_fog_enabled = fog
+		if not managed:
+			env.sdfgi_energy = look.sdfgi_energy
+	# Volumetric fog only where the look sets its density and length.
+	var fog := managed and preset.wants(&"volumetric_fog", cinematic)
+	if managed:
+		env.volumetric_fog_enabled = fog
 	if fog:
 		env.volumetric_fog_temporal_reprojection_enabled = preset.volumetric_fog_reprojection
 		env.volumetric_fog_temporal_reprojection_amount = preset.volumetric_fog_reprojection_amount
@@ -286,15 +347,18 @@ func _configure_environment(env: Environment, managed: bool) -> void:
 			sky_mat.set_shader_parameter(&"cloud_octaves", preset.sky_cloud_octaves)
 	if env.adjustment_color_correction != null and not env.has_meta(&"_base_lut"):
 		env.set_meta(&"_base_lut", env.adjustment_color_correction)
-	if preset.color_grading and env.has_meta(&"_base_lut"):
-		env.adjustment_color_correction = (look.color_correction if managed and look.color_correction != null else env.get_meta(&"_base_lut")) as Texture
-	elif not preset.color_grading:
+	if not preset.color_grading:
 		env.adjustment_color_correction = null
+	elif managed and look.color_correction != null:
+		env.adjustment_color_correction = look.color_correction
+	elif env.has_meta(&"_base_lut"):
+		env.adjustment_color_correction = env.get_meta(&"_base_lut") as Texture
 	if managed:
 		_apply_look_to_environment(env, gi, fog)
 
 
 func _apply_look_to_environment(env: Environment, gi: bool, fog: bool) -> void:
+	env.adjustment_enabled = true
 	env.tonemap_exposure = look.tonemap_exposure
 	env.tonemap_agx_white = look.tonemap_agx_white
 	env.tonemap_agx_contrast = look.tonemap_agx_contrast
@@ -380,7 +444,9 @@ func _follow_sun(force := false) -> void:
 		var toward_sun := sun.global_basis.z
 		if force or not toward_sun.is_equal_approx(_sun_direction):
 			_sun_direction = toward_sun
+			_sun_up = smoothstep(0.0, 0.12, toward_sun.y)
 			RenderingServer.global_shader_parameter_set(&"sun_direction", toward_sun)
+			RenderingServer.global_shader_parameter_set(&"foliage_backlight_gain", look.foliage_backlight_gain * _sun_up)
 		return
 
 
