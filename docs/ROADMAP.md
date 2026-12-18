@@ -237,6 +237,7 @@ Les personnages réalistes complets restent après le bench de la phase 3.
 - Sur le PC maison : installer Forge (fork Classic), ComfyUI avec CHORD, TRELLIS.2, et vérifier qu'ils tiennent dans 12 Go de VRAM.
 - Mettre Blender à jour (5.x), installer MPFB2 et le skill `cc-blender-skill`.
 - Base humaine MPFB2, rig et retargeting des animations V1 (Quaternius, Mixamo).
+- **Variété des corps** (demande du développeur du 18/12/2026, lot `body-variety`) : chaque soldat a sa taille, sa musculature, sa corpulence et ses proportions, tirées par graine ; le linge et l'armure s'ajustent à chaque carrure, et la simulation suit le corps affiché.
 - **Un épéiste complet**, avec 2 variantes d'armure (gambison, cotte de mailles, plates) : il reprend les armes de la phase 2b, et le tabard et le blason sont paramétrables par armée. Le corps MPFB2 a peut-être déjà été préparé en phase 2b.
 - Remplacer les formes simples dans la bataille de la phase 3.
 - Créer `assets/LICENSES.md` et le tenir à jour.
