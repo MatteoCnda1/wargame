@@ -54,6 +54,8 @@ func _ready() -> void:
 			graphics.call(&"use", parts[0])
 			# A tree from before the looks existed (the "before" pictures) has no set_look.
 			if graphics.has_method(&"set_look"):
+				# The cinema stills are the title-screen ones: the sun is free to take its low elevation.
+				graphics.set(&"sun_free", parts.size() > 1 and parts[1] == "cinema")
 				graphics.call(&"set_look", parts[1] if parts.size() > 1 else "play")
 			# A third part overrides preset fields, "+" between fields: low:play:taa=true+fxaa=false
 			if parts.size() > 2:
