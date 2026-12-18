@@ -10,7 +10,7 @@ extends Resource
 	Color(0.95, 0.78, 0.15), Color(0.92, 0.92, 0.88),
 ]
 ## How much of the army colour the body takes (0 keeps the model's own colour, 1 replaces it). 0.3: the soldier wears undyed linen with a light vegetable dye of his army (woad, madder...); the livery comes with the surcoat.
-@export_range(0.0, 1.0) var body_mix: float = 0.3
+@export_range(0.0, 1.0) var body_mix: float = 0.5
 ## The same for the joints of the mannequin (its second material).
 @export_range(0.0, 1.0) var joints_mix: float = 0.0
 ## The same for the face of the shield.

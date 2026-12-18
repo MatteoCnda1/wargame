@@ -258,7 +258,18 @@ def inflate(obj: bpy.types.Object, thickness) -> None:
 	obj.data.update()
 
 
-def drape(obj: bpy.types.Object, body: bpy.types.Object, rounds: int, factor: float, gap) -> None:
+def border_planes(obj: bpy.types.Object, planes: tuple) -> dict:
+	"""vertex index -> (axis, value) for the border vertices that lie on one of the cutting planes `planes` ((axis, value) pairs): to be called before `inflate`."""
+	fixed = {}
+	for v in obj.data.vertices:
+		for axis, value in planes:
+			if abs(v.co[axis] - value) < 0.0005:
+				fixed[v.index] = (axis, v.co[axis])
+				break
+	return fixed
+
+
+def drape(obj: bpy.types.Object, body: bpy.types.Object, rounds: int, factor: float, gap, fixed: dict) -> None:
 	"""Makes the shell of a garment hang like linen instead of following the muscles: the vertices are smoothed (Laplacian, `rounds` times by `factor`, the
 	hem and the cuffs too, so that the border has no points), then none is left nearer than `gap(position)` metres to the skin (nearest point of the body,
 	along its normal): the cloth bridges the hollows between the pectorals, the buttocks and the groin and rests on what sticks out."""
@@ -275,6 +286,8 @@ def drape(obj: bpy.types.Object, body: bpy.types.Object, rounds: int, factor: fl
 				nxt[v.index] = v.co.lerp(mean, factor)
 		for v in bm.verts:
 			v.co = nxt[v.index]
+			if v.index in fixed:
+				v.co[fixed[v.index][0]] = fixed[v.index][1]
 		for v in bm.verts:
 			hit = tree.find_nearest(v.co)
 			if hit[0] is not None:
@@ -282,6 +295,8 @@ def drape(obj: bpy.types.Object, body: bpy.types.Object, rounds: int, factor: fl
 				signed = (v.co - hit[0]).dot(hit[1])
 				if signed < needed:
 					v.co = hit[0] + hit[1] * needed
+					if v.index in fixed:
+						v.co[fixed[v.index][0]] = fixed[v.index][1]
 	bm.to_mesh(obj.data)
 	bm.free()
 	obj.data.update()
@@ -370,7 +385,7 @@ def make_clothes(body: bpy.types.Object, armature: bpy.types.Object, report: dic
 		if abs(co.x) > 0.17 and co.z > 1.3:  # sleeve: loose towards the cuff
 			return 0.014 + 0.022 * smoothstep(0.25, cuff_x, abs(co.x))
 		skirt = 0.045 * (1.0 - smoothstep(hem, hem + 0.30, co.z))  # the body of the shirt flares towards the hem
-		return 0.016 + skirt
+		return 0.022 + skirt
 
 	def braies_thickness(co: mathutils.Vector, normal: mathutils.Vector) -> float:
 		towards_middle = max(0.0, -math.copysign(1.0, co.x) * normal.x)
@@ -378,15 +393,17 @@ def make_clothes(body: bpy.types.Object, armature: bpy.types.Object, report: dic
 		return loose * (1.0 - 0.7 * towards_middle)
 
 	def shirt_gap(co: mathutils.Vector) -> float:
-		return 0.009 + (0.012 if co.z < hem + 0.30 else 0.0)
+		return 0.013 + (0.012 if co.z < hem + 0.30 else 0.0)
 
 	def braies_gap(co: mathutils.Vector) -> float:
 		return 0.010 + 0.016 * (1.0 - smoothstep(KNEE_Z, braies_top, co.z))
 
+	shirt_fixed = border_planes(shirt, ((2, hem), (2, NECK_Z), (0, cuff_x), (0, -cuff_x)))
+	braies_fixed = border_planes(braies, ((2, KNEE_Z), (2, braies_top)))
 	inflate(shirt, shirt_thickness)
 	inflate(braies, braies_thickness)
-	drape(shirt, body, 26, 0.55, shirt_gap)
-	drape(braies, body, 30, 0.55, braies_gap)
+	drape(shirt, body, 26, 0.55, shirt_gap, shirt_fixed)
+	drape(braies, body, 30, 0.55, braies_gap, braies_fixed)
 	# Hips and thighs: the weights of the garment are smoothed over the pelvis, so that the support leg does not make a buttock stand out of the braies.
 	hips = lambda co: hem - 0.18 < co.z < hem + 0.28
 	smooth_weights(braies, armature, 8, 0.6, hips)

@@ -3,7 +3,7 @@ extends TestSuite
 ## blade is held through the point of contact in a bind, a shield guard keeps the animation's sword, a burst of sparks per clash (not one per unit), the ring
 ## and the keys of the bind on the HUD, and the sound of iron once per clash.
 
-const HAND_TOLERANCE := 0.04
+const HAND_TOLERANCE := 0.04 # lot `mpfb2-body`: measured 1.2 to 2.0 cm (guard, ward, every tick) at 1.78, 1.72 and 1.66 m, the contacts 0.2 to 0.7 cm: no margin needed over the 4 cm
 
 var fx: Phase2Fixture
 var _lane: int = 0

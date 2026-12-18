@@ -198,15 +198,20 @@ func test_three_materials_single_sided_and_the_face_parts_share_one_atlas() -> b
 	return true
 
 
+func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
+
+
 func test_the_clothes_take_the_colour_of_the_army_and_the_skin_does_not() -> bool:
 	var palette: ArmyPalette = load("res://game/data/visual/army_palette.tres") as ArmyPalette
+	var linen: Color = (load("res://assets/models/characters/mpfb/cloth.tres") as BaseMaterial3D).albedo_color
 	var blue: Unit = _unit(0, 8001)
 	var red: Unit = _unit(1, 8001) # the same soldier in the other army: the same skin, another shirt
 	for level: int in 3:
 		var shirt_blue := _body(blue).mesh_of("Cloth", level).get_active_material(0) as BaseMaterial3D
 		var shirt_red := _body(red).mesh_of("Cloth", level).get_active_material(0) as BaseMaterial3D
-		check(absf(shirt_blue.albedo_color.b - palette.color_for(0).b) < 0.01 and absf(shirt_blue.albedo_color.r - palette.color_for(0).r) < 0.01, "level %d: the shirt of army 0 is its colour" % level)
-		check(absf(shirt_red.albedo_color.r - palette.color_for(1).r) < 0.01, "level %d: the shirt of army 1 is its colour" % level)
+		check(_near(shirt_blue.albedo_color, linen.lerp(palette.color_for(0), palette.body_mix)), "level %d: the shirt of army 0 is the linen with a light dye of its colour" % level)
+		check(_near(shirt_red.albedo_color, linen.lerp(palette.color_for(1), palette.body_mix)), "level %d: the shirt of army 1 is the linen with a light dye of its colour" % level)
 	var skin_blue := ProximityFade.original_of(_body(blue).mesh_of("Body", 0).get_active_material(0)) as BaseMaterial3D
 	var skin_red := ProximityFade.original_of(_body(red).mesh_of("Body", 0).get_active_material(0)) as BaseMaterial3D
 	check(skin_blue == skin_red, "the skin is the same material in both armies (untinted)")

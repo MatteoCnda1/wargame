@@ -59,13 +59,19 @@ func test_the_palette_has_five_distinct_colours_far_from_the_joints() -> bool:
 	return true
 
 
+## The linen of the soldier with the light dye of army `army_id` (`ArmyPalette.body_mix`): what the shirt shows.
+func _dyed(army_id: int) -> Color:
+	var linen: Color = (load("res://assets/models/characters/mpfb/cloth.tres") as BaseMaterial3D).albedo_color
+	return linen.lerp(palette.color_for(army_id), palette.body_mix)
+
+
 func test_the_body_and_the_shield_take_the_colour_of_the_army() -> bool:
 	var blue := _unit(0)
 	var red := _unit(1)
 	var blue_body := _shown(_body(blue), 0)
 	var red_body := _shown(_body(red), 0)
-	check(_near(blue_body.albedo_color, palette.color_for(0)), "army 0: body in the first colour (%s)" % blue_body.albedo_color)
-	check(_near(red_body.albedo_color, palette.color_for(1)), "army 1: body in the second colour (%s)" % red_body.albedo_color)
+	check(_near(blue_body.albedo_color, _dyed(0)), "army 0: body in the first colour (%s)" % blue_body.albedo_color)
+	check(_near(red_body.albedo_color, _dyed(1)), "army 1: body in the second colour (%s)" % red_body.albedo_color)
 	check(not _near(blue_body.albedo_color, red_body.albedo_color), "two armies, two colours")
 	var skin_blue := _shown(_skin_of(blue.visual as UnitVisual), 0)
 	var skin_red := _shown(_skin_of(red.visual as UnitVisual), 0)
@@ -100,10 +106,10 @@ func test_the_proximity_fade_and_the_first_person_view_keep_the_colour() -> bool
 	var visual := unit.visual as UnitVisual
 	var third := _shown(_body(unit), 0)
 	check(third.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "third person: the body fades near the camera")
-	check(_near(third.albedo_color, palette.color_for(1)), "and is still red")
+	check(_near(third.albedo_color, _dyed(1)), "and is still red")
 	visual.set_first_person(true)
 	var first := _shown(_body(unit), 0)
-	check(first.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER and _near(first.albedo_color, palette.color_for(1)), "first person: faded with the larger distances, still red")
+	check(first.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER and _near(first.albedo_color, _dyed(1)), "first person: faded with the larger distances, still red")
 	check(first != third, "(the first person fade is its own material)")
 	check(_shown(_face(unit), 0).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "the shield face fades too")
 	visual.set_first_person(false)
@@ -122,9 +128,9 @@ func test_repainting_does_not_pile_up_and_follows_the_new_army() -> bool:
 		visual.apply_army_colors(0)
 	check(_near(_shown(_face(unit), 0).albedo_color, face_before), "painting the same army again changes nothing (the 90 % mix is taken from the wood, not from the paint)")
 	visual.apply_army_colors(4)
-	check(_near(_shown(_body(unit), 0).albedo_color, palette.color_for(4)), "a new army: the new colour")
+	check(_near(_shown(_body(unit), 0).albedo_color, _dyed(4)), "a new army: the new colour")
 	visual.apply_army_colors(0)
-	check(_near(_shown(_body(unit), 0).albedo_color, palette.color_for(0)), "and back")
+	check(_near(_shown(_body(unit), 0).albedo_color, _dyed(0)), "and back")
 	unit.free()
 	return true
 
