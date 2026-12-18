@@ -234,7 +234,7 @@ Le choix technique est détaillé dans [TECH.md §2.6](TECH.md#26-terrain-destru
 
 ### 8.4 Environnement
 
-Lumière réaliste (soleil, ciel, brume) dès la phase 1. Le cycle jour/nuit et la météo (pluie, brouillard) viendront plus tard.
+Lumière réaliste (soleil, ciel, brume) dès la phase 1. **La nuit viendra avec le feu** : torches portées, lanternes de corne, braseros, cressets sur les murs et feux de camp, dont la lumière vacille et se voit de loin. La pluie, la boue et le brouillard viendront plus tard, à part (décisions du développeur du 18/12/2026).
 
 **Grottes.** Une entrée de grotte se devine plus qu'elle ne s'affiche : une ouverture sombre au pied d'une paroi rocheuse, à moitié cachée par la roche et la végétation, avec de la brume à l'intérieur. Chaque entrée a un style, réglé dans une Resource, pour que chaque carte puisse varier :
 - **faille naturelle** : fente dans la paroi, rochers en surplomb, fougères et racines qui pendent ;
@@ -315,7 +315,7 @@ Pas de progression entre les parties pour l'instant : chaque partie se joue jusq
 
 ## 13. Hors périmètre pour l'instant
 
-Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, le jour/nuit et la météo, les builds Windows et consoles, la personnalisation poussée.
+Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, les sièges et la sape (prévus en phase 8b), une campagne ou carte stratégique, la pluie et la météo (la nuit et le feu sont prévus en phase 9, §8.4), les builds Windows et consoles, la personnalisation poussée.
 
 ## 14. Choix par défaut (validés le 11/12/2026)
 
@@ -356,4 +356,5 @@ Le code réseau (l'architecture est pensée pour le permettre), la cavalerie, le
 | Simulation et corps affiché | La simulation suit le corps de 1,72 m qu'on voit : volumes de touche, hauteur des yeux, départ des flèches, lames cuites et bouclier recalés sur lui (lot `body-resync`, après `blade-clash` et avant `sword-blows`, en quatre étapes : volumes, yeux et tir ; lames et bouclier ; IA dans `duel-ai-retune` ; taille par soldat dans la simulation à part) ; les traces de déterminisme sont réenregistrées une fois (décision du 18/12/2026) | Simulation gardée sur le mannequin de 1,83 m, avec 11 à 22 cm d'écart entre ce qu'on voit et ce qui touche |
 | Linge du soldat | Chemise et braies en lin écru, teintées faiblement de la couleur de l'armée (guède, garance) ; la livrée franche viendra avec la cotte d'armes (décision du 18/12/2026) | Chemise et braies teintes en couleur vive de l'armée |
 | Morphologie des soldats | Chaque soldat a sa carrure, tirée par graine comme sa taille : taille, musculature, corpulence et proportions (épaules, longueur des membres), dans des bornes plausibles pour des hommes d'armes du XVe siècle (squelettes de Towton : hommes robustes, bras de l'archer plus développé ; peu de corps gras ou chétifs). Comme pour la taille, la simulation suit le corps affiché (volumes de touche, allonge) ; l'effet de la carrure sur le jeu (masse et poussée, endurance, force) se décide au début du lot `body-variety` (demande du développeur du 18/12/2026) | Une seule carrure pour tous (muscle 0,70) |
+| Nuit et feu | Des parties de nuit éclairées par le feu : torches portées, lanternes de corne, braseros, cressets, feux de camp ; flammes et fumée réalistes, lumière qui vacille et ombres des flammes ; la pluie, la boue et le brouillard viendront plus tard, dans un lot à part (demandes du développeur du 18/12/2026) | Jour seul |
 | État des armures | « D'époque » : harnois en service et entretenu, poli à blanc (ou noirci ou bruni exprès pour les armures de munition), avec une usure de campagne qui varie selon la richesse du soldat (rayures, bosses, rouille légère) ; pas les piqûres profondes d'un objet de musée ; pièces trop abîmées regénérées par Tripo en bon état si besoin (décision du 18/12/2026) | État « musée » des photos (piqûres et rouille de 500 ans) |

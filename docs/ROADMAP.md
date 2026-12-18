@@ -327,7 +327,8 @@ Ajoutée le 13/12/2026 à la demande du développeur ([GDD §2](GDD.md#mode-siè
 
 ## Phase 9 — Monde vivant et finitions
 
-- Cycle jour/nuit (Sky3D), météo (pluie, brouillard, effet sur la visibilité et la boue).
+- Cycle jour/nuit (Sky3D) et **nuit éclairée par le feu** : torches, lanternes, braseros, cressets, feux de camp (`day-night-weather`, décision du 18/12/2026).
+- Plus tard : pluie, boue et brouillard, avec leur effet sur la vue, le tir et le pas (`rain-weather`).
 - **Le menu d'options expose les préférences du joueur** (`PlayerPreferences` : sensibilités, inversions, champ de vision, distance et épaule de la caméra, maintien ou bascule du sprint et de l'accroupi, intensité de la secousse) et les enregistre dans `user://` ; il liste aussi les manettes (choix de la manette, filtre des périphériques fantômes sous Linux).
 - Options graphiques complètes, sauvegarde des réglages, reconfiguration des touches au **clavier, à la souris et à la manette**, avec la détection des conflits. Les touches affichées à l'écran suivent l'appareil utilisé en dernier (icônes de manette ou touches du clavier).
 - Passe de performance et de finition visuelle.
