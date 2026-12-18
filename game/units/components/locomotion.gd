@@ -146,6 +146,8 @@ func _target_velocity(cmd: UnitCommand, state: Unit.CombatState, on_floor: bool)
 		Unit.CombatState.WINDUP, Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY:
 			if equipment.weapon != null:
 				speed *= equipment.weapon.move_mult(unit.combat.attack_kind)
+		Unit.CombatState.BOUND:
+			speed *= unit.combat.parry.bind_move_mult
 	var local := Vector2(move.x * stats.sideways_speed_mult, move.y if move.y >= 0.0 else move.y * stats.backward_speed_mult)
 	var world := Basis(Vector3.UP, unit.look_yaw) * Vector3(local.x, 0.0, -local.y)
 	return Vector2(world.x, world.z) * speed

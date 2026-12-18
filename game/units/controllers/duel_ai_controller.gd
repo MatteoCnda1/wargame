@@ -43,6 +43,7 @@ var _arrow_since: int = -1
 var _arrow_last: int = -1
 var _arrow_covers: bool = false
 var _guard_up: bool = false
+var _bind: DuelBind = DuelBind.new()
 
 
 func on_attached(unit: Unit) -> void:
@@ -115,6 +116,11 @@ func _produce(unit: Unit, tick: int) -> UnitCommand:
 	if perception.distance > difficulty.sight_range:
 		decision.intent = DuelDecision.Intent.NONE
 		return action.idle_command(tick, unit.look_yaw)
+	if unit.combat.state == Unit.CombatState.BOUND:
+		# In a bind the AI feels the iron and chooses (DuelBind); nothing else of the duel runs meanwhile.
+		var bound := action.idle_command(tick, unit.look_yaw)
+		bound.bind_choice = _bind.choose(unit, _rng, difficulty)
+		return bound
 	var shooter: bool = target.seen().weapon_slot != Unit.WeaponSlot.SWORD
 	var closing_in: bool = shooter and perception.distance > difficulty.close_in_distance
 	var cmd: UnitCommand

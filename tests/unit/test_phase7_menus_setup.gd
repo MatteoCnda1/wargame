@@ -1,5 +1,5 @@
 extends TestSuite
-## The match settings and the data behind the menus (docs/TECH.md 5.13): the catalog is consistent, a setup survives a round
+## The match settings and the data behind the menus (docs/TECH.md 5.14): the catalog is consistent, a setup survives a round
 ## trip through a dictionary, a bad one is refused with a reason, the seed is mixed the same way every time, and the placement
 ## of the armies is a pure function of the setup.
 

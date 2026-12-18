@@ -1,5 +1,5 @@
 extends TestSuite
-## The key and button prompts and the cursor of the interface (docs/TECH.md 5.13, GDD 14): every icon the game shows is there in both sizes and
+## The key and button prompts and the cursor of the interface (docs/TECH.md 5.14, GDD 14): every icon the game shows is there in both sizes and
 ## tinted to the kit, a line of prompts follows the last device used, the menus and the HUD show them instead of key names written in words, and the
 ## cursor of the kit has its active point on the tip and grows with the window.
 

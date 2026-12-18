@@ -1,5 +1,5 @@
 extends TestSuite
-## The interface kit of the developer (assets/ui/, docs/TECH.md 5.13): every picture the code names is there, the nine slices of the theme
+## The interface kit of the developer (assets/ui/, docs/TECH.md 5.14): every picture the code names is there, the nine slices of the theme
 ## match the margins of the kit, the reticle has no mark of the drop of the arrow (GDD 14: no aim help), the shields follow the colours of
 ## the armies, and the bars of the HUD turn to their low picture.
 

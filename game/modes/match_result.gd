@@ -1,7 +1,7 @@
 class_name MatchResult
 extends RefCounted
 ## What a finished match says: who won and why, how long it lasted, what each army lost and killed, what the player did
-## and which tiers of the Favor of the crowd were reached. Built by `MatchRules`, read by the end screen (docs/TECH.md 5.13).
+## and which tiers of the Favor of the crowd were reached. Built by `MatchRules`, read by the end screen (docs/TECH.md 5.14).
 ## A plain data object like the setup: it has a dictionary form (`to_dict`) to compare two runs, save or send.
 
 ## The player's army won, lost, nobody won, or there was no human player (the match was only watched).

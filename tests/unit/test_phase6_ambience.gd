@@ -100,8 +100,10 @@ func _fresh_director() -> void:
 	_director.carrion.log.clear()
 	_director.chorus.stop_all()
 	_director.chorus.calls.clear()
-	# The birds start again from the same place, whatever the tests before left: the same draws, a call due at once, no flush under way.
-	_director.chorus.rng.seed = _director.chorus.settings.seed
+	# The birds' and the carrion's draws start from the seed of the settings, whatever the suites that ran before left in the shared hub (a test that
+	# counts calls on a statistical threshold must not depend on how many draws earlier fights made); the birds are due at once, with no flush under way.
+	_director.chorus.rng.seed = _director.settings.seed
+	_director.carrion.rng.seed = _director.settings.seed + 7
 	_director.chorus._next_call = 0.0
 	_director.chorus._flushes.clear()
 	_director.clock += 5000.0

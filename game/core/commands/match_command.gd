@@ -2,7 +2,7 @@ class_name MatchCommand
 extends RefCounted
 ## What a player asks of the match as a whole: start it, start it again, leave it, pause it, go on. Like `UnitCommand` and `TacticalCommand`
 ## it is plain data carrying a `player_id`, so that the host of a network game can receive it from any player and
-## apply it for everybody (docs/TECH.md 2.7 and 5.13). The menus never start a match any other way: they build a
+## apply it for everybody (docs/TECH.md 2.7 and 5.14). The menus never start a match any other way: they build a
 ## command and hand it to the game flow.
 
 enum Kind {

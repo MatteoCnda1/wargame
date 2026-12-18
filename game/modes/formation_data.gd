@@ -8,7 +8,7 @@ extends Resource
 ## The gap between the block and each wing, in steps (the map's `spacing.x`).
 @export var wing_gap: float = 2.0
 ## Most shooters in one row of a wing. Wide enough for a whole wing to stand in ONE row: a shooter aims a flat line at the
-## nearest enemy, and any soldier of his own army standing in front of him on that line takes the shot (TECH 5.13).
+## nearest enemy, and any soldier of his own army standing in front of him on that line takes the shot (TECH 5.14).
 @export var wing_max_columns: int = 40
 ## Shift of every other row of a wing, in steps, when a wing needs more than one row (it never does within the modes' sizes).
 @export var wing_row_stagger: float = 0.5

@@ -1,6 +1,6 @@
 class_name RangedHudStyle
 extends Resource
-## How the reticle of RangedHud looks (docs/TECH.md 5.6, 5.13). The reticle is the picture of the developer's kit (`assets/ui/2x/hud/reticle.png`
+## How the reticle of RangedHud looks (docs/TECH.md 5.6, 5.14). The reticle is the picture of the developer's kit (`assets/ui/2x/hud/reticle.png`
 ## and, when the arrow cannot go where it points, `reticle_blocked.png`: the shape says it, not a colour, which is lost on a red enemy, on a
 ## banner, on dry grass). It carries no mark of the drop of the arrow and no aim assist (GDD 14, decision of 17/12/2026).
 

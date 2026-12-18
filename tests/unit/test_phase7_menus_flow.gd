@@ -1,5 +1,5 @@
 extends TestSuite
-## The flow of the game without a window (docs/TECH.md 5.13): title, mode, settings, loading, a small match on the flat map,
+## The flow of the game without a window (docs/TECH.md 5.14): title, mode, settings, loading, a small match on the flat map,
 ## the pause menu, the forced end, the end screen, the rematch and the way back to the menu, all driven with the events of a
 ## gamepad. Also the mouse (free in the menus, captured while a soldier is played), what a command may start, and that a match
 ## leaves nothing behind.

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="ParryRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/combat/parry_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+glance_sin = 0.2
+min_relative_speed = 0.4
+stamina_floor = 0.45
+overpower_ratio = 1.6
+parry_stamina_cost = 10.0
+parry_shove = 0.5
+parry_shove_heavy = 2.0
+rebound_shove_heavy = 1.0
+overpower_stamina = 18.0
+overpower_damage_mult = 0.6
+overpower_shove = 2.2
+beaten_ticks = 22
+strength_reference_speed = 20.0
+bind_window_ticks = 36
+bind_read_ticks = 12
+bind_choice_delay_ticks = 4
+commit_grace_ticks = 12
+bind_move_mult = 0.2
+bind_turn_degrees = 120.0
+force_margin = 1.15
+tie_band = 0.1
+bind_table = PackedInt32Array(1, -1, 7, 8, -1, -1, 5, 8, 5, 4, 4, 8, 6, 6, 6, 6)
+force_skip_ticks = 5
+hold_skip_ticks = 6
+disengage_skip_ticks = 8
+break_recover_ticks = 18
+initiative_ticks = 22
+initiative_step = 4.0
+initiative_skip_ticks = 4
+force_stamina = 8.0
+disengage_stamina = 10.0
+break_stamina = 14.0
+failed_force_stamina = 10.0
+beaten_stamina = 12.0
+push_apart_shove = 2.4
+tie_shove = 3.4
+break_shove = 3.2
+beaten_shove = 0.0

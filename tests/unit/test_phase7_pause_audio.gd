@@ -1,5 +1,5 @@
 extends TestSuite
-## The sound of a match stops with the match (docs/TECH.md 5.13 and 5.12): on the pause menu and on the end screen every player of the map (the
+## The sound of a match stops with the match (docs/TECH.md 5.14 and 5.12): on the pause menu and on the end screen every player of the map (the
 ## ambience of battle_01, the sounds of the fight) is held, and goes on from where it was when the match is taken up again.
 
 var _flow: GameFlow

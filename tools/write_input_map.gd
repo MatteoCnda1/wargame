@@ -28,6 +28,12 @@ func _table() -> Dictionary:
 		"attack": [[["mouse", MOUSE_BUTTON_LEFT]], [["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]], 0.4],
 		"block": [[["mouse", MOUSE_BUTTON_RIGHT]], [["axis", JOY_AXIS_TRIGGER_LEFT, 1.0]], 0.4],
 		"dodge": [[["key", KEY_ALT]], [["button", JOY_BUTTON_B]], 0.2],
+		# In a bind (docs/TECH.md 5.13): the three choices. They share the physical buttons of the attack (force: you press on), the dodge (break: you
+		# step back) and the jump (disengage: the step that changes the line) because those mean nothing while the blades are bound; each is its own
+		# action, so each is remapped alone.
+		"bind_force": [[["mouse", MOUSE_BUTTON_LEFT]], [["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]], 0.4],
+		"bind_disengage": [[["key", KEY_SPACE]], [["button", JOY_BUTTON_A]], 0.2],
+		"bind_break": [[["key", KEY_ALT]], [["button", JOY_BUTTON_B]], 0.2],
 		# --- Body --------------------------------------------------------------------------
 		"jump": [[["key", KEY_SPACE]], [["button", JOY_BUTTON_A]], 0.2],
 		"sprint": [[["key", KEY_SHIFT]], [["button", JOY_BUTTON_LEFT_STICK]], 0.2],
@@ -43,7 +49,7 @@ func _table() -> Dictionary:
 		"weapon_next": [[["mouse", MOUSE_BUTTON_WHEEL_DOWN]], [["button", JOY_BUTTON_DPAD_RIGHT]], 0.2],
 		"weapon_prev": [[["mouse", MOUSE_BUTTON_WHEEL_UP]], [["button", JOY_BUTTON_DPAD_LEFT]], 0.2],
 		"pause_menu": [[["key", KEY_ESCAPE]], [["button", JOY_BUTTON_START]], 0.2],
-		# --- Menus (docs/TECH.md 5.13): the engine's defaults leave the gamepad buttons out of these two in this project, so
+		# --- Menus (docs/TECH.md 5.14): the engine's defaults leave the gamepad buttons out of these two in this project, so
 		# they are listed in full here (a binding made at run time is lost when the settings are reloaded). In play A is the
 		# jump and B the dodge; the menus only read them while a control has the focus or the tree is paused.
 		"ui_accept": [[["key", KEY_ENTER], ["key", KEY_KP_ENTER], ["key", KEY_SPACE]], [["button", JOY_BUTTON_A]], 0.5],
