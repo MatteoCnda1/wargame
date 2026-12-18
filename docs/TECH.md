@@ -301,21 +301,27 @@ Les classes, armes, armures, compétences, compositions d'armées, configuration
 
 Par exemple, la branche des sons passe sous Windows : 1 440 tests sur 1 440, en 57 s.
 
-**Préréglages graphiques** : une Resource `GraphicsPreset` par niveau (`game/data/graphics/low.tres`, `high.tres`). L'autoload `Graphics` (`game/core/graphics.gd`) l'applique à chaque nœud qui entre dans l'arbre : environnement, soleil, herbe et viewport. Les cartes ne portent donc aucun réglage de qualité.
-- On choisit le préréglage avec `--graphics low|high` (haut par défaut), en attendant le menu d'options.
-- `--graphics-set sdfgi=false,ssao=false` change un seul champ, pour mesurer ou déboguer une fonction. Exemple : `RESOLUTION=320x180 tools/render_offscreen.sh run res://tests/bench/battle_01_bench.tscn 100000 -- --graphics high --graphics-set sdfgi=false`.
+**Préréglages graphiques et looks** (lot `nature-light`, 18/12/2026) : deux Resources se partagent le rendu. `GraphicsPreset` (`game/data/graphics/low.tres`, `high.tres`) dit ce que la machine paie : anticrénelage, ombres, quels effets sont actifs, leur qualité, densité de l'herbe. `LookProfile` (`game/data/graphics/looks/spring_play.tres`, `spring_cinema.tres`) dit à quoi l'image ressemble : exposition et contraste AgX, étalonnage (LUT), brouillard, rayons de soleil, soleil (énergie, couleur, hauteur, pénombre), occlusion, flou lointain, transmission des feuilles. L'autoload `Graphics` (`game/core/graphics.gd`) applique les deux à chaque nœud qui entre dans l'arbre. Les cartes ne portent donc aucun réglage de qualité.
+- Les nœuds que le look pilote sont marqués par des groupes : `look_managed` (le `WorldEnvironment`) et `sun` (le `DirectionalLight3D`). Un autre environnement ne reçoit que les effets du préréglage.
+- On choisit le préréglage avec `--graphics low|high` (haut par défaut) et le look avec `--look play|cinema` (`play` par défaut), en attendant le menu d'options.
+- `--graphics-set sdfgi=false,ssao=false` et `--look-set volumetric_fog_density=0.004` changent un seul champ, pour mesurer ou déboguer. Une valeur qui commence par `res://` est chargée comme ressource.
+- **Profil « cinéma »** : léger en partie (`play`), fort hors partie (écran titre, ralenti, caméra libre). Pour les menus et la caméra libre : `Graphics.set_look("cinema", 1.5)` (fondu de 1,5 s en temps réel, il traverse donc une pause ou un ralenti) et `Graphics.set_look("play", 1.5)` au retour. `Graphics.show_look(profil)` montre un look fait en code, `Graphics.is_cinematic()` dit si l'on est dans le jeu fort. Signal `look_changed`. Les champs `cinema_ssao`, `cinema_ssil`, `cinema_sdfgi`, `cinema_volumetric_fog`, `cinema_dof_far`, `cinema_taa` du préréglage disent quels effets s'allument hors partie : le préréglage bas allume SSAO, brouillard volumétrique, flou lointain et TAA pour le cinéma seulement, un écran titre ne portant pas 150 soldats.
+- **Mesurer** : `tests/bench/battle_01_fight_bench.tscn --matrix "etiquette=champ=val,...;autre=look:cinema"` mesure plusieurs configurations dans un seul processus (lignes `BENCH [étiquette]`, `--pairs 0` pour la carte seule). `--stills <dossier>` fait une image par point de vue et par configuration (soldats en train de se battre). `tests/map_view/nature_light_shots.tscn --configs high:play,low:cinema[:champ=val+champ=val]` fait les vues fixes (lisière, prairie en colline, hauteur d'yeux, tactique, contre-jour) ; `--flicker` mesure le scintillement de l'herbe (écart-type temporel de la luminance, caméra bougée de ±2 mm, vent figé).
 
 | Réglage | Bas (RTX 2050) | Haut (RTX 4070 Super) |
 |---|---|---|
-| Anticrénelage | FXAA | TAA |
-| Ombres du soleil | 200 m, 2 cascades, atlas 2048 | 500 m, 4 cascades, atlas 4096 |
-| Occlusion et lumière indirecte | Aucune (ciel seul) | SSAO, SSIL, SDFGI (6 cascades) |
-| Brouillard | Brouillard de distance | Plus brouillard volumétrique |
+| Anticrénelage en partie | FXAA | TAA |
+| Ombres du soleil | 200 m, 2 cascades (la première à 15 %), atlas 2048, pénombre du soleil nulle | 500 m, 4 cascades (6 / 18 / 45 %), atlas 4096, pénombre douce (contact-hardening) |
+| Occlusion et lumière indirecte | Aucune (ciel seul) | SSAO, SSIL, SDFGI (6 cascades, cellule de 0,4 m) |
+| Brouillard | Brouillard de distance et brume au sol | Plus brouillard volumétrique et rayons de soleil |
+| Flou lointain | Non | Oui (à partir de 320 m, quantité 0,04) |
+| Étalonnage | AgX, LUT de printemps | idem |
+| Hors partie (cinéma) | + SSAO, brouillard volumétrique, flou lointain, TAA | + tout le reste plus fort |
 | Herbe | Une touffe tous les 0,45 m (prairie ; herbe sèche ×1,4 et fines touffes ×1,1 plus espacées), grille de 3×3 cellules | Une touffe tous les 0,35 m (mêmes facteurs), grille de 5×5 cellules |
 | Terrain, dual scaling | Non (coûtait 1,1 ms) | Oui (2,1 ms) |
 | Seuil de LOD | 2,0 | 1,0 |
 
-Le préréglage bas tient largement les 30 fps sur la 2050 (7,5 ms pour la carte seule), ce qui laisse environ 25 ms aux unités. Le haut vise la 4070 Super ; la 2050 le fait tourner à environ 43 fps pour la carte seule. Si les 60 fps en 1440p ne tiennent pas sur la 4070 Super, il faudra un préréglage moyen ou le FSR 2 (`render_scale` < 1), mesurés là-bas.
+@@COST@@
 
 **Lumière des grottes** : sans lumière artificielle, l'intérieur d'un tunnel est noir.
 - Le SDFGI du préréglage haut a raison de n'y trouver aucune lumière. En bas, il ne reste que le ciel atténué par l'occlusion.
