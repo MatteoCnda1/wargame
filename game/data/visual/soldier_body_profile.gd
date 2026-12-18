@@ -10,7 +10,7 @@ extends Resource
 ## battle of Towton (1461); decision of 16/12/2026, GDD 14.
 @export var base_height: float = 1.72
 ## The tallest and the shortest soldier differ from the average by this much at most (m): about +-6 cm, drawn from a normal law
-## whose standard deviation is half of it (so that two soldiers out of three are within +-3 cm), cut at the limit.
+## whose standard deviation is half of it (so that two soldiers out of three are within +-3 cm), drawn again beyond the limit.
 @export var height_spread: float = 0.06
 ## The skins, with the relative weight of each in the draw (same order and size).
 @export var skins: Array[Material] = []
@@ -29,7 +29,12 @@ extends Resource
 func height_for(unit_id: int, body_seed: int = 0) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([salt, body_seed, unit_id, "height"])
-	return base_height + clampf(rng.randfn(0.0, height_spread * 0.5), -height_spread, height_spread)
+	# Drawn again where it falls beyond the limit (4.5 % of the draws): cutting it there would put one soldier in twenty-two at exactly +-6 cm.
+	for attempt: int in 16:
+		var drawn: float = rng.randfn(0.0, height_spread * 0.5)
+		if absf(drawn) <= height_spread:
+			return base_height + drawn
+	return base_height
 
 
 ## The index in `skins` of the skin of soldier `unit_id`.

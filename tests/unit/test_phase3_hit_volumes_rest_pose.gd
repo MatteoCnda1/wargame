@@ -4,17 +4,13 @@ extends TestSuite
 ## shield is drawn in ABSOLUTE position, not by its move from the rest. tools/measure_hit_volumes.gd prints the same numbers.
 ## The blows are not here: their poses are baked (lot `baked-blades`, test_phase3_baked_blades.gd).
 
-## Lot `mpfb2-body`: the profile of the volumes (`hit_volume_profile.tres`) and the shield solid were measured on the 1.83 m mannequin; the soldier is the 1.72 m
-## MPFB2 body (shoulders 11 cm lower, trunk shorter), and the volumes of the simulation did not move (the traces of determinism are unchanged, as asked). The
-## gap measured (worst landmark 22 cm, shoulders turned 8 degrees more) is allowed here until a lot of the simulation zone measures the profile again
-## on the new body (`tools/measure_hit_volumes.gd`); the tolerances below are those of the mannequin plus this gap.
-const BODY_GAP: float = 0.20
-const BODY_GAP_DEGREES: float = 9.0
+## Lot `mpfb2-body`: the profile of the volumes was measured on the 1.83 m mannequin, the soldier is the 1.72 m MPFB2 body; each check has its own margin in
+## `BodyGaps` (what was measured, plus 2 cm) until the lot `body-resync` measures the profile again on the new body.
 
 ## Tolerance on a volume end against the bone it stands for (m), per pose. The rest and the guard are what the numbers of the profile
 ## were measured on; a few centimetres are left for the way the animation breathes.
-const TOLERANCE: float = 0.06 + BODY_GAP
-const SHIELD_CENTRE: float = 0.06 + BODY_GAP
+const TOLERANCE: float = 0.06 + BodyGaps.VOLUME_RANGED
+const SHIELD_CENTRE: float = 0.06 + BodyGaps.VOLUME_SHIELD
 const SHIELD_NORMAL_DEGREES: float = 17.0
 ## In the impact of a parry the shield also tilts back (the jerk of the clip, which the solid does not follow): 10 degrees more.
 const SHIELD_NORMAL_IMPACT_DEGREES: float = 25.0
@@ -66,7 +62,7 @@ func _fist(unit: Unit, side: String) -> Vector3:
 	var visual := unit.visual as UnitVisual
 	var skeleton := visual.get_skeleton()
 	var pose: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("%sHand" % side))
-	var fist: Vector3 = visual._grip_profile_fist * (Vector3(-1.0, 1.0, 1.0) if side == "Right" else Vector3.ONE)
+	var fist: Vector3 = visual._grip_profile.fist_centre * (Vector3(-1.0, 1.0, 1.0) if side == "Right" else Vector3.ONE)
 	return unit.global_transform.affine_inverse() * (pose * fist)
 
 
@@ -117,9 +113,9 @@ func _shield_gap(unit: Unit) -> Array[float]:
 func test_at_rest_the_volumes_are_where_the_body_is_drawn() -> bool:
 	var unit := _posed(ScriptedController.new().look(0, 0.0, 0.0), 60)
 	var worst := _worst(unit)
-	check(worst < 0.04 + BODY_GAP, "at rest every volume end is within 4 cm of its bone (%.1f cm)" % (worst * 100.0))
+	check(worst < 0.04 + BodyGaps.VOLUME_REST, "at rest every volume end is within 4 cm of its bone (%.1f cm)" % (worst * 100.0))
 	var yaws := _yaws(unit)
-	check(absf(yaws[0] - yaws[1]) < 2.0 + BODY_GAP_DEGREES, "the shoulders are turned like the drawn ones (%.1f degrees, drawn %.1f)" % [yaws[0], yaws[1]])
+	check(absf(yaws[0] - yaws[1]) < 2.0 + BodyGaps.VOLUME_YAW, "the shoulders are turned like the drawn ones (%.1f degrees, drawn %.1f)" % [yaws[0], yaws[1]])
 	check(yaws[0] > 10.0, "the rest angle is not the straight shoulders of before (%.1f degrees)" % yaws[0])
 	unit.free()
 	return true
@@ -129,9 +125,9 @@ func test_in_guard_the_shoulders_turn_further_and_the_hands_follow() -> bool:
 	var unit := _posed(ScriptedController.new().look(0, 0.0, 0.0).block(5, true), 40)
 	check_eq(unit.combat_state, Unit.CombatState.BLOCKING, "(in guard)")
 	var worst := _worst(unit)
-	check(worst < 0.04 + BODY_GAP, "in guard every volume end is within 4 cm of its bone (%.1f cm)" % (worst * 100.0))
+	check(worst < 0.04 + BodyGaps.VOLUME_GUARD, "in guard every volume end is within 4 cm of its bone (%.1f cm)" % (worst * 100.0))
 	var yaws := _yaws(unit)
-	check(absf(yaws[0] - yaws[1]) < 2.0 + BODY_GAP_DEGREES and yaws[0] > 30.0, "the shoulders are at the angle of the guard (%.1f degrees, drawn %.1f)" % [yaws[0], yaws[1]])
+	check(absf(yaws[0] - yaws[1]) < 2.0 + BodyGaps.VOLUME_YAW and yaws[0] > 30.0, "the shoulders are at the angle of the guard (%.1f degrees, drawn %.1f)" % [yaws[0], yaws[1]])
 	var hand: Vector3 = ((HitVolumes.volumes_of(unit)[2]) as Array)[2]
 	check(hand.z < -0.25 and absf(hand.x) < 0.15 and hand.y > 1.3, "the shield hand is held up in front of the chest, by the middle (%s)" % hand)
 	unit.free()
@@ -155,7 +151,7 @@ func test_the_guard_comes_up_with_the_shield() -> bool:
 func test_crouched_the_volumes_follow_the_crouched_pose() -> bool:
 	var unit := _posed(ScriptedController.new().look(0, 0.0, 0.0).crouch(5, true), 60)
 	var worst := _worst(unit)
-	check(worst < 0.04 + BODY_GAP, "crouched every volume end is within 4 cm of its bone (%.1f cm)" % (worst * 100.0))
+	check(worst < 0.04 + BodyGaps.VOLUME_CROUCH, "crouched every volume end is within 4 cm of its bone (%.1f cm)" % (worst * 100.0))
 	unit.free()
 	return true
 
@@ -165,7 +161,7 @@ func test_the_bow_and_the_crossbow_follow_the_arms_drawn() -> bool:
 	var worst := _worst(bow)
 	check(worst < TOLERANCE, "a bow drawn: every volume end within 6 cm of its bone (%.1f cm)" % (worst * 100.0))
 	var yaws := _yaws(bow)
-	check(absf(yaws[0] - yaws[1]) < 3.0 + BODY_GAP_DEGREES and yaws[0] > 85.0, "side on the shoulders are at %.1f degrees, drawn %.1f (the rest angle comes first, then the turn)" % [yaws[0], yaws[1]])
+	check(absf(yaws[0] - yaws[1]) < 3.0 + BodyGaps.VOLUME_YAW and yaws[0] > 85.0, "side on the shoulders are at %.1f degrees, drawn %.1f (the rest angle comes first, then the turn)" % [yaws[0], yaws[1]])
 	bow.free()
 	var crossbow := _posed(ScriptedController.new().look(0, 0.0, 0.0), 60, Unit.WeaponSlot.CROSSBOW)
 	worst = _worst(crossbow)
@@ -204,7 +200,7 @@ func test_a_parry_is_measured_as_well() -> bool:
 	check(seen_impact, "the blow was parried (BLOCK_IMPACT)")
 	if seen_impact:
 		var worst := _worst(defender)
-		check(worst < 0.09 + BODY_GAP, "in the impact of a parry the volumes are within 9 cm of the bones (%.1f cm)" % (worst * 100.0))
+		check(worst < 0.09 + BodyGaps.VOLUME_PARRY, "in the impact of a parry the volumes are within 9 cm of the bones (%.1f cm)" % (worst * 100.0))
 		var gap := _shield_gap(defender)
 		check(gap[0] < SHIELD_CENTRE and gap[1] < SHIELD_NORMAL_IMPACT_DEGREES, "and the solid shield too (%.1f cm, %.1f degrees)" % [gap[0] * 100.0, gap[1]])
 	defender.free()

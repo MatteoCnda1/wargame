@@ -21,7 +21,7 @@ var unit_id: int = 0
 var height: float = 1.72
 var skin_index: int = -1
 
-var _meshes: Dictionary = {} # "Body0" .. "Face1" -> MeshInstance3D
+var _meshes: Dictionary[String, MeshInstance3D] = {} # "Body0" .. "Face1" -> MeshInstance3D
 var _configured: bool = false
 
 

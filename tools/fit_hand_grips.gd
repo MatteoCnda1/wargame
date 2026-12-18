@@ -2,10 +2,10 @@ extends SceneTree
 ## Fits the fists of the soldier body (lot `mpfb2-body`, docs/ASSET_PIPELINE.md 3.1) on the handle of the sword and on the bar of the shield.
 ##   godot --headless --path . --script res://tools/fit_hand_grips.gd
 ## For the sword hand (the right one) the handle axis is the one of the model of the sword in the hand; for the shield hand (the left one) it is the x
-## axis of the hand (the arm solver turns the bar along it). The tool looks for the middle of the fist `G` (UnitVisual._grip_profile_fist, the left hand's
+## axis of the hand (the arm solver turns the bar along it). The tool looks for the middle of the fist `G` (HandPoseProfile.fist_centre, the left hand's
 ## frame; the right hand has it mirrored) and a curl scale per finger (index, middle, ring, little; the curl of the three joints of the finger scaled
 ## together) so that the tips of the four fingers are `grip_tip_radius` from the axis, and prints what to write in `hand_pose_profile.tres`
-## (`sword_grip`, `shield_grip`), in `UnitVisual._grip_profile_fist` and in `unit_visual_tuning.tres` (`weapon_offset`).
+## (`sword_grip`, `shield_grip`), in `HandPoseProfile.fist_centre` and in `unit_visual_tuning.tres` (`weapon_offset`).
 ## The fit is done on a soldier of exactly the base height (the model is not scaled).
 
 const RADIUS_SCALE_PENALTY: float = 0.0004

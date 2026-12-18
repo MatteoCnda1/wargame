@@ -75,15 +75,15 @@
   },
   "ClothLod0": {
    "triangles": 3600,
-   "vertices": 1910
+   "vertices": 1916
   },
   "ClothLod1": {
-   "triangles": 1498,
-   "vertices": 838
+   "triangles": 1500,
+   "vertices": 843
   },
   "ClothLod2": {
    "triangles": 699,
-   "vertices": 402
+   "vertices": 411
   },
   "FaceLod0": {
    "triangles": 1690,

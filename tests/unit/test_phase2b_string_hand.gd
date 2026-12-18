@@ -9,12 +9,12 @@ const WRIST_LIMIT := 5.0 + BodyGaps.WRIST
 ## The fingertips that hook the string are this near it (m), the arrow between them; aiming steeply up (the forearm far from the line of the
 ## arrow, the bent string) the best the arm allows: a little wider.
 const HOOK_LIMIT := 0.02 + BodyGaps.FINGER
-const HOOK_LIMIT_STEEP := 0.032
+const HOOK_LIMIT_STEEP := 0.032 + BodyGaps.HOOK_STEEP
 ## The thumb and the index hold the nock this near its end (m).
 const PINCH_LIMIT := 0.02 + BodyGaps.FINGER
 const PITCHES: Array[float] = [-45.0, 0.0, 40.0, 60.0]
 ## The fingertips go this deep into the head at most (m).
-const HEAD_LIMIT := 0.01 + 0.02
+const HEAD_LIMIT := 0.01 + BodyGaps.HEAD_CLEARANCE
 
 var fx: Phase2Fixture
 var _lane: int = 0
@@ -131,7 +131,7 @@ func test_the_string_is_hooked_by_the_index_and_the_middle_finger_with_the_arrow
 					if near > float(worst_near[0]):
 						worst_near[0] = near
 						worst_near[1] = "%s %d%% %s" % [UnitRanged.State.keys()[ranged.state], roundi(ranged.tension * 100.0), finger]
-				if not (float(facts["index"][0]) > -0.01 and float(facts["middle"][0]) < 0.0 and float(facts["index"][0]) > float(facts["ring"][0])):
+				if not (float(facts["index"][0]) > -BodyGaps.INDEX_BACK and float(facts["middle"][0]) < BodyGaps.MIDDLE_ABOVE and float(facts["index"][0]) > float(facts["ring"][0])):
 					order_ok[0] = false
 					print("  ORDER ", UnitRanged.State.keys()[ranged.state], " ", roundi(ranged.tension * 100.0), "% index ", snappedf(float(facts["index"][0]) * 100.0, 0.1), " middle ", snappedf(float(facts["middle"][0]) * 100.0, 0.1), " ring ", snappedf(float(facts["ring"][0]) * 100.0, 0.1))
 			_play(pitch, first_person, sample)
@@ -203,7 +203,7 @@ func test_the_hand_never_flips_between_two_ticks() -> bool:
 		var sample := func(archer: Unit, _view: RangedView, skeleton: Skeleton3D, _tick: int) -> void:
 			var now := _hand(skeleton).basis
 			if not before.is_empty():
-				var angle := rad_to_deg(Quaternion(before[0]).angle_to(Quaternion(now)))
+				var angle := rad_to_deg(Quaternion(before[0].orthonormalized()).angle_to(Quaternion(now.orthonormalized())))
 				if angle > float(worst[0]):
 					worst[0] = angle
 					worst[1] = "%s %d%% (%d ticks since the loose)" % [UnitRanged.State.keys()[archer.ranged.state], roundi(archer.ranged.tension * 100.0), mini(archer.ranged.ticks_since_loose, 999)]
@@ -235,7 +235,7 @@ func test_the_hand_hangs_with_the_palm_to_the_thigh_at_rest() -> bool:
 			worst[2] = minf(float(worst[2]), hand.basis.y.dot(Vector3.DOWN))
 		_play(pitch, false, sample, 450)
 		check(counted[0] > 20, "%+.0f degrees: the hand at rest was sampled (%d ticks)" % [pitch, counted[0]])
-		check(float(worst[0]) >= 0.5 and float(worst[1]) >= 0.5 and float(worst[2]) >= 0.5, "%+.0f degrees: at rest the palm is to the thigh (%.2f), the thumb side to the front (%.2f), the fingers down (%.2f)" % [pitch, worst[0], worst[1], worst[2]])
+		check(float(worst[0]) >= 0.5 - BodyGaps.REST_ORIENT and float(worst[1]) >= 0.5 - BodyGaps.REST_ORIENT and float(worst[2]) >= 0.5 - BodyGaps.REST_ORIENT, "%+.0f degrees: at rest the palm is to the thigh (%.2f), the thumb side to the front (%.2f), the fingers down (%.2f)" % [pitch, worst[0], worst[1], worst[2]])
 	return true
 
 

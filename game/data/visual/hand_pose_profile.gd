@@ -40,6 +40,9 @@ extends Resource
 @export var shield_elbow_pole_raised: Vector3 = Vector3(-0.35, -0.85, 0.4)
 
 ## Where the string lies on the bent index and middle finger: this far along the distal bone (0..1), and this far (m) on the palm side of it.
+## The middle of the closed left fist in the frame of the hand bone (measured by `tools/fit_hand_grips.gd` on the fist of the grip pose): what the arm puts on the handle
+## (mirrored for the right hand).
+@export var fist_centre: Vector3 = Vector3(0.0137, 0.0620, 0.0067)
 @export_range(0.0, 1.0) var hook_along: float = 0.8
 @export_range(0.0, 0.03) var hook_inside: float = 0.007
 

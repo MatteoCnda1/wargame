@@ -86,8 +86,6 @@ var _shield_model: WeaponModel
 var _shield_id: StringName = &""
 ## Where the grip of the modelled shield is in the frame of its face centre.
 var _shield_grip_local: Vector3 = Vector3.ZERO
-## The middle of the closed left fist in the frame of the hand bone (measured on the fist of the grip pose), what the arm puts on the handle.
-var _grip_profile_fist: Vector3 = Vector3(0.0137, 0.0620, 0.0067)
 var _grip_profile: HandPoseProfile = preload("res://game/data/visual/hand_pose_profile.tres")
 var _fists: Dictionary = {}
 ## ShieldData.hold_offset of the shield on the arm.
@@ -133,6 +131,8 @@ var _blade_point: Vector3 = Vector3.ZERO
 var _weapon_base: Transform3D = Transform3D.IDENTITY
 ## True while _process has the sword socket shifted from its bone (blade stop and rebound).
 var _blade_shifted: bool = false
+## Where the last shift of the blade stop asked the hand to be (world), before the body clearance moved it.
+var _blade_asked: Vector3 = Vector3.ZERO
 var _blade_hold: Transform3D = Transform3D.IDENTITY # the hand at the moment the blade stopped, in the frame of the unit
 var _blade_hold_valid: bool = false
 var _hold_turn_before: Quaternion = Quaternion.IDENTITY # the turn from the clip to the held hand, as drawn at the tick before and at this one (the side it goes round)
@@ -360,7 +360,7 @@ func _hold_shield_grip() -> void:
 		# The arm of a far soldier is not solved: the shield stays on the forearm in the pose of the clip, moved as it is (no turn) until the handle is in the fist.
 		var left: int = _skeleton.find_bone("LeftHand")
 		if left >= 0:
-			var fist_far: Vector3 = (_skeleton.global_transform * _skeleton.get_bone_global_pose(left)) * _grip_profile_fist
+			var fist_far: Vector3 = (_skeleton.global_transform * _skeleton.get_bone_global_pose(left)) * _grip_profile.fist_centre
 			var far_placed: Transform3D = _shield_node.global_transform
 			far_placed.origin += fist_far - far_placed * _shield_grip_local
 			_shield_node.global_transform = far_placed
@@ -384,7 +384,7 @@ func _hold_shield_grip() -> void:
 	var lower_length: float = elbow.distance_to(wrist0)
 	var normal: Vector3 = placed.basis.z
 	var bar: Vector3 = placed.basis.x
-	var fist: Vector3 = _grip_profile_fist
+	var fist: Vector3 = _grip_profile.fist_centre
 	# Where the elbow of a shield arm goes: behind, outside and a little down, in the frame of the soldier (x right, y up, z back). The animation has it
 	# behind and inside, at the back of the trunk (the shield was strapped on the forearm), which hid the upper arm behind the shoulder.
 	var carry_blend: float = _carry_weight * _carry_weight * (3.0 - 2.0 * _carry_weight)
@@ -1033,6 +1033,8 @@ func bind_unit(unit: Unit) -> void:
 	var body := _model as SoldierBody
 	if body != null:
 		body.setup(body.profile, unit.unit_id, body_seed)
+	if _zones != null and _model != null:
+		_zones.model_scale = _model.scale.x # a new soldier has another height: the zones stay at the base height (physics shapes cannot be scaled)
 	_dead = false
 	_died = false
 	_corpse = Corpse.ALIVE
@@ -1817,7 +1819,7 @@ func _drive_first_person(combat: Unit.CombatState, delta: float) -> bool:
 		var left_hand: int = _skeleton.find_bone("LeftHand")
 		var hand_basis: Basis = _skeleton.global_transform.basis * _skeleton.get_bone_global_pose(left_hand).basis
 		if _shield_model != null:
-			hand_target -= hand_basis * _grip_profile_fist # the wrist goes where the middle of the fist is on the handle
+			hand_target -= hand_basis * _grip_profile.fist_centre # the wrist goes where the middle of the fist is on the handle
 		_pose_arm("Left", hand_target, hand_basis, -1.0, view_basis, _fp_left, to_model)
 	return _fp_left > 0.001
 
@@ -2175,8 +2177,12 @@ func _process(delta: float) -> void:
 	_shift_blade(offset, held)
 	if not _blade_hold_valid and _blade_shifted and arm_solved:
 		# The first frame of the stop brought the blade back to the surface: the hand is held there (in the frame of the unit) from now on.
+		# The place asked for, not the one the solve gave: the body clearance may have pushed the hand a few centimetres out of the head or the trunk, and a hand
+		# held at the pushed place would be pushed again (a second frame of the same tick drew it 39 mm further).
 		var bones: PackedInt32Array = ArmReach.bones_of(_skeleton, "Right")
-		_blade_hold = _unit.global_transform.affine_inverse() * (_skeleton.global_transform * _skeleton.get_bone_global_pose(bones[3]))
+		var drawn: Transform3D = _skeleton.global_transform * _skeleton.get_bone_global_pose(bones[3])
+		drawn.origin = _blade_asked
+		_blade_hold = _unit.global_transform.affine_inverse() * drawn
 		_blade_hold_valid = true
 
 
@@ -2209,6 +2215,7 @@ func _shift_blade(offset: Vector3, held: float = 0.0) -> void:
 		var frozen: Transform3D = _unit.global_transform * _blade_hold
 		target = hand.origin.lerp(frozen.origin, held) + offset
 		target_basis = _held_orientation(hand.basis, frozen.basis, held)
+	_blade_asked = target
 	_pose_arm("Right", target, target_basis, 1.0, Basis.IDENTITY, 1.0, to_world.affine_inverse(), (elbow - shoulder).normalized(), Vector2.ZERO, true)
 	_skeleton.force_update_all_bone_transforms()
 	_update_weapon_socket()

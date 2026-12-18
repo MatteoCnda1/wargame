@@ -34,6 +34,7 @@ import sys
 import bmesh
 import bpy
 import mathutils
+from mathutils import bvhtree
 import numpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -257,6 +258,72 @@ def inflate(obj: bpy.types.Object, thickness) -> None:
 	obj.data.update()
 
 
+def drape(obj: bpy.types.Object, body: bpy.types.Object, rounds: int, factor: float, gap) -> None:
+	"""Makes the shell of a garment hang like linen instead of following the muscles: the vertices are smoothed (Laplacian, `rounds` times by `factor`, the
+	hem and the cuffs too, so that the border has no points), then none is left nearer than `gap(position)` metres to the skin (nearest point of the body,
+	along its normal): the cloth bridges the hollows between the pectorals, the buttocks and the groin and rests on what sticks out."""
+	bm = bmesh.new()
+	bm.from_mesh(obj.data)
+	bm.verts.ensure_lookup_table()
+	tree = bvhtree.BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+	for _ in range(rounds):
+		nxt = [v.co.copy() for v in bm.verts]
+		for v in bm.verts:
+			ring = [e.other_vert(v).co for e in v.link_edges]
+			if ring:
+				mean = sum(ring, mathutils.Vector()) / len(ring)
+				nxt[v.index] = v.co.lerp(mean, factor)
+		for v in bm.verts:
+			v.co = nxt[v.index]
+		for v in bm.verts:
+			hit = tree.find_nearest(v.co)
+			if hit[0] is not None:
+				needed = gap(v.co)
+				signed = (v.co - hit[0]).dot(hit[1])
+				if signed < needed:
+					v.co = hit[0] + hit[1] * needed
+	bm.to_mesh(obj.data)
+	bm.free()
+	obj.data.update()
+
+
+def smooth_weights(obj: bpy.types.Object, armature: bpy.types.Object, rounds: int, factor: float, region) -> None:
+	"""Smooths the skin weights of the vertices where `region(position)` is true (every vertex group of the skeleton, averaged with the neighbours, then
+	normalised): a garment does not follow the muscle under it, so the buttock that swings with the thigh does not make the braies bulge."""
+	names = bone_names(armature)
+	groups = {g.index: g.name for g in obj.vertex_groups if g.name in names}
+	bm = bmesh.new()
+	bm.from_mesh(obj.data)
+	bm.verts.ensure_lookup_table()
+	layer = bm.verts.layers.deform.verify()
+	for _ in range(rounds):
+		nxt = []
+		for v in bm.verts:
+			own = {g: w for g, w in v[layer].items() if g in groups}
+			if not region(v.co):
+				nxt.append(own)
+				continue
+			total = {g: w * (1.0 - factor) for g, w in own.items()}
+			ring = [e.other_vert(v) for e in v.link_edges]
+			for other in ring:
+				for g, w in other[layer].items():
+					if g in groups:
+						total[g] = total.get(g, 0.0) + w * factor / len(ring)
+			nxt.append(total)
+		for v in bm.verts:
+			for g in list(v[layer].keys()):
+				if g in groups:
+					del v[layer][g]
+			norm = sum(nxt[v.index].values())
+			if norm > 0.0:
+				for g, w in nxt[v.index].items():
+					if w / norm > 0.002:
+						v[layer][g] = w / norm
+	bm.to_mesh(obj.data)
+	bm.free()
+	obj.data.update()
+
+
 def crotch_height(body: bpy.types.Object) -> float:
 	"""Where the legs part: the lowest vertex of the body within 3 cm of the median plane, above the knees."""
 	return min(v.co.z for v in body.data.vertices if abs(v.co.x) < 0.03 and 0.6 < v.co.z < 1.0)
@@ -301,17 +368,29 @@ def make_clothes(body: bpy.types.Object, armature: bpy.types.Object, report: dic
 
 	def shirt_thickness(co: mathutils.Vector, normal: mathutils.Vector) -> float:
 		if abs(co.x) > 0.17 and co.z > 1.3:  # sleeve: loose towards the cuff
-			return 0.011 + 0.020 * smoothstep(0.25, cuff_x, abs(co.x))
-		skirt = 0.036 * (1.0 - smoothstep(hem, hem + 0.30, co.z))  # the body of the shirt flares towards the hem
-		return 0.012 + skirt
+			return 0.014 + 0.022 * smoothstep(0.25, cuff_x, abs(co.x))
+		skirt = 0.045 * (1.0 - smoothstep(hem, hem + 0.30, co.z))  # the body of the shirt flares towards the hem
+		return 0.016 + skirt
 
 	def braies_thickness(co: mathutils.Vector, normal: mathutils.Vector) -> float:
 		towards_middle = max(0.0, -math.copysign(1.0, co.x) * normal.x)
-		loose = 0.013 + 0.017 * (1.0 - smoothstep(KNEE_Z, braies_top, co.z))
-		return loose * (1.0 - 0.85 * towards_middle)
+		loose = 0.018 + 0.026 * (1.0 - smoothstep(KNEE_Z, braies_top, co.z))
+		return loose * (1.0 - 0.7 * towards_middle)
+
+	def shirt_gap(co: mathutils.Vector) -> float:
+		return 0.009 + (0.012 if co.z < hem + 0.30 else 0.0)
+
+	def braies_gap(co: mathutils.Vector) -> float:
+		return 0.010 + 0.016 * (1.0 - smoothstep(KNEE_Z, braies_top, co.z))
 
 	inflate(shirt, shirt_thickness)
 	inflate(braies, braies_thickness)
+	drape(shirt, body, 26, 0.55, shirt_gap)
+	drape(braies, body, 30, 0.55, braies_gap)
+	# Hips and thighs: the weights of the garment are smoothed over the pelvis, so that the support leg does not make a buttock stand out of the braies.
+	hips = lambda co: hem - 0.18 < co.z < hem + 0.28
+	smooth_weights(braies, armature, 8, 0.6, hips)
+	smooth_weights(shirt, armature, 6, 0.6, hips)
 
 	# The skin under the garments is never seen: its faces go, except the three rings of faces along the border of each garment (a sleeve that
 	# swings must not show the inside of the body), which stay.

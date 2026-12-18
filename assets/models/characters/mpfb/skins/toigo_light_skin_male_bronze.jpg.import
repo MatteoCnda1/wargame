@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://keto5w1fg8lr"
-path="res://.godot/imported/toigo_light_skin_male_bronze.jpg-248dcb11d3c3d4dafab499ec3560d1e6.ctex"
+path.bptc="res://.godot/imported/toigo_light_skin_male_bronze.jpg-248dcb11d3c3d4dafab499ec3560d1e6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/characters/mpfb/skins/toigo_light_skin_male_bronze.jpg"
-dest_files=["res://.godot/imported/toigo_light_skin_male_bronze.jpg-248dcb11d3c3d4dafab499ec3560d1e6.ctex"]
+dest_files=["res://.godot/imported/toigo_light_skin_male_bronze.jpg-248dcb11d3c3d4dafab499ec3560d1e6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

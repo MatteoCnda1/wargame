@@ -62,6 +62,11 @@ func test_the_height_comes_from_the_seed_alone_and_stays_within_six_centimetres(
 	check(absf(mean - AVERAGE_HEIGHT) < 0.002, "the average soldier is 1.72 m (%.4f)" % mean)
 	check(lowest >= AVERAGE_HEIGHT - SPREAD - 0.0001 and highest <= AVERAGE_HEIGHT + SPREAD + 0.0001, "never more than 6 cm from the average (%.3f to %.3f)" % [lowest, highest])
 	check(lowest < AVERAGE_HEIGHT - 0.05 and highest > AVERAGE_HEIGHT + 0.05, "and the spread is used (%.3f to %.3f)" % [lowest, highest])
+	var at_limit: int = 0
+	for id: int in count:
+		if absf(profile.height_for(id) - AVERAGE_HEIGHT) > SPREAD - 0.0005:
+			at_limit += 1
+	check(at_limit < count / 200, "nobody is piled up at the limit: the draws beyond it are drawn again, not cut (%d of %d within 0.5 mm of it)" % [at_limit, count])
 	check(deviation > 0.025 and deviation < 0.035, "standard deviation about 3 cm (%.4f)" % deviation)
 	var different: int = 0
 	for id: int in 200:
@@ -245,18 +250,40 @@ func test_a_taller_soldier_holds_the_same_sword_at_the_same_scale() -> bool:
 
 
 func test_the_height_changes_the_picture_only_not_the_simulation() -> bool:
-	# The capsule, the hit volumes and the state of the unit do not know the height: two soldiers of the same stats stand and hit in the same places.
-	var tall: Unit = _unit(0, 61)
-	var low: Unit = _unit(0, 62)
-	check(profile.height_for(61) != profile.height_for(62), "two heights")
-	var shape_a := tall.get_node("Capsule") as CollisionShape3D if tall.has_node("Capsule") else null
-	var shape_b := low.get_node("Capsule") as CollisionShape3D if low.has_node("Capsule") else null
-	if shape_a != null and shape_b != null:
-		check_eq((shape_a.shape as CapsuleShape3D).height, (shape_b.shape as CapsuleShape3D).height, "the same capsule")
-	check_eq(tall.scale, Vector3.ONE, "the unit itself is never scaled")
-	check_eq(low.scale, Vector3.ONE, "the unit itself is never scaled (2)")
-	tall.free()
-	low.free()
+	# The same short duel played with every soldier 1.66 m and then 1.78 m: the unit itself is never scaled, the model is, and the digest of what the simulation
+	# does (positions, look, health, stamina, state of the two fighters, every tick) is the same.
+	var digests: Array[String] = []
+	var scales: Array[float] = []
+	_spot += 1
+	var origin := Vector3(-1500.0, 0.0, -1000.0 + float(_spot) * 8.0)
+	for height: float in [1.66, 1.78]:
+		var forced := ForcedHeightProfile.new()
+		forced.base_height = profile.base_height
+		forced.skins = profile.skins
+		forced.skin_weights = profile.skin_weights
+		forced.face_material = profile.face_material
+		forced.cloth_material = profile.cloth_material
+		forced.forced_height = height
+		var attacker: Unit = fx.spawn(origin, 0.0, 6100, ScriptedController.new().attack(4, 1).attack(80, 45).attack(200, 1), 0)
+		var victim: Unit = fx.spawn(origin + Vector3(0.0, 0.0, -1.2), PI, 6200, ScriptedController.new().look(0, PI).block(0, true), 1)
+		for unit: Unit in [attacker, victim]:
+			_body(unit).profile = forced
+			(unit.visual as UnitVisual).bind_unit(unit) # a new soldier: the body takes its height and the zones keep the base one
+		scales.append(_body(attacker).scale.x)
+		check_eq(attacker.scale, Vector3.ONE, "the unit itself is never scaled (%.2f m)" % height)
+		var digest := PackedStringArray()
+		var states: Dictionary = {}
+		for tick: int in 400:
+			fx.step([attacker, victim] as Array[Unit], 1)
+			for unit: Unit in [attacker, victim]:
+				states[unit.combat.state] = true
+				digest.append("%s|%s|%s|%s|%d,%d" % [var_to_str(unit.global_position), unit.look_yaw, unit.health.value, unit.stamina.value, unit.combat.state, unit.combat.state_ticks])
+		check(states.size() >= 3, "the duel is a real one: the fighters go through %d combat states" % states.size())
+		digests.append("\n".join(digest).sha256_text())
+		attacker.free()
+		victim.free()
+	check(scales[1] > scales[0] * 1.06, "the two bodies have different sizes (%.3f and %.3f)" % [scales[0], scales[1]])
+	check_eq(digests[0], digests[1], "the same duel plays the same at 1.66 m and at 1.78 m")
 	return true
 
 

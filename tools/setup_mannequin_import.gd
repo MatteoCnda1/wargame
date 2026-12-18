@@ -79,6 +79,14 @@ func _init() -> void:
 	# (the skins are albedo only), no animation (they come from the library).
 	_write_import(SOLDIER_DIR + "soldier_body.glb", "MpfbSkeleton/Skeleton3D", "res://assets/animations/bone_map_mpfb.tres", false,
 			{"meshes/generate_lods": false, "meshes/ensure_tangents": false})
+	# The skins (eleven 2048 x 2048) and the atlas of the face: VRAM compressed with mipmaps. Uncompressed and without mipmaps they weigh 138 MB of video memory and
+	# shimmer at the distance of levels 1 and 2 (lot `mpfb2-body`, review of 18/12/2026).
+	var dir := DirAccess.open(SOLDIER_DIR + "skins")
+	if dir != null:
+		for file: String in dir.get_files():
+			if file.ends_with(".jpg"):
+				_write_texture_import(SOLDIER_DIR + "skins/" + file)
+	_write_texture_import(SOLDIER_DIR + "face_atlas.png")
 	quit()
 
 
@@ -113,3 +121,17 @@ func _write_import(glb: String, skeleton_path: String, bone_map_path: String, wi
 		cfg.set_value("params", key, extra[key])
 	cfg.save(import_path)
 	print("import options ", import_path)
+
+
+## VRAM compression (BPTC on the desktop) and mipmaps for an albedo texture.
+func _write_texture_import(texture: String) -> void:
+	var cfg := ConfigFile.new()
+	var import_path: String = texture + ".import"
+	if cfg.load(import_path) != OK:
+		push_error("run `godot --headless --import` once first: %s missing" % import_path)
+		return
+	cfg.set_value("params", "compress/mode", 2)
+	cfg.set_value("params", "compress/high_quality", true)
+	cfg.set_value("params", "mipmaps/generate", true)
+	cfg.save(import_path)
+	print("texture import ", import_path)
