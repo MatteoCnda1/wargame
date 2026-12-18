@@ -428,6 +428,8 @@ func _return_to_settings() -> void:
 func _dispose_session() -> void:
 	_abandon_reading()
 	_token += 1
+	# The sounds of the fight belong to the hub of the root, not to the match: they would go on sounding in the menu (and when the tree runs again).
+	CombatAudio.of(get_tree()).stop_all()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	if session == null:
