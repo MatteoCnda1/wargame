@@ -219,7 +219,7 @@ func test_fake_unit_is_a_real_unit_that_follows_the_contract() -> bool:
 	for signal_name: String in ["combat_state_changed", "attack_started", "attack_upgraded", "hit_landed", "hit_received", "blocked", "jumped",
 			"landed", "footstep", "health_changed", "stamina_changed", "exhausted", "died"]:
 		check(unit.has_signal(signal_name), "fake unit has signal %s" % signal_name)
-	check_eq(Unit.CombatState.keys(), ["IDLE", "WINDUP", "ACTIVE", "RECOVERY", "BLOCKING", "BLOCK_IMPACT", "DODGING", "STAGGERED", "DEAD"], "CombatState order of the contract")
+	check_eq(Unit.CombatState.keys(), ["IDLE", "WINDUP", "ACTIVE", "RECOVERY", "BLOCKING", "BLOCK_IMPACT", "DODGING", "STAGGERED", "DEAD", "BOUND"], "CombatState order of the contract")
 	unit.free()
 	var visual: UnitVisual = VISUAL_SCENE.instantiate()
 	for method: String in ["bind_unit", "advance_pose", "set_first_person", "reset_visual", "get_socket", "weapon_trace_points", "hitbox_bones", "start_ragdoll"]:
