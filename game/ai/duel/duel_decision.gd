@@ -177,9 +177,20 @@ func _cost_mult() -> float:
 	return me.equipment.stamina_cost_mult()
 
 
+## Whether there is something to guard with: the shield, or else a weapon that parries (the sword alone, docs/TECH.md 5.13).
+func _can_guard() -> bool:
+	if me.equipment.shield != null:
+		return true
+	var weapon := me.equipment.weapon
+	return weapon != null and not weapon.parry_segments.is_empty()
+
+
+## What one impact on the guard costs: the shield takes it by the force of the blow; the bare blade pays the parry of the rules.
 func _block_cost(kind: int, combo: int) -> float:
 	var shield := me.equipment.shield
-	if shield == null or pc.opp_weapon == null:
+	if shield == null:
+		return me.combat.parry.parry_stamina_cost * _cost_mult() if _can_guard() else 0.0
+	if pc.opp_weapon == null:
 		return 0.0
 	return shield.stamina_cost_per_impact * pc.opp_weapon.attack_multiplier(kind, combo) * _cost_mult()
 
@@ -272,7 +283,7 @@ func _order_reaction(state: int, heavy: bool) -> void:
 	# Caught in the recovery of its own swing, the shield cannot come up in time: only a dodge helps.
 	if wanted == Reaction.BLOCK and state == Unit.CombatState.RECOVERY and me.equipment.weapon != null:
 		var free_in := me.equipment.weapon.recovery_ticks(me.attack_kind, me.combo_index) - me.combat.state_ticks
-		var raise := me.equipment.shield.raise_ticks if me.equipment.shield != null else 0
+		var raise := me.equipment.shield.raise_ticks if me.equipment.shield != null else me.equipment.weapon.parry_raise_ticks
 		if free_in + raise > eta and can_dodge:
 			wanted = Reaction.DODGE
 	if heavy:
@@ -320,7 +331,7 @@ func _held_eta() -> int:
 
 
 func _can_afford_block(kind: int, combo: int) -> bool:
-	if me.equipment.shield == null:
+	if not _can_guard():
 		return false
 	return me.stamina_value > _block_cost(kind, combo) + 1.0
 
@@ -413,9 +424,9 @@ func _update_guard() -> void:
 		# Last swing of the plan: the shield is held down during the recovery and comes up the
 		# moment the unit is free again (the input is queued).
 		guard = _plan == PlanPhase.SWING and _plan_started >= _plan_hits and _stance_on \
-				and me.combat_state == Unit.CombatState.RECOVERY and me.equipment.shield != null
+				and me.combat_state == Unit.CombatState.RECOVERY and _can_guard()
 		return
-	if me.equipment.shield == null:
+	if not _can_guard():
 		return
 	if _tick < _guard_until:
 		guard = true

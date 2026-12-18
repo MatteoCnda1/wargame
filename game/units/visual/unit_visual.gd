@@ -1045,6 +1045,10 @@ func bind_unit(unit: Unit) -> void:
 		add_child(_ranged_view)
 		_ranged_view.setup(self, _skeleton)
 	_ranged_view.bind(unit)
+	if _clash_view == null:
+		_clash_view = BladeClashView.new()
+		add_child(_clash_view)
+	_clash_view.bind(unit)
 	apply_army_colors(unit.army_id)
 	_dirty = true
 	_prime_pose()
@@ -1106,7 +1110,8 @@ func _signal_table() -> Array:
 	return [[_unit.jumped, _on_jumped], [_unit.landed, _on_landed], [_unit.hit_received, _on_hit_received],
 			[_unit.hit_landed, _on_hit_landed], [_unit.shield_clashed, _on_shield_clashed],
 			[_unit.died, _on_died], [_unit.combat_state_changed, _on_combat_state_changed],
-			[_unit.attack_started, _on_attack_started], [_unit.attack_upgraded, _on_attack_upgraded]]
+			[_unit.attack_started, _on_attack_started], [_unit.attack_upgraded, _on_attack_upgraded],
+			[_unit.bind_started, _on_bind_started]]
 
 
 func _combat_state() -> Unit.CombatState:
@@ -1137,6 +1142,15 @@ func _on_attack_started(_kind: Unit.AttackKind, _combo: int) -> void:
 
 
 func _on_attack_upgraded(_kind: Unit.AttackKind) -> void:
+	_dirty = true
+
+
+## Two blades are bound (docs/TECH.md 5.13): the sword hand stays where the blow left it and the blade is held through the
+## point of contact, in the frame of the unit (the unit may turn, the pair is pushed apart only when the bind ends).
+func _on_bind_started(_other: Unit, point: Vector3) -> void:
+	var to_local: Transform3D = _unit.global_transform.affine_inverse()
+	_bind_pommel = to_local * _weapon_socket.global_position
+	_bind_point = to_local * point
 	_dirty = true
 
 
@@ -1528,6 +1542,7 @@ func _evaluate(combat: Unit.CombatState) -> void:
 	_update_zones()
 	_apply_flinch(combat)
 	_apply_guard_lift(state, combat)
+	_apply_sword_ward(combat, delta)
 	var view_active: bool = _drive_first_person(combat, delta)
 	_evaluated_delta = delta
 	_clearance = []
@@ -1576,7 +1591,7 @@ func _desired_state(combat: Unit.CombatState) -> StringName:
 		Unit.CombatState.ACTIVE, Unit.CombatState.RECOVERY:
 			_reaction_until = 0
 			return &"HeavyStrike" if kind == Unit.AttackKind.HEAVY else _light_state()
-		Unit.CombatState.BLOCKING, Unit.CombatState.BLOCK_IMPACT:
+		Unit.CombatState.BLOCKING, Unit.CombatState.BLOCK_IMPACT, Unit.CombatState.BOUND:
 			_reaction_until = 0
 			return &"Block"
 		Unit.CombatState.DODGING:
@@ -1655,7 +1670,7 @@ func _drive_parameters(state: StringName, combat: Unit.CombatState, delta: float
 			_set_param(UnitAnimationTree.P_BLOCK_SPACE, Vector2(right, forward).snappedf(0.01))
 			_set_param(UnitAnimationTree.P_BLOCK_SCALE, _loco_scale(speed))
 			twist_target = _strafe_twist(right, forward, speed)
-			var raise: float = 1.0 if combat == Unit.CombatState.BLOCK_IMPACT else _in_progress
+			var raise: float = 1.0 if combat == Unit.CombatState.BLOCK_IMPACT or combat == Unit.CombatState.BOUND else _in_progress
 			_set_param(UnitAnimationTree.P_BLOCK_RAISE, clampf(raise, 0.0, 1.0))
 		&"Crouch":
 			_set_param(UnitAnimationTree.P_CROUCH_SPACE, minf(speed, _crouch_speed))
@@ -1821,7 +1836,7 @@ func _first_person_shield_transform(view_basis: Basis, eyes: Vector3) -> Transfo
 func _apply_guard_lift(state: StringName, combat: Unit.CombatState) -> void:
 	if _lod > 1 or state != &"Block" or _shield_slung or _unit == null or not show_shield or _unit.solid == null:
 		return
-	var raise: float = clampf(1.0 if combat == Unit.CombatState.BLOCK_IMPACT else _in_progress, 0.0, 1.0)
+	var raise: float = clampf(1.0 if combat == Unit.CombatState.BLOCK_IMPACT or combat == Unit.CombatState.BOUND else _in_progress, 0.0, 1.0)
 	var lift: Vector3 = _unit.solid.stance.guard_lift
 	if raise < 0.001 or lift == Vector3.ZERO:
 		return
@@ -1838,6 +1853,40 @@ func _apply_guard_lift(state: StringName, combat: Unit.CombatState) -> void:
 	var target: Vector3 = wrist.origin + to_skeleton.basis * Vector3(lift.x, lift.y, -lift.z) * raise
 	var view: FirstPersonView = first_person_view
 	ArmReach.reach(_skeleton, "Left", target, wrist.basis, (elbow - (shoulder + wrist.origin) * 0.5).normalized() + Vector3.UP * (-0.3), 0.0, 0.0)
+
+
+## The sword hand in a guard made with the weapon alone (TECH 5.13: the pose of the weapon's `.tres`, `parry_grip` and `parry_axis`, the one the
+## blade of the simulation is on: no clip draws it) and in a bind (the hand where the blow left it, the blade through the point of contact).
+## The arm is put there by the same solve as the first person view's, mixed in over `parry_raise_ticks`. A guard with the shield up keeps the
+## animation's sword (it parries nothing). First person: the view places the arm afterwards.
+func _apply_sword_ward(combat: Unit.CombatState, delta: float) -> void:
+	var weapon: WeaponData = _unit.equipment.weapon if _unit != null else null
+	var bound: bool = combat == Unit.CombatState.BOUND
+	var ward: bool = (combat == Unit.CombatState.BLOCKING or combat == Unit.CombatState.BLOCK_IMPACT) and _unit != null and _unit.equipment.shield == null
+	var wanted: float = 1.0 if (bound or ward) and weapon != null and not weapon.parry_segments.is_empty() and not _dead and _lod <= 1 else 0.0
+	var seconds: float = maxf(float(weapon.parry_raise_ticks) / 60.0, 0.05) if weapon != null else 0.1
+	_ward_weight = move_toward(_ward_weight, wanted, delta / seconds)
+	if _ward_weight <= 0.001:
+		return
+	var pommel: Vector3
+	var axis: Vector3
+	if bound:
+		var to_world: Transform3D = _unit.global_transform
+		pommel = to_world * _bind_pommel
+		axis = (to_world * _bind_point) - pommel
+		axis = axis.normalized() if axis.length() > 0.15 else _unit.global_basis * weapon.parry_axis.normalized()
+	else:
+		pommel = _unit.global_transform * weapon.parry_grip
+		axis = _unit.global_basis * weapon.parry_axis.normalized()
+	var across: Vector3 = axis.cross(Vector3.UP)
+	if across.length() < 0.05:
+		across = _unit.global_basis * Vector3.RIGHT
+	var blade_x: Vector3 = across.normalized()
+	var blade_basis := Basis(blade_x, axis, blade_x.cross(axis).normalized())
+	var socket_local: Transform3D = (_socket_bones[&"weapon_r"] as Array)[1]
+	var hand_basis: Basis = blade_basis * socket_local.basis.inverse()
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	_pose_arm("Right", pommel - hand_basis * socket_local.origin, hand_basis, 1.0, Basis(Vector3.UP, _in_yaw), _ward_weight, to_model, Vector3.ZERO, Vector2(-1.0, -1.0), true)
 
 
 ## Solves one arm towards a world target and mixes the result with the animation's pose by `weight`.
@@ -2009,6 +2058,12 @@ func lean_torso(axis: Vector3, angle: float) -> void:
 var _shifted_bones: Array = []
 ## The volumes of the body for the arm solve of this evaluation (`_body_clearance`).
 var _clearance: Array = []
+## How much of the sword ward / bind pose the right arm has (0 = the animation's), and the bind's pommel and contact point (frame of the unit).
+var _ward_weight: float = 0.0
+## The sparks of the blades that meet (TECH 5.13).
+var _clash_view: BladeClashView
+var _bind_pommel: Vector3 = Vector3.ZERO
+var _bind_point: Vector3 = Vector3.ZERO
 ## The farthest (m) the arm solve may push a hand out of the body for the weapon in the hands (0 = the profile's): the ranged view sets it.
 var clearance_push: float = 0.0
 ## The bend of the elbow of each arm at the last solve (the ranged view clears it when the arm is not posed), and the seconds of this evaluation.

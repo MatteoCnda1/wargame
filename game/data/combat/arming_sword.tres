@@ -1,7 +1,19 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/combat/weapon_data.gd" id="1"]
 [ext_resource type="Resource" path="res://game/data/combat/arming_sword_blades.tres" id="2"]
+[ext_resource type="Script" path="res://game/combat/parry_segment.gd" id="3"]
+
+[sub_resource type="Resource" id="Resource_blade"]
+script = ExtResource("3")
+segment_name = &"blade"
+follows_blade = true
+radius = 0.025
+edged = true
+strong_until = 0.33
+weak_from = 0.66
+lever_strong = 1.0
+lever_weak = 0.35
 
 [resource]
 script = ExtResource("1")
@@ -28,6 +40,12 @@ model_id = &"arming_sword"
 grip_length = 0.142
 blade_length = 0.823
 baked_blows = ExtResource("2")
+parry_segments = Array[ExtResource("3")]([SubResource("Resource_blade")])
+parry_raise_ticks = 8
+parry_force = 1.0
+parry_grip = Vector3(0.3, 1.2, -0.3)
+parry_axis = Vector3(-0.639453, 0.754677, -0.146841)
+parry_impact_ticks = 8
 fallback_windup_ticks = 10
 fallback_active_ticks = 6
 fallback_recovery_ticks = 16
