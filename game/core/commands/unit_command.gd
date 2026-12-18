@@ -7,11 +7,11 @@ extends RefCounted
 ## `attack_released` and `dodge` are one-tick pulses.
 
 ## Number of fields of the flat form (`to_array()` / `from_array()`) and their types, in order.
-const FIELD_COUNT: int = 18
+const FIELD_COUNT: int = 19
 ## The largest whole number a float holds exactly (2^53).
 const MAX_EXACT_INT: float = 9007199254740992.0
 const _FIELD_TYPES: Array[int] = [TYPE_INT, TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL, TYPE_BOOL,
-		TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL, TYPE_INT]
+		TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL, TYPE_INT, TYPE_INT]
 
 var tick: int = 0
 var unit_id: int = 0
@@ -34,6 +34,8 @@ var interact: bool = false
 ## Weapon to bring out: -1 = none asked, else a `Unit.WeaponSlot`. Absolute, so that a replay does not depend on
 ## what the unit held (the player's controller turns "next weapon" into a slot).
 var select_weapon: int = -1
+## What the fighter does in a bind (docs/TECH.md 5.13): 0 nothing, 1 force, 2 disengage, 3 break (`Bind.Choice`). Only read while the unit is bound.
+var bind_choice: int = 0
 
 
 ## Clamps and cleans the values, so a buggy controller cannot inject NaN or huge vectors.
@@ -49,6 +51,7 @@ func sanitize() -> void:
 	if not is_finite(dodge_direction.x) or not is_finite(dodge_direction.y):
 		dodge_direction = Vector2.ZERO
 	select_weapon = clampi(select_weapon, -1, 2)
+	bind_choice = clampi(bind_choice, 0, 3)
 
 
 func duplicate_command() -> UnitCommand:
@@ -69,13 +72,14 @@ func duplicate_command() -> UnitCommand:
 	copy.dodge_direction = dodge_direction
 	copy.interact = interact
 	copy.select_weapon = select_weapon
+	copy.bind_choice = bind_choice
 	return copy
 
 
 ## Flat representation, for logs, replays and (later) the wire.
 func to_array() -> Array:
 	return [tick, unit_id, move.x, move.y, look_yaw, look_pitch, run, sprint, crouch, jump,
-		attack_pressed, attack_released, block, dodge, dodge_direction.x, dodge_direction.y, interact, select_weapon]
+		attack_pressed, attack_released, block, dodge, dodge_direction.x, dodge_direction.y, interact, select_weapon, bind_choice]
 
 
 ## A float that is a whole number an int holds without loss (2^53 at most: beyond that a float no longer
@@ -116,5 +120,6 @@ static func from_array(data: Array) -> UnitCommand:
 	cmd.dodge_direction = Vector2(data[14], data[15])
 	cmd.interact = data[16]
 	cmd.select_weapon = int(data[17])
+	cmd.bind_choice = int(data[18])
 	cmd.sanitize()
 	return cmd
