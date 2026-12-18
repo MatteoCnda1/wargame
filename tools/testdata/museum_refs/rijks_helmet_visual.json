@@ -1,0 +1,46 @@
+{
+ "id": "https://id.rijksmuseum.nl/20223956",
+ "type": "VisualItem",
+ "subject_to": [
+  {
+   "type": "Right",
+   "classified_as": [
+    {
+     "id": "https://creativecommons.org/publicdomain/mark/1.0/",
+     "type": "Type",
+     "_label": "Public Domain"
+    }
+   ],
+   "identified_by": [
+    {
+     "type": "Name",
+     "content": "Public Domain",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388277",
+       "type": "Language",
+       "_label": "English"
+      }
+     ]
+    },
+    {
+     "type": "Name",
+     "content": "Publieke domein",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388256",
+       "type": "Language",
+       "_label": "Dutch"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "digitally_shown_by": [
+  {
+   "id": "https://id.rijksmuseum.nl/50084988148888310298",
+   "type": "DigitalObject"
+  }
+ ]
+}
