@@ -30,6 +30,8 @@ const LOOKS: Dictionary[String, String] = {
 const DEFAULT_LOOK := "play"
 const GROUP_LOOK_MANAGED := &"look_managed"
 const GROUP_SUN := &"sun"
+## Frames between taking the volumetric fog off the sky and switching it off.
+const FOG_OFF_FRAMES := 3
 
 var preset: GraphicsPreset
 ## The look being shown (halfway between two while a transition runs).
@@ -56,6 +58,8 @@ var _sun_direction := Vector3.ZERO
 ## (a lobe around the sun's direction, whatever light reaches the leaf) fades out at dusk, so
 ## that a torch does not make the foliage shine when the camera looks where the sun was.
 var _sun_up := 1.0
+## Environments whose volumetric fog is on its way out: environment -> process frame to switch it off at.
+var _fog_off_due: Dictionary[Environment, int] = {}
 
 
 func _enter_tree() -> void:
@@ -82,6 +86,7 @@ func _enter_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	_switch_off_due_fog()
 	if _transition_to != null:
 		var weight := transition_weight()
 		if weight >= 1.0:
@@ -129,8 +134,30 @@ func _fade_effects(blended: LookProfile, weight: float) -> void:
 	blended.sdfgi_energy *= effect_fade(&"sdfgi", from_c, to_c, weight)
 	var fog := effect_fade(&"volumetric_fog", from_c, to_c, weight)
 	blended.volumetric_fog_density *= fog
+	blended.volumetric_fog_sky_affect *= fog
 	blended.sun_shaft_energy *= fog
 	blended.dof_amount *= effect_fade(&"dof_far", from_c, to_c, weight)
+
+
+## Turning the volumetric fog off while it still touches the sky shows one frame of a brighter
+## sky (measured: +30 levels for one frame). Its effect on the sky is taken to zero first, and
+## the fog goes off a few frames later.
+func _set_volumetric_fog(env: Environment, on: bool) -> void:
+	if on:
+		_fog_off_due.erase(env)
+		env.volumetric_fog_enabled = true
+	elif env.volumetric_fog_enabled and not _fog_off_due.has(env):
+		env.volumetric_fog_sky_affect = 0.0
+		_fog_off_due[env] = Engine.get_process_frames() + FOG_OFF_FRAMES
+
+
+func _switch_off_due_fog() -> void:
+	if _fog_off_due.is_empty():
+		return
+	for env in _fog_off_due.keys():
+		if Engine.get_process_frames() >= _fog_off_due[env]:
+			env.volumetric_fog_enabled = false
+			_fog_off_due.erase(env)
 
 
 ## Switches preset and reconfigures what is already in the tree.
@@ -334,7 +361,7 @@ func _configure_environment(env: Environment, managed: bool) -> void:
 	# Volumetric fog only where the look sets its density and length.
 	var fog := managed and preset.wants(&"volumetric_fog", cinematic)
 	if managed:
-		env.volumetric_fog_enabled = fog
+		_set_volumetric_fog(env, fog)
 	if fog:
 		env.volumetric_fog_temporal_reprojection_enabled = preset.volumetric_fog_reprojection
 		env.volumetric_fog_temporal_reprojection_amount = preset.volumetric_fog_reprojection_amount

@@ -121,6 +121,8 @@ func test_the_look_drives_the_environment_and_the_sun() -> bool:
 	for preset_name in PRESET_NAMES:
 		_graphics.call(&"use", preset_name)
 		_graphics.call(&"set_look", "play")
+		for frame in 5:
+			await tree.process_frame # the volumetric fog of the previous look goes off a few frames later
 		var preset := _graphics.get(&"preset") as GraphicsPreset
 		var play := _graphics.get(&"look") as LookProfile
 		check_eq(env.ssao_enabled, preset.ssao, "%s/play: SSAO follows the preset" % preset_name)
@@ -168,6 +170,9 @@ func test_cinema_look_switches_the_out_of_match_effects_on_and_back() -> bool:
 		_graphics.call(&"set_look", "play")
 		check(not _graphics.call(&"is_cinematic"), "%s: back to the play look" % preset_name)
 		check(is_equal_approx(sun.light_energy, before_energy), "%s: the sun energy comes back" % preset_name)
+		check(env.volumetric_fog_enabled == preset.volumetric_fog or is_zero_approx(env.volumetric_fog_sky_affect), "%s: the volumetric fog is already off the sky when it goes off" % preset_name)
+		for frame in 5:
+			await tree.process_frame
 		check_eq(env.volumetric_fog_enabled, preset.volumetric_fog, "%s: volumetric fog comes back to the play switch" % preset_name)
 		check_eq(world_env.camera_attributes != null, preset.dof_far, "%s: the far-field blur is the preset's again in play" % preset_name)
 	return true
