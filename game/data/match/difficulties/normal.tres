@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DifficultyData" format=3]
+
+[ext_resource type="Resource" path="res://game/data/ai/duel_ai_normal.tres" id="1_oesw3"]
+[ext_resource type="Resource" path="res://game/data/ai/ranged_ai_normal.tres" id="2_hht3m"]
+[ext_resource type="Script" path="res://game/modes/difficulty_data.gd" id="3_auylp"]
+
+[resource]
+script = ExtResource("3_auylp")
+id = &"normal"
+display_name = "Normale"
+description = "Des soldats qui parent, esquivent et tirent correctement."
+duel_ai = ExtResource("1_oesw3")
+ranged_ai = ExtResource("2_hht3m")

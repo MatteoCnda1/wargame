@@ -1,0 +1,32 @@
+{
+ "fond": "#0D0F11",
+ "panneau": "#181B1E",
+ "texte": "#EAE3D2",
+ "texte_grise": "#A39E91",
+ "accent": "#C09C55",
+ "victoire": "#8BAF6C",
+ "defaite": "#DE674F",
+ "focus": "#E9872F",
+ "texte_indisponible": "#8B8E93",
+ "materiaux": {
+  "fer_noirci": "#24282C",
+  "fer_clair": "#5F666E",
+  "acier": "#B9BEC4",
+  "laiton_clair": "#EBD193",
+  "laiton_sombre": "#6F5627",
+  "cuir": "#6A1F18",
+  "braise_claire": "#FBC27A",
+  "sante": "#A32D27",
+  "sante_basse": "#E5503A",
+  "endurance": "#D0B97F"
+ },
+ "heraldique": {
+  "or": "#CFA63C",
+  "argent": "#EDE9DF",
+  "gueules": "#A62A22",
+  "azur": "#28568F",
+  "sinople": "#2C6A3A",
+  "sable": "#17181B",
+  "pourpre": "#6A3A7C"
+ }
+}

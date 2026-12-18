@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MapData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/map_data.gd" id="1_w88j1"]
+
+[resource]
+script = ExtResource("1_w88j1")
+id = &"generated"
+display_name = "Carte générée"
+description = "Un relief, une rivière et des forêts tirés de la graine de la partie : la même graine redonne la même carte."
+coming_soon = "Attend le générateur de cartes (lot « map-generator »)."
+flat_ground_y = nan
+generated = true

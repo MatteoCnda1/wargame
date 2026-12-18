@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Resource" path="res://game/data/combat/mail.tres" id="1_wcaoa"]
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="2_4eooi"]
+[ext_resource type="Resource" path="res://game/data/combat/gambeson.tres" id="3_n7yea"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="4_5uo5q"]
+
+[sub_resource type="Resource" id="Resource_2ccwj"]
+script = ExtResource("2_4eooi")
+id = &"captain"
+display_name = "Capitaine"
+armor = ExtResource("1_wcaoa")
+
+[sub_resource type="Resource" id="Resource_tl043"]
+script = ExtResource("2_4eooi")
+id = &"archer"
+display_name = "Archer"
+weight = 6
+weapon_slot = 1
+armor = ExtResource("3_n7yea")
+
+[sub_resource type="Resource" id="Resource_1xa46"]
+script = ExtResource("2_4eooi")
+id = &"crossbowman"
+display_name = "Arbalétrier"
+weight = 2
+weapon_slot = 2
+armor = ExtResource("3_n7yea")
+
+[sub_resource type="Resource" id="Resource_i7o1r"]
+script = ExtResource("2_4eooi")
+id = &"swordsman"
+display_name = "Épéiste"
+weight = 2
+armor = ExtResource("3_n7yea")
+
+[resource]
+script = ExtResource("4_5uo5q")
+id = &"archers"
+display_name = "Compagnie d'archers"
+description = "Beaucoup d'archers et d'arbalétriers : ils usent l'ennemi de loin, mais fuient mal la mêlée."
+roles = Array[ExtResource("2_4eooi")]([SubResource("Resource_tl043"), SubResource("Resource_1xa46"), SubResource("Resource_i7o1r")])
+commander = SubResource("Resource_2ccwj")

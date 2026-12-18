@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Resource" path="res://game/data/combat/gambeson.tres" id="1_e54st"]
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="2_uvjem"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="3_22k7v"]
+
+[sub_resource type="Resource" id="Resource_0hqpb"]
+script = ExtResource("2_uvjem")
+id = &"lone_solo_sword"
+display_name = "Épéiste"
+armor = ExtResource("1_e54st")
+
+[resource]
+script = ExtResource("3_22k7v")
+id = &"solo_sword"
+display_name = "Épéiste"
+description = "Épée et écu, gambison."
+commander = SubResource("Resource_0hqpb")

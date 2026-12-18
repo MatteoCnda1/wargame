@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModeData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/mode_data.gd" id="1_3jt43"]
+
+[resource]
+script = ExtResource("1_3jt43")
+id = &"arena"
+display_name = "Arène"
+description = "Un duel 1 contre 1 dans l'arène d'environ 80 × 50 m, deux manches gagnantes."
+coming_soon = "Attend la carte de l'arène (lot « arena »)."
+army_sizes = PackedInt32Array(1)
+durations_seconds = PackedInt32Array(0)
