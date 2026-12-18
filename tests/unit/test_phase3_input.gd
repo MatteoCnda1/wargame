@@ -677,10 +677,12 @@ func test_device_service_signals_the_switch() -> bool:
 	check_eq(seen.size(), 1, "more gamepad input: no new signal")
 	var small_move := InputEventMouseMotion.new()
 	small_move.relative = Vector2(1.0, 0.0)
+	small_move.screen_relative = Vector2(1.0, 0.0)
 	service.note_event(small_move)
 	check_eq(service.last_device, InputDeviceService.Device.GAMEPAD, "a one pixel mouse jitter does not count")
 	var move := InputEventMouseMotion.new()
 	move.relative = Vector2(25.0, -4.0)
+	move.screen_relative = Vector2(25.0, -4.0)
 	service.note_event(move)
 	check_eq(seen, [InputDeviceService.Device.GAMEPAD, InputDeviceService.Device.KEYBOARD_MOUSE], "a real mouse movement: back to the keyboard and mouse")
 	clock += 1000
@@ -694,6 +696,23 @@ func test_device_service_signals_the_switch() -> bool:
 	service.clock_msec_override = clock
 	service.note_event(_key_event())
 	check_eq(service.last_device, InputDeviceService.Device.KEYBOARD_MOUSE, "a key press switches back, after the delay")
+	# The distance is in pixels of the screen: the stretch of the window (`relative` is in its units) turns a jitter into a big move, or the reverse.
+	clock += 1000
+	service.clock_msec_override = clock
+	service.note_event(_pad_button(JOY_BUTTON_A, 3))
+	check_eq(service.last_device, InputDeviceService.Device.GAMEPAD, "the pad again")
+	clock += 1000
+	service.clock_msec_override = clock
+	var stretched := InputEventMouseMotion.new()
+	stretched.relative = Vector2(8.0, 0.0)
+	stretched.screen_relative = Vector2(1.0, 0.0)
+	service.note_event(stretched)
+	check_eq(service.last_device, InputDeviceService.Device.GAMEPAD, "a jitter of one screen pixel is a jitter even when the stretch makes it 8 units")
+	var shrunk := InputEventMouseMotion.new()
+	shrunk.relative = Vector2(1.0, 0.0)
+	shrunk.screen_relative = Vector2(8.0, 0.0)
+	service.note_event(shrunk)
+	check_eq(service.last_device, InputDeviceService.Device.KEYBOARD_MOUSE, "and a real move of 8 screen pixels counts even when the stretch makes it 1 unit")
 	clock += 1000
 	service.clock_msec_override = clock
 	service.note_event(_pad_button(JOY_BUTTON_A, 3))

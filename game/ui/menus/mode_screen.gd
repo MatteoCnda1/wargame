@@ -42,7 +42,7 @@ func _build() -> void:
 	info.add_child(_text)
 	info.add_child(_status)
 	_accept_line = PromptLine.new()
-	_accept_line.setup([PromptLine.prompt(["keyboard/enter"], ["gamepad/a"], "régler la partie")], GameTheme.DIM_LABEL, 26.0)
+	_accept_line.setup([PromptLine.prompt(["keyboard/enter"], ["gamepad/a"], "régler la partie")], GameTheme.DIM_LABEL, 40.0)
 	_accept_line.alignment = BoxContainer.ALIGNMENT_BEGIN
 	info.add_child(_accept_line)
 	for mode: ModeData in catalog.modes:

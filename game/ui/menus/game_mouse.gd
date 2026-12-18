@@ -55,3 +55,11 @@ static func apply_cursor(window_height: float) -> void:
 		image.decompress()
 	image.resize(cursor_side, cursor_side, Image.INTERPOLATE_LANCZOS)
 	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(image), Input.CURSOR_ARROW, Vector2(cursor_hotspot))
+
+
+## The engine's own cursor again: the scenes the debug menu opens, and whatever follows the flow, are not dressed by the kit.
+static func clear_cursor() -> void:
+	cursor_side = 0
+	cursor_hotspot = Vector2i.ZERO
+	if DisplayServer.get_name() != "headless":
+		Input.set_custom_mouse_cursor(null)

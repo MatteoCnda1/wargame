@@ -35,11 +35,19 @@ func _init() -> void:
 	alignment = BoxContainer.ALIGNMENT_CENTER
 
 
-func _ready() -> void:
+## Joins the service each time the line enters the tree (a line taken out and put back, or moved, keeps following), and takes the device in use.
+func _enter_tree() -> void:
 	_devices = get_tree().root.get_node_or_null("InputDevices") as InputDeviceService
-	if _devices != null:
-		_device = _devices.last_device
+	if _devices == null:
+		return
+	if not _devices.device_changed.is_connected(_on_device_changed):
 		_devices.device_changed.connect(_on_device_changed)
+	if _devices.last_device != _device:
+		_device = _devices.last_device
+		_rebuild()
+
+
+func _ready() -> void:
 	_rebuild()
 
 

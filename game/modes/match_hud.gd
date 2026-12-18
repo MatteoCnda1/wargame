@@ -142,7 +142,7 @@ func setup(match_setup: MatchSetup, _catalog: MatchCatalog, rules: MatchRules) -
 	_hint.setup([
 		PromptLine.prompt(["keyboard/escape"], ["gamepad/menu"], "pause"),
 		PromptLine.prompt(["keyboard/tab"], ["gamepad/view"], "vue tactique"),
-	], GameTheme.HINT_LABEL, 26.0)
+	], GameTheme.HINT_LABEL, 36.0)
 	_hint.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN

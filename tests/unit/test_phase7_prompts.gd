@@ -95,6 +95,15 @@ func test_a_line_follows_the_last_device() -> bool:
 	await tree.process_frame
 	check_eq(line.device(), InputDeviceService.Device.KEYBOARD_MOUSE, "a key switches it back")
 	check_eq(_texture_rects(line), 4, "four icons are on the screen (the keyboard-only prompt is back)")
+	# Taken out of the tree and put back (or moved), the line goes on following the device.
+	tree.root.remove_child(line)
+	_note(devices, _pad_button())
+	tree.root.add_child(line)
+	await tree.process_frame
+	check_eq(line.device(), InputDeviceService.Device.GAMEPAD, "put back after a switch, it shows the pad at once")
+	_note(devices, key)
+	await tree.process_frame
+	check_eq(line.device(), InputDeviceService.Device.KEYBOARD_MOUSE, "and follows the next switch")
 	tree.root.remove_child(line)
 	line.free()
 	return true
@@ -136,10 +145,17 @@ func test_the_menus_and_the_hud_show_prompts() -> bool:
 	await tree.process_frame
 	var footer := _flow._footer as PromptLine
 	check(footer != null, "the footer of the menus is a line of prompts")
-	check_eq(footer.describe(), PackedStringArray(["keyboard/arrows", "mouse/move", "[choisir]", "keyboard/enter", "mouse/left", "[valider]", "keyboard/escape", "[retour]"]), "arrows and mouse, Enter and click, Escape")
+	check_eq(footer.describe(), PackedStringArray(["keyboard/arrows", "mouse/move", "[choisir]", "keyboard/enter", "mouse/left", "[valider]"]), "on the title screen: arrows and mouse, Enter and click, and no way back announced (Escape and B do nothing there)")
+	_flow.title_screen.play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(footer.describe(), PackedStringArray(["keyboard/arrows", "mouse/move", "[choisir]", "keyboard/enter", "mouse/left", "[valider]", "keyboard/escape", "[retour]"]), "on a menu: Escape goes back")
 	_note(devices, _pad_button())
 	await tree.process_frame
 	check_eq(footer.describe(), PackedStringArray(["gamepad/dpad", "gamepad/stick_left", "[choisir]", "gamepad/a", "[valider]", "gamepad/b", "[retour]"]), "the pad's cross and stick, A and B")
+	var loading := _flow._footer_prompts(GameFlow.State.LOADING)
+	check_eq(loading.size(), 3, "the loading screen has three prompts")
+	check_eq(loading[2]["text"], "annuler", "the last one cancels the reading (Escape and B do that there)")
 	# The mode screen says what A does on a mode that can be played, and nothing of it on one that cannot.
 	var modes := _flow.mode_screen
 	modes.buttons[&"battle"].grab_focus()
@@ -196,4 +212,6 @@ func test_the_cursor_of_the_kit() -> bool:
 	GameMouse.apply_cursor(360.0)
 	check_eq(GameMouse.cursor_side, 30, "never under 30 px on a small window")
 	GameMouse.apply_cursor(1080.0)
+	GameMouse.clear_cursor()
+	check_eq(GameMouse.cursor_side, 0, "the kit's cursor is given back (the scenes of the debug menu are not dressed by it)")
 	return true

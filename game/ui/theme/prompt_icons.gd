@@ -6,7 +6,7 @@ extends RefCounted
 
 const ROOT := "res://assets/ui/prompts/"
 ## The side of an icon in the interface's pixels (the reference size is 1920 x 1080).
-const ICON_SIDE: float = 30.0
+const ICON_SIDE: float = 42.0
 
 ## Every icon the game shows, by device: the names are those of tools/import_input_prompts.py.
 const KEYBOARD_ICONS: PackedStringArray = ["keyboard/arrows", "keyboard/enter", "keyboard/escape", "keyboard/tab", "mouse/move", "mouse/left"]

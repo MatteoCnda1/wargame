@@ -98,6 +98,7 @@ func _ready() -> void:
 func _on_tree_exiting() -> void:
 	if get_window().size_changed.is_connected(_apply_cursor):
 		get_window().size_changed.disconnect(_apply_cursor)
+	GameMouse.clear_cursor()
 	var tree := get_tree()
 	if tree != null and tree.paused:
 		tree.paused = false
@@ -259,6 +260,7 @@ func _open_debug_scene(path: String) -> void:
 	if not real_exit:
 		return
 	UiScaling.reset(get_window())
+	GameMouse.clear_cursor()
 	GameMouse.show_cursor()
 	get_tree().change_scene_to_file(path)
 
@@ -271,6 +273,8 @@ func quit_game() -> void:
 
 func _set_state(new_state: State) -> void:
 	state = new_state
+	if _footer != null:
+		_footer.setup(_footer_prompts(new_state), GameTheme.DIM_LABEL)
 	match new_state:
 		State.TITLE:
 			_backdrop.show_kind(MenuBackdrop.Kind.TITLE)
@@ -514,13 +518,23 @@ func _to_title() -> void:
 
 func _make_footer() -> PromptLine:
 	var line := PromptLine.new()
-	line.setup([
-		PromptLine.prompt(["keyboard/arrows", "mouse/move"], ["gamepad/dpad", "gamepad/stick_left"], "choisir"),
-		PromptLine.prompt(["keyboard/enter", "mouse/left"], ["gamepad/a"], "valider"),
-		PromptLine.prompt(["keyboard/escape"], ["gamepad/b"], "retour"),
-	], GameTheme.DIM_LABEL)
+	line.setup(_footer_prompts(State.TITLE), GameTheme.DIM_LABEL)
 	line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	line.offset_top = -66
+	line.offset_top = -70
 	line.offset_bottom = -20
 	return line
+
+
+## What the keys do on the screen of a state: Esc and B go back on the settings screens, cancel the reading of the map on the loading
+## screen, and do nothing on the title screen (so they are not announced there).
+func _footer_prompts(for_state: State) -> Array[Dictionary]:
+	var out: Array[Dictionary] = [
+		PromptLine.prompt(["keyboard/arrows", "mouse/move"], ["gamepad/dpad", "gamepad/stick_left"], "choisir"),
+		PromptLine.prompt(["keyboard/enter", "mouse/left"], ["gamepad/a"], "valider"),
+	]
+	if for_state == State.LOADING:
+		out.append(PromptLine.prompt(["keyboard/escape"], ["gamepad/b"], "annuler"))
+	elif for_state != State.TITLE:
+		out.append(PromptLine.prompt(["keyboard/escape"], ["gamepad/b"], "retour"))
+	return out

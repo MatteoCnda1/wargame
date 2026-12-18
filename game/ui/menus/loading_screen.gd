@@ -25,7 +25,7 @@ func _build() -> void:
 	bar.custom_minimum_size = Vector2(0, 32)
 	bar.max_value = 1.0
 	column.add_child(bar)
-	_status = make_label("", GameTheme.DIM_LABEL)
+	_status = make_label("", GameTheme.HUD_LABEL) # outlined: read over the picture of the map
 	column.add_child(_status)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 28)
