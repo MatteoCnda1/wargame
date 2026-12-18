@@ -59,10 +59,17 @@ func _result(outcome: MatchResult.Outcome, reason: MatchResult.Reason) -> MatchR
 	result.map_id = &"battle_01"
 	result.rng_seed = 482913
 	result.duration_ticks = 60 * 412
-	result.armies = [
-		{"army_id": 0, "initial": 25, "survivors": 9 if outcome == MatchResult.Outcome.VICTORY else 0, "deaths": 16 if outcome == MatchResult.Outcome.VICTORY else 25, "kills": 22, "friendly_kills": 1, "best_tier": 3, "tier_events": 5},
-		{"army_id": 1, "initial": 25, "survivors": 0 if outcome == MatchResult.Outcome.VICTORY else 7, "deaths": 25 if outcome == MatchResult.Outcome.VICTORY else 18, "kills": 16, "friendly_kills": 0, "best_tier": 2, "tier_events": 3},
-	]
+	if outcome == MatchResult.Outcome.DRAW:
+		# Time is up with as many survivors on each side: the same figures for both armies.
+		result.armies = [
+			{"army_id": 0, "initial": 25, "survivors": 7, "deaths": 18, "kills": 18, "friendly_kills": 1, "best_tier": 2, "tier_events": 3},
+			{"army_id": 1, "initial": 25, "survivors": 7, "deaths": 18, "kills": 18, "friendly_kills": 0, "best_tier": 2, "tier_events": 3},
+		]
+	else:
+		result.armies = [
+			{"army_id": 0, "initial": 25, "survivors": 9 if outcome == MatchResult.Outcome.VICTORY else 0, "deaths": 16 if outcome == MatchResult.Outcome.VICTORY else 25, "kills": 22, "friendly_kills": 1, "best_tier": 3, "tier_events": 5},
+			{"army_id": 1, "initial": 25, "survivors": 0 if outcome == MatchResult.Outcome.VICTORY else 7, "deaths": 25 if outcome == MatchResult.Outcome.VICTORY else 18, "kills": 16, "friendly_kills": 0, "best_tier": 2, "tier_events": 3},
+		]
 	result.player = {"kills": 6, "soldiers_lost": 2, "takeovers": 2, "best_tier": 3, "favor_peak": 71.5}
 	result.favor_tiers = [{"tick": 900, "unit_id": 1, "army_id": 0, "player_id": 1, "tier": 1, "value": 25.0}, {"tick": 5000, "unit_id": 1002, "army_id": 0, "player_id": 0, "tier": 2, "value": 50.0}]
 	return result
@@ -126,11 +133,16 @@ func _play(sizes_only: bool) -> void:
 	await _frames_of(6)
 	await _still("09_loading_start")
 	var guard: int = 0
+	var halves: Array[String] = ["10b_loading_third", "10c_loading_most"] # stills taken when the bar is about a third, then two thirds full
+	var thresholds: Array[float] = [0.3, 0.65]
 	while _flow.state == GameFlow.State.LOADING and guard < 900:
 		guard += 1
 		await _frames_of(1)
 		if guard == 25:
 			await _still("10_loading")
+		if not halves.is_empty() and _flow.loading_screen.bar.value >= thresholds[0] * _flow.loading_screen.bar.max_value:
+			thresholds.pop_front()
+			await _still(halves.pop_front())
 	await _frames_of(60)
 	await _still("11_match_start")
 	await _frames_of(150)

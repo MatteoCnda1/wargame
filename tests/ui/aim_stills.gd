@@ -10,6 +10,8 @@ func _ready() -> void:
 	var at := args.find("--out")
 	var out := args[at + 1] if at >= 0 and at + 1 < args.size() else "/tmp/aim_stills"
 	DirAccess.make_dir_recursive_absolute(out)
+	# The window is scaled the way the game scales it (canvas items, 1920 x 1080 reference): without it a 720 p still would not be a 720 p game.
+	UiScaling.apply(get_window(), MenuSettings.current())
 	var scene := (load("res://tests/duel/aim_blocked.tscn") as PackedScene).instantiate()
 	add_child(scene)
 	var start := Engine.get_physics_frames()
