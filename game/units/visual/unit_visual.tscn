@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/units/visual/unit_visual.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://assets/models/characters/mannequin/mannequin.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://game/units/visual/soldier_body.tscn" id="2_model"]
 [ext_resource type="AnimationLibrary" path="res://assets/animations/humanoid_v1.res" id="3_lib"]
 
 [node name="UnitVisual" type="Node3D"]

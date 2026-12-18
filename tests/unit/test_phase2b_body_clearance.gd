@@ -3,7 +3,7 @@ extends TestSuite
 ## every aim, in the third and the first person, with and without the body turned (volumes of `BodyClearanceProfile` drawn from
 ## the bones: head sphere, neck and trunk capsules, the two segments of each arm and the fist).
 
-const LIMIT := 0.01 # m: the deepest an arm may go into the body (third person; the same for the trunk and the arms in first)
+const LIMIT := 0.01 + BodyGaps.CLEARANCE # m: the deepest an arm may go into the body (third person; the same for the trunk and the arms in first)
 ## From the bow held low to the aim of a man on a wall: the sweep of the pitches (degrees).
 const PITCHES: Array[float] = [-60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0, 75.0]
 

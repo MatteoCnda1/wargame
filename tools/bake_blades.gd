@@ -4,6 +4,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/bake_blades.gd -- [weapon.tres] [out.tres] [--check]
 ## Defaults: res://game/data/combat/arming_sword.tres -> res://game/data/combat/arming_sword_blades.tres.
 ## With `--check` nothing is written: the tool bakes again and compares with the file that is there (exit code 1 when they differ).
+## Without `--check` the tool refuses to write while the baked blows are those of the 1.83 m mannequin and the soldier drawn is the 1.72 m MPFB2 body (lot `mpfb2-body`:
+## the blades would move 18 to 25 cm and the traces of determinism and the balance with them): that is the lot `body-resync`. `--force-mpfb2-body` writes anyway (that lot only).
 ##
 ## How: a real mannequin unit (mannequin visual, level 0, sword and shield, nobody to hit) performs every blow of the weapon on a
 ## scripted controller. At the end of every tick of the three phases of the blow the tool reads the body (head, trunk, shoulders,
@@ -52,6 +54,10 @@ class BakeDriver extends UnitController:
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var check := args.has("--check")
+	if not check and not args.has("--force-mpfb2-body"):
+		push_error("bake_blades: refusing to rewrite the baked blows from the MPFB2 body before the lot body-resync (use --check, or --force-mpfb2-body in that lot)")
+		quit(2)
+		return
 	var paths: PackedStringArray = []
 	for arg: String in args:
 		if not arg.begins_with("--"):

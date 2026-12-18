@@ -29,14 +29,16 @@ import bpy
 ADDON = "bl_ext.user_default.mpfb"
 
 
-def parse_args() -> argparse.Namespace:
-	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+	if argv is None:
+		argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 	parser = argparse.ArgumentParser(prog="mpfb_body.py")
 	parser.add_argument("--out", required=True, help="glb to write")
 	parser.add_argument("--height", type=float, default=1.72, help="body height in metres (soles to the top of the skull); the project average is 1.72, +-0.06 per soldier")
 	parser.add_argument("--age", type=float, default=30.0, help="age in years (1 to 90; 25 is the middle of the slider)")
 	parser.add_argument("--muscle", type=float, default=0.55, help="macro slider 0..1 (0.5 is average)")
 	parser.add_argument("--weight", type=float, default=0.45, help="macro slider 0..1 (0.5 is average)")
+	parser.add_argument("--upper-arm", type=float, default=0.0, help="MPFB target measure-upperarm-length-incr (0..1): MPFB's default upper arm is about 20 %% shorter than the anthropometric one")
 	parser.add_argument("--proportions", type=float, default=0.5, help="macro slider 0..1 (0.5 is average, 1 is idealised)")
 	parser.add_argument("--skin", default="young_caucasian_male", help="skin of the system pack (skins/<name>/<name>.mhmat)")
 	parser.add_argument("--eyes", default="low-poly", help="eyes asset of the system pack (eyes/<name>/<name>.mhclo)")
@@ -126,6 +128,10 @@ def build(args: argparse.Namespace) -> tuple:
 			"proportions": args.proportions, "height": 0.5, "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0}})
 	basemesh = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True,
 			scale=0.1, macro_detail_dict=macros)
+	if args.upper_arm != 0.0:
+		# A plain target (not a macro one: reapply_macro_details leaves it alone), loaded before the height is solved.
+		TargetService.load_target(basemesh, TargetService.target_full_path("measure-upperarm-length-" + ("incr" if args.upper_arm > 0 else "decr")),
+				weight=abs(args.upper_arm))
 
 	# The height grows with the slider but in steps (MPFB skips tiny weights) and with a kink at 0.5: bisection, then a scale.
 	from bl_ext.user_default.mpfb.entities.objectproperties import HumanObjectProperties
@@ -233,4 +239,5 @@ def main() -> None:
 	print("MPFB_BODY " + json.dumps({k: report[k] for k in ("height_m", "age_years", "rig")}) + f" bones={len(report['bones'])}")
 
 
-main()
+if __name__ == "__main__":
+	main()

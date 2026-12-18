@@ -1,6 +1,6 @@
 extends TestSuite
-## Army colours on the mannequin: the body and the shield face take the colour of the army (ArmyPalette),
-## the joints keep theirs, units of one army share their materials, and the proximity fade, the first
+## Army colours on the soldier: the clothes (the shirt and the braies) and the shield face take the colour of the army (ArmyPalette),
+## the skin and the face keep theirs, units of one army share their materials, and the proximity fade, the first
 ## person view and the animation LODs keep working on top of it.
 
 const PALETTE_PATH := "res://game/data/visual/army_palette.tres"
@@ -27,7 +27,7 @@ func _unit(army_id: int) -> Unit:
 
 
 func _body(unit: Unit) -> MeshInstance3D:
-	return (unit.visual as UnitVisual)._skeleton.find_child("Mannequin", false, false) as MeshInstance3D
+	return _body_of(unit.visual as UnitVisual)
 
 
 func _face(unit: Unit) -> MeshInstance3D:
@@ -59,17 +59,23 @@ func test_the_palette_has_five_distinct_colours_far_from_the_joints() -> bool:
 	return true
 
 
+## The linen of the soldier with the light dye of army `army_id` (`ArmyPalette.body_mix`): what the shirt shows.
+func _dyed(army_id: int) -> Color:
+	var linen: Color = (load("res://assets/models/characters/mpfb/cloth.tres") as BaseMaterial3D).albedo_color
+	return linen.lerp(palette.color_for(army_id), palette.body_mix)
+
+
 func test_the_body_and_the_shield_take_the_colour_of_the_army() -> bool:
 	var blue := _unit(0)
 	var red := _unit(1)
 	var blue_body := _shown(_body(blue), 0)
 	var red_body := _shown(_body(red), 0)
-	check(_near(blue_body.albedo_color, palette.color_for(0)), "army 0: body in the first colour (%s)" % blue_body.albedo_color)
-	check(_near(red_body.albedo_color, palette.color_for(1)), "army 1: body in the second colour (%s)" % red_body.albedo_color)
+	check(_near(blue_body.albedo_color, _dyed(0)), "army 0: body in the first colour (%s)" % blue_body.albedo_color)
+	check(_near(red_body.albedo_color, _dyed(1)), "army 1: body in the second colour (%s)" % red_body.albedo_color)
 	check(not _near(blue_body.albedo_color, red_body.albedo_color), "two armies, two colours")
-	var joints_blue := _shown(_body(blue), 1)
-	var joints_red := _shown(_body(red), 1)
-	check(_near(joints_blue.albedo_color, Color(0.6655, 0.3982, 0.8582)) and _near(joints_red.albedo_color, joints_blue.albedo_color), "the joints keep their own colour in both armies")
+	var skin_blue := _shown(_skin_of(blue.visual as UnitVisual), 0)
+	var skin_red := _shown(_skin_of(red.visual as UnitVisual), 0)
+	check(_near(skin_blue.albedo_color, Color.WHITE) and _near(skin_red.albedo_color, Color.WHITE), "the skin keeps the colour of its texture in both armies")
 	var face_blue := _shown(_face(blue), 0)
 	var face_red := _shown(_face(red), 0)
 	check(not _near(face_blue.albedo_color, face_red.albedo_color), "the shield face differs between armies")
@@ -86,8 +92,8 @@ func test_units_of_one_army_share_their_materials_and_the_models_own_are_untouch
 	check(_shown(_body(first), 0) == _shown(_body(second), 0), "two units of one army share the body material (draw calls stay batched)")
 	check(_shown(_body(first), 0) != _shown(_body(other), 0), "another army has its own")
 	check(_shown(_face(first), 0) == _shown(_face(second), 0), "and the shield face")
-	var own := _body(first).mesh.surface_get_material(0) as BaseMaterial3D
-	check(_near(own.albedo_color, Color(0.9067, 0.6674, 0.2292)), "the material of the model itself is still amber: nothing was painted on a shared resource")
+	var own := ((first.visual as UnitVisual)._model as SoldierBody).profile.cloth_material as BaseMaterial3D
+	check(_near(own.albedo_color, Color(0.82, 0.78, 0.68)), "the linen of the profile is still linen: nothing was painted on a shared resource")
 	var shield_own := _face(first).mesh.surface_get_material(0) as BaseMaterial3D
 	check(_near(shield_own.albedo_color, Color(0.45, 0.3, 0.16)), "and the wood of the shield scene too")
 	for unit: Unit in [first, second, other]:
@@ -100,10 +106,10 @@ func test_the_proximity_fade_and_the_first_person_view_keep_the_colour() -> bool
 	var visual := unit.visual as UnitVisual
 	var third := _shown(_body(unit), 0)
 	check(third.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "third person: the body fades near the camera")
-	check(_near(third.albedo_color, palette.color_for(1)), "and is still red")
+	check(_near(third.albedo_color, _dyed(1)), "and is still red")
 	visual.set_first_person(true)
 	var first := _shown(_body(unit), 0)
-	check(first.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER and _near(first.albedo_color, palette.color_for(1)), "first person: faded with the larger distances, still red")
+	check(first.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER and _near(first.albedo_color, _dyed(1)), "first person: faded with the larger distances, still red")
 	check(first != third, "(the first person fade is its own material)")
 	check(_shown(_face(unit), 0).distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER, "the shield face fades too")
 	visual.set_first_person(false)
@@ -122,9 +128,9 @@ func test_repainting_does_not_pile_up_and_follows_the_new_army() -> bool:
 		visual.apply_army_colors(0)
 	check(_near(_shown(_face(unit), 0).albedo_color, face_before), "painting the same army again changes nothing (the 90 % mix is taken from the wood, not from the paint)")
 	visual.apply_army_colors(4)
-	check(_near(_shown(_body(unit), 0).albedo_color, palette.color_for(4)), "a new army: the new colour")
+	check(_near(_shown(_body(unit), 0).albedo_color, _dyed(4)), "a new army: the new colour")
 	visual.apply_army_colors(0)
-	check(_near(_shown(_body(unit), 0).albedo_color, palette.color_for(0)), "and back")
+	check(_near(_shown(_body(unit), 0).albedo_color, _dyed(0)), "and back")
 	unit.free()
 	return true
 
@@ -147,16 +153,20 @@ func test_a_unit_without_army_palette_keeps_the_model_colours() -> bool:
 	var bare := plain.instantiate() as UnitVisual
 	bare.army_palette = null
 	fx.root.add_child(bare)
-	check(_near(_shown(_body_of(bare), 0).albedo_color, Color(0.9067, 0.6674, 0.2292)), "a visual not bound to any unit stays amber")
+	check(_near(_shown(_body_of(bare), 0).albedo_color, Color(0.82, 0.78, 0.68)), "a visual not bound to any unit stays linen")
 	bare.apply_army_colors(1)
-	check(_near(_shown(_body_of(bare), 0).albedo_color, Color(0.9067, 0.6674, 0.2292)), "and with no palette stays amber")
+	check(_near(_shown(_body_of(bare), 0).albedo_color, Color(0.82, 0.78, 0.68)), "and with no palette stays linen")
 	bare.free()
 	unit.free()
 	return true
 
 
 func _body_of(visual: UnitVisual) -> MeshInstance3D:
-	return visual._skeleton.find_child("Mannequin", false, false) as MeshInstance3D
+	return (visual._model as SoldierBody).mesh_of("Cloth", 0)
+
+
+func _skin_of(visual: UnitVisual) -> MeshInstance3D:
+	return (visual._model as SoldierBody).mesh_of("Body", 0)
 
 
 func test_the_greybox_unit_uses_the_same_palette() -> bool:

@@ -8,10 +8,10 @@ script = ExtResource("2_zone")
 bone = &"Head"
 zone = 0
 shape = 0
-radius = 0.13
+radius = 0.115
 length = 0.3
 size = Vector3(0.3, 0.3, 0.2)
-center = Vector3(0, 0.12, 0)
+center = Vector3(0, 0.075, 0.03)
 
 [sub_resource type="Resource" id="zone_1"]
 script = ExtResource("2_zone")
@@ -20,8 +20,8 @@ zone = 1
 shape = 2
 radius = 0.1
 length = 0.3
-size = Vector3(0.42, 0.4, 0.28)
-center = Vector3(0, 0.15, 0)
+size = Vector3(0.42, 0.4, 0.26)
+center = Vector3(0, 0.19, 0.02)
 
 [sub_resource type="Resource" id="zone_2"]
 script = ExtResource("2_zone")
@@ -139,9 +139,9 @@ hit_zone_default_reach = 2.0
 hit_zone_threat_drift = 1.0
 hit_zone_hold_ticks = 20
 hit_zones = Array[ExtResource("2_zone")]([SubResource("zone_0"), SubResource("zone_1"), SubResource("zone_2"), SubResource("zone_3"), SubResource("zone_4"), SubResource("zone_5"), SubResource("zone_6")])
-eye_offset = Vector3(0, 0.085, 0.09)
+eye_offset = Vector3(0, 0.039, 0.087)
 eye_max_offset = 0.3
-weapon_offset = Vector3(-0.1, 0.08, 0.03)
+weapon_offset = Vector3(-0.1137, 0.062, 0.0067)
 weapon_rotation_degrees = Vector3(0, 0, -90)
 shield_offset = Vector3(-0.075, 0.13, 0)
 shield_rotation_degrees = Vector3(0, -90, 0)

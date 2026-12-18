@@ -10,6 +10,7 @@ extends SceneTree
 ## and the same options, and its animations will play on the same skeleton.
 
 const MANNEQUIN_DIR := "res://assets/models/characters/mannequin/"
+const SOLDIER_DIR := "res://assets/models/characters/mpfb/"
 const ANIM_DIR := "res://assets/animations/"
 
 # profile bone -> source bone, for the 3-bone-per-finger humanoid profile.
@@ -65,10 +66,27 @@ func _init() -> void:
 				ual1["%s%s%s" % [side, finger, parts1[i]]] = "DEF-%s.%02d.%s" % [src_fingers1[finger], i + 1, s]
 	_write("res://assets/animations/bone_map_ual2.tres", ual2)
 	_write("res://assets/animations/bone_map_ual1.tres", ual1)
+	# MPFB2 `game_engine` rig (tools/blender/mpfb_soldier.py): the same Unreal-like names as UAL2, two differ (the root and the head).
+	var mpfb: Dictionary = ual2.duplicate()
+	mpfb["Root"] = "Root"
+	mpfb["Head"] = "head"
+	_write("res://assets/animations/bone_map_mpfb.tres", mpfb)
 	# (path of the glTF, skeleton node path, bone map, import animations)
 	_write_import("res://assets/animations/source/ual1.glb", "Rig/Skeleton3D", "res://assets/animations/bone_map_ual1.tres", true)
 	_write_import("res://assets/animations/source/ual2.glb", "Armature/Skeleton3D", "res://assets/animations/bone_map_ual2.tres", true)
 	_write_import(MANNEQUIN_DIR + "mannequin.glb", "Armature/Skeleton3D", "res://assets/animations/bone_map_ual2.tres", false)
+	# The soldier: the levels of detail are made in Blender (the engine's own would be a second set, `generate_lods` off), no normal map on it
+	# (the skins are albedo only), no animation (they come from the library).
+	_write_import(SOLDIER_DIR + "soldier_body.glb", "MpfbSkeleton/Skeleton3D", "res://assets/animations/bone_map_mpfb.tres", false,
+			{"meshes/generate_lods": false, "meshes/ensure_tangents": false})
+	# The skins (eleven 2048 x 2048) and the atlas of the face: VRAM compressed with mipmaps. Uncompressed and without mipmaps they weigh 138 MB of video memory and
+	# shimmer at the distance of levels 1 and 2 (lot `mpfb2-body`, review of 18/12/2026).
+	var dir := DirAccess.open(SOLDIER_DIR + "skins")
+	if dir != null:
+		for file: String in dir.get_files():
+			if file.ends_with(".jpg"):
+				_write_texture_import(SOLDIER_DIR + "skins/" + file)
+	_write_texture_import(SOLDIER_DIR + "face_atlas.png")
 	quit()
 
 
@@ -81,7 +99,7 @@ func _write(path: String, mapping: Dictionary) -> void:
 	print("bone map ", path, " -> ", error_string(err))
 
 
-func _write_import(glb: String, skeleton_path: String, bone_map_path: String, with_animations: bool) -> void:
+func _write_import(glb: String, skeleton_path: String, bone_map_path: String, with_animations: bool, extra: Dictionary = {}) -> void:
 	var cfg := ConfigFile.new()
 	var import_path: String = glb + ".import"
 	if cfg.load(import_path) != OK:
@@ -99,5 +117,21 @@ func _write_import(glb: String, skeleton_path: String, bone_map_path: String, wi
 			},
 		},
 	})
+	for key: String in extra:
+		cfg.set_value("params", key, extra[key])
 	cfg.save(import_path)
 	print("import options ", import_path)
+
+
+## VRAM compression (BPTC on the desktop) and mipmaps for an albedo texture.
+func _write_texture_import(texture: String) -> void:
+	var cfg := ConfigFile.new()
+	var import_path: String = texture + ".import"
+	if cfg.load(import_path) != OK:
+		push_error("run `godot --headless --import` once first: %s missing" % import_path)
+		return
+	cfg.set_value("params", "compress/mode", 2)
+	cfg.set_value("params", "compress/high_quality", true)
+	cfg.set_value("params", "mipmaps/generate", true)
+	cfg.save(import_path)
+	print("texture import ", import_path)

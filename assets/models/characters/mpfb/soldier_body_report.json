@@ -1,0 +1,166 @@
+{
+ "age_years": 30.0,
+ "blender": "5.2.6 LTS",
+ "bones": [
+  "Root",
+  "pelvis",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "clavicle_l",
+  "upperarm_l",
+  "lowerarm_l",
+  "hand_l",
+  "index_01_l",
+  "index_02_l",
+  "index_03_l",
+  "middle_01_l",
+  "middle_02_l",
+  "middle_03_l",
+  "pinky_01_l",
+  "pinky_02_l",
+  "pinky_03_l",
+  "ring_01_l",
+  "ring_02_l",
+  "ring_03_l",
+  "thumb_01_l",
+  "thumb_02_l",
+  "thumb_03_l",
+  "clavicle_r",
+  "upperarm_r",
+  "lowerarm_r",
+  "hand_r",
+  "index_01_r",
+  "index_02_r",
+  "index_03_r",
+  "middle_01_r",
+  "middle_02_r",
+  "middle_03_r",
+  "pinky_01_r",
+  "pinky_02_r",
+  "pinky_03_r",
+  "ring_01_r",
+  "ring_02_r",
+  "ring_03_r",
+  "thumb_01_r",
+  "thumb_02_r",
+  "thumb_03_r",
+  "neck_01",
+  "head",
+  "thigh_l",
+  "calf_l",
+  "foot_l",
+  "ball_l",
+  "thigh_r",
+  "calf_r",
+  "foot_r",
+  "ball_r"
+ ],
+ "height_at_slider_m": 1.7201336545294907,
+ "height_m": 1.71999990940094,
+ "height_slider": 0.453125,
+ "hem_height_m": 0.78,
+ "lods": {
+  "BodyLod0": {
+   "triangles": 7996,
+   "vertices": 4074
+  },
+  "BodyLod1": {
+   "triangles": 2998,
+   "vertices": 1559
+  },
+  "BodyLod2": {
+   "triangles": 1200,
+   "vertices": 643
+  },
+  "ClothLod0": {
+   "triangles": 3600,
+   "vertices": 1905
+  },
+  "ClothLod1": {
+   "triangles": 1499,
+   "vertices": 823
+  },
+  "ClothLod2": {
+   "triangles": 697,
+   "vertices": 397
+  },
+  "FaceLod0": {
+   "triangles": 1690,
+   "vertices": 1096
+  },
+  "FaceLod1": {
+   "triangles": 172,
+   "vertices": 96
+  }
+ },
+ "meshes": {
+  "MpfbBody": {
+   "materials": [
+    "Human.body"
+   ],
+   "triangles": 26756,
+   "vertices": 13380
+  },
+  "MpfbEyebrow001": {
+   "materials": [
+    "Human.eyebrow001"
+   ],
+   "triangles": 192,
+   "vertices": 124
+  },
+  "MpfbEyelashes01": {
+   "materials": [
+    "Human.eyelashes01"
+   ],
+   "triangles": 368,
+   "vertices": 250
+  },
+  "MpfbLow-poly": {
+   "materials": [
+    "Human.low-poly"
+   ],
+   "triangles": 172,
+   "vertices": 96
+  },
+  "MpfbTeeth_base": {
+   "materials": [
+    "Human.teeth_base"
+   ],
+   "triangles": 7120,
+   "vertices": 3868
+  },
+  "MpfbTongue01": {
+   "materials": [
+    "Human.tongue01"
+   ],
+   "triangles": 448,
+   "vertices": 226
+  }
+ },
+ "mpfb": "2.0.18",
+ "rig": "game_engine",
+ "skin": "young_caucasian_male",
+ "skin_faces_hidden": 2658,
+ "spine_pivot_shift_m": {
+  "spine_01": -0.0622,
+  "spine_02": -0.0568,
+  "spine_03": -0.0617
+ },
+ "t_pose": {
+  "hand_l_roll_deg": 2.23,
+  "hand_l_to_T_deg": 5.37,
+  "hand_r_roll_deg": -2.23,
+  "hand_r_to_T_deg": 5.37,
+  "lowerarm_l_to_T_deg": 45.96,
+  "lowerarm_r_to_T_deg": 45.96,
+  "upperarm_l_to_T_deg": 48.33,
+  "upperarm_r_to_T_deg": 48.33
+ },
+ "triangles_high": {
+  "body": 26756,
+  "braies": 1260,
+  "shirt": 5452,
+  "skin_visible": 21440
+ }
+}
