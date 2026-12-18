@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="LookProfile" format=3]
+
+[ext_resource type="Script" path="res://game/world/environment/look_profile.gd" id="1_look"]
+[ext_resource type="CompressedTexture3D" path="res://game/world/environment/spring_lut.png" id="2_lut"]
+
+[resource]
+script = ExtResource("1_look")
+look_name = "spring_play"
+cinematic = false
+tonemap_exposure = 1.08
+tonemap_agx_contrast = 1.25
+adjustment_contrast = 1.0
+adjustment_saturation = 1.1
+color_correction = ExtResource("2_lut")
+glow_intensity = 0.3
+glow_bloom = 0.03
+fog_density = 0.0004
+fog_light_color = Color(0.66, 0.76, 0.9, 1)
+fog_sun_scatter = 0.18
+fog_aerial_perspective = 0.7
+fog_sky_affect = 0.15
+volumetric_fog_density = 0.0007
+volumetric_fog_anisotropy = 0.5
+volumetric_fog_length = 150.0
+sun_shaft_energy = 1.0
+sun_energy = 1.4
+sun_color = Color(1, 0.93, 0.82, 1)
+sun_angular_distance = 0.5
+sun_shadow_blur = 1.2
+sun_elevation = 30.0
+ambient_energy = 1.25
+ssao_radius = 1.0
+ssao_intensity = 1.6
+ssao_light_affect = 0.0
+sdfgi_energy = 1.4
+dof_far_distance = 320.0
+dof_far_transition = 400.0
+dof_amount = 0.04
+foliage_backlight_gain = 2.5
+foliage_backlight_power = 4.0

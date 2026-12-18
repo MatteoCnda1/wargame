@@ -35,10 +35,10 @@ adjustment_color_correction = ExtResource("2_lut")
 
 [node name="DayEnvironment" type="Node3D"]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." groups=["look_managed"]]
 environment = SubResource("Environment_day")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." groups=["sun"]]
 rotation_degrees = Vector3(-38, 45, 0)
 light_color = Color(1, 0.96, 0.9, 1)
 light_energy = 1.2

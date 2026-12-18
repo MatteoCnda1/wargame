@@ -54,6 +54,18 @@ wind_flutter={
 "type": "float",
 "value": 0.5
 }
+sun_direction={
+"type": "vec3",
+"value": Vector3(0.5, 0.6, 0.5)
+}
+foliage_backlight_gain={
+"type": "float",
+"value": 2.0
+}
+foliage_backlight_power={
+"type": "float",
+"value": 3.0
+}
 
 [debug]
 

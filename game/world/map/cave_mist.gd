@@ -56,6 +56,8 @@ func _ready() -> void:
 	var graphics := get_node_or_null("/root/Graphics")
 	if graphics != null and graphics.has_signal(&"preset_changed"):
 		graphics.connect(&"preset_changed", _on_preset_changed)
+	if graphics != null and graphics.has_signal(&"look_changed"):
+		graphics.connect(&"look_changed", _on_look_changed)
 	_apply(graphics.get(&"preset") as Resource if graphics != null else null)
 
 
@@ -63,9 +65,18 @@ func _on_preset_changed(preset: Resource) -> void:
 	_apply(preset)
 
 
-## Fog volume when the preset has volumetric fog, the card otherwise (and in
-## tools and tests, where there is no preset, the volume).
+## The cinematic looks can have volumetric fog where the match look has none (the low preset).
+func _on_look_changed(_look: Resource) -> void:
+	var graphics := get_node_or_null("/root/Graphics")
+	_apply(graphics.get(&"preset") as Resource if graphics != null else null)
+
+
+## Fog volume when the preset has volumetric fog for the look being shown (the cinematic looks
+## may have it on the low preset), the card otherwise (and in tools and tests, where there is no
+## preset, the volume).
 func _apply(preset: Resource) -> void:
-	var volumetric := preset == null or bool(preset.get("volumetric_fog"))
+	var graphics := get_node_or_null("/root/Graphics")
+	var cinematic: bool = graphics != null and graphics.has_method(&"is_cinematic") and bool(graphics.call(&"is_cinematic"))
+	var volumetric := preset == null or bool(preset.call(&"wants", &"volumetric_fog", cinematic))
 	_fog.visible = volumetric
 	_card.visible = not volumetric

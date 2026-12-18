@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://game/world/vegetation/wind.gdshaderinc"
+#include "res://game/world/vegetation/foliage_light.gdshaderinc"
 
 // Height (meters) at which `lean` is reached: the plant's own height.
 uniform float reference_height = 2.0;
@@ -61,5 +62,5 @@ void fragment() {
 	}
 	ROUGHNESS = roughness;
 	SPECULAR = 0.25;
-	BACKLIGHT = transmission;
+	BACKLIGHT = foliage_backlight(transmission, VIEW, VIEW_MATRIX);
 }

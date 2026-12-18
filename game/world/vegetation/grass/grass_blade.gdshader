@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, blend_mix, diffuse_burley;
 
 #include "res://game/world/vegetation/wind.gdshaderinc"
+#include "res://game/world/vegetation/foliage_light.gdshaderinc"
 
 // Brightness of the blades relative to the ground they grow on.
 uniform float brightness = 1.0;
@@ -57,5 +58,5 @@ void fragment() {
 	float spec_rough = clamp(max(data[2], data[3]), 0.0, 1.0);
 	ROUGHNESS = 1.0 - spec_rough * 0.5;
 	SPECULAR = clamp(spec_rough * 0.25, 0.0, 0.15);
-	BACKLIGHT = transmission;
+	BACKLIGHT = foliage_backlight(transmission, VIEW, VIEW_MATRIX);
 }
