@@ -37,6 +37,12 @@ func before_all() -> void:
 		await tree.physics_frame
 	_wind = tree.root.get_node_or_null("Wind")
 	_director.set_process(false)
+	# The birds' rhythm reads the wind clock (`Wind.shader_time`), which adds up the frame deltas: left running, it depends on the order of the
+	# suites and on the load of the machine. It is held still here (and given back in after_all); the test of the wind clock runs it for itself.
+	# `AMBIENCE_TEST_WIND_TIME=<seconds>` starts it elsewhere: the suite must pass whatever the start.
+	if _wind != null:
+		_wind.set_process(false)
+		_wind.shader_time = float(OS.get_environment("AMBIENCE_TEST_WIND_TIME")) if not OS.get_environment("AMBIENCE_TEST_WIND_TIME").is_empty() else 0.0
 	# A wall across the flat test floor, 15 m north of WALL_ORIGIN: what hides a sound from a listener at the origin.
 	_wall = StaticBody3D.new()
 	_wall.collision_layer = 1
@@ -52,6 +58,8 @@ func before_all() -> void:
 
 
 func after_all() -> void:
+	if _wind != null:
+		_wind.set_process(true)
 	_hub.stop_all()
 	_director.chorus.stop_all()
 	_hub.listener_override = null
@@ -92,6 +100,10 @@ func _fresh_director() -> void:
 	_director.carrion.log.clear()
 	_director.chorus.stop_all()
 	_director.chorus.calls.clear()
+	# The birds start again from the same place, whatever the tests before left: the same draws, a call due at once, no flush under way.
+	_director.chorus.rng.seed = _director.chorus.settings.seed
+	_director.chorus._next_call = 0.0
+	_director.chorus._flushes.clear()
 	_director.clock += 5000.0
 	_director.state["battle"] = 0.0
 	_director._battle = 0.0
@@ -449,11 +461,14 @@ func test_the_wind_clock_keeps_running_during_a_pause_and_the_simulation_does_no
 	if _wind == null:
 		return true
 	check_eq(_wind.process_mode, Node.PROCESS_MODE_ALWAYS, "the wind clock is not paused with the tree")
+	_wind.set_process(true) # held still by before_all: this test is about the clock running
 	var before: float = _wind.shader_time
 	var digest_plain := await _duel_digest(false)
 	var digest_paused := await _duel_digest(true)
 	check(float(_wind.shader_time) > before, "the wind clock advanced")
 	check_eq(digest_paused, digest_plain, "a duel gives the same state with a pause and a changed wind in the middle (the ambience reads the simulation, never writes it)")
+	_wind.set_process(false) # held still again, at the time it had
+	_wind.shader_time = before
 	return true
 
 
