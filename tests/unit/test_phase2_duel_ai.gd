@@ -157,6 +157,34 @@ func _describe(measure: Dictionary, key: String) -> String:
 		b["swings"], b["parried"], b["crossed"], b["dodged"], b["hit"], b["missed"], b["share"] * 100.0, b["answered_share"] * 100.0]
 
 
+func test_the_defence_meter_tells_a_parry_with_the_sword_from_a_crossing_and_from_a_hit() -> bool:
+	# The meter itself, on two swings with no shield: a light blow on the guard of the sword alone that holds (the second blow of the chain meets its strong: a
+	# parry) and the same blow with no guard up (a hit). The crossings are counted apart in the fights below.
+	var origin := Vector3(900.0, 0.0, 0.0)
+	var cases: Array = [["parry", true, 1, false, 1.2], ["hit", false, 1, false, 1.2]]
+	for entry: Array in cases:
+		var attacker_controller := ScriptedController.new().attack(2, 1)
+		var defender_controller := ScriptedController.new().look(0, PI).block(0, entry[1])
+		var a := fx.spawn(origin, 0.0, _id(), attacker_controller, 0, _tough())
+		var b := fx.spawn(origin + Vector3(0.0, 0.0, -float(entry[4])), PI, _id(), defender_controller, 1, _tough())
+		a.equipment.shield = null
+		b.equipment.shield = null
+		a.combat._next_combo = 1
+		var meter := DuelDefenceMeter.new(a, b)
+		var units: Array[Unit] = [a, b]
+		for tick: int in 90:
+			fx.step(units, 1)
+			meter.sample()
+		var bucket: Dictionary = meter.counts[Unit.AttackKind.LIGHT]
+		check_eq(bucket["swings"], 1, "%s: one swing" % entry[0])
+		check_eq(bucket["parried"], 1 if entry[0] == "parry" else 0, "%s: parried" % entry[0])
+		check_eq(bucket["hit"], 1 if entry[0] == "hit" else 0, "%s: hit" % entry[0])
+		check_eq(bucket["crossed"], 0, "%s: not a crossing" % entry[0])
+		_free(units)
+		origin += Vector3(100.0, 0.0, 0.0)
+	return true
+
+
 func test_harder_ai_blocks_or_dodges_more_of_the_hits() -> bool:
 	var easy := _defence_measure("easy", 6, 0, 50)
 	var normal := _defence_measure("normal", 6, 0, 50)
