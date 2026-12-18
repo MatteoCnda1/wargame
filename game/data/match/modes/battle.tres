@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ModeData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/mode_data.gd" id="1_7hojj"]
+
+[resource]
+script = ExtResource("1_7hojj")
+id = &"battle"
+display_name = "Bataille rangée"
+description = "Deux armées s'affrontent jusqu'à ce qu'il n'en reste qu'une. Vous êtes le capitaine de la vôtre : vous vous battez au milieu de vos soldats, et si vous tombez, vous reprenez l'un d'eux."
+available = true
+player_template_ids = Array[StringName]([&"balanced", &"archers", &"heavy"])
+enemy_template_ids = Array[StringName]([&"balanced", &"archers", &"heavy"])
+army_sizes = PackedInt32Array(6, 12, 25, 50, 75)
+default_army_size = 25
+map_ids = Array[StringName]([&"battle_01", &"training_ground", &"generated"])
+durations_seconds = PackedInt32Array(0, 600, 1200, 1800)
+end_rule_ids = Array[StringName]([&"survivors", &"charge_exhaustion"])

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Resource" path="res://game/data/combat/plate_partial.tres" id="1_d2oa4"]
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="2_v4t08"]
+[ext_resource type="Resource" path="res://game/data/combat/mail.tres" id="3_v676d"]
+[ext_resource type="Resource" path="res://game/data/combat/gambeson.tres" id="4_64scj"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="5_0dr04"]
+
+[sub_resource type="Resource" id="Resource_dvuxs"]
+script = ExtResource("2_v4t08")
+id = &"captain"
+display_name = "Capitaine"
+armor = ExtResource("1_d2oa4")
+
+[sub_resource type="Resource" id="Resource_7ail1"]
+script = ExtResource("2_v4t08")
+id = &"plate"
+display_name = "Homme d'armes"
+weight = 6
+armor = ExtResource("1_d2oa4")
+
+[sub_resource type="Resource" id="Resource_nkd5l"]
+script = ExtResource("2_v4t08")
+id = &"mail"
+display_name = "Épéiste en mailles"
+weight = 3
+armor = ExtResource("3_v676d")
+
+[sub_resource type="Resource" id="Resource_6kgmj"]
+script = ExtResource("2_v4t08")
+id = &"crossbowman"
+display_name = "Arbalétrier"
+weapon_slot = 2
+armor = ExtResource("4_64scj")
+
+[resource]
+script = ExtResource("5_0dr04")
+id = &"heavy"
+display_name = "Infanterie lourde"
+description = "Des épéistes en plates et en mailles : très protégés, plus lents et plus vite fatigués. Un arbalétrier pour dix."
+roles = Array[ExtResource("2_v4t08")]([SubResource("Resource_7ail1"), SubResource("Resource_nkd5l"), SubResource("Resource_6kgmj")])
+commander = SubResource("Resource_dvuxs")

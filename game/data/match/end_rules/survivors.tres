@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="EndRuleData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/end_rule_data.gd" id="1_yyrat"]
+
+[resource]
+script = ExtResource("1_yyrat")
+id = &"survivors"
+display_name = "Survivants"
+description = "Quand le temps est écoulé, l'armée qui a le plus de soldats debout gagne ; à égalité, c'est un match nul."
+available = true

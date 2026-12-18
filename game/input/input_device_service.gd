@@ -77,7 +77,7 @@ func note_event(event: InputEvent) -> void:
 		return
 	var motion := event as InputEventMouseMotion
 	if motion != null:
-		if motion.relative.length() >= cfg.mouse_switch_distance:
+		if motion.screen_relative.length() >= cfg.mouse_switch_distance:
 			_set_device(Device.KEYBOARD_MOUSE)
 		return
 	var pad_button := event as InputEventJoypadButton

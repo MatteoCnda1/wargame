@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ArmyTemplate" format=3]
+
+[ext_resource type="Script" path="res://game/modes/army_role.gd" id="1_65noy"]
+[ext_resource type="Script" path="res://game/modes/army_template.gd" id="2_si62f"]
+
+[sub_resource type="Resource" id="Resource_bu2tu"]
+script = ExtResource("1_65noy")
+id = &"lone_dummy"
+display_name = "Mannequin"
+controller_kind = "dummy"
+
+[resource]
+script = ExtResource("2_si62f")
+id = &"dummy"
+display_name = "Mannequin d'entraînement"
+description = "Il ne bouge pas et ne se défend pas : pour essayer les coups."
+commander = SubResource("Resource_bu2tu")

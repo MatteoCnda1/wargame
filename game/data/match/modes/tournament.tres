@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ModeData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/mode_data.gd" id="1_2ll3u"]
+
+[resource]
+script = ExtResource("1_2ll3u")
+id = &"tournament"
+display_name = "Tournoi"
+description = "Un tableau à élimination qui enchaîne duels, mêlées par équipes et batailles."
+coming_soon = "Attend l'arène et la bataille (lot « tournament »)."
+army_sizes = PackedInt32Array(1)
+durations_seconds = PackedInt32Array(0)

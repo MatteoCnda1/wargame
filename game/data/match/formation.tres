@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="FormationData" format=3]
+
+[ext_resource type="Script" path="res://game/modes/formation_data.gd" id="1_w4pst"]
+
+[resource]
+script = ExtResource("1_w4pst")
+role_order = PackedInt32Array(0, 2, 1)

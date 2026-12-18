@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DifficultyData" format=3]
+
+[ext_resource type="Resource" path="res://game/data/ai/duel_ai_easy.tres" id="1_i78ar"]
+[ext_resource type="Resource" path="res://game/data/ai/ranged_ai_easy.tres" id="2_pyh7t"]
+[ext_resource type="Script" path="res://game/modes/difficulty_data.gd" id="3_v70td"]
+
+[resource]
+script = ExtResource("3_v70td")
+id = &"easy"
+display_name = "Facile"
+description = "Les soldats réagissent lentement, parent peu et tirent large."
+duel_ai = ExtResource("1_i78ar")
+ranged_ai = ExtResource("2_pyh7t")

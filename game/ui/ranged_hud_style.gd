@@ -1,17 +1,17 @@
 class_name RangedHudStyle
 extends Resource
-## How the reticle of RangedHud looks when the arrow cannot go where it points (docs/TECH.md 5.6). The shape says it, not the colour
-## (a red reticle is lost on a red enemy, on a banner, on dry grass): a cross the width of the plus, in a light colour, with a thick
-## dark outline that stays readable on any ground, any sky and any enemy.
+## How the reticle of RangedHud looks (docs/TECH.md 5.6, 5.14). The reticle is the picture of the developer's kit (`assets/ui/2x/hud/reticle.png`
+## and, when the arrow cannot go where it points, `reticle_blocked.png`: the shape says it, not a colour, which is lost on a red enemy, on a
+## banner, on dry grass). It carries no mark of the drop of the arrow and no aim assist (GDD 14, decision of 17/12/2026).
 
-## How opaque the whole reticle is (plus, ring of the draw, cross of the blocked shot, with their outlines): a see-through reticle
-## does not hide what the player aims at. At 0.5 the plus is lost on bright grass; 0.65 with the dark shadow stays readable on grass, sky and a red enemy without drawing the eye.
-@export_range(0.1, 1.0) var reticle_opacity: float = 0.65
+## How opaque the whole reticle is (the picture, the ring of the draw, with their shadows): a see-through reticle does not hide what the player
+## aims at. At 0.5 it is lost on bright grass; the kit's picture already has its own dark outline and partial alpha, so 0.75 keeps it readable
+## on grass, sky and a red enemy without drawing the eye.
+@export_range(0.1, 1.0) var reticle_opacity: float = 0.75
 
-## The arms of the cross (the plus of the free reticle turned by 45 degrees).
-@export var blocked_color: Color = Color(1.0, 1.0, 1.0, 1.0)
-## The outline around each arm and around the centre dot.
-@export var blocked_outline_color: Color = Color(0.0, 0.0, 0.0, 1.0)
-## Width of the arm of the cross (pixels at 1080p) and the extra width of the outline on each side.
-@export var blocked_arm_width: float = 3.0
-@export var blocked_outline_width: float = 2.5
+## The picture is shown at this part of its size in the kit (its arms then lie 14 to 30 px from the centre at the 1080p reference).
+@export_range(0.3, 1.5) var reticle_scale: float = 0.8
+## How much wider the picture is when the bow is not held up for aiming (0.2 = 20 %): the aim closes it.
+@export_range(0.0, 0.6) var reticle_spread: float = 0.2
+## Radius (pixels at 1080p) of the ring of the draw and of the reload, just outside the arms of the picture.
+@export var ring_radius: float = 42.0
