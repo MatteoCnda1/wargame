@@ -21,6 +21,6 @@ tools/render_offscreen.sh run res://tests/sandbox/sandbox.tscn 300              
 tools/render_offscreen.sh capture res://game/ui/menus/main.tscn /tmp/frames 60      # le menu (scène principale du jeu)
 ```
 
-Le jeu démarre sur le menu (`res://game/ui/menus/main.tscn`, scène principale) : titre, mode, réglages, partie, pause, fin (voir `docs/TECH.md` §5.12). Le bac à sable reste lançable à part (menu « Débogage », ou F6 sur `tests/sandbox/sandbox.tscn`).
+Le jeu démarre sur le menu (`res://game/ui/menus/main.tscn`, scène principale) : titre, mode, réglages, partie, pause, fin (voir `docs/TECH.md` §5.13). Le bac à sable reste lançable à part (menu « Débogage », ou F6 sur `tests/sandbox/sandbox.tscn`).
 
 Pour jouer soi-même à la scène de test : ouvrir le projet dans l'éditeur et lancer (F5). Clic droit maintenu pour regarder, ZQSD/WASD pour bouger, E/A pour monter/descendre, F12 pour l'overlay de performance.

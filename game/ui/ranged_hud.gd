@@ -9,9 +9,9 @@ extends CanvasLayer
 ## The ring of the draw and of the reload is drawn in code, in the colours of the palette of the kit (assets/ui/palette.json: `texte`, `focus`,
 ## `victoire`). The whole reticle (the kit's picture and the ring) sits under one node whose opacity is `RangedHudStyle.reticle_opacity`.
 ## (Not a CanvasGroup: its off-screen buffer drew the kit's transparent picture as a white square on the first render.)
-const REST_COLOR := Color("EAE3D2")
-const TIRED_COLOR := Color("E9872F")
-const FULL_COLOR := Color("8BAF6C")
+var _rest_color: Color = UiKit.color("texte")
+var _tired_color: Color = UiKit.color("focus")
+var _full_color: Color = UiKit.color("victoire")
 const SHADOW := Color(0.0, 0.0, 0.0, 0.9)
 ## The arrow cannot go where the reticle is (something it cannot pass lies between the bow and that point, which the camera sees past): the
 ## kit's reticle becomes its "blocked" picture, a barred circle, whose shape says it (a colour is lost on a red enemy, on a banner, on dry grass).
@@ -177,11 +177,11 @@ func _draw_reticle() -> void:
 		_canvas.draw_texture_rect(texture, Rect2(centre - size * 0.5, size), false)
 	var drawing := ranged.state == UnitRanged.State.DRAWING or ranged.state == UnitRanged.State.HELD
 	if drawing:
-		var colour := FULL_COLOR if ranged.tension >= 1.0 else REST_COLOR
+		var colour := _full_color if ranged.tension >= 1.0 else _rest_color
 		if ranged.state == UnitRanged.State.HELD and ranged.hold_ticks > data.hold_free_ticks:
-			colour = TIRED_COLOR.lerp(FULL_COLOR, clampf(1.0 - float(ranged.hold_ticks - data.hold_free_ticks) / float(maxi(data.hold_tired_fade_ticks, 1)), 0.0, 1.0))
+			colour = _tired_color.lerp(_full_color, clampf(1.0 - float(ranged.hold_ticks - data.hold_free_ticks) / float(maxi(data.hold_tired_fade_ticks, 1)), 0.0, 1.0))
 		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, SHADOW, 5.0, true)
 		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.tension, 48, colour, 3.0, true)
 	elif data.is_crossbow() and ranged.state == UnitRanged.State.RELOADING:
 		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, SHADOW, 5.0, true)
-		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, REST_COLOR, 3.0, true)
+		_canvas.draw_arc(centre, style.ring_radius, -PI * 0.5, -PI * 0.5 + TAU * ranged.reload_progress(), 48, _rest_color, 3.0, true)
