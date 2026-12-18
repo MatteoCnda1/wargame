@@ -167,6 +167,7 @@ func test_harder_ai_blocks_or_dodges_more_of_the_hits() -> bool:
 	var n: Dictionary = normal["light"]
 	var h: Dictionary = hard["light"]
 	check(e["swings"] > 100 and h["swings"] > 100, "the attacker really swung (%d / %d presses)" % [e["swings"], h["swings"]])
+	check(e["crossed"] + n["crossed"] + h["crossed"] > 30, "blows do cross in these fights, and the meter counts them apart (%d / %d / %d)" % [e["crossed"], n["crossed"], h["crossed"]])
 	# KNOWN GAP of lot baked-blades (docs/TECH.md 5.10): the swept blades reach (and land) about 60 % more swings than the bone areas did
 	# (the old trace missed 48 % of the easy AI's attacker's swings, the baked blade 13 %), and the guard of the AI, tuned on that
 	# detection, catches the same share of the blows that now reach: the share of defended swings went from 13 / 24 / 40 % (easy / normal /
