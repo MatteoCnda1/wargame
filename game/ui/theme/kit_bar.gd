@@ -57,6 +57,8 @@ func _refresh() -> void:
 	var frame_name: StringName = &"frame_low" if low and has_theme_stylebox(&"frame_low") else &"frame"
 	if has_theme_stylebox(frame_name):
 		_frame.add_theme_stylebox_override(&"panel", get_theme_stylebox(frame_name))
-	elif _frame.has_theme_stylebox_override(&"panel"):
-		_frame.remove_theme_stylebox_override(&"panel")
+	else:
+		# No frame in this variation (the loading bar): the panel must draw nothing, not the flat default style of a Panel, which would
+		# cover the bed and the fill.
+		_frame.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
 	_busy = false

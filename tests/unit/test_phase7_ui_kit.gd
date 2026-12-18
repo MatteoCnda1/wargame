@@ -129,6 +129,18 @@ func test_the_bars_of_the_hud_turn_low_and_the_fill_follows_the_value() -> bool:
 	holder.add_child(stamina)
 	stamina.value = 5.0
 	check(not stamina.is_low(), "a bar with no low picture (stamina) never turns")
+	# The frame panel over the bar: the kit's riveted frame on the bars of the HUD, nothing on the loading bar (which has none). A Panel with no style of
+	# its own draws the flat default one over the whole bar: the bed and the fill of the loading screen were hidden by it.
+	check(bar.get_child(0).get_theme_stylebox(&"panel") is StyleBoxTexture, "the bars of the HUD have the frame of the kit")
+	var loading := KitBar.new()
+	loading.theme_type_variation = GameTheme.LOADING_BAR
+	loading.max_value = 1.0
+	loading.custom_minimum_size = Vector2(0, 32)
+	holder.add_child(loading)
+	loading.value = 0.5
+	await tree.process_frame
+	check(loading.get_child(0).get_theme_stylebox(&"panel") is StyleBoxEmpty, "the loading bar has no frame over it: its bed and fill show")
+	check((loading.get_theme_stylebox(&"fill") as StyleBoxTexture).texture.resource_path.ends_with("loading_fill.png"), "with the fill of the kit")
 	holder.free()
 	return true
 
